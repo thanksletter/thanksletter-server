@@ -1,0 +1,45 @@
+package com.thanksletter.admin.core.user.external.oauth
+
+import com.thanksletter.admin.core.user.exception.UserCodeAndMessage
+import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
+import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
+import com.thanksletter.admin.core.user.exception.UserTypeException
+import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
+import com.thanksletter.modules.auth.social.SocialAccount
+import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
+import org.springframework.stereotype.Component
+
+@Component
+class KakaoOAuthManager(private val kakaoOAuthClient: KakaoOAuthClient) {
+
+    fun createAuthorizationUrl(state: String): String {
+        val authorizationUrl = kakaoOAuthClient.createAuthorizationUrl(state = state)
+        return authorizationUrl
+    }
+
+    fun findSocialAccountByCode(code: String): SocialAccount {
+        val userId = try {
+            val accessToken = kakaoOAuthClient.findAccessTokenByCode(code = code)
+            kakaoOAuthClient.findUserIdByAccessToken(accessToken = accessToken)
+        } catch (ex: KakaoOAuthException) {
+            throw UserTypeException.of(
+                codeAndMessage = toUserCodeAndMessage(exception = ex),
+                detailMessage = ex.message,
+                cause = ex
+            )
+        }
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = userId
+        )
+        return socialAccount
+    }
+
+    private fun toUserCodeAndMessage(exception: KakaoOAuthException): UserCodeAndMessage {
+        if (exception.isRejected()) {
+            return INVALID_SOCIAL_LOGIN_CODE
+        }
+        return SOCIAL_LOGIN_UNAVAILABLE
+    }
+}

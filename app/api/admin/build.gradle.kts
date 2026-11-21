@@ -1,8 +1,11 @@
 dependencies {
-    implementation(project(":support"))
+    implementation(project(":modules:api"))
     implementation(project(":modules:auth"))
-    implementation(project(":storage:rdb"))
+    implementation(project(":modules:external:oauth:kakao"))
+    implementation(project(":modules:lock"))
     implementation(project(":storage:memory"))
+    implementation(project(":storage:rdb"))
+    implementation(project(":support"))
 
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
