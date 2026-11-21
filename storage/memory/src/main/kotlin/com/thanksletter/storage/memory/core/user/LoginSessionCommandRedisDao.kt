@@ -8,7 +8,9 @@ import org.springframework.data.redis.core.script.DefaultRedisScript
 import org.springframework.stereotype.Repository
 
 @Repository
-internal class LoginSessionCommandRedisDao(private val stringRedisTemplate: StringRedisTemplate) : LoginSessionCommandRepository {
+internal class LoginSessionCommandRedisDao(
+    private val stringRedisTemplate: StringRedisTemplate
+) : LoginSessionCommandRepository {
 
     companion object {
         private val SAVE_SCRIPT = DefaultRedisScript(

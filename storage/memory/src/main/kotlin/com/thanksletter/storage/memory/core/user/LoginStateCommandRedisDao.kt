@@ -5,7 +5,9 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Repository
 
 @Repository
-internal class LoginStateCommandRedisDao(private val stringRedisTemplate: StringRedisTemplate) : LoginStateCommandRepository {
+internal class LoginStateCommandRedisDao(
+    private val stringRedisTemplate: StringRedisTemplate
+) : LoginStateCommandRepository {
 
     companion object {
         private const val LOGIN_STATE_KEY_PREFIX = "login-state"

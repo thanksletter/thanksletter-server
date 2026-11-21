@@ -5,7 +5,9 @@ import java.time.Duration
 import org.springframework.stereotype.Service
 
 @Service
-class LoginStateCommandService(private val loginStateCommandRepository: LoginStateCommandRepository) {
+class LoginStateCommandService(
+    private val loginStateCommandRepository: LoginStateCommandRepository
+) {
 
     companion object {
         val LOGIN_STATE_EXPIRATION: Duration = Duration.ofMinutes(5)

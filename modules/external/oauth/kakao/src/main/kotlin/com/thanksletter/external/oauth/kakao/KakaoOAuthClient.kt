@@ -46,6 +46,7 @@ class KakaoOAuthClient(
         private const val STATE = "state"
         private const val ACCESS_TOKEN = "access_token"
         private const val ID = "id"
+        private const val ERROR_CODE = "error_code"
         private const val BEARER = "Bearer "
         private const val RESPONSE_BODY_READER_THREAD_NAME = "kakao-response-reader"
     }
@@ -116,6 +117,7 @@ class KakaoOAuthClient(
             throw KakaoOAuthException(
                 message = "카카오가 로그인 정보를 전달하지 않았습니다.",
                 statusCode = null,
+                errorCode = null,
                 cause = null
             )
         }
@@ -137,6 +139,7 @@ class KakaoOAuthClient(
             throw KakaoOAuthException(
                 message = "카카오 사용자 정보에 회원번호가 없습니다.",
                 statusCode = null,
+                errorCode = null,
                 cause = null
             )
         }
@@ -162,25 +165,19 @@ class KakaoOAuthClient(
             throw KakaoOAuthException(
                 message = "카카오와 통신하지 못했습니다.",
                 statusCode = null,
+                errorCode = null,
                 cause = ex
             )
         }
         return body ?: throw KakaoOAuthException(
             message = "카카오 응답이 비어 있습니다.",
             statusCode = null,
+            errorCode = null,
             cause = null
         )
     }
 
     private fun readBody(clientResponse: ClientHttpResponse): JsonNode {
-        if (!clientResponse.statusCode.is2xxSuccessful) {
-            clientResponse.body.close()
-            throw KakaoOAuthException(
-                message = "카카오가 요청을 거절했습니다. 상태 코드: ${clientResponse.statusCode.value()}",
-                statusCode = clientResponse.statusCode.value(),
-                cause = null
-            )
-        }
         val body = clientResponse.body
         val bytes = readBodyWithinTimeout(
             body = body,
@@ -191,6 +188,16 @@ class KakaoOAuthClient(
             throw KakaoOAuthException(
                 message = "카카오 응답이 허용 크기를 초과했습니다.",
                 statusCode = null,
+                errorCode = null,
+                cause = null
+            )
+        }
+        if (!clientResponse.statusCode.is2xxSuccessful) {
+            val errorCode = findErrorCode(bytes = bytes)
+            throw KakaoOAuthException(
+                message = "카카오가 요청을 거절했습니다. 상태 코드: ${clientResponse.statusCode.value()}, 오류 코드: $errorCode",
+                statusCode = clientResponse.statusCode.value(),
+                errorCode = errorCode,
                 cause = null
             )
         }
@@ -200,9 +207,19 @@ class KakaoOAuthClient(
             throw KakaoOAuthException(
                 message = "카카오 응답을 해석하지 못했습니다.",
                 statusCode = null,
+                errorCode = null,
                 cause = ex
             )
         }
+    }
+
+    private fun findErrorCode(bytes: ByteArray): String? {
+        val errorCode = try {
+            objectMapper.readTree(bytes).path(ERROR_CODE).asText()
+        } catch (ex: IOException) {
+            null
+        }
+        return errorCode?.ifBlank { null }
     }
 
     private fun readBodyWithinTimeout(
@@ -223,6 +240,7 @@ class KakaoOAuthClient(
             throw KakaoOAuthException(
                 message = "카카오 응답을 제한 시간 안에 수신하지 못했습니다.",
                 statusCode = null,
+                errorCode = null,
                 cause = ex
             )
         } catch (ex: ExecutionException) {
@@ -230,6 +248,7 @@ class KakaoOAuthClient(
             throw KakaoOAuthException(
                 message = "카카오 응답을 읽지 못했습니다.",
                 statusCode = null,
+                errorCode = null,
                 cause = ex
             )
         }

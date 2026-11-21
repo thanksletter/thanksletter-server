@@ -3,6 +3,7 @@ package com.thanksletter.external.oauth.kakao.exception
 class KakaoOAuthException(
     override val message: String,
     val statusCode: Int?,
+    val errorCode: String?,
     cause: Throwable?
 ) : RuntimeException(
     message,
@@ -10,10 +11,10 @@ class KakaoOAuthException(
 ) {
 
     companion object {
-        private const val REJECTED_STATUS_CODE = 400
+        private const val INVALID_AUTHORIZATION_CODE_ERROR_CODE = "KOE320"
     }
 
-    fun isRejected(): Boolean {
-        return statusCode == REJECTED_STATUS_CODE
+    fun isInvalidAuthorizationCode(): Boolean {
+        return errorCode == INVALID_AUTHORIZATION_CODE_ERROR_CODE
     }
 }

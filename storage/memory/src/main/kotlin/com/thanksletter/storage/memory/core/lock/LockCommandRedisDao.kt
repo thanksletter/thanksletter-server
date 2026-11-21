@@ -6,7 +6,9 @@ import org.springframework.data.redis.core.script.DefaultRedisScript
 import org.springframework.stereotype.Repository
 
 @Repository
-internal class LockCommandRedisDao(private val stringRedisTemplate: StringRedisTemplate) : LockCommandRepository {
+internal class LockCommandRedisDao(
+    private val stringRedisTemplate: StringRedisTemplate
+) : LockCommandRepository {
 
     companion object {
         private const val LOCK_KEY_PREFIX = "lock"

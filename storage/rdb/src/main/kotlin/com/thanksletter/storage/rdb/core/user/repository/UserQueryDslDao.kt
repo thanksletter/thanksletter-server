@@ -7,7 +7,9 @@ import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity
 import org.springframework.stereotype.Repository
 
 @Repository
-internal class UserQueryDslDao(private val queryFactory: JPAQueryFactory) : UserQueryRepository {
+internal class UserQueryDslDao(
+    private val queryFactory: JPAQueryFactory
+) : UserQueryRepository {
 
     override fun findActiveByProviderAndProviderSubject(
         provider: String,

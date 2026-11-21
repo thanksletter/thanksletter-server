@@ -5,7 +5,9 @@ import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Repository
 
 @Repository
-internal class UserCommandJpaDao(private val entityManager: EntityManager) : UserCommandRepository {
+internal class UserCommandJpaDao(
+    private val entityManager: EntityManager
+) : UserCommandRepository {
 
     override fun save(user: UserJpaEntity): UserJpaEntity {
         entityManager.persist(user)

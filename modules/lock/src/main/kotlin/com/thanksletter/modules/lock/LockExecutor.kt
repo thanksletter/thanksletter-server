@@ -10,7 +10,9 @@ import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Component
 
 @Component
-class LockExecutor(private val lockCommandRepository: LockCommandRepository) {
+class LockExecutor(
+    private val lockCommandRepository: LockCommandRepository
+) {
 
     companion object {
         private val LOCK_EXPIRATION: Duration = Duration.ofSeconds(5)

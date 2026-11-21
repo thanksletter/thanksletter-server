@@ -11,7 +11,9 @@ import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import org.springframework.stereotype.Component
 
 @Component
-class KakaoOAuthManager(private val kakaoOAuthClient: KakaoOAuthClient) {
+class KakaoOAuthManager(
+    private val kakaoOAuthClient: KakaoOAuthClient
+) {
 
     fun createAuthorizationUrl(state: String): String {
         val authorizationUrl = kakaoOAuthClient.createAuthorizationUrl(state = state)
@@ -37,7 +39,7 @@ class KakaoOAuthManager(private val kakaoOAuthClient: KakaoOAuthClient) {
     }
 
     private fun toUserCodeAndMessage(exception: KakaoOAuthException): UserCodeAndMessage {
-        if (exception.isRejected()) {
+        if (exception.isInvalidAuthorizationCode()) {
             return INVALID_SOCIAL_LOGIN_CODE
         }
         return SOCIAL_LOGIN_UNAVAILABLE

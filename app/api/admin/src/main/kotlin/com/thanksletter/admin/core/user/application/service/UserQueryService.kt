@@ -6,9 +6,18 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
-class UserQueryService(private val userQueryRepository: UserQueryRepository) {
+class UserQueryService(
+    private val userQueryRepository: UserQueryRepository
+) {
 
-    @Transactional(readOnly = true)
+    companion object {
+        private const val USER_LOOKUP_TIMEOUT_SECONDS = 1
+    }
+
+    @Transactional(
+        readOnly = true,
+        timeout = USER_LOOKUP_TIMEOUT_SECONDS
+    )
     fun findActiveUserSeqBySocialAccount(socialAccount: SocialAccount): Long? {
         val user = userQueryRepository.findActiveByProviderAndProviderSubject(
             provider = socialAccount.providerCode(),
