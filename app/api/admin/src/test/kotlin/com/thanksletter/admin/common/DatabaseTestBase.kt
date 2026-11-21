@@ -1,0 +1,295 @@
+package com.thanksletter.admin.common
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.ninjasquad.springmockk.MockkBean
+import com.redis.testcontainers.RedisContainer
+import com.thanksletter.admin.core.user.presentation.LoginCommandApi.Companion.LOGIN_STATE_COOKIE_NAME
+import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
+import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
+import io.mockk.every
+import jakarta.servlet.http.Cookie
+import java.nio.charset.StandardCharsets
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.UUID
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.data.redis.connection.RedisConnection
+import org.springframework.data.redis.core.RedisCallback
+import org.springframework.data.redis.core.StringRedisTemplate
+import org.springframework.jdbc.core.ConnectionCallback
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.MvcResult
+import org.springframework.test.web.servlet.get
+import org.springframework.web.util.UriComponentsBuilder
+import org.testcontainers.utility.DockerImageName
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles(profiles = ["test"])
+abstract class DatabaseTestBase {
+
+    companion object {
+        const val VALID_CODE_PREFIX = "valid:"
+        const val UNAVAILABLE_CODE = "unavailable"
+        const val INVALID_CLIENT_CODE = "invalid-client"
+        private const val INVALID_CLIENT_STATUS_CODE = 401
+        private const val FAKE_ACCESS_TOKEN_PREFIX = "access-token:"
+        private const val REJECTED_STATUS_CODE = 400
+        private const val REDIS_IMAGE = "redis:7.2-bookworm"
+        private const val FAKE_AUTHORIZATION_URL = "https://login.example.com/authorize"
+        private const val STATE = "state"
+        private const val DATA = "data"
+        private const val SECRET_BYTES = 32
+        private const val ACCESS_EXPIRED_TIME = 600
+        private const val REFRESH_EXPIRED_TIME = 3_600
+        private val CREATE_ORDER_TABLE_NAMES = listOf(
+            "user",
+            "user_social_account"
+        )
+        private val secureRandom = SecureRandom()
+        private val jwtSecretKey = createRandomSecret()
+        private val jwtPayloadSecretKey = createRandomSecret()
+        private val jwtSalt = createRandomSecret()
+
+        private val redisContainer: RedisContainer = RedisContainer(DockerImageName.parse(REDIS_IMAGE)).apply { start() }
+
+        private var tablesCreated = false
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun registerProperties(registry: DynamicPropertyRegistry) {
+            registry.add("spring.data.redis.url") { redisContainer.redisURI }
+            registry.add("spring.jpa.open-in-view") { false }
+            registry.add("jwt.secret-key") { jwtSecretKey }
+            registry.add("jwt.payload-secret-key") { jwtPayloadSecretKey }
+            registry.add("jwt.salt") { jwtSalt }
+            registry.add("jwt.access-expired-time") { ACCESS_EXPIRED_TIME }
+            registry.add("jwt.refresh-expired-time") { REFRESH_EXPIRED_TIME }
+            registry.add("oauth.kakao.client-id") { UUID.randomUUID().toString() }
+            registry.add("oauth.kakao.client-secret") { UUID.randomUUID().toString() }
+            registry.add("oauth.kakao.redirect-uri") { FAKE_AUTHORIZATION_URL }
+            registry.add("oauth.kakao.connect-timeout") { "1s" }
+            registry.add("oauth.kakao.read-timeout") { "1s" }
+            registry.add("oauth.kakao.max-response-size") { "64KB" }
+        }
+
+        private fun createRandomSecret(): String {
+            val secret = ByteArray(SECRET_BYTES)
+            secureRandom.nextBytes(secret)
+            return Base64.getEncoder().encodeToString(secret)
+        }
+    }
+
+    @MockkBean
+    protected lateinit var kakaoOAuthClient: KakaoOAuthClient
+
+    @Autowired
+    protected lateinit var mockMvc: MockMvc
+
+    @Autowired
+    protected lateinit var objectMapper: ObjectMapper
+
+    @Autowired
+    protected lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var stringRedisTemplate: StringRedisTemplate
+
+    @BeforeEach
+    fun initialize() {
+        createTablesOnce()
+        truncateTables()
+        flushRedis()
+        stubKakaoOAuthClient()
+    }
+
+    protected fun requestLogin(subject: String): MvcResult {
+        val authorizationResult = requestAuthorization()
+        val result = requestLoginCallback(
+            code = "$VALID_CODE_PREFIX$subject",
+            state = readState(authorizationResult = authorizationResult),
+            stateCookie = readStateCookie(authorizationResult = authorizationResult)
+        )
+        return result
+    }
+
+    protected fun requestLoginCallback(
+        code: String,
+        state: String,
+        stateCookie: String?
+    ): MvcResult {
+        val result = mockMvc.get("/api/auth/login/callback") {
+            param(
+                "code",
+                code
+            )
+            param(
+                STATE,
+                state
+            )
+            if (stateCookie != null) {
+                cookie(
+                    Cookie(
+                        LOGIN_STATE_COOKIE_NAME,
+                        stateCookie
+                    )
+                )
+            }
+        }.andReturn()
+        return result
+    }
+
+    protected fun requestAuthorization(): MvcResult {
+        val result = mockMvc.get("/api/auth/login").andReturn()
+        return result
+    }
+
+    protected fun readState(authorizationResult: MvcResult): String {
+        val authorizationUrl = readData(result = authorizationResult)["authorizationUrl"].asText()
+        val state = UriComponentsBuilder.fromUriString(authorizationUrl).build().queryParams.getFirst(STATE)
+        return checkNotNull(value = state) { "로그인 주소에 상태 값이 없습니다." }
+    }
+
+    protected fun readStateCookie(authorizationResult: MvcResult): String? {
+        val stateCookie = authorizationResult.response.getCookie(LOGIN_STATE_COOKIE_NAME)
+        return stateCookie?.value
+    }
+
+    protected fun readData(result: MvcResult): JsonNode {
+        return readBody(result = result)[DATA]
+    }
+
+    protected fun assertErrorResponse(
+        result: MvcResult,
+        codeAndMessage: CodeAndMessage
+    ) {
+        val body = readBody(result = result)
+        assertAll(
+            {
+                assertEquals(
+                    codeAndMessage.code,
+                    result.response.status
+                )
+            },
+            {
+                assertEquals(
+                    codeAndMessage.code,
+                    body["code"].asInt()
+                )
+            },
+            {
+                assertEquals(
+                    codeAndMessage.message,
+                    body["message"].asText()
+                )
+            }
+        )
+    }
+
+    protected fun readBody(result: MvcResult): JsonNode {
+        return objectMapper.readTree(result.response.getContentAsString(StandardCharsets.UTF_8))
+    }
+
+    protected fun countUsers(): Long? {
+        return jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM user",
+            Long::class.java
+        )
+    }
+
+    protected fun countUserSocialAccountsByProviderAndProviderSubject(
+        provider: String,
+        providerSubject: String
+    ): Long? {
+        return jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM user_social_account WHERE provider = ? AND provider_subject = ?",
+            Long::class.java,
+            provider,
+            providerSubject
+        )
+    }
+
+    protected fun deleteAllUsers() {
+        jdbcTemplate.update("UPDATE user SET deleted = TRUE")
+    }
+
+    private fun createTablesOnce() {
+        if (tablesCreated) {
+            return
+        }
+        jdbcTemplate.execute(
+            ConnectionCallback { connection ->
+                connection.createStatement().use { statement ->
+                    statement.execute("SET FOREIGN_KEY_CHECKS = 0")
+                    CREATE_ORDER_TABLE_NAMES.forEach { statement.execute("DROP TABLE IF EXISTS $it") }
+                    statement.execute("SET FOREIGN_KEY_CHECKS = 1")
+                    TableSchema.readCreateTableStatements(tableNames = CREATE_ORDER_TABLE_NAMES).forEach { statement.execute(it) }
+                }
+            }
+        )
+        tablesCreated = true
+    }
+
+    private fun truncateTables() {
+        jdbcTemplate.execute(
+            ConnectionCallback { connection ->
+                connection.createStatement().use { statement ->
+                    statement.execute("SET FOREIGN_KEY_CHECKS = 0")
+                    CREATE_ORDER_TABLE_NAMES.forEach { statement.execute("TRUNCATE TABLE $it") }
+                    statement.execute("SET FOREIGN_KEY_CHECKS = 1")
+                }
+            }
+        )
+    }
+
+    private fun flushRedis() {
+        stringRedisTemplate.execute(
+            RedisCallback<Unit> { connection: RedisConnection ->
+                connection.serverCommands().flushDb()
+                null
+            }
+        )
+    }
+
+    private fun stubKakaoOAuthClient() {
+        every { kakaoOAuthClient.createAuthorizationUrl(state = any()) } answers { "$FAKE_AUTHORIZATION_URL?$STATE=${firstArg<String>()}" }
+        every { kakaoOAuthClient.findAccessTokenByCode(code = any()) } answers { toFakeAccessToken(code = firstArg()) }
+        every { kakaoOAuthClient.findUserIdByAccessToken(accessToken = any()) } answers { firstArg<String>().removePrefix(FAKE_ACCESS_TOKEN_PREFIX) }
+    }
+
+    private fun toFakeAccessToken(code: String): String {
+        if (code == UNAVAILABLE_CODE) {
+            throw KakaoOAuthException(
+                message = "가짜 카카오가 응답하지 않았습니다.",
+                statusCode = null,
+                cause = null
+            )
+        }
+        if (code == INVALID_CLIENT_CODE) {
+            throw KakaoOAuthException(
+                message = "가짜 카카오가 앱 인증 정보를 거절했습니다.",
+                statusCode = INVALID_CLIENT_STATUS_CODE,
+                cause = null
+            )
+        }
+        if (!code.startsWith(VALID_CODE_PREFIX)) {
+            throw KakaoOAuthException(
+                message = "가짜 카카오가 인가 코드를 거절했습니다.",
+                statusCode = REJECTED_STATUS_CODE,
+                cause = null
+            )
+        }
+        return FAKE_ACCESS_TOKEN_PREFIX + code.removePrefix(VALID_CODE_PREFIX)
+    }
+}
