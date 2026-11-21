@@ -2,6 +2,7 @@ package com.thanksletter.external.oauth.kakao
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.thanksletter.external.oauth.kakao.dto.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import java.io.IOException
 import java.io.InputStream
@@ -46,6 +47,15 @@ class KakaoOAuthClient(
         private const val STATE = "state"
         private const val ACCESS_TOKEN = "access_token"
         private const val ID = "id"
+        private const val KAKAO_ACCOUNT = "kakao_account"
+        private const val PROFILE = "profile"
+        private const val NICKNAME = "nickname"
+        private const val PROFILE_IMAGE_URL = "profile_image_url"
+        private const val EMAIL = "email"
+        private const val GENDER = "gender"
+        private const val AGE_RANGE = "age_range"
+        private const val BIRTHDAY = "birthday"
+        private const val BIRTHDAY_TYPE = "birthday_type"
         private const val ERROR_CODE = "error_code"
         private const val BEARER = "Bearer "
         private const val RESPONSE_BODY_READER_THREAD_NAME = "kakao-response-reader"
@@ -124,7 +134,7 @@ class KakaoOAuthClient(
         return accessToken
     }
 
-    fun findUserIdByAccessToken(accessToken: String): String {
+    fun findUserByAccessToken(accessToken: String): KakaoUserDto {
         val body = request {
             restClient.get()
                 .uri(USER_INFO_URI)
@@ -143,7 +153,19 @@ class KakaoOAuthClient(
                 cause = null
             )
         }
-        return userId.asText()
+        val account = body.path(KAKAO_ACCOUNT)
+        val profile = account.path(PROFILE)
+        val kakaoUser = KakaoUserDto(
+            id = userId.asText(),
+            nickname = findText(node = profile.path(NICKNAME)),
+            profileImageUrl = findText(node = profile.path(PROFILE_IMAGE_URL)),
+            email = findText(node = account.path(EMAIL)),
+            gender = findText(node = account.path(GENDER)),
+            ageRange = findText(node = account.path(AGE_RANGE)),
+            birthday = findText(node = account.path(BIRTHDAY)),
+            birthdayType = findText(node = account.path(BIRTHDAY_TYPE))
+        )
+        return kakaoUser
     }
 
     private fun createRestClient(connectTimeout: Duration): RestClient {
@@ -211,6 +233,13 @@ class KakaoOAuthClient(
                 cause = ex
             )
         }
+    }
+
+    private fun findText(node: JsonNode): String? {
+        if (!node.isTextual) {
+            return null
+        }
+        return node.asText()
     }
 
     private fun findErrorCode(bytes: ByteArray): String? {

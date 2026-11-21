@@ -1,5 +1,6 @@
 package com.thanksletter.admin.core.user.external.oauth
 
+import com.thanksletter.admin.core.user.application.dto.SocialUserDto
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
@@ -7,6 +8,7 @@ import com.thanksletter.admin.core.user.exception.UserTypeException
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.auth.social.SocialAccount
+import com.thanksletter.modules.auth.social.SocialProfile
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import org.springframework.stereotype.Component
 
@@ -20,10 +22,10 @@ class KakaoOAuthManager(
         return authorizationUrl
     }
 
-    fun findSocialAccountByCode(code: String): SocialAccount {
-        val userId = try {
+    fun findSocialUserByCode(code: String): SocialUserDto {
+        val kakaoUser = try {
             val accessToken = kakaoOAuthClient.findAccessTokenByCode(code = code)
-            kakaoOAuthClient.findUserIdByAccessToken(accessToken = accessToken)
+            kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken)
         } catch (ex: KakaoOAuthException) {
             throw UserTypeException.of(
                 codeAndMessage = toUserCodeAndMessage(exception = ex),
@@ -31,11 +33,22 @@ class KakaoOAuthManager(
                 cause = ex
             )
         }
-        val socialAccount = SocialAccount(
-            provider = KAKAO,
-            subject = userId
+        val socialUser = SocialUserDto(
+            socialAccount = SocialAccount(
+                provider = KAKAO,
+                subject = kakaoUser.id
+            ),
+            socialProfile = SocialProfile(
+                nickname = kakaoUser.nickname,
+                profileImageUrl = kakaoUser.profileImageUrl,
+                email = kakaoUser.email,
+                gender = kakaoUser.gender,
+                ageRange = kakaoUser.ageRange,
+                birthday = kakaoUser.birthday,
+                birthdayType = kakaoUser.birthdayType
+            )
         )
-        return socialAccount
+        return socialUser
     }
 
     private fun toUserCodeAndMessage(exception: KakaoOAuthException): UserCodeAndMessage {

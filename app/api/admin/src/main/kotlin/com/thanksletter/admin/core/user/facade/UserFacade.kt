@@ -1,9 +1,11 @@
 package com.thanksletter.admin.core.user.facade
 
 import com.thanksletter.admin.core.user.application.command.LoginCommand
+import com.thanksletter.admin.core.user.application.command.SocialProfileUpdateCommand
 import com.thanksletter.admin.core.user.application.command.TokenIssueCommand
 import com.thanksletter.admin.core.user.application.command.UserCreateCommand
 import com.thanksletter.admin.core.user.application.dto.AuthorizationDto
+import com.thanksletter.admin.core.user.application.dto.SocialUserDto
 import com.thanksletter.admin.core.user.application.service.LoginStateCommandService
 import com.thanksletter.admin.core.user.application.service.LoginStateCommandService.Companion.LOGIN_STATE_EXPIRATION
 import com.thanksletter.admin.core.user.application.service.TokenCommandService
@@ -51,25 +53,39 @@ class UserFacade(
         if (!loginStateCommandService.deleteLoginStateByState(state = command.state)) {
             throw UserTypeException.from(codeAndMessage = INVALID_LOGIN_STATE)
         }
-        val socialAccount = kakaoOAuthManager.findSocialAccountByCode(code = command.code)
-        val userSeq = userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialAccount)
-            ?: registerUser(socialAccount = socialAccount)
+        val socialUser = kakaoOAuthManager.findSocialUserByCode(code = command.code)
+        val activeUserSeq = userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialUser.socialAccount)
+        if (activeUserSeq != null) {
+            userCommandService.updateSocialProfile(
+                command = SocialProfileUpdateCommand(
+                    socialAccount = socialUser.socialAccount,
+                    socialProfile = socialUser.socialProfile
+                )
+            )
+        }
+        val userSeq = activeUserSeq ?: registerUser(socialUser = socialUser)
         val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
         return token
     }
 
-    private fun registerUser(socialAccount: SocialAccount): Long {
-        if (userQueryService.existsDeletedUserBySocialAccount(socialAccount = socialAccount)) {
+    private fun registerUser(socialUser: SocialUserDto): Long {
+        if (userQueryService.existsDeletedUserBySocialAccount(socialAccount = socialUser.socialAccount)) {
             throw UserTypeException.from(codeAndMessage = WITHDRAWN_USER)
         }
-        val userSeq = createUserWithLock(socialAccount = socialAccount)
+        val userSeq = createUserWithLock(socialUser = socialUser)
         return userSeq
     }
 
-    private fun createUserWithLock(socialAccount: SocialAccount): Long {
+    private fun createUserWithLock(socialUser: SocialUserDto): Long {
+        val socialAccount = socialUser.socialAccount
         val userSeq = lockExecutor.executeWithLock(key = createSocialAccountLockKey(socialAccount = socialAccount)) {
             userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialAccount)
-                ?: userCommandService.createUser(command = UserCreateCommand(socialAccount = socialAccount))
+                ?: userCommandService.createUser(
+                    command = UserCreateCommand(
+                        socialAccount = socialAccount,
+                        socialProfile = socialUser.socialProfile
+                    )
+                )
         }
         return userSeq
     }
