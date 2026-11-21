@@ -6,6 +6,7 @@ import com.ninjasquad.springmockk.MockkBean
 import com.redis.testcontainers.RedisContainer
 import com.thanksletter.admin.core.user.presentation.LoginCommandApi.Companion.LOGIN_STATE_COOKIE_NAME
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
+import com.thanksletter.external.oauth.kakao.dto.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 import io.mockk.every
@@ -42,10 +43,16 @@ abstract class DatabaseTestBase {
     companion object {
         const val VALID_CODE_PREFIX = "valid:"
         const val UNAVAILABLE_CODE = "unavailable"
-        const val INVALID_CLIENT_CODE = "invalid-client"
-        private const val INVALID_CLIENT_STATUS_CODE = 401
+        const val REDIRECT_URI_MISMATCH_CODE = "redirect-uri-mismatch"
+        const val ALLOWED_ORIGIN = "https://admin.example.com"
+        private const val KAKAO_ERROR_STATUS_CODE = 400
+        private const val INVALID_AUTHORIZATION_CODE_ERROR_CODE = "KOE320"
+        private const val REDIRECT_URI_MISMATCH_ERROR_CODE = "KOE303"
+        const val FAKE_GENDER = "female"
+        const val FAKE_AGE_RANGE = "20~29"
+        const val FAKE_BIRTHDAY = "0101"
+        const val FAKE_BIRTHDAY_TYPE = "SOLAR"
         private const val FAKE_ACCESS_TOKEN_PREFIX = "access-token:"
-        private const val REJECTED_STATUS_CODE = 400
         private const val REDIS_IMAGE = "redis:7.2-bookworm"
         private const val FAKE_AUTHORIZATION_URL = "https://login.example.com/authorize"
         private const val STATE = "state"
@@ -82,6 +89,7 @@ abstract class DatabaseTestBase {
             registry.add("oauth.kakao.connect-timeout") { "1s" }
             registry.add("oauth.kakao.read-timeout") { "1s" }
             registry.add("oauth.kakao.max-response-size") { "64KB" }
+            registry.add("cors.allowed-origins") { ALLOWED_ORIGIN }
         }
 
         private fun createRandomSecret(): String {
@@ -176,24 +184,9 @@ abstract class DatabaseTestBase {
     ) {
         val body = readBody(result = result)
         assertAll(
-            {
-                assertEquals(
-                    codeAndMessage.code,
-                    result.response.status
-                )
-            },
-            {
-                assertEquals(
-                    codeAndMessage.code,
-                    body["code"].asInt()
-                )
-            },
-            {
-                assertEquals(
-                    codeAndMessage.message,
-                    body["message"].asText()
-                )
-            }
+            { assertEquals(codeAndMessage.code, result.response.status) },
+            { assertEquals(codeAndMessage.code, body["code"].asInt()) },
+            { assertEquals(codeAndMessage.message, body["message"].asText()) }
         )
     }
 
@@ -218,6 +211,28 @@ abstract class DatabaseTestBase {
             provider,
             providerSubject
         )
+    }
+
+    protected fun findSocialProfileByProviderSubject(providerSubject: String): Map<String, Any?> {
+        return jdbcTemplate.queryForMap(
+            "SELECT nickname, profile_image_url, email, gender, age_range, birthday, birthday_type FROM user_social_account WHERE provider_subject = ?",
+            providerSubject
+        )
+    }
+
+    protected fun updateNicknameByProviderSubject(
+        providerSubject: String,
+        nickname: String
+    ) {
+        jdbcTemplate.update(
+            "UPDATE user_social_account SET nickname = ? WHERE provider_subject = ?",
+            nickname,
+            providerSubject
+        )
+    }
+
+    protected fun createFakeNickname(subject: String): String {
+        return "카카오$subject"
     }
 
     protected fun deleteAllUsers() {
@@ -265,7 +280,7 @@ abstract class DatabaseTestBase {
     private fun stubKakaoOAuthClient() {
         every { kakaoOAuthClient.createAuthorizationUrl(state = any()) } answers { "$FAKE_AUTHORIZATION_URL?$STATE=${firstArg<String>()}" }
         every { kakaoOAuthClient.findAccessTokenByCode(code = any()) } answers { toFakeAccessToken(code = firstArg()) }
-        every { kakaoOAuthClient.findUserIdByAccessToken(accessToken = any()) } answers { firstArg<String>().removePrefix(FAKE_ACCESS_TOKEN_PREFIX) }
+        every { kakaoOAuthClient.findUserByAccessToken(accessToken = any()) } answers { toFakeKakaoUser(accessToken = firstArg()) }
     }
 
     private fun toFakeAccessToken(code: String): String {
@@ -273,23 +288,41 @@ abstract class DatabaseTestBase {
             throw KakaoOAuthException(
                 message = "가짜 카카오가 응답하지 않았습니다.",
                 statusCode = null,
+                errorCode = null,
                 cause = null
             )
         }
-        if (code == INVALID_CLIENT_CODE) {
+        if (code == REDIRECT_URI_MISMATCH_CODE) {
             throw KakaoOAuthException(
-                message = "가짜 카카오가 앱 인증 정보를 거절했습니다.",
-                statusCode = INVALID_CLIENT_STATUS_CODE,
+                message = "가짜 카카오가 등록되지 않은 돌아갈 주소를 거절했습니다.",
+                statusCode = KAKAO_ERROR_STATUS_CODE,
+                errorCode = REDIRECT_URI_MISMATCH_ERROR_CODE,
                 cause = null
             )
         }
         if (!code.startsWith(VALID_CODE_PREFIX)) {
             throw KakaoOAuthException(
                 message = "가짜 카카오가 인가 코드를 거절했습니다.",
-                statusCode = REJECTED_STATUS_CODE,
+                statusCode = KAKAO_ERROR_STATUS_CODE,
+                errorCode = INVALID_AUTHORIZATION_CODE_ERROR_CODE,
                 cause = null
             )
         }
         return FAKE_ACCESS_TOKEN_PREFIX + code.removePrefix(VALID_CODE_PREFIX)
+    }
+
+    private fun toFakeKakaoUser(accessToken: String): KakaoUserDto {
+        val subject = accessToken.removePrefix(FAKE_ACCESS_TOKEN_PREFIX)
+        val kakaoUser = KakaoUserDto(
+            id = subject,
+            nickname = createFakeNickname(subject = subject),
+            profileImageUrl = "https://image.example.com/$subject.jpg",
+            email = "$subject@example.com",
+            gender = FAKE_GENDER,
+            ageRange = FAKE_AGE_RANGE,
+            birthday = FAKE_BIRTHDAY,
+            birthdayType = FAKE_BIRTHDAY_TYPE
+        )
+        return kakaoUser
     }
 }
