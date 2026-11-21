@@ -1,0 +1,237 @@
+package com.thanksletter.external.oauth.kakao
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
+import java.io.IOException
+import java.io.InputStream
+import java.net.http.HttpClient
+import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit.MILLISECONDS
+import java.util.concurrent.TimeoutException
+import org.springframework.http.HttpHeaders.AUTHORIZATION
+import org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED
+import org.springframework.http.client.ClientHttpResponse
+import org.springframework.http.client.JdkClientHttpRequestFactory
+import org.springframework.util.LinkedMultiValueMap
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientException
+import org.springframework.web.util.UriComponentsBuilder
+
+class KakaoOAuthClient(
+    private val clientId: String,
+    private val clientSecret: String,
+    private val redirectUri: String,
+    connectTimeout: Duration,
+    private val readTimeout: Duration,
+    private val maxResponseBytes: Int,
+    private val objectMapper: ObjectMapper
+) {
+
+    companion object {
+        private const val AUTHORIZATION_URI = "https://kauth.kakao.com/oauth/authorize"
+        private const val TOKEN_URI = "https://kauth.kakao.com/oauth/token"
+        private const val USER_INFO_URI = "https://kapi.kakao.com/v2/user/me"
+        private const val CLIENT_ID = "client_id"
+        private const val CLIENT_SECRET = "client_secret"
+        private const val REDIRECT_URI = "redirect_uri"
+        private const val RESPONSE_TYPE = "response_type"
+        private const val GRANT_TYPE = "grant_type"
+        private const val AUTHORIZATION_CODE = "authorization_code"
+        private const val CODE = "code"
+        private const val STATE = "state"
+        private const val ACCESS_TOKEN = "access_token"
+        private const val ID = "id"
+        private const val BEARER = "Bearer "
+        private const val RESPONSE_BODY_READER_THREAD_NAME = "kakao-response-reader"
+    }
+
+    private val restClient: RestClient = createRestClient(connectTimeout = connectTimeout)
+    private val responseBodyReader: ExecutorService = Executors.newCachedThreadPool { task ->
+        Thread(
+            task,
+            RESPONSE_BODY_READER_THREAD_NAME
+        ).apply { isDaemon = true }
+    }
+
+    fun createAuthorizationUrl(state: String): String {
+        val authorizationUrl = UriComponentsBuilder.fromUriString(AUTHORIZATION_URI)
+            .queryParam(
+                CLIENT_ID,
+                clientId
+            )
+            .queryParam(
+                REDIRECT_URI,
+                redirectUri
+            )
+            .queryParam(
+                RESPONSE_TYPE,
+                CODE
+            )
+            .queryParam(
+                STATE,
+                state
+            )
+            .encode()
+            .build()
+            .toUriString()
+        return authorizationUrl
+    }
+
+    fun findAccessTokenByCode(code: String): String {
+        val formData = LinkedMultiValueMap<String, String>()
+        formData.add(
+            GRANT_TYPE,
+            AUTHORIZATION_CODE
+        )
+        formData.add(
+            CLIENT_ID,
+            clientId
+        )
+        formData.add(
+            CLIENT_SECRET,
+            clientSecret
+        )
+        formData.add(
+            REDIRECT_URI,
+            redirectUri
+        )
+        formData.add(
+            CODE,
+            code
+        )
+        val body = request {
+            restClient.post()
+                .uri(TOKEN_URI)
+                .contentType(APPLICATION_FORM_URLENCODED)
+                .body(formData)
+                .exchange { _, clientResponse -> readBody(clientResponse = clientResponse) }
+        }
+        val accessToken = body.path(ACCESS_TOKEN).asText()
+        if (accessToken.isBlank()) {
+            throw KakaoOAuthException(
+                message = "카카오가 로그인 정보를 전달하지 않았습니다.",
+                statusCode = null,
+                cause = null
+            )
+        }
+        return accessToken
+    }
+
+    fun findUserIdByAccessToken(accessToken: String): String {
+        val body = request {
+            restClient.get()
+                .uri(USER_INFO_URI)
+                .header(
+                    AUTHORIZATION,
+                    BEARER + accessToken
+                )
+                .exchange { _, clientResponse -> readBody(clientResponse = clientResponse) }
+        }
+        val userId = body.path(ID)
+        if (!userId.isIntegralNumber) {
+            throw KakaoOAuthException(
+                message = "카카오 사용자 정보에 회원번호가 없습니다.",
+                statusCode = null,
+                cause = null
+            )
+        }
+        return userId.asText()
+    }
+
+    private fun createRestClient(connectTimeout: Duration): RestClient {
+        val httpClient = HttpClient.newBuilder()
+            .connectTimeout(connectTimeout)
+            .build()
+        val requestFactory = JdkClientHttpRequestFactory(httpClient)
+        requestFactory.setReadTimeout(readTimeout)
+        val restClient = RestClient.builder()
+            .requestFactory(requestFactory)
+            .build()
+        return restClient
+    }
+
+    private fun request(request: () -> JsonNode?): JsonNode {
+        val body = try {
+            request()
+        } catch (ex: RestClientException) {
+            throw KakaoOAuthException(
+                message = "카카오와 통신하지 못했습니다.",
+                statusCode = null,
+                cause = ex
+            )
+        }
+        return body ?: throw KakaoOAuthException(
+            message = "카카오 응답이 비어 있습니다.",
+            statusCode = null,
+            cause = null
+        )
+    }
+
+    private fun readBody(clientResponse: ClientHttpResponse): JsonNode {
+        if (!clientResponse.statusCode.is2xxSuccessful) {
+            clientResponse.body.close()
+            throw KakaoOAuthException(
+                message = "카카오가 요청을 거절했습니다. 상태 코드: ${clientResponse.statusCode.value()}",
+                statusCode = clientResponse.statusCode.value(),
+                cause = null
+            )
+        }
+        val body = clientResponse.body
+        val bytes = readBodyWithinTimeout(
+            body = body,
+            limitBytes = maxResponseBytes + 1
+        )
+        if (maxResponseBytes < bytes.size) {
+            body.close()
+            throw KakaoOAuthException(
+                message = "카카오 응답이 허용 크기를 초과했습니다.",
+                statusCode = null,
+                cause = null
+            )
+        }
+        try {
+            return objectMapper.readTree(bytes)
+        } catch (ex: IOException) {
+            throw KakaoOAuthException(
+                message = "카카오 응답을 해석하지 못했습니다.",
+                statusCode = null,
+                cause = ex
+            )
+        }
+    }
+
+    private fun readBodyWithinTimeout(
+        body: InputStream,
+        limitBytes: Int
+    ): ByteArray {
+        val reading = CompletableFuture.supplyAsync(
+            { body.readNBytes(limitBytes) },
+            responseBodyReader
+        )
+        try {
+            return reading.get(
+                readTimeout.toMillis(),
+                MILLISECONDS
+            )
+        } catch (ex: TimeoutException) {
+            body.close()
+            throw KakaoOAuthException(
+                message = "카카오 응답을 제한 시간 안에 수신하지 못했습니다.",
+                statusCode = null,
+                cause = ex
+            )
+        } catch (ex: ExecutionException) {
+            body.close()
+            throw KakaoOAuthException(
+                message = "카카오 응답을 읽지 못했습니다.",
+                statusCode = null,
+                cause = ex
+            )
+        }
+    }
+}
