@@ -1,0 +1,115 @@
+### Gradle ###
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### Kotlin / JVM ###
+.kotlin/
+hs_err_pid*
+replay_pid*
+.attach_pid*
+*.hprof
+*.jfr
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### VS Code ###
+.vscode/
+
+### OS ###
+.DS_Store
+*.swp
+*.tmp
+tmp/
+
+### Logs ###
+logs/
+*.log
+
+### Spring Configuration ###
+application*.yml
+application*.yaml
+application*.properties
+bootstrap*.yml
+bootstrap*.yaml
+bootstrap*.properties
+
+### Environment ###
+.env
+.env.*
+*.env
+local.properties
+docker-compose*.yml
+gradle-local.properties
+
+### Certificates, Credentials ###
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.csr
+*.jks
+*.jceks
+*.keystore
+*.truststore
+*.asc
+*.gpg
+id_rsa*
+id_ed25519*
+*.ovpn
+*adminsdk*.json
+*service-account*.json
+*credentials*.json
+*secrets*.json
+*token*.json
+.netrc
+.pgpass
+.my.cnf
+
+### Database, Dumps ###
+*.sql
+*.sql.gz
+*.dump
+
+### Docs, Requests ###
+context/
+requests/
+*.http
+
+### AI Tools ###
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.claudeignore
+AGENTS.md
+AGENTS.override.md
+.codex/
+GEMINI.md
+.gemini/
+.cursor/
+.cursorrules
+.cursorignore
+.windsurf/
+.windsurfrules
+.aider*
+.continue/
+.clinerules
+.roo/
+.kiro/
+.mcp.json
+.github/copilot-instructions.md
+.github/instructions/
+.github/prompts/
