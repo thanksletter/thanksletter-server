@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories
 
 @ConfigurationPropertiesScan
 @EntityScan(basePackages = ["com.thanksletter.storage.rdb"])
-@SpringBootApplication(scanBasePackages = ["com.thanksletter.admin", "com.thanksletter.storage"])
+@SpringBootApplication(scanBasePackages = ["com.thanksletter.admin", "com.thanksletter.modules.api", "com.thanksletter.modules.lock", "com.thanksletter.storage"])
 @EnableJpaRepositories(basePackages = ["com.thanksletter.storage.rdb"])
 class AdminApplication
 

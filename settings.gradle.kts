@@ -31,6 +31,8 @@ include(
     "domain",
     "modules:api",
     "modules:auth",
+    "modules:external:oauth:kakao",
+    "modules:lock",
     "storage:memory",
     "storage:rdb",
     "support"
