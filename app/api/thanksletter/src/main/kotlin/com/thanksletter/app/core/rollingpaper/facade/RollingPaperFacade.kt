@@ -30,8 +30,7 @@ class RollingPaperFacade(
         if (command.isPersonal() && rollingPaperQueryService.existsPersonalRollingPaperByUserSeq(userSeq = command.userSeq)) {
             throw RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_ALREADY_EXISTS)
         }
-        val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = command)
-        return rollingPaperId
+        return rollingPaperCommandService.createRollingPaper(command = command)
     }
 
     private fun createRollingPaperCreateLockKey(userSeq: Long): String {

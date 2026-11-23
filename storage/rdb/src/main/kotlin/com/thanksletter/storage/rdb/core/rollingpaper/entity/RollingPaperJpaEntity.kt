@@ -59,6 +59,11 @@ class RollingPaperJpaEntity(
     val deletedAt: LocalDateTime? = null
 ) : BaseEntity() {
 
+    companion object {
+        const val ID_LENGTH = 10
+        const val SHARE_TOKEN_LENGTH = 32
+    }
+
     fun isGroup(): Boolean {
         return paperType == GROUP
     }
