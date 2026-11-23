@@ -36,11 +36,11 @@ sealed class UserTypeException(
                     detailMessage = detailMessage,
                     cause = cause
                 )
-                WITHDRAWN_USER -> WithdrawnUserException(
+                INVALID_SOCIAL_LOGIN_CODE -> InvalidSocialLoginCodeException(
                     detailMessage = detailMessage,
                     cause = cause
                 )
-                INVALID_SOCIAL_LOGIN_CODE -> InvalidSocialLoginCodeException(
+                WITHDRAWN_USER -> WithdrawnUserException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

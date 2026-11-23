@@ -32,15 +32,15 @@ sealed class RollingPaperTypeException(
             cause: Throwable?
         ): RollingPaperTypeException {
             val exception = when (codeAndMessage) {
-                POST_IT_NOT_FOUND -> PostItNotFoundException(
-                    detailMessage = detailMessage,
-                    cause = cause
-                )
                 POST_IT_DELETE_FORBIDDEN -> PostItDeleteForbiddenException(
                     detailMessage = detailMessage,
                     cause = cause
                 )
                 POST_IT_RESTORE_FORBIDDEN -> PostItRestoreForbiddenException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                POST_IT_NOT_FOUND -> PostItNotFoundException(
                     detailMessage = detailMessage,
                     cause = cause
                 )
