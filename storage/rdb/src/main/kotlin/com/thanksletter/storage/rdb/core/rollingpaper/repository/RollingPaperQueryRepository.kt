@@ -1,0 +1,7 @@
+package com.thanksletter.storage.rdb.core.rollingpaper.repository
+
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
+
+interface RollingPaperQueryRepository {
+    fun findActiveByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity?
+}

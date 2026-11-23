@@ -42,7 +42,7 @@ class LockExecutor(
             if (deadline <= System.nanoTime()) {
                 throw LockTypeException.of(
                     codeAndMessage = REQUEST_IN_PROGRESS,
-                    detailMessage = "같은 요청을 처리하고 있어 대기하던 요청을 중단했습니다.",
+                    detailMessage = "같은 요청의 처리 대기 시간이 초과되었습니다.",
                     cause = null
                 )
             }
@@ -74,7 +74,7 @@ class LockExecutor(
             )
         } catch (ex: DataAccessException) {
             log.warn(
-                "중복 요청 방지 락을 해제하지 못해 같은 요청이 잠시 대기할 수 있습니다. 원인: {}",
+                "중복 요청 방지 상태를 해제하지 못했습니다. 원인: {}",
                 summarize(exception = ex)
             )
         }

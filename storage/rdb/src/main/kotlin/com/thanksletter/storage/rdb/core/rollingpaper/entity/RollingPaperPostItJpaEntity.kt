@@ -1,0 +1,97 @@
+package com.thanksletter.storage.rdb.core.rollingpaper.entity
+
+import com.thanksletter.domain.rollingpaper.RollingPaperPostIt
+import com.thanksletter.storage.rdb.core.BaseEntity
+import jakarta.persistence.Column
+import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.Table
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
+
+@Entity
+@Table(name = "rolling_paper_post_it")
+class RollingPaperPostItJpaEntity(
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "seq")
+    val seq: Long? = null,
+
+    @Column(name = "id")
+    val id: String,
+
+    @Column(name = "rolling_paper_seq")
+    val rollingPaperSeq: Long,
+
+    @Column(name = "author_user_seq")
+    val authorUserSeq: Long?,
+
+    @Column(name = "anonymous_key_hash")
+    val anonymousKeyHash: String?,
+
+    @Column(name = "author_name")
+    val authorName: String,
+
+    @Column(name = "content")
+    val content: String,
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "color_code")
+    val colorCode: RollingPaperPostItColor,
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "display_style")
+    val displayStyle: RollingPaperPostItDisplayStyle,
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "text_size")
+    val textSize: RollingPaperPostItTextSize,
+
+    @Column(name = "position_x")
+    val positionX: Int,
+
+    @Column(name = "position_y")
+    val positionY: Int,
+
+    @Column(name = "width")
+    val width: Int,
+
+    @Column(name = "height")
+    val height: Int,
+
+    @Column(name = "rotation")
+    val rotation: Short,
+
+    @Column(name = "hidden_at")
+    val hiddenAt: LocalDateTime? = null,
+
+    @Column(name = "deleted_at")
+    private var _deletedAt: LocalDateTime? = null
+) : BaseEntity() {
+
+    val deletedAt: LocalDateTime?
+        get() = _deletedAt
+
+    fun updateDeletedStatus(
+        deleted: Boolean,
+        deletedAt: Instant?
+    ) {
+        this._deleted = deleted
+        this._deletedAt = deletedAt?.let { LocalDateTime.ofInstant(it, UTC) }
+    }
+
+    fun toEntity(): RollingPaperPostIt {
+        return RollingPaperPostIt(
+            seq = seq!!,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = authorUserSeq,
+            deleted = _deleted,
+            deletedAt = _deletedAt?.toInstant(UTC)
+        )
+    }
+}

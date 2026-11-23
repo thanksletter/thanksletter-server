@@ -18,6 +18,7 @@ pluginManagement {
             when (requested.id.id) {
                 "org.springframework.boot" -> useVersion(extra["springBootVersion"] as String)
                 "io.spring.dependency-management" -> useVersion(extra["springDependencyManagementVersion"] as String)
+                "com.epages.restdocs-api-spec" -> useVersion(extra["restdocsApiSpecVersion"] as String)
             }
         }
     }
