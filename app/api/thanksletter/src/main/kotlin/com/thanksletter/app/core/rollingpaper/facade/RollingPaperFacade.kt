@@ -1,16 +1,12 @@
 package com.thanksletter.app.core.rollingpaper.facade
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
-import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
-import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.modules.lock.LockExecutor
 import org.springframework.stereotype.Component
 
 @Component
 class RollingPaperFacade(
-    private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val rollingPaperCommandService: RollingPaperCommandUseCase,
     private val lockExecutor: LockExecutor
 ) {
@@ -21,16 +17,9 @@ class RollingPaperFacade(
 
     fun createRollingPaper(command: RollingPaperCreateCommand): String {
         val rollingPaperId = lockExecutor.executeWithLockWithoutWait(key = createRollingPaperCreateLockKey(userSeq = command.userSeq)) {
-            createRollingPaperWithoutDuplicatePersonal(command = command)
+            rollingPaperCommandService.createRollingPaper(command = command)
         }
         return rollingPaperId
-    }
-
-    private fun createRollingPaperWithoutDuplicatePersonal(command: RollingPaperCreateCommand): String {
-        if (command.isPersonal() && rollingPaperQueryService.existsPersonalRollingPaperByUserSeq(userSeq = command.userSeq)) {
-            throw RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_ALREADY_EXISTS)
-        }
-        return rollingPaperCommandService.createRollingPaper(command = command)
     }
 
     private fun createRollingPaperCreateLockKey(userSeq: Long): String {

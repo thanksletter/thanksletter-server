@@ -14,6 +14,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
+    implementation("org.apache.commons:commons-lang3")
     implementation("software.amazon.awssdk:s3:${property("awsSdkVersion")}")
 
     testImplementation("org.testcontainers:mysql")
