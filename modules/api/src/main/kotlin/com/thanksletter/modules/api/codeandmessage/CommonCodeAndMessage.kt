@@ -8,6 +8,10 @@ enum class CommonCodeAndMessage(
         code = 200,
         message = "요청을 처리했습니다."
     ),
+    CREATED(
+        code = 201,
+        message = "요청을 처리했습니다."
+    ),
     NO_CONTENT(
         code = 204,
         message = "요청을 처리했습니다."

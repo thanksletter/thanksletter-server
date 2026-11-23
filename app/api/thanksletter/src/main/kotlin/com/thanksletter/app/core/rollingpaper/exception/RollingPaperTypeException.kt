@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.exception
 
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_DELETE_FORBIDDEN
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
@@ -45,6 +46,10 @@ sealed class RollingPaperTypeException(
                     cause = cause
                 )
                 POST_IT_RESTORE_EXPIRED -> PostItRestoreExpiredException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                PERSONAL_ROLLING_PAPER_ALREADY_EXISTS -> PersonalRollingPaperAlreadyExistsException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

@@ -7,6 +7,7 @@ dependencies {
     implementation(project(":support"))
     implementation(project(":modules:api"))
     implementation(project(":modules:auth"))
+    implementation(project(":modules:lock"))
     implementation(project(":storage:rdb"))
     implementation(project(":storage:memory"))
 

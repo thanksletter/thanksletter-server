@@ -3,6 +3,7 @@ package com.thanksletter.storage.rdb.core.rollingpaper.repository
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperJpaEntity.rollingPaperJpaEntity as rp
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.PERSONAL
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -18,5 +19,17 @@ internal class RollingPaperQueryDslDao(
             )
             .fetchOne()
         return rollingPaper
+    }
+
+    override fun existsActivePersonalByUserSeq(userSeq: Long): Boolean {
+        val rollingPaperSeq = queryFactory.select(rp.seq)
+            .from(rp)
+            .where(
+                rp.userSeq.eq(userSeq),
+                rp.paperType.eq(PERSONAL),
+                rp._deleted.isFalse
+            )
+            .fetchFirst()
+        return rollingPaperSeq != null
     }
 }
