@@ -91,7 +91,7 @@ class TokenProvider(
                 .compact()
         } catch (ex: JwtException) {
             throw TokenTypeException(
-                message = "토큰을 발급하지 못했습니다. 토큰 종류: $tokenType",
+                message = "로그인 토큰을 발급하지 못했습니다.",
                 cause = ex
             )
         }

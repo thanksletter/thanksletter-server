@@ -125,7 +125,7 @@ class KakaoOAuthClient(
         val accessToken = body.path(ACCESS_TOKEN).asText()
         if (accessToken.isBlank()) {
             throw KakaoOAuthException(
-                message = "카카오가 로그인 정보를 전달하지 않았습니다.",
+                message = "카카오 응답에 액세스 토큰이 없습니다.",
                 statusCode = null,
                 errorCode = null,
                 cause = null
@@ -147,7 +147,7 @@ class KakaoOAuthClient(
         val userId = body.path(ID)
         if (!userId.isIntegralNumber) {
             throw KakaoOAuthException(
-                message = "카카오 사용자 정보에 회원번호가 없습니다.",
+                message = "카카오 사용자 고유 번호가 올바르지 않습니다.",
                 statusCode = null,
                 errorCode = null,
                 cause = null
@@ -216,8 +216,9 @@ class KakaoOAuthClient(
         }
         if (!clientResponse.statusCode.is2xxSuccessful) {
             val errorCode = findErrorCode(bytes = bytes)
+            val message = if (errorCode == null) "카카오가 오류를 응답했습니다." else "카카오가 오류를 응답했습니다. 카카오 오류 코드: $errorCode"
             throw KakaoOAuthException(
-                message = "카카오가 요청을 거절했습니다. 상태 코드: ${clientResponse.statusCode.value()}, 오류 코드: $errorCode",
+                message = message,
                 statusCode = clientResponse.statusCode.value(),
                 errorCode = errorCode,
                 cause = null

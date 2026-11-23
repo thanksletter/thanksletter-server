@@ -43,7 +43,7 @@ class TokenClaimCipher(
             )
         } catch (ex: GeneralSecurityException) {
             throw TokenTypeException(
-                message = "토큰 내용을 암호화하지 못했습니다. 암호화 키와 솔트 설정을 확인해주세요.",
+                message = "로그인 토큰을 발급하지 못했습니다.",
                 cause = ex
             )
         }

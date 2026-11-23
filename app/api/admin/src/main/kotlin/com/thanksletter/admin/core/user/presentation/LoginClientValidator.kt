@@ -14,7 +14,7 @@ class LoginClientValidator {
         if (code.isBlank() || state.isBlank()) {
             throw CommonException.of(
                 codeAndMessage = INVALID_REQUEST,
-                detailMessage = "로그인 콜백 요청에 인가 코드나 상태 값이 비어 있습니다."
+                detailMessage = "카카오 로그인 요청 값이 비어 있습니다."
             )
         }
     }
