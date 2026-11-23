@@ -36,7 +36,7 @@ class RollingPaperPostItCommandService(
         if (postIt.deleted) {
             return
         }
-        postItEntity.updateDeletion(
+        postItEntity.updateDeletedStatus(
             deleted = true,
             deletedAt = command.deletedAt
         )
@@ -60,7 +60,7 @@ class RollingPaperPostItCommandService(
         if (!postIt.isRestorableAt(restoredAt = command.restoredAt)) {
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_RESTORE_EXPIRED)
         }
-        postItEntity.updateDeletion(
+        postItEntity.updateDeletedStatus(
             deleted = false,
             deletedAt = null
         )

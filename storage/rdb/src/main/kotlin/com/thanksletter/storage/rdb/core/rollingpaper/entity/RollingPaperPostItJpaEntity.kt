@@ -77,7 +77,7 @@ class RollingPaperPostItJpaEntity(
     val deletedAt: LocalDateTime?
         get() = _deletedAt
 
-    fun updateDeletion(
+    fun updateDeletedStatus(
         deleted: Boolean,
         deletedAt: Instant?
     ) {
