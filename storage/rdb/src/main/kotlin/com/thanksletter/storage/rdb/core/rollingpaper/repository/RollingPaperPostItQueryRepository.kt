@@ -1,0 +1,7 @@
+package com.thanksletter.storage.rdb.core.rollingpaper.repository
+
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity
+
+interface RollingPaperPostItQueryRepository {
+    fun findByPostItId(postItId: String): RollingPaperPostItJpaEntity?
+}
