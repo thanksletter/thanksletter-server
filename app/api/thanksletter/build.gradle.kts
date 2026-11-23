@@ -1,3 +1,7 @@
+plugins {
+    id("com.epages.restdocs-api-spec")
+}
+
 dependencies {
     implementation(project(":domain"))
     implementation(project(":support"))
@@ -15,7 +19,9 @@ dependencies {
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation("org.testcontainers:localstack")
     testImplementation("com.redis:testcontainers-redis:${property("testcontainersRedisVersion")}")
+    testImplementation("com.epages:restdocs-api-spec-mockmvc:${property("restdocsApiSpecVersion")}")
     testImplementation("com.ninja-squad:springmockk:4.0.2")
+    testImplementation("org.springframework.restdocs:spring-restdocs-mockmvc")
 }
 
 tasks.bootJar {
@@ -24,4 +30,11 @@ tasks.bootJar {
 
 tasks.jar {
     enabled = true
+}
+
+openapi3 {
+    title = "Thanksletter API"
+    version = project.version.toString()
+    format = "json"
+    outputDirectory = "${layout.buildDirectory.get()}/api-spec"
 }
