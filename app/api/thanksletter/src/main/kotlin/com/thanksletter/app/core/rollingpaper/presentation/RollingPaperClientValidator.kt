@@ -3,7 +3,7 @@ package com.thanksletter.app.core.rollingpaper.presentation
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.INVALID_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.PERSONAL
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import org.springframework.stereotype.Component
 
 @Component
@@ -26,6 +26,12 @@ class RollingPaperClientValidator {
     }
 
     fun validateRollingPaperCreateRequest(request: RollingPaperCreateRequest) {
+        if (request.paperType != GROUP) {
+            throw CommonException.of(
+                codeAndMessage = INVALID_REQUEST,
+                detailMessage = "롤링 페이퍼 종류가 올바르지 않습니다."
+            )
+        }
         if (request.title.isBlank() || TITLE_MAX_LENGTH < request.title.length) {
             throw CommonException.of(
                 codeAndMessage = INVALID_REQUEST,
@@ -38,10 +44,7 @@ class RollingPaperClientValidator {
                 detailMessage = "롤링 페이퍼 설명이 올바르지 않습니다."
             )
         }
-        if (request.password == null) {
-            return
-        }
-        if (request.paperType == PERSONAL || !PASSWORD_PATTERN.matches(input = request.password)) {
+        if (request.password != null && !PASSWORD_PATTERN.matches(input = request.password)) {
             throw CommonException.of(
                 codeAndMessage = INVALID_REQUEST,
                 detailMessage = "롤링 페이퍼 비밀번호가 올바르지 않습니다."

@@ -1,10 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
-import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
-import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.SHARE_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
@@ -18,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional
 
 @Service
 class RollingPaperCommandService(
-    private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val rollingPaperCommandRepository: RollingPaperCommandRepository,
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
     private val passwordEncoder: PasswordEncoder
@@ -30,9 +26,6 @@ class RollingPaperCommandService(
 
     @Transactional
     override fun createRollingPaper(command: RollingPaperCreateCommand): String {
-        if (command.isPersonal() && rollingPaperQueryService.existsPersonalRollingPaperByUserSeq(userSeq = command.userSeq)) {
-            throw RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_ALREADY_EXISTS)
-        }
         val newRollingPaper = command.toEntity(
             id = generateAlphanumeric(length = ID_LENGTH),
             shareToken = generateAlphanumeric(length = SHARE_TOKEN_LENGTH),

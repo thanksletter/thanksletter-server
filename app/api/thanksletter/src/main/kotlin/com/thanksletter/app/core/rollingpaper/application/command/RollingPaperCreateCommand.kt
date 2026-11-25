@@ -5,7 +5,6 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgro
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperLinkStatus.OPEN
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.PERSONAL
 
 data class RollingPaperCreateCommand(
     val userSeq: Long,
@@ -16,10 +15,6 @@ data class RollingPaperCreateCommand(
     val backgroundPattern: RollingPaperBackgroundPattern,
     val password: String?
 ) {
-
-    fun isPersonal(): Boolean {
-        return paperType == PERSONAL
-    }
 
     fun toEntity(
         id: String,

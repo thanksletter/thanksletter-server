@@ -4,6 +4,4 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEnti
 
 interface RollingPaperQueryRepository {
     fun findActiveByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity?
-
-    fun existsActivePersonalByUserSeq(userSeq: Long): Boolean
 }
