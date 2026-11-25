@@ -13,9 +13,9 @@ object RollingPaperCommandSnippet {
 
     private const val TAG = "롤링 페이퍼"
     private const val CREATE_SUMMARY = "롤링 페이퍼 생성 API"
-    private const val CREATE_DESCRIPTION = "로그인한 사용자가 롤링 페이퍼를 생성합니다. 내 롤링 페이퍼는 사용자마다 1장만 생성할 수 있습니다."
+    private const val CREATE_DESCRIPTION = "로그인한 사용자가 함께 쓰기 롤링 페이퍼를 생성합니다."
     private val CREATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
-        fieldWithPath("paperType").description("종류 (PERSONAL: 나에게 받기, GROUP: 함께 쓰기)"),
+        fieldWithPath("paperType").description("종류 (GROUP: 함께 쓰기)"),
         fieldWithPath("title").description("제목 (최대 20자)"),
         fieldWithPath("description").description("설명 (최대 40자)").optional(),
         fieldWithPath("backgroundColor").description("배경 색"),

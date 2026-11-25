@@ -118,15 +118,10 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
 
-        context(name = "나에게 받기에 비밀번호가 있으면") {
+        context(name = "나에게 받기면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateRollingPaperCreateRequest(
-                        request = groupCreateRequest.copy(
-                            paperType = PERSONAL,
-                            password = "1234"
-                        )
-                    )
+                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(paperType = PERSONAL))
                 }
 
                 exception.codeAndMessage shouldBe INVALID_REQUEST
