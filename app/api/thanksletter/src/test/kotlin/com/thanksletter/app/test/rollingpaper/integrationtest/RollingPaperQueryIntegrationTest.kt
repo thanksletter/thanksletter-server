@@ -213,6 +213,6 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     fun standaloneRollingPaperForUpdateTest() {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = ROLLING_PAPER_ID)
 
-        assertEquals(ROLLING_PAPER_ID, rollingPaper.id)
+        assertEquals(ROLLING_PAPER_ID, rollingPaper.rollingPaperId)
     }
 }
