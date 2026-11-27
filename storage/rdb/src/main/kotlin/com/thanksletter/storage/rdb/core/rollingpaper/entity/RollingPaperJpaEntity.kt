@@ -33,18 +33,18 @@ class RollingPaperJpaEntity(
     val paperType: RollingPaperType,
 
     @Column(name = "title")
-    val title: String,
+    private var _title: String,
 
     @Column(name = "description")
-    val description: String?,
+    private var _description: String?,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "background_color")
-    val backgroundColor: RollingPaperBackgroundColor,
+    private var _backgroundColor: RollingPaperBackgroundColor,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "background_pattern")
-    val backgroundPattern: RollingPaperBackgroundPattern,
+    private var _backgroundPattern: RollingPaperBackgroundPattern,
 
     @Column(name = "share_token")
     val shareToken: String,
@@ -65,6 +65,18 @@ class RollingPaperJpaEntity(
         const val SHARE_TOKEN_LENGTH = 32
     }
 
+    val title: String
+        get() = _title
+
+    val description: String?
+        get() = _description
+
+    val backgroundColor: RollingPaperBackgroundColor
+        get() = _backgroundColor
+
+    val backgroundPattern: RollingPaperBackgroundPattern
+        get() = _backgroundPattern
+
     fun isGroup(): Boolean {
         return paperType == GROUP
     }
@@ -76,6 +88,18 @@ class RollingPaperJpaEntity(
     fun isClosedTo(userSeq: Long): Boolean {
         return linkStatus == CLOSED
                 && !isOwnedBy(userSeq = userSeq)
+    }
+
+    fun update(
+        title: String,
+        description: String?,
+        backgroundColor: RollingPaperBackgroundColor,
+        backgroundPattern: RollingPaperBackgroundPattern
+    ) {
+        this._title = title
+        this._description = description
+        this._backgroundColor = backgroundColor
+        this._backgroundPattern = backgroundPattern
     }
 
     fun toRollingPaper(): RollingPaper {

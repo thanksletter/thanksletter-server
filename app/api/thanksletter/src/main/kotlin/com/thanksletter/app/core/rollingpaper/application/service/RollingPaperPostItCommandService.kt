@@ -4,10 +4,10 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItComm
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
-import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_DELETE_FORBIDDEN
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
-import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_FORBIDDEN
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -26,7 +26,10 @@ class RollingPaperPostItCommandService(
             rollingPaper = rollingPaper
         )
         if (!deletable) {
-            throw RollingPaperTypeException.from(codeAndMessage = POST_IT_DELETE_FORBIDDEN)
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "포스트잇을 삭제할 권한이 없습니다."
+            )
         }
         if (postIt.deleted) {
             return
@@ -47,7 +50,10 @@ class RollingPaperPostItCommandService(
             rollingPaper = rollingPaper
         )
         if (!restorable) {
-            throw RollingPaperTypeException.from(codeAndMessage = POST_IT_RESTORE_FORBIDDEN)
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "포스트잇을 복구할 권한이 없습니다."
+            )
         }
         if (!postIt.deleted) {
             return

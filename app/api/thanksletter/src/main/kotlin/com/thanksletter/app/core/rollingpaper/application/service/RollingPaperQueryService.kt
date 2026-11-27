@@ -6,6 +6,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
@@ -24,8 +25,7 @@ class RollingPaperQueryService(
         rollingPaperId: String,
         userSeq: Long
     ): RollingPaperDetailDto {
-        val rollingPaper = rollingPaperQueryRepository.findActiveByRollingPaperId(rollingPaperId = rollingPaperId)
-            ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
         if (rollingPaper.isClosedTo(userSeq = userSeq)) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
@@ -48,5 +48,11 @@ class RollingPaperQueryService(
             postIts = postIts
         )
         return rollingPaperDetail
+    }
+
+    @Transactional(readOnly = true)
+    override fun findRollingPaperEntityByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity {
+        return rollingPaperQueryRepository.findActiveByRollingPaperId(rollingPaperId = rollingPaperId)
+            ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 }

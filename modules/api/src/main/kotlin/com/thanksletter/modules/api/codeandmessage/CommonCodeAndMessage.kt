@@ -16,7 +16,7 @@ enum class CommonCodeAndMessage(
         code = 204,
         message = "요청을 처리했습니다."
     ),
-    INVALID_REQUEST(
+    BAD_REQUEST(
         code = 400,
         message = "요청 값이 올바르지 않습니다."
     ),
