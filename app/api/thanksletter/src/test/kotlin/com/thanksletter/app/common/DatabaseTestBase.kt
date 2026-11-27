@@ -1,15 +1,20 @@
 package com.thanksletter.app.common
 
+import com.redis.testcontainers.RedisContainer
 import java.sql.Timestamp
 import java.time.LocalDateTime
 import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.data.redis.connection.RedisConnection
+import org.springframework.data.redis.core.RedisCallback
+import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.testcontainers.utility.DockerImageName
 
 @SpringBootTest
 @ActiveProfiles(profiles = ["test"])
@@ -19,16 +24,21 @@ abstract class DatabaseTestBase {
         private const val ALLOWED_ORIGIN = "https://thanksletter.example.com"
         private const val SHARE_TOKEN_LENGTH = 32
         private const val ANONYMOUS_KEY_HASH_LENGTH = 64
+        private const val REDIS_IMAGE = "redis:7.2-bookworm"
         private val CREATE_ORDER_TABLE_NAMES = listOf(
             "rolling_paper",
+            "rolling_paper_member",
             "rolling_paper_post_it"
         )
+
+        private val redisContainer: RedisContainer = RedisContainer(DockerImageName.parse(REDIS_IMAGE)).apply { start() }
 
         private var tablesCreated = false
 
         @JvmStatic
         @DynamicPropertySource
         fun registerProperties(registry: DynamicPropertyRegistry) {
+            registry.add("spring.data.redis.url") { redisContainer.redisURI }
             registry.add("spring.jpa.open-in-view") { false }
             registry.add("cors.allowed-origins") { ALLOWED_ORIGIN }
         }
@@ -37,10 +47,14 @@ abstract class DatabaseTestBase {
     @Autowired
     protected lateinit var jdbcTemplate: JdbcTemplate
 
+    @Autowired
+    private lateinit var stringRedisTemplate: StringRedisTemplate
+
     @BeforeEach
     fun initialize() {
         createTablesOnce()
         truncateTables()
+        flushRedis()
     }
 
     protected fun insertRollingPaper(
@@ -116,6 +130,32 @@ abstract class DatabaseTestBase {
         return deletedAt
     }
 
+    protected fun findRollingPaperRow(rollingPaperId: String): Map<String, Any?> {
+        val rollingPaper = jdbcTemplate.queryForMap(
+            "SELECT seq, user_seq, paper_type, title, description, background_color, background_pattern, share_token, link_status, password_hash FROM rolling_paper WHERE id = ?",
+            rollingPaperId
+        )
+        return rollingPaper
+    }
+
+    protected fun countRollingPapersByUserSeq(userSeq: Long): Int {
+        val count = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM rolling_paper WHERE user_seq = ?",
+            Int::class.java,
+            userSeq
+        )
+        return count
+    }
+
+    protected fun findMemberUserSeqs(rollingPaperSeq: Long): List<Long> {
+        val userSeqs = jdbcTemplate.queryForList(
+            "SELECT user_seq FROM rolling_paper_member WHERE rolling_paper_seq = ? AND deleted = FALSE",
+            Long::class.java,
+            rollingPaperSeq
+        )
+        return userSeqs
+    }
+
     private fun createTablesOnce() {
         if (tablesCreated) {
             return
@@ -137,6 +177,15 @@ abstract class DatabaseTestBase {
                 connection.createStatement().use { statement ->
                     CREATE_ORDER_TABLE_NAMES.forEach { statement.execute("TRUNCATE TABLE $it") }
                 }
+            }
+        )
+    }
+
+    private fun flushRedis() {
+        stringRedisTemplate.execute(
+            RedisCallback<Unit> { connection: RedisConnection ->
+                connection.serverCommands().flushDb()
+                null
             }
         )
     }

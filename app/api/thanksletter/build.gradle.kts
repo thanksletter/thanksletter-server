@@ -7,12 +7,14 @@ dependencies {
     implementation(project(":support"))
     implementation(project(":modules:api"))
     implementation(project(":modules:auth"))
+    implementation(project(":modules:lock"))
     implementation(project(":storage:rdb"))
     implementation(project(":storage:memory"))
 
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
+    implementation("org.apache.commons:commons-lang3")
     implementation("software.amazon.awssdk:s3:${property("awsSdkVersion")}")
 
     testImplementation("org.testcontainers:mysql")

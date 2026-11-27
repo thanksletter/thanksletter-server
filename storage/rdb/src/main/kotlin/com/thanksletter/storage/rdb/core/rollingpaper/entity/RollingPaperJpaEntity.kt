@@ -2,6 +2,7 @@ package com.thanksletter.storage.rdb.core.rollingpaper.entity
 
 import com.thanksletter.domain.rollingpaper.RollingPaper
 import com.thanksletter.storage.rdb.core.BaseEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -51,9 +52,21 @@ class RollingPaperJpaEntity(
     @Column(name = "link_status")
     val linkStatus: RollingPaperLinkStatus,
 
+    @Column(name = "password_hash")
+    val passwordHash: String?,
+
     @Column(name = "deleted_at")
     val deletedAt: LocalDateTime? = null
 ) : BaseEntity() {
+
+    companion object {
+        const val ID_LENGTH = 10
+        const val SHARE_TOKEN_LENGTH = 32
+    }
+
+    fun isGroup(): Boolean {
+        return paperType == GROUP
+    }
 
     fun toRollingPaper(): RollingPaper {
         return RollingPaper(

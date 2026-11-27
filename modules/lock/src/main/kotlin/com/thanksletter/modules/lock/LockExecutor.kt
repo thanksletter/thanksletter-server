@@ -35,6 +35,28 @@ class LockExecutor(
         }
     }
 
+    fun <T> executeWithLockWithoutWait(
+        key: String,
+        task: () -> T
+    ): T {
+        val lockToken = UUID.randomUUID().toString()
+        if (!tryAcquire(key = key, lockToken = lockToken)) {
+            throw LockTypeException.of(
+                codeAndMessage = REQUEST_IN_PROGRESS,
+                detailMessage = "같은 요청을 이미 처리하고 있습니다.",
+                cause = null
+            )
+        }
+        try {
+            return task()
+        } finally {
+            release(
+                key = key,
+                lockToken = lockToken
+            )
+        }
+    }
+
     private fun acquire(key: String): String {
         val lockToken = UUID.randomUUID().toString()
         val deadline = System.nanoTime() + LOCK_WAIT.toNanos()

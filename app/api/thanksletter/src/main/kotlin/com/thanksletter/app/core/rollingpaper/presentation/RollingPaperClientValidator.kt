@@ -1,7 +1,9 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.INVALID_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import org.springframework.stereotype.Component
 
 @Component
@@ -9,6 +11,9 @@ class RollingPaperClientValidator {
 
     companion object {
         private val ID_PATTERN = Regex(pattern = "^[A-Za-z0-9]{10}$")
+        private val PASSWORD_PATTERN = Regex(pattern = "^[0-9]{4}$")
+        private const val TITLE_MAX_LENGTH = 20
+        private const val DESCRIPTION_MAX_LENGTH = 40
     }
 
     fun validatePostItId(postItId: String) {
@@ -16,6 +21,33 @@ class RollingPaperClientValidator {
             throw CommonException.of(
                 codeAndMessage = INVALID_REQUEST,
                 detailMessage = "포스트잇 Id가 올바르지 않습니다."
+            )
+        }
+    }
+
+    fun validateRollingPaperCreateRequest(request: RollingPaperCreateRequest) {
+        if (request.paperType != GROUP) {
+            throw CommonException.of(
+                codeAndMessage = INVALID_REQUEST,
+                detailMessage = "롤링 페이퍼 종류가 올바르지 않습니다."
+            )
+        }
+        if (request.title.isBlank() || TITLE_MAX_LENGTH < request.title.length) {
+            throw CommonException.of(
+                codeAndMessage = INVALID_REQUEST,
+                detailMessage = "롤링 페이퍼 제목이 올바르지 않습니다."
+            )
+        }
+        if (request.description != null && DESCRIPTION_MAX_LENGTH < request.description.length) {
+            throw CommonException.of(
+                codeAndMessage = INVALID_REQUEST,
+                detailMessage = "롤링 페이퍼 설명이 올바르지 않습니다."
+            )
+        }
+        if (request.password != null && !PASSWORD_PATTERN.matches(input = request.password)) {
+            throw CommonException.of(
+                codeAndMessage = INVALID_REQUEST,
+                detailMessage = "롤링 페이퍼 비밀번호가 올바르지 않습니다."
             )
         }
     }

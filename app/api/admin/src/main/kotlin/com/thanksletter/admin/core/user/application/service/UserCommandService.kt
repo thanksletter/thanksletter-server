@@ -16,11 +16,7 @@ class UserCommandService(
     private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository
 ) {
 
-    companion object {
-        private const val USER_CREATION_TIMEOUT_SECONDS = 3
-    }
-
-    @Transactional(timeout = USER_CREATION_TIMEOUT_SECONDS)
+    @Transactional
     fun createUser(command: UserCreateCommand): Long {
         val user = userCommandRepository.save(user = UserJpaEntity())
         val userSeq = user.seq!!

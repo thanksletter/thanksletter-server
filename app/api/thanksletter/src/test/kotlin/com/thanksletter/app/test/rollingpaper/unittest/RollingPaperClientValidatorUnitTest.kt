@@ -1,8 +1,13 @@
 package com.thanksletter.app.test.rollingpaper.unittest
 
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.INVALID_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.PERSONAL
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
@@ -10,6 +15,14 @@ import io.kotest.matchers.shouldBe
 
 class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
     val validator = RollingPaperClientValidator()
+    val groupCreateRequest = RollingPaperCreateRequest(
+        paperType = GROUP,
+        title = "개발팀 송년회",
+        description = null,
+        backgroundColor = CREAM,
+        backgroundPattern = DOTS,
+        password = null
+    )
 
     describe(name = "포스트잇 아이디 형식 검증") {
         context(name = "영문 대소문자와 숫자 10자면") {
@@ -44,6 +57,71 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validatePostItId(postItId = "aB3xK9pQ2-")
+                }
+
+                exception.codeAndMessage shouldBe INVALID_REQUEST
+            }
+        }
+    }
+
+    describe(name = "롤링 페이퍼 생성 요청 검증") {
+        context(name = "제목이 20자이고 비밀번호가 숫자 4자리면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperCreateRequest(
+                        request = groupCreateRequest.copy(
+                            title = "가".repeat(n = 20),
+                            password = "0123"
+                        )
+                    )
+                }
+            }
+        }
+
+        context(name = "제목이 공백이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(title = " "))
+                }
+
+                exception.codeAndMessage shouldBe INVALID_REQUEST
+            }
+        }
+
+        context(name = "제목이 20자보다 길면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(title = "가".repeat(n = 21)))
+                }
+
+                exception.codeAndMessage shouldBe INVALID_REQUEST
+            }
+        }
+
+        context(name = "설명이 40자보다 길면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(description = "가".repeat(n = 41)))
+                }
+
+                exception.codeAndMessage shouldBe INVALID_REQUEST
+            }
+        }
+
+        context(name = "비밀번호가 숫자 4자리가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(password = "12a4"))
+                }
+
+                exception.codeAndMessage shouldBe INVALID_REQUEST
+            }
+        }
+
+        context(name = "나에게 받기면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(paperType = PERSONAL))
                 }
 
                 exception.codeAndMessage shouldBe INVALID_REQUEST
