@@ -25,5 +25,9 @@ enum class RollingPaperCodeAndMessage(
     ROLLING_PAPER_RESTORE_EXPIRED(
         code = 409,
         message = "롤링 페이퍼를 복구할 수 있는 시간이 지났습니다."
+    ),
+    ROLLING_PAPER_PASSWORD_ATTEMPT_EXCEEDED(
+        code = 429,
+        message = "비밀번호를 여러 번 틀렸습니다. 잠시 후 다시 시도해 주세요."
     )
 }

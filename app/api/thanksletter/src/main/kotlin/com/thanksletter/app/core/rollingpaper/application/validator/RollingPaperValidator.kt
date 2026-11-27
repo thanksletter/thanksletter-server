@@ -7,11 +7,13 @@ import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
 
 @Component
 class RollingPaperValidator(
-    private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository
+    private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
+    private val passwordEncoder: PasswordEncoder
 ) {
 
     fun validateOwner(
@@ -52,5 +54,30 @@ class RollingPaperValidator(
                 detailMessage = detailMessage
             )
         }
+    }
+
+    fun validateAnonymousJoinable(rollingPaper: RollingPaperJpaEntity) {
+        if (!rollingPaper.isGroup()) {
+            if (rollingPaper.isLinkClosed()) {
+                throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+            }
+            return
+        }
+        if (!rollingPaper.hasPassword()) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "비밀번호가 없는 함께 쓰기에는 비회원이 참여할 수 없습니다."
+            )
+        }
+    }
+
+    fun matchesPassword(
+        rollingPaper: RollingPaperJpaEntity,
+        password: String?
+    ): Boolean {
+        if (password == null || rollingPaper.passwordHash == null) {
+            return false
+        }
+        return passwordEncoder.matches(password, rollingPaper.passwordHash)
     }
 }

@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperAnonymousJoinRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
@@ -15,6 +16,7 @@ class RollingPaperClientValidator {
     companion object {
         private val ID_PATTERN = Regex(pattern = "^[A-Za-z0-9]{10}$")
         private val PASSWORD_PATTERN = Regex(pattern = "^[0-9]{4}$")
+        private val ANONYMOUS_KEY_PATTERN = Regex(pattern = "^[A-Za-z0-9]{43}$")
         private const val TITLE_MAX_LENGTH = 20
         private const val DESCRIPTION_MAX_LENGTH = 40
         private const val POST_IT_CONTENT_MAX_LENGTH = 300
@@ -38,6 +40,28 @@ class RollingPaperClientValidator {
                 detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
             )
         }
+    }
+
+    fun validateRollingPaperAnonymousJoinRequest(
+        rollingPaperId: String,
+        request: RollingPaperAnonymousJoinRequest
+    ) {
+        if (!ID_PATTERN.matches(input = rollingPaperId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
+            )
+        }
+        if (request.password != null && !PASSWORD_PATTERN.matches(input = request.password)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "롤링 페이퍼 비밀번호가 올바르지 않습니다."
+            )
+        }
+    }
+
+    fun isAnonymousKey(anonymousKey: String): Boolean {
+        return ANONYMOUS_KEY_PATTERN.matches(input = anonymousKey)
     }
 
     fun validateRollingPaperPostItCreateRequest(
