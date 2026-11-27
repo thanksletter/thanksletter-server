@@ -149,6 +149,30 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
 
+        context(name = "제목이 이모지 20개면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperUpdateRequest(
+                        rollingPaperId = rollingPaperId,
+                        request = updateRequest.copy(title = "🎉".repeat(n = 20))
+                    )
+                }
+            }
+        }
+
+        context(name = "제목이 이모지 21개면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperUpdateRequest(
+                        rollingPaperId = rollingPaperId,
+                        request = updateRequest.copy(title = "🎉".repeat(n = 21))
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
         context(name = "아이디가 10자가 아니면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
