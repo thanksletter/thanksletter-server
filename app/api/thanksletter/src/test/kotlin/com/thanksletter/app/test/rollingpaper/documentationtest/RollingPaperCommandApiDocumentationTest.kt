@@ -103,7 +103,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "롤링 페이퍼 수정에 성공하면 204 응답을 받는다.")
     fun rollingPaperUpdateNoContentDocumentationTest() {
-        justRun { rollingPaperCommandService.updateRollingPaper(command = any()) }
+        justRun {
+            rollingPaperCommandService.updateRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        }
 
         mockMvc.perform(
             put(UPDATE_PATH, ROLLING_PAPER_ID)
@@ -117,7 +122,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 수정하면 403 응답을 받는다.")
     fun forbiddenRollingPaperUpdateDocumentationTest() {
-        every { rollingPaperCommandService.updateRollingPaper(command = any()) } throws CommonException.of(
+        every {
+            rollingPaperCommandService.updateRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
             codeAndMessage = FORBIDDEN,
             detailMessage = "롤링 페이퍼를 수정할 권한이 없습니다."
         )
@@ -134,7 +144,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "존재하지 않는 롤링 페이퍼를 수정하면 404 응답을 받는다.")
     fun missingRollingPaperUpdateNotFoundDocumentationTest() {
-        every { rollingPaperCommandService.updateRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        every {
+            rollingPaperCommandService.updateRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
 
         mockMvc.perform(
             put(UPDATE_PATH, ROLLING_PAPER_ID)
@@ -148,7 +163,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "롤링 페이퍼 삭제에 성공하면 204 응답을 받는다.")
     fun rollingPaperDeleteNoContentDocumentationTest() {
-        justRun { rollingPaperCommandService.deleteRollingPaper(command = any()) }
+        justRun {
+            rollingPaperCommandService.deleteRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        }
 
         mockMvc.perform(delete(DELETE_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isNoContent)
@@ -158,7 +178,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 삭제하면 403 응답을 받는다.")
     fun forbiddenRollingPaperDeleteDocumentationTest() {
-        every { rollingPaperCommandService.deleteRollingPaper(command = any()) } throws CommonException.of(
+        every {
+            rollingPaperCommandService.deleteRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
             codeAndMessage = FORBIDDEN,
             detailMessage = "롤링 페이퍼를 삭제할 권한이 없습니다."
         )
@@ -171,7 +196,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "존재하지 않는 롤링 페이퍼를 삭제하면 404 응답을 받는다.")
     fun missingRollingPaperDeleteNotFoundDocumentationTest() {
-        every { rollingPaperCommandService.deleteRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        every {
+            rollingPaperCommandService.deleteRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
 
         mockMvc.perform(delete(DELETE_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isNotFound)
@@ -181,7 +211,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "나에게 받기를 삭제하면 409 응답을 받는다.")
     fun personalRollingPaperDeleteConflictDocumentationTest() {
-        every { rollingPaperCommandService.deleteRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_UNDELETABLE)
+        every {
+            rollingPaperCommandService.deleteRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_UNDELETABLE)
 
         mockMvc.perform(delete(DELETE_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isConflict)
@@ -191,7 +226,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "롤링 페이퍼 복구에 성공하면 204 응답을 받는다.")
     fun rollingPaperRestoreNoContentDocumentationTest() {
-        justRun { rollingPaperCommandService.restoreRollingPaper(command = any()) }
+        justRun {
+            rollingPaperCommandService.restoreRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        }
 
         mockMvc.perform(post(RESTORE_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isNoContent)
@@ -201,7 +241,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 복구하면 403 응답을 받는다.")
     fun forbiddenRollingPaperRestoreDocumentationTest() {
-        every { rollingPaperCommandService.restoreRollingPaper(command = any()) } throws CommonException.of(
+        every {
+            rollingPaperCommandService.restoreRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
             codeAndMessage = FORBIDDEN,
             detailMessage = "롤링 페이퍼를 복구할 권한이 없습니다."
         )
@@ -214,7 +259,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "존재하지 않는 롤링 페이퍼를 복구하면 404 응답을 받는다.")
     fun missingRollingPaperRestoreNotFoundDocumentationTest() {
-        every { rollingPaperCommandService.restoreRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        every {
+            rollingPaperCommandService.restoreRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
 
         mockMvc.perform(post(RESTORE_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isNotFound)
@@ -224,7 +274,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "삭제한 지 10초가 지난 롤링 페이퍼를 복구하면 409 응답을 받는다.")
     fun expiredRollingPaperRestoreConflictDocumentationTest() {
-        every { rollingPaperCommandService.restoreRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_RESTORE_EXPIRED)
+        every {
+            rollingPaperCommandService.restoreRollingPaper(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_RESTORE_EXPIRED)
 
         mockMvc.perform(post(RESTORE_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isConflict)

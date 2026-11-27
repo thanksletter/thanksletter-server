@@ -75,7 +75,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
 
         val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = ROLLING_PAPER_ID,
-            user = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
         )
 
         assertAll(
@@ -92,7 +92,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     fun otherUserPersonalRollingPaperDetailTest() {
         val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = ROLLING_PAPER_ID,
-            user = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
         )
 
         assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId)
@@ -106,7 +106,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = ROLLING_PAPER_ID,
-                user = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
             )
         }
 
@@ -120,7 +120,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
 
         val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = ROLLING_PAPER_ID,
-            user = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
         )
 
         assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId)
@@ -137,7 +137,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
 
         val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = ROLLING_PAPER_ID,
-            user = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
         )
 
         assertEquals(GROUP, rollingPaperDetail.paperType)
@@ -155,7 +155,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
 
         val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = ROLLING_PAPER_ID,
-            user = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
         )
 
         assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId)
@@ -169,7 +169,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = ROLLING_PAPER_ID,
-                user = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
             )
         }
 
@@ -188,7 +188,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = DELETED_ROLLING_PAPER_ID,
-                user = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
             )
         }
 
@@ -201,7 +201,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = MISSING_ROLLING_PAPER_ID,
-                user = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
             )
         }
 

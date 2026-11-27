@@ -84,7 +84,7 @@ internal class RollingPaperQueryApiDocumentationTest {
         every {
             rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = any(),
-                user = any()
+                tlUser = any()
             )
         } returns ROLLING_PAPER_DETAIL
 
@@ -99,7 +99,7 @@ internal class RollingPaperQueryApiDocumentationTest {
         every {
             rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = any(),
-                user = any()
+                tlUser = any()
             )
         } throws CommonException.of(
             codeAndMessage = FORBIDDEN,
@@ -117,7 +117,7 @@ internal class RollingPaperQueryApiDocumentationTest {
         every {
             rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = any(),
-                user = any()
+                tlUser = any()
             )
         } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
 

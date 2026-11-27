@@ -85,7 +85,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "포스트잇 작성에 성공하면 201 응답을 받는다.")
     fun postItCreateCreatedDocumentationTest() {
-        every { rollingPaperPostItFacade.createRollingPaperPostIt(command = any()) } returns POST_IT_ID
+        every {
+            rollingPaperPostItFacade.createRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } returns POST_IT_ID
 
         mockMvc.perform(
             post(CREATE_PATH, ROLLING_PAPER_ID)
@@ -99,7 +104,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 포스트잇을 작성하면 403 응답을 받는다.")
     fun forbiddenPostItCreateDocumentationTest() {
-        every { rollingPaperPostItFacade.createRollingPaperPostIt(command = any()) } throws CommonException.of(
+        every {
+            rollingPaperPostItFacade.createRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
             codeAndMessage = FORBIDDEN,
             detailMessage = "포스트잇을 작성할 권한이 없습니다."
         )
@@ -116,7 +126,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "존재하지 않거나 삭제된 롤링 페이퍼에 포스트잇을 작성하면 404 응답을 받는다.")
     fun missingRollingPaperPostItCreateNotFoundDocumentationTest() {
-        every { rollingPaperPostItFacade.createRollingPaperPostIt(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        every {
+            rollingPaperPostItFacade.createRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
 
         mockMvc.perform(
             post(CREATE_PATH, ROLLING_PAPER_ID)
@@ -130,7 +145,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "포스트잇 삭제에 성공하면 204 응답을 받는다.")
     fun postItDeleteNoContentDocumentationTest() {
-        justRun { rollingPaperPostItCommandService.deleteRollingPaperPostIt(command = any()) }
+        justRun {
+            rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        }
 
         mockMvc.perform(delete(DELETE_PATH, POST_IT_ID))
             .andExpect(status().isNoContent)
@@ -140,7 +160,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "존재하지 않는 포스트잇을 삭제하면 404 응답을 받는다.")
     fun missingPostItDeleteNotFoundDocumentationTest() {
-        every { rollingPaperPostItCommandService.deleteRollingPaperPostIt(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
+        every {
+            rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
 
         mockMvc.perform(delete(DELETE_PATH, POST_IT_ID))
             .andExpect(status().isNotFound)
@@ -150,7 +175,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "권한이 없는 사용자가 포스트잇을 삭제하면 403 응답을 받는다.")
     fun forbiddenPostItDeleteDocumentationTest() {
-        every { rollingPaperPostItCommandService.deleteRollingPaperPostIt(command = any()) } throws CommonException.of(
+        every {
+            rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
             codeAndMessage = FORBIDDEN,
             detailMessage = "포스트잇을 삭제할 권한이 없습니다."
         )
@@ -163,7 +193,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "포스트잇 복구에 성공하면 204 응답을 받는다.")
     fun postItRestoreNoContentDocumentationTest() {
-        justRun { rollingPaperPostItCommandService.restoreRollingPaperPostIt(command = any()) }
+        justRun {
+            rollingPaperPostItCommandService.restoreRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        }
 
         mockMvc.perform(post(RESTORE_PATH, POST_IT_ID))
             .andExpect(status().isNoContent)
@@ -173,7 +208,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "존재하지 않는 포스트잇을 복구하면 404 응답을 받는다.")
     fun missingPostItRestoreNotFoundDocumentationTest() {
-        every { rollingPaperPostItCommandService.restoreRollingPaperPostIt(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
+        every {
+            rollingPaperPostItCommandService.restoreRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
 
         mockMvc.perform(post(RESTORE_PATH, POST_IT_ID))
             .andExpect(status().isNotFound)
@@ -183,7 +223,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "권한이 없는 사용자가 포스트잇을 복구하면 403 응답을 받는다.")
     fun forbiddenPostItRestoreDocumentationTest() {
-        every { rollingPaperPostItCommandService.restoreRollingPaperPostIt(command = any()) } throws CommonException.of(
+        every {
+            rollingPaperPostItCommandService.restoreRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
             codeAndMessage = FORBIDDEN,
             detailMessage = "포스트잇을 복구할 권한이 없습니다."
         )
@@ -196,7 +241,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "삭제한 지 10초가 지난 포스트잇을 복구하면 409 응답을 받는다.")
     fun expiredPostItRestoreDocumentationTest() {
-        every { rollingPaperPostItCommandService.restoreRollingPaperPostIt(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = POST_IT_RESTORE_EXPIRED)
+        every {
+            rollingPaperPostItCommandService.restoreRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = POST_IT_RESTORE_EXPIRED)
 
         mockMvc.perform(post(RESTORE_PATH, POST_IT_ID))
             .andExpect(status().isConflict)
