@@ -1,0 +1,10 @@
+package com.thanksletter.storage.rdb.core.user.repository
+
+import com.thanksletter.storage.rdb.core.user.entity.UserSocialAccountJpaEntity
+
+interface UserSocialAccountQueryRepository {
+    fun findActiveByProviderAndProviderSubject(
+        provider: String,
+        providerSubject: String
+    ): UserSocialAccountJpaEntity?
+}

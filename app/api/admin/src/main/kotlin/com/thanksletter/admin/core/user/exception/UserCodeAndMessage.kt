@@ -1,0 +1,25 @@
+package com.thanksletter.admin.core.user.exception
+
+import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
+
+enum class UserCodeAndMessage(
+    override val code: Int,
+    override val message: String
+) : CodeAndMessage {
+    INVALID_LOGIN_STATE(
+        code = 400,
+        message = "로그인 요청이 올바르지 않습니다. 다시 로그인해 주세요."
+    ),
+    INVALID_SOCIAL_LOGIN_CODE(
+        code = 400,
+        message = "카카오 로그인 정보가 올바르지 않습니다. 다시 로그인해 주세요."
+    ),
+    WITHDRAWN_USER(
+        code = 403,
+        message = "탈퇴한 사용자입니다."
+    ),
+    SOCIAL_LOGIN_UNAVAILABLE(
+        code = 502,
+        message = "카카오 로그인에 문제가 있습니다. 잠시 후 다시 시도해 주세요."
+    )
+}
