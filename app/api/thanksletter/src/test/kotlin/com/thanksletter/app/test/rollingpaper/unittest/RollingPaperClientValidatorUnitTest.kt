@@ -2,11 +2,15 @@ package com.thanksletter.app.test.rollingpaper.unittest
 
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.PERSONAL
 import io.kotest.assertions.throwables.shouldNotThrowAny
@@ -30,6 +34,20 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         description = null,
         backgroundColor = CREAM,
         backgroundPattern = DOTS
+    )
+
+    val postItCreateRequest = RollingPaperPostItCreateRequest(
+        anonymous = false,
+        authorName = null,
+        content = "올해도 고마웠어",
+        colorCode = PINK,
+        displayStyle = NOTE,
+        textSize = L,
+        positionX = 0,
+        positionY = 0,
+        width = 220,
+        height = 140,
+        rotation = 180
     )
 
     describe(name = "포스트잇 아이디 형식 검증") {
@@ -225,6 +243,84 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                     validator.validateRollingPaperUpdateRequest(
                         rollingPaperId = rollingPaperId,
                         request = updateRequest.copy(description = "가".repeat(n = 41))
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "포스트잇 작성 요청 검증") {
+        context(name = "내용이 300자이고 위치가 0, 회전이 180이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperPostItCreateRequest(
+                        rollingPaperId = rollingPaperId,
+                        request = postItCreateRequest.copy(content = "가".repeat(n = 300))
+                    )
+                }
+            }
+        }
+
+        context(name = "내용이 공백이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItCreateRequest(
+                        rollingPaperId = rollingPaperId,
+                        request = postItCreateRequest.copy(content = " ")
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "내용이 300자보다 길면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItCreateRequest(
+                        rollingPaperId = rollingPaperId,
+                        request = postItCreateRequest.copy(content = "가".repeat(n = 301))
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "작성자 이름이 10자보다 길면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItCreateRequest(
+                        rollingPaperId = rollingPaperId,
+                        request = postItCreateRequest.copy(authorName = "가".repeat(n = 11))
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "너비가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItCreateRequest(
+                        rollingPaperId = rollingPaperId,
+                        request = postItCreateRequest.copy(width = 0)
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "회전 각도가 180보다 크면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItCreateRequest(
+                        rollingPaperId = rollingPaperId,
+                        request = postItCreateRequest.copy(rotation = 181)
                     )
                 }
 
