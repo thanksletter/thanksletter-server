@@ -99,7 +99,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "공유 링크를 공개 중지한 롤링 페이퍼를 다른 사용자가 조회하면 RollingPaperTypeException이 발생한다.")
+    @DisplayName(value = "공유 링크를 공개 중지한 나에게 받기를 다른 사용자가 조회하면 RollingPaperTypeException이 발생한다.")
     fun closedRollingPaperOtherUserDetailTest() {
         updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
 
@@ -141,6 +141,24 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(GROUP, rollingPaperDetail.paperType)
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크를 공개 중지한 함께 쓰기도 멤버는 조회할 수 있다.")
+    fun closedGroupMemberRollingPaperDetailTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = MEMBER_USER_SEQ
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = MEMBER_USER_SEQ
+        )
+
+        assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId)
     }
 
     @Test
