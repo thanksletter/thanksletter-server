@@ -21,13 +21,13 @@ data class RollingPaperPostItCreateCommand(
 ) {
 
     fun toEntity(
-        id: String,
+        postItId: String,
         rollingPaperSeq: Long,
         authorUserSeq: Long,
         authorName: String
     ): RollingPaperPostItJpaEntity {
         return RollingPaperPostItJpaEntity(
-            id = id,
+            postItId = postItId,
             rollingPaperSeq = rollingPaperSeq,
             authorUserSeq = authorUserSeq,
             anonymousKeyHash = null,

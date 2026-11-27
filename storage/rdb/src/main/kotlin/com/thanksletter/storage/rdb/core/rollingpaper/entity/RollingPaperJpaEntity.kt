@@ -29,7 +29,7 @@ class RollingPaperJpaEntity(
     val seq: Long? = null,
 
     @Column(name = "id")
-    val id: String,
+    val rollingPaperId: String,
 
     @Column(name = "user_seq")
     val userSeq: Long,

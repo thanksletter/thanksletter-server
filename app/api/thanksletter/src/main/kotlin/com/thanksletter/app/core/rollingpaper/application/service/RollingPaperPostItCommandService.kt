@@ -48,7 +48,7 @@ class RollingPaperPostItCommandService(
             detailMessage = "포스트잇을 작성할 권한이 없습니다."
         )
         val newPostIt = command.toEntity(
-            id = generateAlphanumeric(length = ID_LENGTH),
+            postItId = generateAlphanumeric(length = ID_LENGTH),
             rollingPaperSeq = rollingPaper.seq!!,
             authorUserSeq = tlUser.userSeq,
             authorName = findAuthorName(
@@ -57,7 +57,7 @@ class RollingPaperPostItCommandService(
             )
         )
         val postIt = rollingPaperPostItCommandRepository.save(postIt = newPostIt)
-        return postIt.id
+        return postIt.postItId
     }
 
     @Transactional
