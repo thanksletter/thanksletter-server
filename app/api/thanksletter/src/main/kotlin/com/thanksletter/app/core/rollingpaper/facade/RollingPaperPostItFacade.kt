@@ -16,13 +16,20 @@ class RollingPaperPostItFacade(
     }
 
     fun createRollingPaperPostIt(command: RollingPaperPostItCreateCommand): String {
-        val postItId = lockExecutor.executeWithLockWithoutWait(key = createPostItCreateLockKey(userSeq = command.userSeq)) {
+        val lockKey = createPostItCreateLockKey(
+            userSeq = command.userSeq,
+            rollingPaperId = command.rollingPaperId
+        )
+        val postItId = lockExecutor.executeWithLockWithoutWait(key = lockKey) {
             rollingPaperPostItCommandService.createRollingPaperPostIt(command = command)
         }
         return postItId
     }
 
-    private fun createPostItCreateLockKey(userSeq: Long): String {
-        return "$POST_IT_CREATE_LOCK_KEY_PREFIX:$userSeq"
+    private fun createPostItCreateLockKey(
+        userSeq: Long,
+        rollingPaperId: String
+    ): String {
+        return "$POST_IT_CREATE_LOCK_KEY_PREFIX:$userSeq:$rollingPaperId"
     }
 }
