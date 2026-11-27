@@ -26,10 +26,10 @@ class RollingPaperQueryService(
         userSeq: Long
     ): RollingPaperDetailDto {
         val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
-        if (rollingPaper.isClosedTo(userSeq = userSeq)) {
+        val rollingPaperSeq = rollingPaper.seq!!
+        if (!rollingPaper.isGroup() && rollingPaper.isClosedTo(userSeq = userSeq)) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
-        val rollingPaperSeq = rollingPaper.seq!!
         if (rollingPaper.isGroup()) {
             val member = rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
                 rollingPaperSeq = rollingPaperSeq,
