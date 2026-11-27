@@ -31,6 +31,7 @@ abstract class DatabaseTestBase {
             "user_social_account",
             "rolling_paper",
             "rolling_paper_member",
+            "rolling_paper_anonymous_participant",
             "rolling_paper_post_it"
         )
 
@@ -206,6 +207,26 @@ abstract class DatabaseTestBase {
             sessionId = "session-$userSeq"
         )
         return thanksLetterUser
+    }
+
+    protected fun updateRollingPaperPasswordHash(
+        rollingPaperId: String,
+        passwordHash: String
+    ) {
+        jdbcTemplate.update(
+            "UPDATE rolling_paper SET password_hash = ? WHERE id = ?",
+            passwordHash,
+            rollingPaperId
+        )
+    }
+
+    protected fun findAnonymousKeyHashes(rollingPaperSeq: Long): List<String> {
+        val anonymousKeyHashes = jdbcTemplate.queryForList(
+            "SELECT anonymous_key_hash FROM rolling_paper_anonymous_participant WHERE rolling_paper_seq = ? AND deleted = FALSE",
+            String::class.java,
+            rollingPaperSeq
+        )
+        return anonymousKeyHashes
     }
 
     protected fun findPostItDeleted(postItId: String): Boolean {

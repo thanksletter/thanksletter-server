@@ -1,6 +1,7 @@
 package com.thanksletter.app.test.rollingpaper.unittest
 
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperAnonymousJoinRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
@@ -325,6 +326,46 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "비회원 참여 요청 검증") {
+        context(name = "비밀번호가 없으면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperAnonymousJoinRequest(
+                        rollingPaperId = rollingPaperId,
+                        request = RollingPaperAnonymousJoinRequest(password = null)
+                    )
+                }
+            }
+        }
+
+        context(name = "비밀번호가 숫자 4자리가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperAnonymousJoinRequest(
+                        rollingPaperId = rollingPaperId,
+                        request = RollingPaperAnonymousJoinRequest(password = "12a4")
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "익명 키 형식 검증") {
+        context(name = "영문 대소문자와 숫자 43자면") {
+            it(name = "참을 반환한다.") {
+                validator.isAnonymousKey(anonymousKey = "a".repeat(n = 43)) shouldBe true
+            }
+        }
+
+        context(name = "43자가 아니면") {
+            it(name = "거짓을 반환한다.") {
+                validator.isAnonymousKey(anonymousKey = "a".repeat(n = 42)) shouldBe false
             }
         }
     }
