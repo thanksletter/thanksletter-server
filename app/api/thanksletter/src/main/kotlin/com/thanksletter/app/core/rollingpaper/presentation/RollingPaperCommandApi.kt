@@ -2,6 +2,8 @@ package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
@@ -12,12 +14,14 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTE
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
 
 @RestController
 @RequestMapping(path = ["/api/rolling-papers"])
@@ -69,6 +73,36 @@ class RollingPaperCommandApi(
             backgroundPattern = request.backgroundPattern
         )
         rollingPaperCommandService.updateRollingPaper(command = command)
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @DeleteMapping(path = ["/{rollingPaperId}"])
+    fun deleteRollingPaper(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String
+    ): ApiResponse<Unit> {
+        validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
+        val command = RollingPaperDeleteCommand(
+            userSeq = thanksLetterUser.userSeq,
+            rollingPaperId = rollingPaperId,
+            deletedAt = Instant.now()
+        )
+        rollingPaperCommandService.deleteRollingPaper(command = command)
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PostMapping(path = ["/{rollingPaperId}/restore"])
+    fun restoreRollingPaper(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String
+    ): ApiResponse<Unit> {
+        validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
+        val command = RollingPaperRestoreCommand(
+            userSeq = thanksLetterUser.userSeq,
+            rollingPaperId = rollingPaperId,
+            restoredAt = Instant.now()
+        )
+        rollingPaperCommandService.restoreRollingPaper(command = command)
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 }

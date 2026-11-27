@@ -12,9 +12,15 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
+import java.time.temporal.ChronoUnit.MICROS
+import org.hibernate.annotations.DynamicUpdate
 
 @Entity
+@DynamicUpdate
 @Table(name = "rolling_paper")
 class RollingPaperJpaEntity(
     @Id
@@ -57,13 +63,17 @@ class RollingPaperJpaEntity(
     val passwordHash: String?,
 
     @Column(name = "deleted_at")
-    val deletedAt: LocalDateTime? = null
+    private var _deletedAt: LocalDateTime? = null
 ) : BaseEntity() {
 
     companion object {
         const val ID_LENGTH = 10
         const val SHARE_TOKEN_LENGTH = 32
+        val RESTORABLE_DURATION: Duration = Duration.ofSeconds(10)
     }
+
+    val deletedAt: LocalDateTime?
+        get() = _deletedAt
 
     val title: String
         get() = _title
@@ -100,6 +110,20 @@ class RollingPaperJpaEntity(
         this._description = description
         this._backgroundColor = backgroundColor
         this._backgroundPattern = backgroundPattern
+    }
+
+    fun isRestorableAt(restoredAt: Instant): Boolean {
+        val deletedAt = _deletedAt ?: return false
+        val restorableUntil = deletedAt.toInstant(UTC).plus(RESTORABLE_DURATION)
+        return !restoredAt.truncatedTo(MICROS).isAfter(restorableUntil)
+    }
+
+    fun updateDeletedStatus(
+        deleted: Boolean,
+        deletedAt: Instant?
+    ) {
+        this._deleted = deleted
+        this._deletedAt = deletedAt?.let { LocalDateTime.ofInstant(it.truncatedTo(MICROS), UTC) }
     }
 
     fun toRollingPaper(): RollingPaper {

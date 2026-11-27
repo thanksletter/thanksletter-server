@@ -144,6 +144,35 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun updateRollingPaperDeletion(
+        rollingPaperId: String,
+        deletedAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE rolling_paper SET deleted = TRUE, deleted_at = ? WHERE id = ?",
+            Timestamp.valueOf(deletedAt),
+            rollingPaperId
+        )
+    }
+
+    protected fun findRollingPaperDeleted(rollingPaperId: String): Boolean {
+        val deleted = jdbcTemplate.queryForObject(
+            "SELECT deleted FROM rolling_paper WHERE id = ?",
+            Boolean::class.java,
+            rollingPaperId
+        )
+        return deleted
+    }
+
+    protected fun findRollingPaperDeletedAt(rollingPaperId: String): LocalDateTime? {
+        val deletedAt: LocalDateTime? = jdbcTemplate.queryForObject(
+            "SELECT deleted_at FROM rolling_paper WHERE id = ?",
+            LocalDateTime::class.java,
+            rollingPaperId
+        )
+        return deletedAt
+    }
+
     protected fun findPostItDeleted(postItId: String): Boolean {
         val deleted = jdbcTemplate.queryForObject(
             "SELECT deleted FROM rolling_paper_post_it WHERE id = ?",

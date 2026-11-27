@@ -1,0 +1,29 @@
+package com.thanksletter.app.core.rollingpaper.application.validator
+
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
+import org.springframework.stereotype.Component
+
+@Component
+class RollingPaperValidator {
+
+    fun validateOwner(
+        rollingPaper: RollingPaperJpaEntity,
+        userSeq: Long,
+        detailMessage: String
+    ) {
+        if (rollingPaper.isOwnedBy(userSeq = userSeq)) {
+            return
+        }
+        if (rollingPaper.deleted) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+        throw CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = detailMessage
+        )
+    }
+}

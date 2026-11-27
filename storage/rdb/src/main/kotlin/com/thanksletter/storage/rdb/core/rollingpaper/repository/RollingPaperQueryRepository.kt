@@ -6,4 +6,6 @@ interface RollingPaperQueryRepository {
     fun findActiveByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity?
 
     fun findActiveByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity?
+
+    fun findByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity?
 }
