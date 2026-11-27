@@ -8,6 +8,8 @@ import org.springframework.restdocs.operation.preprocess.Preprocessors.preproces
 import org.springframework.restdocs.operation.preprocess.Preprocessors.prettyPrint
 import org.springframework.restdocs.payload.FieldDescriptor
 import org.springframework.restdocs.payload.PayloadDocumentation.fieldWithPath
+import org.springframework.restdocs.request.ParameterDescriptor
+import org.springframework.restdocs.request.RequestDocumentation.parameterWithName
 
 object RollingPaperCommandSnippet {
 
@@ -22,6 +24,15 @@ object RollingPaperCommandSnippet {
         fieldWithPath("backgroundPattern").description("배경 무늬"),
         fieldWithPath("password").description("함께 쓰기 비밀번호 (숫자 4자리)").optional()
     )
+    private const val UPDATE_SUMMARY = "롤링 페이퍼 수정 API"
+    private const val UPDATE_DESCRIPTION = "롤링 페이퍼를 만든 사용자가 제목, 설명, 배경 색, 배경 무늬를 수정합니다."
+    private val ROLLING_PAPER_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("rollingPaperId").description("롤링 페이퍼 아이디")
+    private val UPDATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("title").description("제목 (최대 20자)"),
+        fieldWithPath("description").description("설명 (최대 40자)").optional(),
+        fieldWithPath("backgroundColor").description("배경 색"),
+        fieldWithPath("backgroundPattern").description("배경 무늬")
+    )
 
     fun createRollingPaperCreateHandler(identifier: String): RestDocumentationResultHandler {
         val handler = document(
@@ -31,6 +42,21 @@ object RollingPaperCommandSnippet {
                 .summary(CREATE_SUMMARY)
                 .description(CREATE_DESCRIPTION)
                 .requestFields(CREATE_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+        return handler
+    }
+
+    fun createRollingPaperUpdateHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(UPDATE_SUMMARY)
+                .description(UPDATE_DESCRIPTION)
+                .pathParameters(ROLLING_PAPER_ID_PATH_PARAMETER)
+                .requestFields(UPDATE_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
