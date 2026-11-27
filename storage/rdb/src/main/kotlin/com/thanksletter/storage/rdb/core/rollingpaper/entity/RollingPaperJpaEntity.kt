@@ -2,6 +2,7 @@ package com.thanksletter.storage.rdb.core.rollingpaper.entity
 
 import com.thanksletter.domain.rollingpaper.RollingPaper
 import com.thanksletter.storage.rdb.core.BaseEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperLinkStatus.CLOSED
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -82,6 +83,11 @@ class RollingPaperJpaEntity(
 
     fun isOwnedBy(userSeq: Long): Boolean {
         return this.userSeq == userSeq
+    }
+
+    fun isClosedTo(userSeq: Long): Boolean {
+        return linkStatus == CLOSED
+                && !isOwnedBy(userSeq = userSeq)
     }
 
     fun update(

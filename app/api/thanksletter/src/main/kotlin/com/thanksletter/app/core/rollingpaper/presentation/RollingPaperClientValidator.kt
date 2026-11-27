@@ -26,6 +26,15 @@ class RollingPaperClientValidator {
         }
     }
 
+    fun validateRollingPaperId(rollingPaperId: String) {
+        if (!ID_PATTERN.matches(input = rollingPaperId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
+            )
+        }
+    }
+
     fun validateRollingPaperCreateRequest(request: RollingPaperCreateRequest) {
         if (request.paperType != GROUP) {
             throw CommonException.of(

@@ -112,6 +112,38 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun updatePostItHidden(postItId: String) {
+        jdbcTemplate.update(
+            "UPDATE rolling_paper_post_it SET hidden_at = NOW() WHERE id = ?",
+            postItId
+        )
+    }
+
+    protected fun updateRollingPaperTypeToGroup(rollingPaperId: String) {
+        jdbcTemplate.update(
+            "UPDATE rolling_paper SET paper_type = 'GROUP' WHERE id = ?",
+            rollingPaperId
+        )
+    }
+
+    protected fun updateRollingPaperLinkClosed(rollingPaperId: String) {
+        jdbcTemplate.update(
+            "UPDATE rolling_paper SET link_status = 'CLOSED' WHERE id = ?",
+            rollingPaperId
+        )
+    }
+
+    protected fun insertRollingPaperMember(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO rolling_paper_member (rolling_paper_seq, user_seq) VALUES (?, ?)",
+            rollingPaperSeq,
+            userSeq
+        )
+    }
+
     protected fun findPostItDeleted(postItId: String): Boolean {
         val deleted = jdbcTemplate.queryForObject(
             "SELECT deleted FROM rolling_paper_post_it WHERE id = ?",

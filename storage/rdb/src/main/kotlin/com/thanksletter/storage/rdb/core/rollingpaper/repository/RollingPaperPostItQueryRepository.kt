@@ -4,4 +4,6 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJ
 
 interface RollingPaperPostItQueryRepository {
     fun findByPostItId(postItId: String): RollingPaperPostItJpaEntity?
+
+    fun findVisibleByRollingPaperSeq(rollingPaperSeq: Long): List<RollingPaperPostItJpaEntity>
 }
