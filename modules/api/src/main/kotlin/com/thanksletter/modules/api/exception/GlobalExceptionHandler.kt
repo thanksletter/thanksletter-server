@@ -2,7 +2,7 @@ package com.thanksletter.modules.api.exception
 
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.INTERNAL_SERVER_ERROR
-import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.INVALID_REQUEST
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.METHOD_NOT_ALLOWED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NOT_FOUND
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.UNSUPPORTED_MEDIA_TYPE
@@ -43,7 +43,7 @@ class GlobalExceptionHandler {
     )
     fun handleInvalidRequestException(exception: Exception): ResponseEntity<ErrorResponse> {
         return toErrorResponse(
-            codeAndMessage = INVALID_REQUEST,
+            codeAndMessage = BAD_REQUEST,
             exception = exception
         )
     }

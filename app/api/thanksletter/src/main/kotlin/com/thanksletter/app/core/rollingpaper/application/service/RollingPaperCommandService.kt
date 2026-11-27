@@ -1,7 +1,11 @@
 package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.SHARE_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
@@ -15,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional
 
 @Service
 class RollingPaperCommandService(
+    private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val rollingPaperCommandRepository: RollingPaperCommandRepository,
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
     private val passwordEncoder: PasswordEncoder
@@ -41,6 +46,23 @@ class RollingPaperCommandService(
             )
         }
         return rollingPaper.id
+    }
+
+    @Transactional
+    override fun updateRollingPaper(command: RollingPaperUpdateCommand) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        if (!rollingPaper.isOwnedBy(userSeq = command.userSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "롤링 페이퍼를 수정할 권한이 없습니다."
+            )
+        }
+        rollingPaper.update(
+            title = command.title,
+            description = command.description,
+            backgroundColor = command.backgroundColor,
+            backgroundPattern = command.backgroundPattern
+        )
     }
 
     private fun generateAlphanumeric(length: Int): String {

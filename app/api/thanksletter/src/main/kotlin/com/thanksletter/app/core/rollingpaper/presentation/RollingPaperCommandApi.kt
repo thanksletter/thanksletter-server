@@ -1,14 +1,20 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperCreateResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -17,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping(path = ["/api/rolling-papers"])
 class RollingPaperCommandApi(
     private val rollingPaperFacade: RollingPaperFacade,
+    private val rollingPaperCommandService: RollingPaperCommandUseCase,
     private val validator: RollingPaperClientValidator
 ) {
 
@@ -41,5 +48,27 @@ class RollingPaperCommandApi(
             codeAndMessage = CREATED,
             data = payload
         )
+    }
+
+    @PutMapping(path = ["/{rollingPaperId}"])
+    fun updateRollingPaper(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String,
+        @RequestBody request: RollingPaperUpdateRequest
+    ): ApiResponse<Unit> {
+        validator.validateRollingPaperUpdateRequest(
+            rollingPaperId = rollingPaperId,
+            request = request
+        )
+        val command = RollingPaperUpdateCommand(
+            userSeq = thanksLetterUser.userSeq,
+            rollingPaperId = rollingPaperId,
+            title = request.title,
+            description = request.description,
+            backgroundColor = request.backgroundColor,
+            backgroundPattern = request.backgroundPattern
+        )
+        rollingPaperCommandService.updateRollingPaper(command = command)
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 }

@@ -19,4 +19,14 @@ internal class RollingPaperQueryDslDao(
             .fetchOne()
         return rollingPaper
     }
+
+    override fun findActiveByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity? {
+        val rollingPaper = queryFactory.selectFrom(rp)
+            .where(
+                rp.id.eq(rollingPaperId),
+                rp._deleted.isFalse
+            )
+            .fetchOne()
+        return rollingPaper
+    }
 }
