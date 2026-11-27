@@ -3,9 +3,13 @@ package com.thanksletter.app.core.rollingpaper.application.service
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
-import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
-import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.SHARE_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
@@ -22,7 +26,8 @@ class RollingPaperCommandService(
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val rollingPaperCommandRepository: RollingPaperCommandRepository,
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
-    private val passwordEncoder: PasswordEncoder
+    private val passwordEncoder: PasswordEncoder,
+    private val validator: RollingPaperValidator
 ) : RollingPaperCommandUseCase {
 
     companion object {
@@ -51,17 +56,56 @@ class RollingPaperCommandService(
     @Transactional
     override fun updateRollingPaper(command: RollingPaperUpdateCommand) {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
-        if (!rollingPaper.isOwnedBy(userSeq = command.userSeq)) {
-            throw CommonException.of(
-                codeAndMessage = FORBIDDEN,
-                detailMessage = "롤링 페이퍼를 수정할 권한이 없습니다."
-            )
-        }
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            userSeq = command.userSeq,
+            detailMessage = "롤링 페이퍼를 수정할 권한이 없습니다."
+        )
         rollingPaper.update(
             title = command.title,
             description = command.description,
             backgroundColor = command.backgroundColor,
             backgroundPattern = command.backgroundPattern
+        )
+    }
+
+    @Transactional
+    override fun deleteRollingPaper(command: RollingPaperDeleteCommand) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = command.rollingPaperId)
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            userSeq = command.userSeq,
+            detailMessage = "롤링 페이퍼를 삭제할 권한이 없습니다."
+        )
+        if (!rollingPaper.isGroup()) {
+            throw RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_UNDELETABLE)
+        }
+        if (rollingPaper.deleted) {
+            return
+        }
+        rollingPaper.updateDeletedStatus(
+            deleted = true,
+            deletedAt = command.deletedAt
+        )
+    }
+
+    @Transactional
+    override fun restoreRollingPaper(command: RollingPaperRestoreCommand) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = command.rollingPaperId)
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            userSeq = command.userSeq,
+            detailMessage = "롤링 페이퍼를 복구할 권한이 없습니다."
+        )
+        if (!rollingPaper.deleted) {
+            return
+        }
+        if (!rollingPaper.isRestorableAt(restoredAt = command.restoredAt)) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_RESTORE_EXPIRED)
+        }
+        rollingPaper.updateDeletedStatus(
+            deleted = false,
+            deletedAt = null
         )
     }
 

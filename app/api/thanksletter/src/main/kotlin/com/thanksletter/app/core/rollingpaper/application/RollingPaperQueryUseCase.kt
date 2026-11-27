@@ -10,4 +10,6 @@ interface RollingPaperQueryUseCase {
     ): RollingPaperDetailDto
 
     fun findRollingPaperEntityByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity
+
+    fun findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity
 }

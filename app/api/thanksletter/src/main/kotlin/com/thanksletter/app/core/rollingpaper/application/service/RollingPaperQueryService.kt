@@ -55,4 +55,10 @@ class RollingPaperQueryService(
         return rollingPaperQueryRepository.findActiveByRollingPaperId(rollingPaperId = rollingPaperId)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
+
+    @Transactional(readOnly = true)
+    override fun findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity {
+        return rollingPaperQueryRepository.findByRollingPaperIdForUpdate(rollingPaperId = rollingPaperId)
+            ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+    }
 }

@@ -17,5 +17,13 @@ enum class RollingPaperCodeAndMessage(
     POST_IT_RESTORE_EXPIRED(
         code = 409,
         message = "포스트잇을 복구할 수 있는 시간이 지났습니다."
+    ),
+    PERSONAL_ROLLING_PAPER_UNDELETABLE(
+        code = 409,
+        message = "내 롤링 페이퍼는 삭제할 수 없습니다."
+    ),
+    ROLLING_PAPER_RESTORE_EXPIRED(
+        code = 409,
+        message = "롤링 페이퍼를 복구할 수 있는 시간이 지났습니다."
     )
 }
