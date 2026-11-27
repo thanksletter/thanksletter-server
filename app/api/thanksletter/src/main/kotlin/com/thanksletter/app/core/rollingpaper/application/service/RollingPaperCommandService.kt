@@ -10,6 +10,7 @@ import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaper
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.SHARE_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
@@ -54,11 +55,14 @@ class RollingPaperCommandService(
     }
 
     @Transactional
-    override fun updateRollingPaper(command: RollingPaperUpdateCommand) {
+    override fun updateRollingPaper(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperUpdateCommand
+    ) {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
-            userSeq = command.userSeq,
+            tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 수정할 권한이 없습니다."
         )
         rollingPaper.update(
@@ -70,11 +74,14 @@ class RollingPaperCommandService(
     }
 
     @Transactional
-    override fun deleteRollingPaper(command: RollingPaperDeleteCommand) {
+    override fun deleteRollingPaper(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperDeleteCommand
+    ) {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = command.rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
-            userSeq = command.userSeq,
+            tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 삭제할 권한이 없습니다."
         )
         if (!rollingPaper.isGroup()) {
@@ -90,11 +97,14 @@ class RollingPaperCommandService(
     }
 
     @Transactional
-    override fun restoreRollingPaper(command: RollingPaperRestoreCommand) {
+    override fun restoreRollingPaper(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperRestoreCommand
+    ) {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = command.rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
-            userSeq = command.userSeq,
+            tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 복구할 권한이 없습니다."
         )
         if (!rollingPaper.deleted) {

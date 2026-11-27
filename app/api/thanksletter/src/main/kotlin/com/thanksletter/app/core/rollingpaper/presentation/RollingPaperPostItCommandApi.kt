@@ -39,7 +39,6 @@ class RollingPaperPostItCommandApi(
             request = request
         )
         val command = RollingPaperPostItCreateCommand(
-            userSeq = thanksLetterUser.userSeq,
             rollingPaperId = rollingPaperId,
             anonymous = request.anonymous,
             authorName = request.authorName,
@@ -53,7 +52,10 @@ class RollingPaperPostItCommandApi(
             height = request.height,
             rotation = request.rotation
         )
-        val postItId = rollingPaperPostItFacade.createRollingPaperPostIt(command = command)
+        val postItId = rollingPaperPostItFacade.createRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
         val payload = RollingPaperPostItCreateResponse.from(postItId = postItId)
         return ApiResponse.of(
             codeAndMessage = CREATED,
@@ -68,11 +70,13 @@ class RollingPaperPostItCommandApi(
     ): ApiResponse<Unit> {
         validator.validatePostItId(postItId = postItId)
         val command = RollingPaperPostItDeleteCommand(
-            userSeq = thanksLetterUser.userSeq,
             postItId = postItId,
             deletedAt = Instant.now()
         )
-        rollingPaperPostItCommandService.deleteRollingPaperPostIt(command = command)
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
@@ -83,11 +87,13 @@ class RollingPaperPostItCommandApi(
     ): ApiResponse<Unit> {
         validator.validatePostItId(postItId = postItId)
         val command = RollingPaperPostItRestoreCommand(
-            userSeq = thanksLetterUser.userSeq,
             postItId = postItId,
             restoredAt = Instant.now()
         )
-        rollingPaperPostItCommandService.restoreRollingPaperPostIt(command = command)
+        rollingPaperPostItCommandService.restoreRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 }

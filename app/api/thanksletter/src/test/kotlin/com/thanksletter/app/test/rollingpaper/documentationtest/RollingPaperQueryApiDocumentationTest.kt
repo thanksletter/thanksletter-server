@@ -82,9 +82,9 @@ internal class RollingPaperQueryApiDocumentationTest {
     @DisplayName(value = "롤링 페이퍼 조회에 성공하면 200 응답을 받는다.")
     fun rollingPaperDetailOkDocumentationTest() {
         every {
-            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = any(),
-                userSeq = any()
+                user = any()
             )
         } returns ROLLING_PAPER_DETAIL
 
@@ -97,9 +97,9 @@ internal class RollingPaperQueryApiDocumentationTest {
     @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 조회하면 403 응답을 받는다.")
     fun forbiddenRollingPaperDetailDocumentationTest() {
         every {
-            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = any(),
-                userSeq = any()
+                user = any()
             )
         } throws CommonException.of(
             codeAndMessage = FORBIDDEN,
@@ -115,9 +115,9 @@ internal class RollingPaperQueryApiDocumentationTest {
     @DisplayName(value = "존재하지 않거나 삭제된 롤링 페이퍼를 조회하면 404 응답을 받는다.")
     fun missingRollingPaperDetailNotFoundDocumentationTest() {
         every {
-            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = any(),
-                userSeq = any()
+                user = any()
             )
         } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
 

@@ -4,13 +4,23 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCr
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface RollingPaperCommandUseCase {
     fun createRollingPaper(command: RollingPaperCreateCommand): String
 
-    fun updateRollingPaper(command: RollingPaperUpdateCommand)
+    fun updateRollingPaper(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperUpdateCommand
+    )
 
-    fun deleteRollingPaper(command: RollingPaperDeleteCommand)
+    fun deleteRollingPaper(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperDeleteCommand
+    )
 
-    fun restoreRollingPaper(command: RollingPaperRestoreCommand)
+    fun restoreRollingPaper(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperRestoreCommand
+    )
 }

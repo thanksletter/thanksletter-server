@@ -24,9 +24,9 @@ class RollingPaperQueryApi(
         @PathVariable(name = "rollingPaperId") rollingPaperId: String
     ): ApiResponse<RollingPaperDetailResponse> {
         validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
-        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = rollingPaperId,
-            userSeq = thanksLetterUser.userSeq
+            tlUser = thanksLetterUser
         )
         val payload = RollingPaperDetailResponse.from(rollingPaperDetail = rollingPaperDetail)
         return ApiResponse.of(

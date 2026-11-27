@@ -6,7 +6,6 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJ
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize
 
 data class RollingPaperPostItCreateCommand(
-    val userSeq: Long,
     val rollingPaperId: String,
     val anonymous: Boolean,
     val authorName: String?,
@@ -24,12 +23,13 @@ data class RollingPaperPostItCreateCommand(
     fun toEntity(
         id: String,
         rollingPaperSeq: Long,
+        authorUserSeq: Long,
         authorName: String
     ): RollingPaperPostItJpaEntity {
         return RollingPaperPostItJpaEntity(
             id = id,
             rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = userSeq,
+            authorUserSeq = authorUserSeq,
             anonymousKeyHash = null,
             authorName = authorName,
             content = content,

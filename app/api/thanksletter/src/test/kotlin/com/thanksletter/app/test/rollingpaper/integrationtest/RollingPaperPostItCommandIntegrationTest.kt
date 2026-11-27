@@ -239,7 +239,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
                 rollingPaperId = ROLLING_PAPER_ID,
                 anonymous = false,
                 authorName = INPUT_AUTHOR_NAME
-            ).copy(userSeq = OWNER_USER_SEQ)
+            ).copy(user = createThanksLetterUser(userSeq = OWNER_USER_SEQ))
         )
 
         assertEquals(OWNER_USER_SEQ, findPostItRow(postItId = postItId)["author_user_seq"])
@@ -278,7 +278,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             command = RollingPaperPostItDeleteCommand(
-                userSeq = AUTHOR_USER_SEQ,
+                user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                 postItId = POST_IT_ID,
                 deletedAt = DELETED_AT
             )
@@ -301,7 +301,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             command = RollingPaperPostItDeleteCommand(
-                userSeq = OWNER_USER_SEQ,
+                user = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
                 postItId = POST_IT_ID,
                 deletedAt = DELETED_AT
             )
@@ -321,7 +321,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             command = RollingPaperPostItDeleteCommand(
-                userSeq = OWNER_USER_SEQ,
+                user = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
                 postItId = POST_IT_ID,
                 deletedAt = DELETED_AT
             )
@@ -342,7 +342,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                 command = RollingPaperPostItDeleteCommand(
-                    userSeq = OTHER_USER_SEQ,
+                    user = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                     postItId = POST_IT_ID,
                     deletedAt = DELETED_AT
                 )
@@ -361,7 +361,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                 command = RollingPaperPostItDeleteCommand(
-                    userSeq = AUTHOR_USER_SEQ,
+                    user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                     postItId = MISSING_POST_IT_ID,
                     deletedAt = DELETED_AT
                 )
@@ -388,7 +388,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                 command = RollingPaperPostItDeleteCommand(
-                    userSeq = AUTHOR_USER_SEQ,
+                    user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                     postItId = POST_IT_ID,
                     deletedAt = DELETED_AT
                 )
@@ -411,7 +411,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             command = RollingPaperPostItDeleteCommand(
-                userSeq = AUTHOR_USER_SEQ,
+                user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                 postItId = POST_IT_ID,
                 deletedAt = DELETED_AT
             )
@@ -419,7 +419,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             command = RollingPaperPostItDeleteCommand(
-                userSeq = AUTHOR_USER_SEQ,
+                user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                 postItId = POST_IT_ID,
                 deletedAt = DELETED_AT.plusSeconds(60)
             )
@@ -444,7 +444,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                 command = RollingPaperPostItDeleteCommand(
-                    userSeq = OTHER_USER_SEQ,
+                    user = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                     postItId = POST_IT_ID,
                     deletedAt = DELETED_AT.plusSeconds(60)
                 )
@@ -467,14 +467,14 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             command = RollingPaperPostItDeleteCommand(
-                userSeq = AUTHOR_USER_SEQ,
+                user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                 postItId = POST_IT_ID,
                 deletedAt = DELETED_AT
             )
         )
         rollingPaperPostItCommandService.restoreRollingPaperPostIt(
             command = RollingPaperPostItRestoreCommand(
-                userSeq = AUTHOR_USER_SEQ,
+                user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                 postItId = POST_IT_ID,
                 restoredAt = DELETED_AT.plusSeconds(5)
             )
@@ -482,7 +482,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             command = RollingPaperPostItDeleteCommand(
-                userSeq = AUTHOR_USER_SEQ,
+                user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                 postItId = POST_IT_ID,
                 deletedAt = DELETED_AT.plusSeconds(60)
             )
@@ -508,7 +508,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
                 {
                     rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                         command = RollingPaperPostItDeleteCommand(
-                            userSeq = AUTHOR_USER_SEQ,
+                            user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                             postItId = POST_IT_ID,
                             deletedAt = DELETED_AT.plusSeconds(index.toLong())
                         )
@@ -538,7 +538,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperPostItCommandService.restoreRollingPaperPostIt(
             command = RollingPaperPostItRestoreCommand(
-                userSeq = AUTHOR_USER_SEQ,
+                user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                 postItId = POST_IT_ID,
                 restoredAt = DELETED_AT.plus(RESTORABLE_DURATION)
             )
@@ -565,7 +565,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperPostItCommandService.restoreRollingPaperPostIt(
             command = RollingPaperPostItRestoreCommand(
-                userSeq = OWNER_USER_SEQ,
+                user = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
                 postItId = POST_IT_ID,
                 restoredAt = DELETED_AT
             )
@@ -590,7 +590,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.restoreRollingPaperPostIt(
                 command = RollingPaperPostItRestoreCommand(
-                    userSeq = AUTHOR_USER_SEQ,
+                    user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                     postItId = POST_IT_ID,
                     restoredAt = DELETED_AT.plus(RESTORABLE_DURATION).plusNanos(1_000)
                 )
@@ -619,7 +619,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.restoreRollingPaperPostIt(
                 command = RollingPaperPostItRestoreCommand(
-                    userSeq = OTHER_USER_SEQ,
+                    user = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                     postItId = POST_IT_ID,
                     restoredAt = DELETED_AT
                 )
@@ -638,7 +638,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.restoreRollingPaperPostIt(
                 command = RollingPaperPostItRestoreCommand(
-                    userSeq = AUTHOR_USER_SEQ,
+                    user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                     postItId = MISSING_POST_IT_ID,
                     restoredAt = DELETED_AT
                 )
@@ -659,7 +659,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperPostItCommandService.restoreRollingPaperPostIt(
             command = RollingPaperPostItRestoreCommand(
-                userSeq = AUTHOR_USER_SEQ,
+                user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                 postItId = POST_IT_ID,
                 restoredAt = DELETED_AT
             )
@@ -692,7 +692,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.restoreRollingPaperPostIt(
                 command = RollingPaperPostItRestoreCommand(
-                    userSeq = AUTHOR_USER_SEQ,
+                    user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                     postItId = POST_IT_ID,
                     restoredAt = DELETED_AT
                 )
@@ -711,7 +711,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         authorName: String?
     ): RollingPaperPostItCreateCommand {
         return RollingPaperPostItCreateCommand(
-            userSeq = AUTHOR_USER_SEQ,
+            user = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
             rollingPaperId = rollingPaperId,
             anonymous = anonymous,
             authorName = authorName,

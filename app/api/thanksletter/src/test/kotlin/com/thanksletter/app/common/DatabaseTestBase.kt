@@ -1,6 +1,7 @@
 package com.thanksletter.app.common
 
 import com.redis.testcontainers.RedisContainer
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.sql.Timestamp
 import java.time.LocalDateTime
 import org.junit.jupiter.api.BeforeEach
@@ -197,6 +198,14 @@ abstract class DatabaseTestBase {
             postItId
         )
         return postIt
+    }
+
+    protected fun createThanksLetterUser(userSeq: Long): ThanksLetterUser {
+        val thanksLetterUser = ThanksLetterUser.of(
+            userSeq = userSeq,
+            sessionId = "session-$userSeq"
+        )
+        return thanksLetterUser
     }
 
     protected fun findPostItDeleted(postItId: String): Boolean {

@@ -5,6 +5,7 @@ import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetail
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
@@ -19,14 +20,14 @@ class RollingPaperQueryService(
 ) : RollingPaperQueryUseCase {
 
     @Transactional(readOnly = true)
-    override fun findRollingPaperDetailByRollingPaperIdAndUserSeq(
+    override fun findRollingPaperDetailByRollingPaperIdAndUser(
         rollingPaperId: String,
-        userSeq: Long
+        tlUser: ThanksLetterUser
     ): RollingPaperDetailDto {
         val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
         validator.validateParticipant(
             rollingPaper = rollingPaper,
-            userSeq = userSeq,
+            tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
         )
         val rollingPaperSeq = rollingPaper.seq!!

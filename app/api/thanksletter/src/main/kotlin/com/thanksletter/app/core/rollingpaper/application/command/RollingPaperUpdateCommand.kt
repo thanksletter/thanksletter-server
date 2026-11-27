@@ -4,7 +4,6 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgro
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern
 
 data class RollingPaperUpdateCommand(
-    val userSeq: Long,
     val rollingPaperId: String,
     val title: String,
     val description: String?,

@@ -4,6 +4,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import org.springframework.stereotype.Component
@@ -15,10 +16,10 @@ class RollingPaperValidator(
 
     fun validateOwner(
         rollingPaper: RollingPaperJpaEntity,
-        userSeq: Long,
+        tlUser: ThanksLetterUser,
         detailMessage: String
     ) {
-        if (rollingPaper.isOwnedBy(userSeq = userSeq)) {
+        if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
             return
         }
         if (rollingPaper.deleted) {
@@ -32,18 +33,18 @@ class RollingPaperValidator(
 
     fun validateParticipant(
         rollingPaper: RollingPaperJpaEntity,
-        userSeq: Long,
+        tlUser: ThanksLetterUser,
         detailMessage: String
     ) {
         if (!rollingPaper.isGroup()) {
-            if (rollingPaper.isClosedTo(userSeq = userSeq)) {
+            if (rollingPaper.isClosedTo(userSeq = tlUser.userSeq)) {
                 throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
             }
             return
         }
         val member = rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
             rollingPaperSeq = rollingPaper.seq!!,
-            userSeq = userSeq
+            userSeq = tlUser.userSeq
         )
         if (!member) {
             throw CommonException.of(
