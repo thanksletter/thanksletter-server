@@ -65,14 +65,16 @@ class RollingPaperCommandApi(
             request = request
         )
         val command = RollingPaperUpdateCommand(
-            userSeq = thanksLetterUser.userSeq,
             rollingPaperId = rollingPaperId,
             title = request.title,
             description = request.description,
             backgroundColor = request.backgroundColor,
             backgroundPattern = request.backgroundPattern
         )
-        rollingPaperCommandService.updateRollingPaper(command = command)
+        rollingPaperCommandService.updateRollingPaper(
+            tlUser = thanksLetterUser,
+            command = command
+        )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
@@ -83,11 +85,13 @@ class RollingPaperCommandApi(
     ): ApiResponse<Unit> {
         validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
         val command = RollingPaperDeleteCommand(
-            userSeq = thanksLetterUser.userSeq,
             rollingPaperId = rollingPaperId,
             deletedAt = Instant.now()
         )
-        rollingPaperCommandService.deleteRollingPaper(command = command)
+        rollingPaperCommandService.deleteRollingPaper(
+            tlUser = thanksLetterUser,
+            command = command
+        )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
@@ -98,11 +102,13 @@ class RollingPaperCommandApi(
     ): ApiResponse<Unit> {
         validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
         val command = RollingPaperRestoreCommand(
-            userSeq = thanksLetterUser.userSeq,
             rollingPaperId = rollingPaperId,
             restoredAt = Instant.now()
         )
-        rollingPaperCommandService.restoreRollingPaper(command = command)
+        rollingPaperCommandService.restoreRollingPaper(
+            tlUser = thanksLetterUser,
+            command = command
+        )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 }

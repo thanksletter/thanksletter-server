@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.facade
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.LockExecutor
 import org.springframework.stereotype.Component
 
@@ -15,13 +16,19 @@ class RollingPaperPostItFacade(
         private const val POST_IT_CREATE_LOCK_KEY_PREFIX = "rolling-paper-post-it-create"
     }
 
-    fun createRollingPaperPostIt(command: RollingPaperPostItCreateCommand): String {
+    fun createRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItCreateCommand
+    ): String {
         val lockKey = createPostItCreateLockKey(
-            userSeq = command.userSeq,
+            userSeq = tlUser.userSeq,
             rollingPaperId = command.rollingPaperId
         )
         val postItId = lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            rollingPaperPostItCommandService.createRollingPaperPostIt(command = command)
+            rollingPaperPostItCommandService.createRollingPaperPostIt(
+                tlUser = tlUser,
+                command = command
+            )
         }
         return postItId
     }

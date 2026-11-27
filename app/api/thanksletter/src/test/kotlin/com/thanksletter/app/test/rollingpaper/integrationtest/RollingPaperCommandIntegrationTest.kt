@@ -55,10 +55,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         )
 
         rollingPaperCommandService.updateRollingPaper(
-            command = createCommand(
-                userSeq = OWNER_USER_SEQ,
-                rollingPaperId = ROLLING_PAPER_ID
-            )
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = createCommand(rollingPaperId = ROLLING_PAPER_ID)
         )
 
         val rollingPaper = findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)
@@ -81,10 +79,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         val exception = assertThrows<CommonException> {
             rollingPaperCommandService.updateRollingPaper(
-                command = createCommand(
-                    userSeq = OTHER_USER_SEQ,
-                    rollingPaperId = ROLLING_PAPER_ID
-                )
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = createCommand(rollingPaperId = ROLLING_PAPER_ID)
             )
         }
 
@@ -106,10 +102,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.updateRollingPaper(
-                command = createCommand(
-                    userSeq = OWNER_USER_SEQ,
-                    rollingPaperId = ROLLING_PAPER_ID
-                )
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                command = createCommand(rollingPaperId = ROLLING_PAPER_ID)
             )
         }
 
@@ -121,10 +115,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     fun missingRollingPaperUpdateTest() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.updateRollingPaper(
-                command = createCommand(
-                    userSeq = OWNER_USER_SEQ,
-                    rollingPaperId = MISSING_ROLLING_PAPER_ID
-                )
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                command = createCommand(rollingPaperId = MISSING_ROLLING_PAPER_ID)
             )
         }
 
@@ -141,8 +133,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         )
 
         rollingPaperCommandService.deleteRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             command = RollingPaperDeleteCommand(
-                userSeq = OWNER_USER_SEQ,
                 rollingPaperId = ROLLING_PAPER_ID,
                 deletedAt = DELETED_AT
             )
@@ -166,8 +158,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.deleteRollingPaper(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
                 command = RollingPaperDeleteCommand(
-                    userSeq = OWNER_USER_SEQ,
                     rollingPaperId = ROLLING_PAPER_ID,
                     deletedAt = DELETED_AT
                 )
@@ -187,8 +179,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         val exception = assertThrows<CommonException> {
             rollingPaperCommandService.deleteRollingPaper(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 command = RollingPaperDeleteCommand(
-                    userSeq = OTHER_USER_SEQ,
                     rollingPaperId = ROLLING_PAPER_ID,
                     deletedAt = DELETED_AT
                 )
@@ -211,8 +203,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         )
 
         rollingPaperCommandService.deleteRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             command = RollingPaperDeleteCommand(
-                userSeq = OWNER_USER_SEQ,
                 rollingPaperId = ROLLING_PAPER_ID,
                 deletedAt = DELETED_AT
             )
@@ -231,8 +223,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         )
 
         rollingPaperCommandService.restoreRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             command = RollingPaperRestoreCommand(
-                userSeq = OWNER_USER_SEQ,
                 rollingPaperId = ROLLING_PAPER_ID,
                 restoredAt = DELETED_AT.plus(RESTORABLE_DURATION)
             )
@@ -250,16 +242,16 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         insertGroupRollingPaper()
         val deletedAt = DELETED_AT.plusNanos(100)
         rollingPaperCommandService.deleteRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             command = RollingPaperDeleteCommand(
-                userSeq = OWNER_USER_SEQ,
                 rollingPaperId = ROLLING_PAPER_ID,
                 deletedAt = deletedAt
             )
         )
 
         rollingPaperCommandService.restoreRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             command = RollingPaperRestoreCommand(
-                userSeq = OWNER_USER_SEQ,
                 rollingPaperId = ROLLING_PAPER_ID,
                 restoredAt = deletedAt.plus(RESTORABLE_DURATION)
             )
@@ -279,8 +271,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.restoreRollingPaper(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
                 command = RollingPaperRestoreCommand(
-                    userSeq = OWNER_USER_SEQ,
                     rollingPaperId = ROLLING_PAPER_ID,
                     restoredAt = DELETED_AT.plus(RESTORABLE_DURATION).plusNanos(1_000)
                 )
@@ -304,8 +296,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.restoreRollingPaper(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 command = RollingPaperRestoreCommand(
-                    userSeq = OTHER_USER_SEQ,
                     rollingPaperId = ROLLING_PAPER_ID,
                     restoredAt = DELETED_AT
                 )
@@ -324,8 +316,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         insertGroupRollingPaper()
 
         rollingPaperCommandService.restoreRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             command = RollingPaperRestoreCommand(
-                userSeq = OWNER_USER_SEQ,
                 rollingPaperId = ROLLING_PAPER_ID,
                 restoredAt = DELETED_AT
             )
@@ -347,12 +339,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         return rollingPaperSeq
     }
 
-    private fun createCommand(
-        userSeq: Long,
-        rollingPaperId: String
-    ): RollingPaperUpdateCommand {
+    private fun createCommand(rollingPaperId: String): RollingPaperUpdateCommand {
         return RollingPaperUpdateCommand(
-            userSeq = userSeq,
             rollingPaperId = rollingPaperId,
             title = UPDATED_TITLE,
             description = UPDATED_DESCRIPTION,

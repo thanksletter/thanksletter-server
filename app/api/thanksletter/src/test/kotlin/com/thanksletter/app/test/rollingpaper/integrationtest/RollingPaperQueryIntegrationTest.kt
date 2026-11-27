@@ -73,9 +73,9 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
         updatePostItHidden(postItId = HIDDEN_POST_IT_ID)
 
-        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = ROLLING_PAPER_ID,
-            userSeq = OWNER_USER_SEQ
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
         )
 
         assertAll(
@@ -90,9 +90,9 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "다른 사용자도 나에게 받기 롤링 페이퍼를 조회할 수 있다.")
     fun otherUserPersonalRollingPaperDetailTest() {
-        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = ROLLING_PAPER_ID,
-            userSeq = OTHER_USER_SEQ
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
         )
 
         assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId)
@@ -104,9 +104,9 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
 
         val exception = assertThrows<RollingPaperTypeException> {
-            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = ROLLING_PAPER_ID,
-                userSeq = OTHER_USER_SEQ
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
             )
         }
 
@@ -118,9 +118,9 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     fun closedRollingPaperOwnerDetailTest() {
         updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
 
-        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = ROLLING_PAPER_ID,
-            userSeq = OWNER_USER_SEQ
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
         )
 
         assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId)
@@ -135,9 +135,9 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             userSeq = MEMBER_USER_SEQ
         )
 
-        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = ROLLING_PAPER_ID,
-            userSeq = MEMBER_USER_SEQ
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
         )
 
         assertEquals(GROUP, rollingPaperDetail.paperType)
@@ -153,9 +153,9 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             userSeq = MEMBER_USER_SEQ
         )
 
-        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
             rollingPaperId = ROLLING_PAPER_ID,
-            userSeq = MEMBER_USER_SEQ
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
         )
 
         assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId)
@@ -167,9 +167,9 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
 
         val exception = assertThrows<CommonException> {
-            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = ROLLING_PAPER_ID,
-                userSeq = OTHER_USER_SEQ
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
             )
         }
 
@@ -186,9 +186,9 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
 
         val exception = assertThrows<RollingPaperTypeException> {
-            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = DELETED_ROLLING_PAPER_ID,
-                userSeq = OWNER_USER_SEQ
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
             )
         }
 
@@ -199,9 +199,9 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "존재하지 않는 롤링 페이퍼를 조회하면 RollingPaperTypeException이 발생한다.")
     fun missingRollingPaperDetailTest() {
         val exception = assertThrows<RollingPaperTypeException> {
-            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUserSeq(
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = MISSING_ROLLING_PAPER_ID,
-                userSeq = OWNER_USER_SEQ
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
             )
         }
 

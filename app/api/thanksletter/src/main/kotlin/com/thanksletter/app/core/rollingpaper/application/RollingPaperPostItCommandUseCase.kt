@@ -3,11 +3,21 @@ package com.thanksletter.app.core.rollingpaper.application
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface RollingPaperPostItCommandUseCase {
-    fun createRollingPaperPostIt(command: RollingPaperPostItCreateCommand): String
+    fun createRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItCreateCommand
+    ): String
 
-    fun deleteRollingPaperPostIt(command: RollingPaperPostItDeleteCommand)
+    fun deleteRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItDeleteCommand
+    )
 
-    fun restoreRollingPaperPostIt(command: RollingPaperPostItRestoreCommand)
+    fun restoreRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItRestoreCommand
+    )
 }

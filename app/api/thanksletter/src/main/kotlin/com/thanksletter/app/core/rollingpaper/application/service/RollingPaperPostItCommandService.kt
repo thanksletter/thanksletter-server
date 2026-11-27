@@ -13,6 +13,7 @@ import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItCommandRepository
@@ -36,29 +37,39 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
-    override fun createRollingPaperPostIt(command: RollingPaperPostItCreateCommand): String {
+    override fun createRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItCreateCommand
+    ): String {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
         validator.validateParticipant(
             rollingPaper = rollingPaper,
-            userSeq = command.userSeq,
+            tlUser = tlUser,
             detailMessage = "포스트잇을 작성할 권한이 없습니다."
         )
         val newPostIt = command.toEntity(
             id = generateAlphanumeric(length = ID_LENGTH),
             rollingPaperSeq = rollingPaper.seq!!,
-            authorName = findAuthorName(command = command)
+            authorUserSeq = tlUser.userSeq,
+            authorName = findAuthorName(
+                tlUser = tlUser,
+                command = command
+            )
         )
         val postIt = rollingPaperPostItCommandRepository.save(postIt = newPostIt)
         return postIt.id
     }
 
     @Transactional
-    override fun deleteRollingPaperPostIt(command: RollingPaperPostItDeleteCommand) {
+    override fun deleteRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItDeleteCommand
+    ) {
         val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
         val postIt = postItEntity.toEntity()
         val rollingPaper = rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
         val deletable = postIt.isDeletableBy(
-            userSeq = command.userSeq,
+            userSeq = tlUser.userSeq,
             rollingPaper = rollingPaper
         )
         if (!deletable) {
@@ -77,12 +88,15 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
-    override fun restoreRollingPaperPostIt(command: RollingPaperPostItRestoreCommand) {
+    override fun restoreRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItRestoreCommand
+    ) {
         val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
         val postIt = postItEntity.toEntity()
         val rollingPaper = rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
         val restorable = postIt.isRestorableBy(
-            userSeq = command.userSeq,
+            userSeq = tlUser.userSeq,
             rollingPaper = rollingPaper
         )
         if (!restorable) {
@@ -103,14 +117,17 @@ class RollingPaperPostItCommandService(
         )
     }
 
-    private fun findAuthorName(command: RollingPaperPostItCreateCommand): String {
+    private fun findAuthorName(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItCreateCommand
+    ): String {
         if (command.anonymous) {
             return ANONYMOUS_AUTHOR_NAME
         }
         if (command.authorName != null) {
             return command.authorName
         }
-        val nickname = userQueryService.findNicknameByUserSeq(userSeq = command.userSeq)
+        val nickname = userQueryService.findNicknameByUserSeq(userSeq = tlUser.userSeq)
         if (nickname == null || nickname.isBlank() || AUTHOR_NAME_MAX_LENGTH < nickname.codePointCount(0, nickname.length)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
