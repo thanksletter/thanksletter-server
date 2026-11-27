@@ -26,6 +26,10 @@ object RollingPaperCommandSnippet {
     )
     private const val UPDATE_SUMMARY = "롤링 페이퍼 수정 API"
     private const val UPDATE_DESCRIPTION = "롤링 페이퍼를 만든 사용자가 제목, 설명, 배경 색, 배경 무늬를 수정합니다."
+    private const val DELETE_SUMMARY = "롤링 페이퍼 삭제 API"
+    private const val DELETE_DESCRIPTION = "함께 쓰기를 만든 사용자가 롤링 페이퍼를 삭제합니다. 나에게 받기는 삭제할 수 없습니다."
+    private const val RESTORE_SUMMARY = "롤링 페이퍼 복구 API"
+    private const val RESTORE_DESCRIPTION = "삭제한 지 10초 안에 롤링 페이퍼를 복구합니다. 포스트잇과 멤버도 그대로 복구됩니다."
     private val ROLLING_PAPER_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("rollingPaperId").description("롤링 페이퍼 아이디")
     private val UPDATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("title").description("제목 (최대 20자)"),
@@ -57,6 +61,42 @@ object RollingPaperCommandSnippet {
                 .description(UPDATE_DESCRIPTION)
                 .pathParameters(ROLLING_PAPER_ID_PATH_PARAMETER)
                 .requestFields(UPDATE_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+        return handler
+    }
+
+    fun createRollingPaperDeleteHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = createPathOnlyHandler(
+            identifier = identifier,
+            summary = DELETE_SUMMARY,
+            description = DELETE_DESCRIPTION
+        )
+        return handler
+    }
+
+    fun createRollingPaperRestoreHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = createPathOnlyHandler(
+            identifier = identifier,
+            summary = RESTORE_SUMMARY,
+            description = RESTORE_DESCRIPTION
+        )
+        return handler
+    }
+
+    private fun createPathOnlyHandler(
+        identifier: String,
+        summary: String,
+        description: String
+    ): RestDocumentationResultHandler {
+        val handler = document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(summary)
+                .description(description)
+                .pathParameters(ROLLING_PAPER_ID_PATH_PARAMETER),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

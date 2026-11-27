@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.thanksletter.app.common.configuration.web.SecurityConfiguration
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
@@ -12,6 +14,8 @@ import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCommandAp
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperCreateHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperDeleteHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperRestoreHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperUpdateHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -27,6 +31,7 @@ import org.springframework.boot.test.autoconfigure.restdocs.AutoConfigureRestDoc
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType.APPLICATION_JSON
+import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.put
 import org.springframework.test.web.servlet.MockMvc
@@ -43,13 +48,15 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         SecurityConfiguration::class
     ]
 )
-@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 삭제, 복구 문서화 테스트")
 internal class RollingPaperCommandApiDocumentationTest {
 
     companion object {
         private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val CREATE_PATH = "/api/rolling-papers"
         private const val UPDATE_PATH = "/api/rolling-papers/{rollingPaperId}"
+        private const val DELETE_PATH = "/api/rolling-papers/{rollingPaperId}"
+        private const val RESTORE_PATH = "/api/rolling-papers/{rollingPaperId}/restore"
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private val GROUP_CREATE_REQUEST = RollingPaperCreateRequest(
             paperType = GROUP,
@@ -136,5 +143,91 @@ internal class RollingPaperCommandApiDocumentationTest {
         )
             .andExpect(status().isNotFound)
             .andDo(createRollingPaperUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼 삭제에 성공하면 204 응답을 받는다.")
+    fun rollingPaperDeleteNoContentDocumentationTest() {
+        justRun { rollingPaperCommandService.deleteRollingPaper(command = any()) }
+
+        mockMvc.perform(delete(DELETE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isNoContent)
+            .andDo(createRollingPaperDeleteHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 삭제하면 403 응답을 받는다.")
+    fun forbiddenRollingPaperDeleteDocumentationTest() {
+        every { rollingPaperCommandService.deleteRollingPaper(command = any()) } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼를 삭제할 권한이 없습니다."
+        )
+
+        mockMvc.perform(delete(DELETE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isForbidden)
+            .andDo(createRollingPaperDeleteHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않는 롤링 페이퍼를 삭제하면 404 응답을 받는다.")
+    fun missingRollingPaperDeleteNotFoundDocumentationTest() {
+        every { rollingPaperCommandService.deleteRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(delete(DELETE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperDeleteHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기를 삭제하면 409 응답을 받는다.")
+    fun personalRollingPaperDeleteConflictDocumentationTest() {
+        every { rollingPaperCommandService.deleteRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_UNDELETABLE)
+
+        mockMvc.perform(delete(DELETE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isConflict)
+            .andDo(createRollingPaperDeleteHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼 복구에 성공하면 204 응답을 받는다.")
+    fun rollingPaperRestoreNoContentDocumentationTest() {
+        justRun { rollingPaperCommandService.restoreRollingPaper(command = any()) }
+
+        mockMvc.perform(post(RESTORE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isNoContent)
+            .andDo(createRollingPaperRestoreHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 복구하면 403 응답을 받는다.")
+    fun forbiddenRollingPaperRestoreDocumentationTest() {
+        every { rollingPaperCommandService.restoreRollingPaper(command = any()) } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼를 복구할 권한이 없습니다."
+        )
+
+        mockMvc.perform(post(RESTORE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isForbidden)
+            .andDo(createRollingPaperRestoreHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않는 롤링 페이퍼를 복구하면 404 응답을 받는다.")
+    fun missingRollingPaperRestoreNotFoundDocumentationTest() {
+        every { rollingPaperCommandService.restoreRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(post(RESTORE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperRestoreHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "삭제한 지 10초가 지난 롤링 페이퍼를 복구하면 409 응답을 받는다.")
+    fun expiredRollingPaperRestoreConflictDocumentationTest() {
+        every { rollingPaperCommandService.restoreRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_RESTORE_EXPIRED)
+
+        mockMvc.perform(post(RESTORE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isConflict)
+            .andDo(createRollingPaperRestoreHandler(identifier = IDENTIFIER))
     }
 }
