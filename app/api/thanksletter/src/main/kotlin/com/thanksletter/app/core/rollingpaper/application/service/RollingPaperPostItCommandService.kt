@@ -2,19 +2,55 @@ package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItCommandRepository
+import java.security.SecureRandom
+import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class RollingPaperPostItCommandService(
-    private val rollingPaperPostItQueryService: RollingPaperPostItQueryUseCase
+    private val rollingPaperPostItQueryService: RollingPaperPostItQueryUseCase,
+    private val rollingPaperQueryService: RollingPaperQueryUseCase,
+    private val rollingPaperPostItCommandRepository: RollingPaperPostItCommandRepository,
+    private val userQueryService: UserQueryUseCase,
+    private val validator: RollingPaperValidator
 ) : RollingPaperPostItCommandUseCase {
+
+    companion object {
+        private const val ANONYMOUS_AUTHOR_NAME = "익명"
+        private val SECURE_RANDOM = SecureRandom()
+    }
+
+    @Transactional
+    override fun createRollingPaperPostIt(command: RollingPaperPostItCreateCommand): String {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        validator.validateParticipant(
+            rollingPaper = rollingPaper,
+            userSeq = command.userSeq,
+            detailMessage = "포스트잇을 작성할 권한이 없습니다."
+        )
+        val newPostIt = command.toEntity(
+            id = generateAlphanumeric(length = ID_LENGTH),
+            rollingPaperSeq = rollingPaper.seq!!,
+            authorName = findAuthorName(command = command)
+        )
+        val postIt = rollingPaperPostItCommandRepository.save(postIt = newPostIt)
+        return postIt.id
+    }
 
     @Transactional
     override fun deleteRollingPaperPostIt(command: RollingPaperPostItDeleteCommand) {
@@ -65,5 +101,26 @@ class RollingPaperPostItCommandService(
             deleted = false,
             deletedAt = null
         )
+    }
+
+    private fun findAuthorName(command: RollingPaperPostItCreateCommand): String {
+        if (command.anonymous) {
+            return ANONYMOUS_AUTHOR_NAME
+        }
+        if (command.authorName != null) {
+            return command.authorName
+        }
+        val nickname = userQueryService.findNicknameByUserSeq(userSeq = command.userSeq)
+        if (nickname == null || nickname.isBlank() || AUTHOR_NAME_MAX_LENGTH < nickname.codePointCount(0, nickname.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 작성자 이름을 입력해야 합니다."
+            )
+        }
+        return nickname
+    }
+
+    private fun generateAlphanumeric(length: Int): String {
+        return RandomStringUtils.random(length, 0, 0, true, true, null, SECURE_RANDOM)
     }
 }
