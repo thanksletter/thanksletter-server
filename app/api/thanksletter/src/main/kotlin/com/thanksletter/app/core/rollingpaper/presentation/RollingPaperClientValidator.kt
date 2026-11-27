@@ -65,13 +65,13 @@ class RollingPaperClientValidator {
         title: String,
         description: String?
     ) {
-        if (title.isBlank() || TITLE_MAX_LENGTH < title.length) {
+        if (title.isBlank() || TITLE_MAX_LENGTH < title.codePointCount(0, title.length)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "롤링 페이퍼 제목이 올바르지 않습니다."
             )
         }
-        if (description != null && DESCRIPTION_MAX_LENGTH < description.length) {
+        if (description != null && DESCRIPTION_MAX_LENGTH < description.codePointCount(0, description.length)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "롤링 페이퍼 설명이 올바르지 않습니다."
