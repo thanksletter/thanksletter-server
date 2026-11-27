@@ -56,7 +56,7 @@ class RollingPaperQueryService(
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     override fun findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity {
         return rollingPaperQueryRepository.findByRollingPaperIdForUpdate(rollingPaperId = rollingPaperId)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
