@@ -64,6 +64,26 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         }
     }
 
+    describe(name = "롤링 페이퍼 아이디 형식 검증") {
+        context(name = "영문 대소문자와 숫자 10자면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperId(rollingPaperId = "rpAbc12345")
+                }
+            }
+        }
+
+        context(name = "10자가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperId(rollingPaperId = "rpAbc1234")
+                }
+
+                exception.codeAndMessage shouldBe INVALID_REQUEST
+            }
+        }
+    }
+
     describe(name = "롤링 페이퍼 생성 요청 검증") {
         context(name = "제목이 20자이고 비밀번호가 숫자 4자리면") {
             it(name = "예외가 발생하지 않는다.") {
