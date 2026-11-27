@@ -7,7 +7,7 @@ import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_SOC
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.admin.core.user.presentation.LoginCommandApi.Companion.LOGIN_STATE_COOKIE_NAME
-import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.INVALID_REQUEST
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import org.junit.jupiter.api.Assertions.assertAll
@@ -322,7 +322,7 @@ internal class LoginCommandApiIntegrationTest : DatabaseTestBase() {
 
         assertErrorResponse(
             result = result,
-            codeAndMessage = INVALID_REQUEST
+            codeAndMessage = BAD_REQUEST
         )
     }
 
@@ -337,7 +337,7 @@ internal class LoginCommandApiIntegrationTest : DatabaseTestBase() {
 
         assertErrorResponse(
             result = result,
-            codeAndMessage = INVALID_REQUEST
+            codeAndMessage = BAD_REQUEST
         )
     }
 }

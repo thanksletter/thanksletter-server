@@ -5,12 +5,12 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
-import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_DELETE_FORBIDDEN
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
-import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_FORBIDDEN
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.domain.rollingpaper.RollingPaperPostIt.Companion.RESTORABLE_DURATION
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
@@ -118,7 +118,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "권한이 없는 사용자가 포스트잇을 삭제하면 RollingPaperTypeException이 발생한다.")
+    @DisplayName(value = "권한이 없는 사용자가 포스트잇을 삭제하면 CommonException이 발생한다.")
     fun otherUserPostItDeleteForbiddenTest() {
         insertPostIt(
             postItId = POST_IT_ID,
@@ -126,7 +126,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             authorUserSeq = AUTHOR_USER_SEQ
         )
 
-        val exception = assertThrows<RollingPaperTypeException> {
+        val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                 command = RollingPaperPostItDeleteCommand(
                     userSeq = OTHER_USER_SEQ,
@@ -137,7 +137,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         }
 
         assertAll(
-            { assertEquals(POST_IT_DELETE_FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
             { assertFalse(findPostItDeleted(postItId = POST_IT_ID)) }
         )
     }
@@ -216,7 +216,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "권한이 없는 사용자가 이미 삭제된 포스트잇을 삭제하면 RollingPaperTypeException이 발생한다.")
+    @DisplayName(value = "권한이 없는 사용자가 이미 삭제된 포스트잇을 삭제하면 CommonException이 발생한다.")
     fun otherUserDeletedPostItDeleteForbiddenTest() {
         insertPostIt(
             postItId = POST_IT_ID,
@@ -228,7 +228,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
         )
 
-        val exception = assertThrows<RollingPaperTypeException> {
+        val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                 command = RollingPaperPostItDeleteCommand(
                     userSeq = OTHER_USER_SEQ,
@@ -239,7 +239,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         }
 
         assertAll(
-            { assertEquals(POST_IT_DELETE_FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
             { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), findPostItDeletedAt(postItId = POST_IT_ID)) }
         )
     }
@@ -391,7 +391,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "권한이 없는 사용자가 포스트잇을 복구하면 RollingPaperTypeException이 발생한다.")
+    @DisplayName(value = "권한이 없는 사용자가 포스트잇을 복구하면 CommonException이 발생한다.")
     fun otherUserPostItRestoreForbiddenTest() {
         insertPostIt(
             postItId = POST_IT_ID,
@@ -403,7 +403,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
         )
 
-        val exception = assertThrows<RollingPaperTypeException> {
+        val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.restoreRollingPaperPostIt(
                 command = RollingPaperPostItRestoreCommand(
                     userSeq = OTHER_USER_SEQ,
@@ -414,7 +414,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         }
 
         assertAll(
-            { assertEquals(POST_IT_RESTORE_FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
             { assertTrue(findPostItDeleted(postItId = POST_IT_ID)) }
         )
     }
