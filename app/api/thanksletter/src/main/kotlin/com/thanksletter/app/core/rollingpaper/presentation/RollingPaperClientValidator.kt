@@ -1,9 +1,11 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import org.springframework.stereotype.Component
 
@@ -15,6 +17,9 @@ class RollingPaperClientValidator {
         private val PASSWORD_PATTERN = Regex(pattern = "^[0-9]{4}$")
         private const val TITLE_MAX_LENGTH = 20
         private const val DESCRIPTION_MAX_LENGTH = 40
+        private const val POST_IT_CONTENT_MAX_LENGTH = 300
+        private const val ROTATION_MIN = -180
+        private const val ROTATION_MAX = 180
     }
 
     fun validatePostItId(postItId: String) {
@@ -31,6 +36,42 @@ class RollingPaperClientValidator {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
+            )
+        }
+    }
+
+    fun validateRollingPaperPostItCreateRequest(
+        rollingPaperId: String,
+        request: RollingPaperPostItCreateRequest
+    ) {
+        if (!ID_PATTERN.matches(input = rollingPaperId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
+            )
+        }
+        if (request.content.isBlank() || POST_IT_CONTENT_MAX_LENGTH < request.content.codePointCount(0, request.content.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 내용이 올바르지 않습니다."
+            )
+        }
+        if (request.authorName != null && (request.authorName.isBlank() || AUTHOR_NAME_MAX_LENGTH < request.authorName.codePointCount(0, request.authorName.length))) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 작성자 이름이 올바르지 않습니다."
+            )
+        }
+        if (request.positionX < 0 || request.positionY < 0 || request.width <= 0 || request.height <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 위치나 크기가 올바르지 않습니다."
+            )
+        }
+        if (request.rotation < ROTATION_MIN || ROTATION_MAX < request.rotation) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 회전 각도가 올바르지 않습니다."
             )
         }
     }

@@ -6,17 +6,50 @@ import org.springframework.restdocs.mockmvc.RestDocumentationResultHandler
 import org.springframework.restdocs.operation.preprocess.Preprocessors.preprocessRequest
 import org.springframework.restdocs.operation.preprocess.Preprocessors.preprocessResponse
 import org.springframework.restdocs.operation.preprocess.Preprocessors.prettyPrint
+import org.springframework.restdocs.payload.FieldDescriptor
+import org.springframework.restdocs.payload.PayloadDocumentation.fieldWithPath
 import org.springframework.restdocs.request.ParameterDescriptor
 import org.springframework.restdocs.request.RequestDocumentation.parameterWithName
 
 object RollingPaperPostItCommandSnippet {
 
     private const val TAG = "롤링 페이퍼 포스트잇"
+    private const val CREATE_SUMMARY = "포스트잇 작성 API"
+    private const val CREATE_DESCRIPTION = "로그인한 사용자가 롤링 페이퍼에 포스트잇을 작성합니다. 함께 쓰기는 멤버만 작성할 수 있고, 익명으로 작성하면 작성자 이름을 익명으로 표시합니다."
+    private val ROLLING_PAPER_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("rollingPaperId").description("롤링 페이퍼 아이디")
+    private val CREATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("anonymous").description("익명 작성 여부"),
+        fieldWithPath("authorName").description("작성자 이름 (최대 10자, 없으면 카카오 닉네임)").optional(),
+        fieldWithPath("content").description("내용 (최대 300자)"),
+        fieldWithPath("colorCode").description("색"),
+        fieldWithPath("displayStyle").description("모양 (NOTE: 포스트잇, TEXT: 글씨만)"),
+        fieldWithPath("textSize").description("글자 크기 (S, M, L)"),
+        fieldWithPath("positionX").description("보드 안 가로 위치 (0 이상)"),
+        fieldWithPath("positionY").description("보드 안 세로 위치 (0 이상)"),
+        fieldWithPath("width").description("너비 (1 이상)"),
+        fieldWithPath("height").description("높이 (1 이상)"),
+        fieldWithPath("rotation").description("회전 각도 (-180~180)")
+    )
     private const val DELETE_SUMMARY = "포스트잇 삭제 API"
     private const val DELETE_DESCRIPTION = "작성자나 롤링 페이퍼 주인이 포스트잇을 삭제합니다."
     private const val RESTORE_SUMMARY = "포스트잇 복구 API"
     private const val RESTORE_DESCRIPTION = "삭제한 지 10초 안에 포스트잇을 복구합니다."
     private val POST_IT_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("postItId").description("포스트잇 아이디")
+
+    fun createPostItCreateHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(CREATE_SUMMARY)
+                .description(CREATE_DESCRIPTION)
+                .pathParameters(ROLLING_PAPER_ID_PATH_PARAMETER)
+                .requestFields(CREATE_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+        return handler
+    }
 
     fun createPostItDeleteHandler(identifier: String): RestDocumentationResultHandler {
         val handler = createHandler(

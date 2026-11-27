@@ -74,6 +74,10 @@ class RollingPaperPostItJpaEntity(
     private var _deletedAt: LocalDateTime? = null
 ) : BaseEntity() {
 
+    companion object {
+        const val AUTHOR_NAME_MAX_LENGTH = 10
+    }
+
     val deletedAt: LocalDateTime?
         get() = _deletedAt
 

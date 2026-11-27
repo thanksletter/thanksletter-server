@@ -26,6 +26,8 @@ abstract class DatabaseTestBase {
         private const val ANONYMOUS_KEY_HASH_LENGTH = 64
         private const val REDIS_IMAGE = "redis:7.2-bookworm"
         private val CREATE_ORDER_TABLE_NAMES = listOf(
+            "user",
+            "user_social_account",
             "rolling_paper",
             "rolling_paper_member",
             "rolling_paper_post_it"
@@ -173,6 +175,30 @@ abstract class DatabaseTestBase {
         return deletedAt
     }
 
+    protected fun insertUserSocialAccount(
+        userSeq: Long,
+        nickname: String?
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO user (seq) VALUES (?)",
+            userSeq
+        )
+        jdbcTemplate.update(
+            "INSERT INTO user_social_account (user_seq, provider, provider_subject, nickname) VALUES (?, 'kakao', ?, ?)",
+            userSeq,
+            "subject-$userSeq",
+            nickname
+        )
+    }
+
+    protected fun findPostItRow(postItId: String): Map<String, Any?> {
+        val postIt = jdbcTemplate.queryForMap(
+            "SELECT rolling_paper_seq, author_user_seq, anonymous_key_hash, author_name, content, color_code, display_style, text_size, position_x, position_y, width, height, rotation FROM rolling_paper_post_it WHERE id = ?",
+            postItId
+        )
+        return postIt
+    }
+
     protected fun findPostItDeleted(postItId: String): Boolean {
         val deleted = jdbcTemplate.queryForObject(
             "SELECT deleted FROM rolling_paper_post_it WHERE id = ?",
@@ -224,8 +250,10 @@ abstract class DatabaseTestBase {
         jdbcTemplate.execute(
             ConnectionCallback { connection ->
                 connection.createStatement().use { statement ->
+                    statement.execute("SET FOREIGN_KEY_CHECKS = 0")
                     CREATE_ORDER_TABLE_NAMES.forEach { statement.execute("DROP TABLE IF EXISTS $it") }
                     TableSchema.readCreateTableStatements(tableNames = CREATE_ORDER_TABLE_NAMES).forEach { statement.execute(it) }
+                    statement.execute("SET FOREIGN_KEY_CHECKS = 1")
                 }
             }
         )
@@ -236,7 +264,9 @@ abstract class DatabaseTestBase {
         jdbcTemplate.execute(
             ConnectionCallback { connection ->
                 connection.createStatement().use { statement ->
+                    statement.execute("SET FOREIGN_KEY_CHECKS = 0")
                     CREATE_ORDER_TABLE_NAMES.forEach { statement.execute("TRUNCATE TABLE $it") }
+                    statement.execute("SET FOREIGN_KEY_CHECKS = 1")
                 }
             }
         )

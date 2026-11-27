@@ -1,17 +1,25 @@
 package com.thanksletter.app.test.rollingpaper.documentationtest
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.thanksletter.app.common.configuration.web.SecurityConfiguration
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.rollingpaper.facade.RollingPaperPostItFacade
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperPostItCommandApi
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItCreateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItDeleteHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItRestoreHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
 import io.mockk.every
 import io.mockk.justRun
 import org.junit.jupiter.api.DisplayName
@@ -20,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.restdocs.AutoConfigureRestDocs
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.test.web.servlet.MockMvc
@@ -36,7 +45,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         SecurityConfiguration::class
     ]
 )
-@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 포스트잇 삭제, 복구 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 포스트잇 작성, 삭제, 복구 문서화 테스트")
 internal class RollingPaperPostItCommandApiDocumentationTest {
 
     companion object {
@@ -44,13 +53,79 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
         private const val DELETE_PATH = "/api/rolling-papers/post-its/{postItId}"
         private const val RESTORE_PATH = "/api/rolling-papers/post-its/{postItId}/restore"
         private const val POST_IT_ID = "aB3xK9pQ2m"
+        private const val CREATE_PATH = "/api/rolling-papers/{rollingPaperId}/post-its"
+        private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private val CREATE_REQUEST = RollingPaperPostItCreateRequest(
+            anonymous = false,
+            authorName = "민서",
+            content = "올해도 고마웠어",
+            colorCode = PINK,
+            displayStyle = NOTE,
+            textSize = L,
+            positionX = 120,
+            positionY = 80,
+            width = 220,
+            height = 140,
+            rotation = -5
+        )
     }
 
     @Autowired
     private lateinit var mockMvc: MockMvc
 
+    @Autowired
+    private lateinit var objectMapper: ObjectMapper
+
     @MockkBean
     private lateinit var rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase
+
+    @MockkBean
+    private lateinit var rollingPaperPostItFacade: RollingPaperPostItFacade
+
+    @Test
+    @DisplayName(value = "포스트잇 작성에 성공하면 201 응답을 받는다.")
+    fun postItCreateCreatedDocumentationTest() {
+        every { rollingPaperPostItFacade.createRollingPaperPostIt(command = any()) } returns POST_IT_ID
+
+        mockMvc.perform(
+            post(CREATE_PATH, ROLLING_PAPER_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(CREATE_REQUEST))
+        )
+            .andExpect(status().isCreated)
+            .andDo(createPostItCreateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 포스트잇을 작성하면 403 응답을 받는다.")
+    fun forbiddenPostItCreateDocumentationTest() {
+        every { rollingPaperPostItFacade.createRollingPaperPostIt(command = any()) } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "포스트잇을 작성할 권한이 없습니다."
+        )
+
+        mockMvc.perform(
+            post(CREATE_PATH, ROLLING_PAPER_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(CREATE_REQUEST))
+        )
+            .andExpect(status().isForbidden)
+            .andDo(createPostItCreateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않거나 삭제된 롤링 페이퍼에 포스트잇을 작성하면 404 응답을 받는다.")
+    fun missingRollingPaperPostItCreateNotFoundDocumentationTest() {
+        every { rollingPaperPostItFacade.createRollingPaperPostIt(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(
+            post(CREATE_PATH, ROLLING_PAPER_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(CREATE_REQUEST))
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createPostItCreateHandler(identifier = IDENTIFIER))
+    }
 
     @Test
     @DisplayName(value = "포스트잇 삭제에 성공하면 204 응답을 받는다.")
