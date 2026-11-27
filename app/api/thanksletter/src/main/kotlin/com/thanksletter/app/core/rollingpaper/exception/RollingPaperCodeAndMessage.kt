@@ -18,6 +18,10 @@ enum class RollingPaperCodeAndMessage(
         code = 404,
         message = "포스트잇을 찾을 수 없습니다."
     ),
+    ROLLING_PAPER_NOT_FOUND(
+        code = 404,
+        message = "롤링 페이퍼를 찾을 수 없습니다."
+    ),
     POST_IT_RESTORE_EXPIRED(
         code = 409,
         message = "포스트잇을 복구할 수 있는 시간이 지났습니다."

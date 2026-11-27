@@ -16,4 +16,16 @@ internal class RollingPaperPostItQueryDslDao(
             .fetchOne()
         return postIt
     }
+
+    override fun findVisibleByRollingPaperSeq(rollingPaperSeq: Long): List<RollingPaperPostItJpaEntity> {
+        val postIts = queryFactory.selectFrom(rpp)
+            .where(
+                rpp.rollingPaperSeq.eq(rollingPaperSeq),
+                rpp._deleted.isFalse,
+                rpp.hiddenAt.isNull
+            )
+            .orderBy(rpp.seq.asc())
+            .fetch()
+        return postIts
+    }
 }

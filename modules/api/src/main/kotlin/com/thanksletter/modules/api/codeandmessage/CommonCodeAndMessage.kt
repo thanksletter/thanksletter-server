@@ -20,6 +20,10 @@ enum class CommonCodeAndMessage(
         code = 400,
         message = "요청 값이 올바르지 않습니다."
     ),
+    FORBIDDEN(
+        code = 403,
+        message = "요청을 처리할 권한이 없습니다."
+    ),
     NOT_FOUND(
         code = 404,
         message = "요청한 주소를 찾을 수 없습니다."

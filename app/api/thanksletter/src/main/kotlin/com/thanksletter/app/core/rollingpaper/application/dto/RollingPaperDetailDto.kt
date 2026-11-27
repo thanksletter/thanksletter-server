@@ -1,0 +1,35 @@
+package com.thanksletter.app.core.rollingpaper.application.dto
+
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType
+
+data class RollingPaperDetailDto(
+    val rollingPaperId: String,
+    val paperType: RollingPaperType,
+    val title: String,
+    val description: String?,
+    val backgroundColor: RollingPaperBackgroundColor,
+    val backgroundPattern: RollingPaperBackgroundPattern,
+    val postIts: List<RollingPaperPostItDto>
+) {
+
+    companion object {
+        fun of(
+            rollingPaper: RollingPaperJpaEntity,
+            postIts: List<RollingPaperPostItJpaEntity>
+        ): RollingPaperDetailDto {
+            return RollingPaperDetailDto(
+                rollingPaperId = rollingPaper.id,
+                paperType = rollingPaper.paperType,
+                title = rollingPaper.title,
+                description = rollingPaper.description,
+                backgroundColor = rollingPaper.backgroundColor,
+                backgroundPattern = rollingPaper.backgroundPattern,
+                postIts = postIts.map { RollingPaperPostItDto.from(postIt = it) }
+            )
+        }
+    }
+}
