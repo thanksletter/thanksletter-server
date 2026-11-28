@@ -7,6 +7,7 @@ import com.thanksletter.app.core.friend.persistence.dto.FriendRequestSummaryDto
 import com.thanksletter.app.core.friend.presentation.FriendClientValidator
 import com.thanksletter.app.core.friend.presentation.FriendRequestQueryApi
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendRequestQuerySnippet.createReceivedFriendRequestSummariesHandler
+import com.thanksletter.app.test.friend.documentationtest.snippet.FriendRequestQuerySnippet.createSentFriendRequestSummariesHandler
 import io.mockk.every
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -35,6 +36,7 @@ internal class FriendRequestQueryApiDocumentationTest {
     companion object {
         private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val RECEIVED_PATH = "/api/friends/requests/received"
+        private const val SENT_PATH = "/api/friends/requests/sent"
         private val FRIEND_REQUEST_SUMMARIES = listOf(
             FriendRequestSummaryDto(
                 friendRequestSeq = 12L,
@@ -72,5 +74,24 @@ internal class FriendRequestQueryApiDocumentationTest {
         )
             .andExpect(status().isOk)
             .andDo(createReceivedFriendRequestSummariesHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "보낸 친구 요청 목록 조회에 성공하면 200 응답을 받는다.")
+    fun sentFriendRequestSummariesOkDocumentationTest() {
+        every {
+            friendRequestQueryService.findSentFriendRequestSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+        } returns FRIEND_REQUEST_SUMMARIES
+
+        mockMvc.perform(
+            get(SENT_PATH)
+                .param("index", "20")
+                .param("limit", "2")
+        )
+            .andExpect(status().isOk)
+            .andDo(createSentFriendRequestSummariesHandler(identifier = IDENTIFIER))
     }
 }

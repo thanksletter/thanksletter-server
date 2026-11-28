@@ -8,6 +8,7 @@ import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.DECLI
 import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.PENDING
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -148,5 +149,61 @@ internal class FriendRequestQueryIntegrationTest : DatabaseTestBase() {
             { assertEquals(listOf(THIRD_REQUESTER_USER_SEQ, SECOND_REQUESTER_USER_SEQ), firstPage.map { it.userSeq }) },
             { assertEquals(listOf(FIRST_REQUESTER_USER_SEQ), secondPage.map { it.userSeq }) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "보낸 친구 요청 목록을 조회하면 최근에 보낸 대기 중인 요청을 받은 사용자의 닉네임과 함께 응답한다.")
+    fun sentFriendRequestSummariesTest() {
+        listOf(FIRST_REQUESTER_USER_SEQ, SECOND_REQUESTER_USER_SEQ).forEach {
+            insertFriendRequest(
+                requesterUserSeq = RECEIVER_USER_SEQ,
+                receiverUserSeq = it,
+                status = PENDING.name
+            )
+        }
+
+        val friendRequests = friendRequestQueryService.findSentFriendRequestSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(SECOND_REQUESTER_USER_SEQ, FIRST_REQUESTER_USER_SEQ), friendRequests.map { it.userSeq }) },
+            { assertEquals(listOf("서준", "민서"), friendRequests.map { it.nickname }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "수락, 거절한 요청과 탈퇴한 사용자에게 보낸 요청은 보낸 요청 목록에 포함되지 않는다.")
+    fun handledAndWithdrawnSentFriendRequestExclusionTest() {
+        insertFriendRequest(
+            requesterUserSeq = RECEIVER_USER_SEQ,
+            receiverUserSeq = FIRST_REQUESTER_USER_SEQ,
+            status = ACCEPTED.name
+        )
+        insertFriendRequest(
+            requesterUserSeq = RECEIVER_USER_SEQ,
+            receiverUserSeq = SECOND_REQUESTER_USER_SEQ,
+            status = DECLINED.name
+        )
+        insertFriendRequest(
+            requesterUserSeq = RECEIVER_USER_SEQ,
+            receiverUserSeq = THIRD_REQUESTER_USER_SEQ,
+            status = PENDING.name
+        )
+        updateUserDeleted(userSeq = THIRD_REQUESTER_USER_SEQ)
+
+        val friendRequests = friendRequestQueryService.findSentFriendRequestSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertTrue(friendRequests.isEmpty())
     }
 }
