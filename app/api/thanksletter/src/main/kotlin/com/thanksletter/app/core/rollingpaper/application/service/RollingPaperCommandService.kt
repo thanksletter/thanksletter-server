@@ -4,6 +4,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUse
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
@@ -71,6 +72,20 @@ class RollingPaperCommandService(
             backgroundColor = command.backgroundColor,
             backgroundPattern = command.backgroundPattern
         )
+    }
+
+    @Transactional
+    override fun updateRollingPaperLinkStatus(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperLinkStatusUpdateCommand
+    ) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "공유 링크 공개 상태를 변경할 권한이 없습니다."
+        )
+        rollingPaper.updateLinkStatus(linkStatus = command.linkStatus)
     }
 
     @Transactional
