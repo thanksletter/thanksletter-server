@@ -29,6 +29,7 @@ abstract class DatabaseTestBase {
         private val CREATE_ORDER_TABLE_NAMES = listOf(
             "user",
             "user_social_account",
+            "user_block",
             "friend",
             "friend_request",
             "rolling_paper",
@@ -286,6 +287,17 @@ abstract class DatabaseTestBase {
             requesterUserSeq,
             receiverUserSeq,
             status
+        )
+    }
+
+    protected fun insertUserBlock(
+        blockerUserSeq: Long,
+        blockedUserSeq: Long
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO user_block (blocker_user_seq, blocked_user_seq) VALUES (?, ?)",
+            blockerUserSeq,
+            blockedUserSeq
         )
     }
 

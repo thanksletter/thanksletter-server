@@ -12,6 +12,8 @@ import com.thanksletter.app.core.friend.presentation.FriendClientValidator
 import com.thanksletter.app.core.friend.presentation.FriendRequestCommandApi
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendRequestCommandSnippet.createFriendRequestCreateHandler
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
 import io.mockk.every
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -92,7 +94,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     }
 
     @Test
-    @DisplayName(value = "이미 친구이거나 대기 중인 요청이 있으면 409 응답을 받는다.")
+    @DisplayName(value = "이미 친구이거나 이미 요청을 보낸 사용자에게 요청하면 409 응답을 받는다.")
     fun duplicateFriendRequestConflictDocumentationTest() {
         every {
             friendRequestFacade.createFriendRequest(
@@ -107,6 +109,28 @@ internal class FriendRequestCommandApiDocumentationTest {
                 .content(objectMapper.writeValueAsString(CREATE_REQUEST))
         )
             .andExpect(status().isConflict)
+            .andDo(createFriendRequestCreateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "차단한 사용자나 나를 차단한 사용자에게 친구 요청하면 403 응답을 받는다.")
+    fun blockedUserFriendRequestForbiddenDocumentationTest() {
+        every {
+            friendRequestFacade.createFriendRequest(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "친구 요청을 보낼 수 없는 사용자입니다."
+        )
+
+        mockMvc.perform(
+            post(CREATE_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(CREATE_REQUEST))
+        )
+            .andExpect(status().isForbidden)
             .andDo(createFriendRequestCreateHandler(identifier = IDENTIFIER))
     }
 }

@@ -12,6 +12,7 @@ import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_US
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.friend.facade.FriendRequestFacade
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.ACCEPTED
 import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.DECLINED
@@ -119,7 +120,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "거절당한 요청을 다시 보내면 대기 상태로 변경된다.")
+    @DisplayName(value = "거절당한 요청을 다시 보내면 FriendTypeException이 발생한다.")
     fun declinedFriendRequestResendTest() {
         insertFriendRequest(
             requesterUserSeq = REQUESTER_USER_SEQ,
@@ -127,15 +128,56 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
             status = DECLINED.name
         )
 
-        val result = friendRequestCommandService.createFriendRequest(
-            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-            command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
-        )
+        val exception = assertThrows<FriendTypeException> {
+            friendRequestCommandService.createFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+                command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+            )
+        }
 
         assertAll(
-            { assertEquals(REQUESTED, result) },
-            { assertEquals(PENDING.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) }
+            { assertEquals(FRIEND_REQUEST_ALREADY_SENT, exception.codeAndMessage) },
+            { assertEquals(DECLINED.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "요청받을 사용자를 차단했으면 CommonException이 발생한다.")
+    fun blockedReceiverFriendRequestTest() {
+        insertUserBlock(
+            blockerUserSeq = REQUESTER_USER_SEQ,
+            blockedUserSeq = RECEIVER_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            friendRequestCommandService.createFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+                command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(null, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "요청받을 사용자가 나를 차단했으면 CommonException이 발생한다.")
+    fun blockedByReceiverFriendRequestTest() {
+        insertUserBlock(
+            blockerUserSeq = RECEIVER_USER_SEQ,
+            blockedUserSeq = REQUESTER_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            friendRequestCommandService.createFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+                command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
     }
 
     @Test
