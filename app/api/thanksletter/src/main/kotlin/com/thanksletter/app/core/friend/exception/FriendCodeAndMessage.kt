@@ -14,6 +14,10 @@ enum class FriendCodeAndMessage(
         code = 404,
         message = "친구 요청을 찾을 수 없습니다."
     ),
+    FRIEND_NOT_FOUND(
+        code = 404,
+        message = "친구를 찾을 수 없습니다."
+    ),
     ALREADY_FRIEND(
         code = 409,
         message = "이미 친구입니다."

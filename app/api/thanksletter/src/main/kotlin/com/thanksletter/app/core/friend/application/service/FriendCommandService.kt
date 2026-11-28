@@ -1,0 +1,45 @@
+package com.thanksletter.app.core.friend.application.service
+
+import com.thanksletter.app.core.friend.application.FriendCommandUseCase
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_NOT_FOUND
+import com.thanksletter.app.core.friend.exception.FriendTypeException
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.friend.repository.FriendQueryRepository
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+class FriendCommandService(
+    private val friendQueryRepository: FriendQueryRepository
+) : FriendCommandUseCase {
+
+    @Transactional
+    override fun deleteFriendByFriendUserSeq(
+        tlUser: ThanksLetterUser,
+        friendUserSeq: Long
+    ) {
+        val userSeq = tlUser.userSeq
+        if (userSeq == friendUserSeq) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "자기 자신은 친구에서 삭제할 수 없습니다."
+            )
+        }
+        val friend = friendQueryRepository.findByFirstUserSeqAndSecondUserSeq(
+            firstUserSeq = minOf(
+                a = userSeq,
+                b = friendUserSeq
+            ),
+            secondUserSeq = maxOf(
+                a = userSeq,
+                b = friendUserSeq
+            )
+        )
+        if (friend == null || friend.deleted) {
+            throw FriendTypeException.from(codeAndMessage = FRIEND_NOT_FOUND)
+        }
+        friend.delete()
+    }
+}
