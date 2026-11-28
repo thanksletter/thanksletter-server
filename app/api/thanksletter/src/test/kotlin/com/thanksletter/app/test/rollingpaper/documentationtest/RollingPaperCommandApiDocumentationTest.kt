@@ -18,6 +18,7 @@ import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingP
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperDeleteHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperLinkStatusUpdateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperRestoreHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperShareTokenReissueHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperUpdateHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -51,7 +52,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         SecurityConfiguration::class
     ]
 )
-@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 삭제, 복구 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구 문서화 테스트")
 internal class RollingPaperCommandApiDocumentationTest {
 
     companion object {
@@ -61,6 +62,7 @@ internal class RollingPaperCommandApiDocumentationTest {
         private const val DELETE_PATH = "/api/rolling-papers/{rollingPaperId}"
         private const val RESTORE_PATH = "/api/rolling-papers/{rollingPaperId}/restore"
         private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val SHARE_TOKEN_REISSUE_PATH = "/api/rolling-papers/{rollingPaperId}/share-token"
         private const val LINK_STATUS_UPDATE_PATH = "/api/rolling-papers/{rollingPaperId}/link-status"
         private val LINK_STATUS_UPDATE_REQUEST = RollingPaperLinkStatusUpdateRequest(linkStatus = CLOSED)
         private val GROUP_CREATE_REQUEST = RollingPaperCreateRequest(
@@ -349,5 +351,53 @@ internal class RollingPaperCommandApiDocumentationTest {
         )
             .andExpect(status().isNotFound)
             .andDo(createRollingPaperLinkStatusUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크 재발급에 성공하면 200 응답을 받는다.")
+    fun shareTokenReissueOkDocumentationTest() {
+        every {
+            rollingPaperCommandService.reissueRollingPaperShareToken(
+                tlUser = any(),
+                rollingPaperId = any()
+            )
+        } returns "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
+
+        mockMvc.perform(post(SHARE_TOKEN_REISSUE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isOk)
+            .andDo(createRollingPaperShareTokenReissueHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 공유 링크를 재발급하면 403 응답을 받는다.")
+    fun forbiddenShareTokenReissueDocumentationTest() {
+        every {
+            rollingPaperCommandService.reissueRollingPaperShareToken(
+                tlUser = any(),
+                rollingPaperId = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "공유 링크를 재발급할 권한이 없습니다."
+        )
+
+        mockMvc.perform(post(SHARE_TOKEN_REISSUE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isForbidden)
+            .andDo(createRollingPaperShareTokenReissueHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않거나 삭제된 롤링 페이퍼의 공유 링크를 재발급하면 404 응답을 받는다.")
+    fun missingRollingPaperShareTokenReissueNotFoundDocumentationTest() {
+        every {
+            rollingPaperCommandService.reissueRollingPaperShareToken(
+                tlUser = any(),
+                rollingPaperId = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(post(SHARE_TOKEN_REISSUE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperShareTokenReissueHandler(identifier = IDENTIFIER))
     }
 }

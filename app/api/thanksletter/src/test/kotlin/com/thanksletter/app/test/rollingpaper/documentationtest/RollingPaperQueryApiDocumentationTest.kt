@@ -10,6 +10,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeExceptio
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperQueryApi
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperDetailHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createSharedRollingPaperDetailHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.MINT
@@ -47,6 +48,8 @@ internal class RollingPaperQueryApiDocumentationTest {
         private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val DETAIL_PATH = "/api/rolling-papers/{rollingPaperId}"
         private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val SHARED_DETAIL_PATH = "/api/rolling-papers/shared/{shareToken}"
+        private const val SHARE_TOKEN = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
         private val ROLLING_PAPER_DETAIL = RollingPaperDetailDto(
             rollingPaperId = ROLLING_PAPER_ID,
             paperType = GROUP,
@@ -54,6 +57,7 @@ internal class RollingPaperQueryApiDocumentationTest {
             description = "한 해 고마웠어요",
             backgroundColor = MINT,
             backgroundPattern = GRID,
+            shareToken = SHARE_TOKEN,
             postIts = listOf(
                 RollingPaperPostItDto(
                     postItId = "aB3xK9pQ2m",
@@ -94,7 +98,7 @@ internal class RollingPaperQueryApiDocumentationTest {
     }
 
     @Test
-    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 조회하면 403 응답을 받는다.")
+    @DisplayName(value = "주인도 함께 쓰기 멤버도 아닌 사용자가 아이디로 조회하면 403 응답을 받는다.")
     fun forbiddenRollingPaperDetailDocumentationTest() {
         every {
             rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
@@ -124,5 +128,53 @@ internal class RollingPaperQueryApiDocumentationTest {
         mockMvc.perform(get(DETAIL_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isNotFound)
             .andDo(createRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크로 롤링 페이퍼 조회에 성공하면 200 응답을 받는다.")
+    fun sharedRollingPaperDetailOkDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = any(),
+                tlUser = any()
+            )
+        } returns ROLLING_PAPER_DETAIL
+
+        mockMvc.perform(get(SHARED_DETAIL_PATH, SHARE_TOKEN))
+            .andExpect(status().isOk)
+            .andDo(createSharedRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 공유 링크로 조회하면 403 응답을 받는다.")
+    fun forbiddenSharedRollingPaperDetailDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = any(),
+                tlUser = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
+        )
+
+        mockMvc.perform(get(SHARED_DETAIL_PATH, SHARE_TOKEN))
+            .andExpect(status().isForbidden)
+            .andDo(createSharedRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "재발급 전의 공유 링크로 조회하거나 공개를 중지한 나에게 받기를 주인이 아닌 사용자가 조회하면 404 응답을 받는다.")
+    fun missingSharedRollingPaperDetailNotFoundDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = any(),
+                tlUser = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(get(SHARED_DETAIL_PATH, SHARE_TOKEN))
+            .andExpect(status().isNotFound)
+            .andDo(createSharedRollingPaperDetailHandler(identifier = IDENTIFIER))
     }
 }

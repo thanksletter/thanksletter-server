@@ -31,6 +31,8 @@ object RollingPaperCommandSnippet {
     private val LINK_STATUS_UPDATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("linkStatus").description("공유 링크 공개 상태 (OPEN: 공개, CLOSED: 공개 중지)")
     )
+    private const val SHARE_TOKEN_REISSUE_SUMMARY = "공유 링크 재발급 API"
+    private const val SHARE_TOKEN_REISSUE_DESCRIPTION = "롤링 페이퍼를 만든 사용자가 공유 링크 토큰을 새로 발급합니다. 이전 공유 링크로는 조회와 포스트잇 작성을 할 수 없고, 이미 작성된 포스트잇은 그대로 유지됩니다."
     private const val DELETE_SUMMARY = "롤링 페이퍼 삭제 API"
     private const val DELETE_DESCRIPTION = "함께 쓰기를 만든 사용자가 롤링 페이퍼를 삭제합니다. 나에게 받기는 삭제할 수 없습니다."
     private const val RESTORE_SUMMARY = "롤링 페이퍼 복구 API"
@@ -83,6 +85,15 @@ object RollingPaperCommandSnippet {
                 .requestFields(LINK_STATUS_UPDATE_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
+        )
+        return handler
+    }
+
+    fun createRollingPaperShareTokenReissueHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = createPathOnlyHandler(
+            identifier = identifier,
+            summary = SHARE_TOKEN_REISSUE_SUMMARY,
+            description = SHARE_TOKEN_REISSUE_DESCRIPTION
         )
         return handler
     }

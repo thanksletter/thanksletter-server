@@ -2,9 +2,12 @@ package com.thanksletter.app.test.rollingpaper.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
@@ -18,12 +21,16 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgro
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.RESTORABLE_DURATION
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperLinkStatus.CLOSED
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperLinkStatus.OPEN
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -31,7 +38,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 수정, 공유 링크 공개 상태 변경, 삭제, 복구 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구 통합 테스트")
 internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -39,6 +46,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         private const val OTHER_USER_SEQ = 2L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private const val MISSING_ROLLING_PAPER_ID = "zZ9yY8xX7w"
+        private val SHARE_TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{32}$")
         private const val UPDATED_TITLE = "개발팀 송년회"
         private const val UPDATED_DESCRIPTION = "한 해 고마웠어요"
         private val DELETED_AT: Instant = Instant.parse("2026-11-27T12:00:00.123456Z")
@@ -47,6 +55,12 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var rollingPaperCommandService: RollingPaperCommandUseCase
+
+    @Autowired
+    private lateinit var rollingPaperQueryService: RollingPaperQueryUseCase
+
+    @Autowired
+    private lateinit var rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase
 
     @Test
     @DisplayName(value = "롤링 페이퍼를 만든 사용자가 수정하면 제목, 설명, 배경이 변경된다.")
@@ -213,6 +227,152 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
                     rollingPaperId = ROLLING_PAPER_ID,
                     linkStatus = CLOSED
                 )
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만든 사용자가 공유 링크를 재발급하면 새 공유 링크 토큰이 저장된다.")
+    fun ownerShareTokenReissueTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        val previousShareToken = findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)["share_token"]
+
+        val shareToken = rollingPaperCommandService.reissueRollingPaperShareToken(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
+
+        assertAll(
+            { assertTrue(SHARE_TOKEN_PATTERN.matches(input = shareToken)) },
+            { assertNotEquals(previousShareToken, shareToken) },
+            { assertEquals(shareToken, findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)["share_token"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크를 재발급하면 이전 공유 링크로 조회할 때 RollingPaperTypeException이 발생한다.")
+    fun previousShareTokenDetailTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        val previousShareToken = findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)["share_token"] as String
+        rollingPaperCommandService.reissueRollingPaperShareToken(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = previousShareToken,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크를 재발급하면 이전 공유 링크로 포스트잇을 작성할 때 RollingPaperTypeException이 발생한다.")
+    fun previousShareTokenPostItCreateTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        val previousShareToken = findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)["share_token"] as String
+        rollingPaperCommandService.reissueRollingPaperShareToken(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = RollingPaperSharedPostItCreateCommand(
+                    shareToken = previousShareToken,
+                    anonymous = false,
+                    authorName = "민서",
+                    content = "올해도 고마웠어",
+                    colorCode = PINK,
+                    displayStyle = NOTE,
+                    textSize = L,
+                    positionX = 120,
+                    positionY = 80,
+                    width = 220,
+                    height = 140,
+                    rotation = -5
+                )
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크를 재발급하면 새 공유 링크로 롤링 페이퍼를 조회할 수 있다.")
+    fun reissuedShareTokenDetailTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+
+        val shareToken = rollingPaperCommandService.reissueRollingPaperShareToken(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+            shareToken = shareToken,
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+        )
+        assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId)
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 공유 링크를 재발급하면 CommonException이 발생한다.")
+    fun forbiddenShareTokenReissueTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        val previousShareToken = findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)["share_token"]
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperCommandService.reissueRollingPaperShareToken(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(previousShareToken, findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)["share_token"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "삭제된 롤링 페이퍼의 공유 링크를 재발급하면 RollingPaperTypeException이 발생한다.")
+    fun deletedRollingPaperShareTokenReissueTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = true
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.reissueRollingPaperShareToken(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID
             )
         }
 

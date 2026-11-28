@@ -15,7 +15,7 @@ object RollingPaperPostItCommandSnippet {
 
     private const val TAG = "롤링 페이퍼 포스트잇"
     private const val CREATE_SUMMARY = "포스트잇 작성 API"
-    private const val CREATE_DESCRIPTION = "로그인한 사용자가 롤링 페이퍼에 포스트잇을 작성합니다. 함께 쓰기는 멤버만 작성할 수 있고, 익명으로 작성하면 작성자 이름을 익명으로 표시합니다."
+    private const val CREATE_DESCRIPTION = "나에게 받기 주인과 함께 쓰기 멤버가 롤링 페이퍼 아이디로 포스트잇을 작성합니다. 익명으로 작성하면 작성자 이름을 익명으로 표시합니다."
     private val ROLLING_PAPER_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("rollingPaperId").description("롤링 페이퍼 아이디")
     private val CREATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("anonymous").description("익명 작성 여부"),
@@ -30,6 +30,9 @@ object RollingPaperPostItCommandSnippet {
         fieldWithPath("height").description("높이 (1 이상)"),
         fieldWithPath("rotation").description("회전 각도 (-180~180)")
     )
+    private const val SHARED_CREATE_SUMMARY = "공유 링크 포스트잇 작성 API"
+    private const val SHARED_CREATE_DESCRIPTION = "공유 링크로 들어온 사용자가 포스트잇을 작성합니다. 공유 링크를 공개 중지했거나 재발급 전의 공유 링크면 작성할 수 없습니다."
+    private val SHARE_TOKEN_PATH_PARAMETER: ParameterDescriptor = parameterWithName("shareToken").description("공유 링크 토큰")
     private const val UPDATE_SUMMARY = "포스트잇 수정 API"
     private const val UPDATE_DESCRIPTION = "작성자가 포스트잇의 내용, 색, 모양, 글자 크기, 너비와 높이를 수정합니다."
     private val UPDATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
@@ -67,6 +70,21 @@ object RollingPaperPostItCommandSnippet {
                 .summary(CREATE_SUMMARY)
                 .description(CREATE_DESCRIPTION)
                 .pathParameters(ROLLING_PAPER_ID_PATH_PARAMETER)
+                .requestFields(CREATE_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+        return handler
+    }
+
+    fun createSharedPostItCreateHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(SHARED_CREATE_SUMMARY)
+                .description(SHARED_CREATE_DESCRIPTION)
+                .pathParameters(SHARE_TOKEN_PATH_PARAMETER)
                 .requestFields(CREATE_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
