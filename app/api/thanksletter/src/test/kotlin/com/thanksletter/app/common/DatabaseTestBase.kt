@@ -32,6 +32,7 @@ abstract class DatabaseTestBase {
             "user_block",
             "friend",
             "friend_request",
+            "friend_invitation",
             "rolling_paper",
             "rolling_paper_member",
             "rolling_paper_post_it",
@@ -368,6 +369,15 @@ abstract class DatabaseTestBase {
             "UPDATE user SET friend_list_public = TRUE WHERE seq = ?",
             userSeq
         )
+    }
+
+    protected fun findFriendInvitationTokens(inviterUserSeq: Long): List<String> {
+        val tokens = jdbcTemplate.queryForList(
+            "SELECT token FROM friend_invitation WHERE inviter_user_seq = ?",
+            String::class.java,
+            inviterUserSeq
+        )
+        return tokens
     }
 
     protected fun findFriendRows(): List<Map<String, Any?>> {
