@@ -17,7 +17,7 @@ class UserJpaEntity(
     val seq: Long? = null,
 
     @Column(name = "friend_list_public")
-    private var _friendListPublic: Boolean = false
+    private var _friendListPublic: Boolean = true
 ) : BaseEntity() {
 
     val friendListPublic: Boolean
