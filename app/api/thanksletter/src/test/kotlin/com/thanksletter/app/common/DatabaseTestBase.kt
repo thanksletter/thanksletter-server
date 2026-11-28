@@ -264,17 +264,19 @@ abstract class DatabaseTestBase {
         return reports
     }
 
-    protected fun insertFriend(
-        firstUserSeq: Long,
-        secondUserSeq: Long,
+    protected fun insertFriends(
+        userSeq: Long,
+        otherUserSeq: Long,
         deleted: Boolean
     ) {
-        jdbcTemplate.update(
-            "INSERT INTO friend (first_user_seq, second_user_seq, deleted) VALUES (?, ?, ?)",
-            firstUserSeq,
-            secondUserSeq,
-            deleted
-        )
+        listOf(userSeq to otherUserSeq, otherUserSeq to userSeq).forEach { (source, target) ->
+            jdbcTemplate.update(
+                "INSERT INTO friend (source_seq, target_seq, deleted) VALUES (?, ?, ?)",
+                source,
+                target,
+                deleted
+            )
+        }
     }
 
     protected fun updateFriendDeletedAt(deletedAt: LocalDateTime) {
@@ -337,7 +339,7 @@ abstract class DatabaseTestBase {
     }
 
     protected fun findFriendRows(): List<Map<String, Any?>> {
-        val friends = jdbcTemplate.queryForList("SELECT first_user_seq, second_user_seq, deleted FROM friend")
+        val friends = jdbcTemplate.queryForList("SELECT source_seq, target_seq, deleted FROM friend ORDER BY source_seq")
         return friends
     }
 
