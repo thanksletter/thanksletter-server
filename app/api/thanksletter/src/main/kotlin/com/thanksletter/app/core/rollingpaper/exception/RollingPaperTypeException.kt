@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.exception
 
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
@@ -50,6 +51,10 @@ sealed class RollingPaperTypeException(
                     cause = cause
                 )
                 ROLLING_PAPER_RESTORE_EXPIRED -> RollingPaperRestoreExpiredException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                POST_IT_ALREADY_REPORTED -> PostItAlreadyReportedException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

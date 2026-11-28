@@ -47,6 +47,12 @@ object RollingPaperPostItCommandSnippet {
         fieldWithPath("positionY").description("세로 위치 (0 이상)"),
         fieldWithPath("rotation").description("회전 각도 (-180 ~ 180)")
     )
+    private const val REPORT_SUMMARY = "포스트잇 신고 API"
+    private const val REPORT_DESCRIPTION = "롤링 페이퍼를 조회할 수 있는 사용자가 포스트잇을 신고합니다. 같은 사용자는 같은 포스트잇을 한 번만 신고할 수 있습니다."
+    private val REPORT_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("reasonCode").description("신고 사유 (ABUSE: 욕설·비방, SEXUAL: 음란, SPAM: 스팸·광고, PRIVACY: 개인정보 노출, ETC: 기타)"),
+        fieldWithPath("detail").description("신고 상세 내용 (최대 500자)").optional()
+    )
     private const val DELETE_SUMMARY = "포스트잇 삭제 API"
     private const val DELETE_DESCRIPTION = "작성자나 롤링 페이퍼 주인이 포스트잇을 삭제합니다."
     private const val RESTORE_SUMMARY = "포스트잇 복구 API"
@@ -92,6 +98,21 @@ object RollingPaperPostItCommandSnippet {
                 .description(LAYOUT_UPDATE_DESCRIPTION)
                 .pathParameters(POST_IT_ID_PATH_PARAMETER)
                 .requestFields(LAYOUT_UPDATE_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+        return handler
+    }
+
+    fun createPostItReportHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(REPORT_SUMMARY)
+                .description(REPORT_DESCRIPTION)
+                .pathParameters(POST_IT_ID_PATH_PARAMETER)
+                .requestFields(REPORT_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

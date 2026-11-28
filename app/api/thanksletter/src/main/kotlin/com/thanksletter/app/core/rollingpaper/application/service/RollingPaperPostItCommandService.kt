@@ -6,9 +6,11 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCa
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
@@ -20,6 +22,8 @@ import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItReportCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItReportQueryRepository
 import java.security.SecureRandom
 import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.stereotype.Service
@@ -30,6 +34,8 @@ class RollingPaperPostItCommandService(
     private val rollingPaperPostItQueryService: RollingPaperPostItQueryUseCase,
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val rollingPaperPostItCommandRepository: RollingPaperPostItCommandRepository,
+    private val rollingPaperPostItReportCommandRepository: RollingPaperPostItReportCommandRepository,
+    private val rollingPaperPostItReportQueryRepository: RollingPaperPostItReportQueryRepository,
     private val userQueryService: UserQueryUseCase,
     private val validator: RollingPaperValidator
 ) : RollingPaperPostItCommandUseCase {
@@ -173,6 +179,36 @@ class RollingPaperPostItCommandService(
             deleted = false,
             deletedAt = null
         )
+    }
+
+    @Transactional
+    override fun reportRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItReportCommand
+    ) {
+        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItIdForUpdate(postItId = command.postItId)
+        if (postItEntity.deleted || postItEntity.isHidden()) {
+            throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
+        }
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperSeq(rollingPaperSeq = postItEntity.rollingPaperSeq)
+        validator.validateParticipant(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "포스트잇을 신고할 권한이 없습니다."
+        )
+        val postItSeq = postItEntity.seq!!
+        val reported = rollingPaperPostItReportQueryRepository.existsByRollingPaperPostItSeqAndReporterUserSeq(
+            rollingPaperPostItSeq = postItSeq,
+            reporterUserSeq = tlUser.userSeq
+        )
+        if (reported) {
+            throw RollingPaperTypeException.from(codeAndMessage = POST_IT_ALREADY_REPORTED)
+        }
+        val newPostItReport = command.toEntity(
+            rollingPaperPostItSeq = postItSeq,
+            reporterUserSeq = tlUser.userSeq
+        )
+        rollingPaperPostItReportCommandRepository.save(postItReport = newPostItReport)
     }
 
     private fun findAuthorName(
