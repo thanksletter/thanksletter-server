@@ -14,5 +14,16 @@ class UserJpaEntity(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "seq")
-    val seq: Long? = null
-) : BaseEntity()
+    val seq: Long? = null,
+
+    @Column(name = "friend_list_public")
+    private var _friendListPublic: Boolean = true
+) : BaseEntity() {
+
+    val friendListPublic: Boolean
+        get() = _friendListPublic
+
+    fun updateFriendListPublic(friendListPublic: Boolean) {
+        this._friendListPublic = friendListPublic
+    }
+}

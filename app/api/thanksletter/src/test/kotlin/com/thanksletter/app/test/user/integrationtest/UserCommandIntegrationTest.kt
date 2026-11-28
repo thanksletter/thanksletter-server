@@ -1,0 +1,79 @@
+package com.thanksletter.app.test.user.integrationtest
+
+import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
+import com.thanksletter.app.core.user.exception.UserTypeException
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+
+@DisplayName(value = "[IntegrationTest] 사용자 친구 목록 공개 설정 통합 테스트")
+internal class UserCommandIntegrationTest : DatabaseTestBase() {
+
+    companion object {
+        private const val USER_SEQ = 1L
+    }
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @BeforeEach
+    fun setUp() {
+        insertUserSocialAccount(
+            userSeq = USER_SEQ,
+            nickname = "지민"
+        )
+    }
+
+    @Test
+    @DisplayName(value = "가입한 사용자의 친구 목록은 공개 상태다.")
+    fun defaultFriendListVisibilityTest() {
+        assertTrue(findUserFriendListPublic(userSeq = USER_SEQ))
+    }
+
+    @Test
+    @DisplayName(value = "비공개한 친구 목록을 공개로 설정하면 공개 상태로 저장된다.")
+    fun friendListPublicUpdateTest() {
+        updateUserFriendListPrivate(userSeq = USER_SEQ)
+
+        userCommandService.updateFriendListVisibility(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserFriendListVisibilityUpdateCommand(friendListPublic = true)
+        )
+
+        assertTrue(findUserFriendListPublic(userSeq = USER_SEQ))
+    }
+
+    @Test
+    @DisplayName(value = "공개한 친구 목록을 비공개로 설정하면 비공개 상태로 저장된다.")
+    fun friendListPrivateUpdateTest() {
+        userCommandService.updateFriendListVisibility(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserFriendListVisibilityUpdateCommand(friendListPublic = false)
+        )
+
+        assertFalse(findUserFriendListPublic(userSeq = USER_SEQ))
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴한 사용자가 친구 목록 공개를 설정하면 UserTypeException이 발생한다.")
+    fun withdrawnUserFriendListVisibilityUpdateTest() {
+        updateUserDeleted(userSeq = USER_SEQ)
+
+        val exception = assertThrows<UserTypeException> {
+            userCommandService.updateFriendListVisibility(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                command = UserFriendListVisibilityUpdateCommand(friendListPublic = true)
+            )
+        }
+
+        assertEquals(USER_NOT_FOUND, exception.codeAndMessage)
+    }
+}
