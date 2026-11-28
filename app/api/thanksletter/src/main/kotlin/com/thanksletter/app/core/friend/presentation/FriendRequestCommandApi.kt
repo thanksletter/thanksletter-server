@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.friend.presentation
 
 import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
-import com.thanksletter.app.core.friend.facade.FriendRequestFacade
+import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest
 import com.thanksletter.app.core.friend.presentation.response.FriendRequestCreateResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping(path = ["/api/friends"])
 class FriendRequestCommandApi(
-    private val friendRequestFacade: FriendRequestFacade,
+    private val friendFacade: FriendFacade,
     private val validator: FriendClientValidator
 ) {
 
@@ -33,7 +33,7 @@ class FriendRequestCommandApi(
             receiverUserSeq = request.receiverUserSeq!!,
             requestedAt = Instant.now()
         )
-        val result = friendRequestFacade.createFriendRequest(
+        val result = friendFacade.createFriendRequest(
             tlUser = thanksLetterUser,
             command = command
         )
@@ -50,7 +50,7 @@ class FriendRequestCommandApi(
         @PathVariable(name = "friendRequestSeq") friendRequestSeq: Long
     ): ApiResponse<Unit> {
         validator.validateFriendRequestSeq(friendRequestSeq = friendRequestSeq)
-        friendRequestFacade.acceptFriendRequest(
+        friendFacade.acceptFriendRequest(
             tlUser = thanksLetterUser,
             friendRequestSeq = friendRequestSeq
         )
@@ -63,7 +63,7 @@ class FriendRequestCommandApi(
         @PathVariable(name = "friendRequestSeq") friendRequestSeq: Long
     ): ApiResponse<Unit> {
         validator.validateFriendRequestSeq(friendRequestSeq = friendRequestSeq)
-        friendRequestFacade.declineFriendRequest(
+        friendFacade.declineFriendRequest(
             tlUser = thanksLetterUser,
             friendRequestSeq = friendRequestSeq
         )

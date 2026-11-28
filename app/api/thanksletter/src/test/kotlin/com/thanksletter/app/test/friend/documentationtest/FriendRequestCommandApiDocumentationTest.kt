@@ -9,7 +9,7 @@ import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
-import com.thanksletter.app.core.friend.facade.FriendRequestFacade
+import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.FriendClientValidator
 import com.thanksletter.app.core.friend.presentation.FriendRequestCommandApi
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest
@@ -61,13 +61,13 @@ internal class FriendRequestCommandApiDocumentationTest {
     private lateinit var objectMapper: ObjectMapper
 
     @MockkBean
-    private lateinit var friendRequestFacade: FriendRequestFacade
+    private lateinit var friendFacade: FriendFacade
 
     @Test
     @DisplayName(value = "친구 요청에 성공하면 201 응답을 받는다.")
     fun friendRequestCreatedDocumentationTest() {
         every {
-            friendRequestFacade.createFriendRequest(
+            friendFacade.createFriendRequest(
                 tlUser = any(),
                 command = any()
             )
@@ -86,7 +86,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "존재하지 않는 사용자에게 친구 요청하면 404 응답을 받는다.")
     fun missingUserFriendRequestNotFoundDocumentationTest() {
         every {
-            friendRequestFacade.createFriendRequest(
+            friendFacade.createFriendRequest(
                 tlUser = any(),
                 command = any()
             )
@@ -105,7 +105,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "이미 친구이거나 이미 요청을 보낸 사용자에게 요청하면 409 응답을 받는다.")
     fun duplicateFriendRequestConflictDocumentationTest() {
         every {
-            friendRequestFacade.createFriendRequest(
+            friendFacade.createFriendRequest(
                 tlUser = any(),
                 command = any()
             )
@@ -124,7 +124,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "차단한 사용자나 나를 차단한 사용자에게 친구 요청하면 403 응답을 받는다.")
     fun blockedUserFriendRequestForbiddenDocumentationTest() {
         every {
-            friendRequestFacade.createFriendRequest(
+            friendFacade.createFriendRequest(
                 tlUser = any(),
                 command = any()
             )
@@ -146,7 +146,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "친구 요청 수락에 성공하면 204 응답을 받는다.")
     fun friendRequestAcceptNoContentDocumentationTest() {
         justRun {
-            friendRequestFacade.acceptFriendRequest(
+            friendFacade.acceptFriendRequest(
                 tlUser = any(),
                 friendRequestSeq = any()
             )
@@ -161,7 +161,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "요청을 받지 않은 사용자가 수락하면 403 응답을 받는다.")
     fun forbiddenFriendRequestAcceptDocumentationTest() {
         every {
-            friendRequestFacade.acceptFriendRequest(
+            friendFacade.acceptFriendRequest(
                 tlUser = any(),
                 friendRequestSeq = any()
             )
@@ -179,7 +179,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "존재하지 않는 친구 요청을 수락하면 404 응답을 받는다.")
     fun missingFriendRequestAcceptNotFoundDocumentationTest() {
         every {
-            friendRequestFacade.acceptFriendRequest(
+            friendFacade.acceptFriendRequest(
                 tlUser = any(),
                 friendRequestSeq = any()
             )
@@ -194,7 +194,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "이미 처리한 친구 요청을 수락하면 409 응답을 받는다.")
     fun handledFriendRequestAcceptConflictDocumentationTest() {
         every {
-            friendRequestFacade.acceptFriendRequest(
+            friendFacade.acceptFriendRequest(
                 tlUser = any(),
                 friendRequestSeq = any()
             )
@@ -209,7 +209,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "친구 요청 거절에 성공하면 204 응답을 받는다.")
     fun friendRequestDeclineNoContentDocumentationTest() {
         justRun {
-            friendRequestFacade.declineFriendRequest(
+            friendFacade.declineFriendRequest(
                 tlUser = any(),
                 friendRequestSeq = any()
             )
@@ -224,7 +224,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "요청을 받지 않은 사용자가 거절하면 403 응답을 받는다.")
     fun forbiddenFriendRequestDeclineDocumentationTest() {
         every {
-            friendRequestFacade.declineFriendRequest(
+            friendFacade.declineFriendRequest(
                 tlUser = any(),
                 friendRequestSeq = any()
             )
@@ -242,7 +242,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "존재하지 않는 친구 요청을 거절하면 404 응답을 받는다.")
     fun missingFriendRequestDeclineNotFoundDocumentationTest() {
         every {
-            friendRequestFacade.declineFriendRequest(
+            friendFacade.declineFriendRequest(
                 tlUser = any(),
                 friendRequestSeq = any()
             )
@@ -257,7 +257,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     @DisplayName(value = "이미 처리한 친구 요청을 거절하면 409 응답을 받는다.")
     fun handledFriendRequestDeclineConflictDocumentationTest() {
         every {
-            friendRequestFacade.declineFriendRequest(
+            friendFacade.declineFriendRequest(
                 tlUser = any(),
                 friendRequestSeq = any()
             )

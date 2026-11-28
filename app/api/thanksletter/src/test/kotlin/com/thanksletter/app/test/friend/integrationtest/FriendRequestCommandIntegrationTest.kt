@@ -13,7 +13,7 @@ import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE_REQUEST_WAITING
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
-import com.thanksletter.app.core.friend.facade.FriendRequestFacade
+import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -50,7 +50,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
 
     @Autowired
-    private lateinit var friendRequestFacade: FriendRequestFacade
+    private lateinit var friendFacade: FriendFacade
 
     @BeforeEach
     fun setUp() {
@@ -573,13 +573,13 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val results = ConcurrencyExecutor.run(
             tasks = listOf(
                 {
-                    friendRequestFacade.acceptFriendRequest(
+                    friendFacade.acceptFriendRequest(
                         tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
                         friendRequestSeq = friendRequestSeq
                     )
                 },
                 {
-                    friendRequestFacade.createFriendRequest(
+                    friendFacade.createFriendRequest(
                         tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
                         command = FriendRequestCreateCommand(
                             receiverUserSeq = REQUESTER_USER_SEQ,
@@ -603,7 +603,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val results = ConcurrencyExecutor.run(
             tasks = listOf(
                 {
-                    friendRequestFacade.createFriendRequest(
+                    friendFacade.createFriendRequest(
                         tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
                         command = FriendRequestCreateCommand(
                             receiverUserSeq = RECEIVER_USER_SEQ,
@@ -612,7 +612,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
                     )
                 },
                 {
-                    friendRequestFacade.createFriendRequest(
+                    friendFacade.createFriendRequest(
                         tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
                         command = FriendRequestCreateCommand(
                             receiverUserSeq = REQUESTER_USER_SEQ,
