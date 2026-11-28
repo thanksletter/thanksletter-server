@@ -20,12 +20,12 @@ internal class UserBlockSummaryQueryDslDao(
         index: Long?,
         size: Int
     ): List<UserBlockSummaryDto> {
-        val firstSocialAccount = QUserSocialAccountJpaEntity("firstSocialAccount")
-        val firstSocialAccountSeq = JPAExpressions.select(firstSocialAccount.seq.min())
-            .from(firstSocialAccount)
+        val fsa = QUserSocialAccountJpaEntity("fsa")
+        val fsaSeq = JPAExpressions.select(fsa.seq.min())
+            .from(fsa)
             .where(
-                firstSocialAccount.userSeq.eq(ub.blockedUserSeq),
-                firstSocialAccount._deleted.isFalse
+                fsa.userSeq.eq(ub.blockedUserSeq),
+                fsa._deleted.isFalse
             )
         val userBlocks = queryFactory.select(
             Projections.constructor(
@@ -37,7 +37,7 @@ internal class UserBlockSummaryQueryDslDao(
         )
             .from(ub)
             .join(u).on(u.seq.eq(ub.blockedUserSeq))
-            .leftJoin(usa).on(usa.seq.eq(firstSocialAccountSeq))
+            .leftJoin(usa).on(usa.seq.eq(fsaSeq))
             .where(
                 ub.blockerUserSeq.eq(blockerUserSeq),
                 ub._deleted.isFalse,
