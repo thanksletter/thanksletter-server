@@ -534,6 +534,17 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
 
+        context(name = "상세 내용이 이모지 500자면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperPostItReportRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = reportRequest.copy(detail = "😀".repeat(n = 500))
+                    )
+                }
+            }
+        }
+
         context(name = "상세 내용이 없으면") {
             it(name = "예외가 발생하지 않는다.") {
                 shouldNotThrowAny {
