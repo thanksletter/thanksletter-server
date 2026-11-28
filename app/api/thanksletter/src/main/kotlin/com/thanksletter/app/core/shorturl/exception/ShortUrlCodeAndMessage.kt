@@ -16,6 +16,6 @@ enum class ShortUrlCodeAndMessage(
     ),
     SHORT_URL_GENERATION_FAILED(
         code = 500,
-        message = "짧은 링크를 만들지 못했습니다."
+        message = "링크를 생성하지 못했습니다."
     )
 }
