@@ -146,27 +146,6 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "닉네임이 없는 사용자가 이름 없이 포스트잇을 작성하면 CommonException이 발생한다.")
-    fun missingAuthorNamePostItCreateTest() {
-        insertUserSocialAccount(
-            userSeq = AUTHOR_USER_SEQ,
-            nickname = null
-        )
-
-        val exception = assertThrows<CommonException> {
-            rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
-                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createSharedPostItCreateCommand(
-                    anonymous = false,
-                    authorName = null
-                )
-            )
-        }
-
-        assertEquals(BAD_REQUEST, exception.codeAndMessage)
-    }
-
-    @Test
     @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 포스트잇을 작성하면 CommonException이 발생한다.")
     fun nonMemberPostItCreateTest() {
         updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)

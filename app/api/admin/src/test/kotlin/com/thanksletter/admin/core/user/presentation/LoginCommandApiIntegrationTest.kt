@@ -2,9 +2,11 @@ package com.thanksletter.admin.core.user.presentation
 
 import com.thanksletter.admin.common.ConcurrencyExecutor
 import com.thanksletter.admin.common.DatabaseTestBase
+import com.thanksletter.admin.common.DatabaseTestBase.Companion.NO_NICKNAME_SUBJECT
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
+import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.admin.core.user.presentation.LoginCommandApi.Companion.LOGIN_STATE_COOKIE_NAME
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -84,7 +86,6 @@ internal class LoginCommandApiIntegrationTest : DatabaseTestBase() {
 
         val socialProfile = findSocialProfileByProviderSubject(providerSubject = "1001")
         assertAll(
-            { assertEquals(createFakeNickname(subject = "1001"), socialProfile["nickname"]) },
             { assertEquals("https://image.example.com/1001.jpg", socialProfile["profile_image_url"]) },
             { assertEquals("1001@example.com", socialProfile["email"]) },
             { assertEquals(FAKE_GENDER, socialProfile["gender"]) },
@@ -95,17 +96,25 @@ internal class LoginCommandApiIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "다시 로그인하면 카카오 프로필 정보를 최신 값으로 변경한다.")
-    fun reloginSocialProfileUpdateTest() {
+    @DisplayName(value = "처음 로그인하면 카카오 닉네임을 사용자 닉네임으로 저장한다.")
+    fun firstLoginNicknameSavingTest() {
+        requestLogin(subject = "1001")
+
+        assertEquals(createFakeNickname(subject = "1001"), findNicknameByProviderSubject(providerSubject = "1001"))
+    }
+
+    @Test
+    @DisplayName(value = "다시 로그인해도 사용자 닉네임은 카카오 닉네임으로 변경하지 않는다.")
+    fun reloginNicknameKeepingTest() {
         requestLogin(subject = "1001")
         updateNicknameByProviderSubject(
             providerSubject = "1001",
-            nickname = "이전 닉네임"
+            nickname = "변경한 닉네임"
         )
 
         requestLogin(subject = "1001")
 
-        assertEquals(createFakeNickname(subject = "1001"), findSocialProfileByProviderSubject(providerSubject = "1001")["nickname"])
+        assertEquals("변경한 닉네임", findNicknameByProviderSubject(providerSubject = "1001"))
     }
 
     @Test
@@ -187,6 +196,17 @@ internal class LoginCommandApiIntegrationTest : DatabaseTestBase() {
         assertErrorResponse(
             result = result,
             codeAndMessage = WITHDRAWN_USER
+        )
+    }
+
+    @Test
+    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 닉네임 필요 오류가 발생하고 가입하지 않는다.")
+    fun noNicknameLoginRejectionTest() {
+        val result = requestLogin(subject = NO_NICKNAME_SUBJECT)
+
+        assertErrorResponse(
+            result = result,
+            codeAndMessage = SOCIAL_NICKNAME_REQUIRED
         )
     }
 

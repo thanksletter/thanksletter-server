@@ -182,17 +182,17 @@ abstract class DatabaseTestBase {
 
     protected fun insertUserSocialAccount(
         userSeq: Long,
-        nickname: String?
+        nickname: String
     ) {
         jdbcTemplate.update(
-            "INSERT INTO user (seq) VALUES (?)",
-            userSeq
+            "INSERT INTO user (seq, nickname) VALUES (?, ?)",
+            userSeq,
+            nickname
         )
         jdbcTemplate.update(
-            "INSERT INTO user_social_account (user_seq, provider, provider_subject, nickname) VALUES (?, 'kakao', ?, ?)",
+            "INSERT INTO user_social_account (user_seq, provider, provider_subject) VALUES (?, 'kakao', ?)",
             userSeq,
-            "subject-$userSeq",
-            nickname
+            "subject-$userSeq"
         )
     }
 
