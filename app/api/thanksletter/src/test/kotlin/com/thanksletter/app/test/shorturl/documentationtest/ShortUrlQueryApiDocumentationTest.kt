@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         SecurityConfiguration::class
     ]
 )
-@DisplayName(value = "[DocumentationTest] 짧은 링크 이동 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] ShortURL 이동 문서화 테스트")
 internal class ShortUrlQueryApiDocumentationTest {
 
     companion object {
@@ -48,7 +48,7 @@ internal class ShortUrlQueryApiDocumentationTest {
     private lateinit var shortUrlQueryService: ShortUrlQueryUseCase
 
     @Test
-    @DisplayName(value = "짧은 링크로 이동하면 302 응답과 화면 주소를 받는다.")
+    @DisplayName(value = "ShortURL로 이동하면 302 응답과 화면 주소를 받는다.")
     fun shortUrlRedirectFoundDocumentationTest() {
         every { shortUrlQueryService.findRedirectUrlByCode(code = any()) } returns REDIRECT_URL
 
@@ -61,7 +61,7 @@ internal class ShortUrlQueryApiDocumentationTest {
     }
 
     @Test
-    @DisplayName(value = "존재하지 않는 짧은 링크로 이동하면 404 응답을 받는다.")
+    @DisplayName(value = "존재하지 않는 ShortURL로 이동하면 404 응답을 받는다.")
     fun missingShortUrlRedirectNotFoundDocumentationTest() {
         every { shortUrlQueryService.findRedirectUrlByCode(code = any()) } throws ShortUrlTypeException.from(codeAndMessage = SHORT_URL_NOT_FOUND)
 

@@ -11,10 +11,10 @@ import org.springframework.restdocs.request.RequestDocumentation.parameterWithNa
 
 object ShortUrlQuerySnippet {
 
-    private const val TAG = "짧은 링크"
-    private const val REDIRECT_SUMMARY = "짧은 링크 이동 API"
-    private const val REDIRECT_DESCRIPTION = "짧은 링크 코드에 해당하는 화면 주소로 302 이동합니다. 응답은 캐시하지 않습니다."
-    private val CODE_PATH_PARAMETER: ParameterDescriptor = parameterWithName("code").description("짧은 링크 코드 (영문 대소문자, 숫자 8자)")
+    private const val TAG = "ShortURL"
+    private const val REDIRECT_SUMMARY = "ShortURL 이동 API"
+    private const val REDIRECT_DESCRIPTION = "ShortURL 코드에 해당하는 화면 주소로 302 이동합니다. 응답은 캐시하지 않습니다."
+    private val CODE_PATH_PARAMETER: ParameterDescriptor = parameterWithName("code").description("ShortURL 코드 (영문 대소문자, 숫자 8자)")
 
     fun createShortUrlRedirectHandler(identifier: String): RestDocumentationResultHandler {
         val handler = document(

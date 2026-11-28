@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 짧은 링크 이동 주소 조회 통합 테스트")
+@DisplayName(value = "[IntegrationTest] ShortURL 이동 주소 조회 통합 테스트")
 internal class ShortUrlQueryIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -25,7 +25,7 @@ internal class ShortUrlQueryIntegrationTest : DatabaseTestBase() {
     private lateinit var shortUrlQueryService: ShortUrlQueryUseCase
 
     @Test
-    @DisplayName(value = "친구 초대 짧은 링크는 친구 초대 화면 주소로 이동한다.")
+    @DisplayName(value = "친구 초대 ShortURL은 친구 초대 화면 주소로 이동한다.")
     fun friendInvitationRedirectUrlTest() {
         insertShortUrl(
             code = CODE,
@@ -39,7 +39,7 @@ internal class ShortUrlQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "롤링 페이퍼 공유 짧은 링크는 공유 롤링 페이퍼 화면 주소로 이동한다.")
+    @DisplayName(value = "롤링 페이퍼 공유 ShortURL은 공유 롤링 페이퍼 화면 주소로 이동한다.")
     fun rollingPaperShareRedirectUrlTest() {
         insertShortUrl(
             code = CODE,
@@ -53,7 +53,7 @@ internal class ShortUrlQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "대소문자만 다른 코드는 다른 짧은 링크로 취급해 ShortUrlTypeException이 발생한다.")
+    @DisplayName(value = "대소문자만 다른 코드는 다른 ShortURL로 취급해 ShortUrlTypeException이 발생한다.")
     fun caseSensitiveCodeTest() {
         insertShortUrl(
             code = CODE,

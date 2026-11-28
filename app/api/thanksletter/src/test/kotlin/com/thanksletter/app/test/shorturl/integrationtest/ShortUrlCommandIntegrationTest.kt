@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 짧은 링크 생성 통합 테스트")
+@DisplayName(value = "[IntegrationTest] ShortURL 생성 통합 테스트")
 internal class ShortUrlCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -31,7 +31,7 @@ internal class ShortUrlCommandIntegrationTest : DatabaseTestBase() {
     private lateinit var shortUrlCommandService: ShortUrlCommandUseCase
 
     @Test
-    @DisplayName(value = "짧은 링크를 생성하면 8자 코드가 저장되고 짧은 링크 주소를 응답한다.")
+    @DisplayName(value = "ShortURL을 생성하면 8자 코드가 저장되고 ShortURL 주소를 응답한다.")
     fun shortUrlCreateTest() {
         val shortUrl = shortUrlCommandService.createShortUrl(
             command = ShortUrlCreateCommand(
@@ -50,7 +50,7 @@ internal class ShortUrlCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "같은 대상으로 다시 생성하면 같은 짧은 링크를 응답한다.")
+    @DisplayName(value = "같은 대상으로 다시 생성하면 같은 ShortURL을 응답한다.")
     fun sameTargetShortUrlCreateTest() {
         val command = ShortUrlCreateCommand(
             targetType = FRIEND_INVITATION,
@@ -67,7 +67,7 @@ internal class ShortUrlCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "같은 토큰이어도 대상 종류가 다르면 다른 짧은 링크를 생성한다.")
+    @DisplayName(value = "같은 토큰이어도 대상 종류가 다르면 다른 ShortURL을 생성한다.")
     fun differentTargetTypeShortUrlCreateTest() {
         val friendInvitationShortUrl = shortUrlCommandService.createShortUrl(
             command = ShortUrlCreateCommand(
@@ -90,7 +90,7 @@ internal class ShortUrlCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "같은 대상으로 동시에 생성해도 짧은 링크는 하나만 저장되고 모두 같은 주소를 응답한다.")
+    @DisplayName(value = "같은 대상으로 동시에 생성해도 ShortURL은 하나만 저장되고 모두 같은 주소를 응답한다.")
     fun concurrentSameTargetShortUrlCreateTest() {
         val results = ConcurrencyExecutor.run(
             tasks = List(size = CONCURRENT_REQUEST_COUNT) {
@@ -113,7 +113,7 @@ internal class ShortUrlCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "삭제된 짧은 링크의 대상으로 다시 생성하면 ShortUrlTypeException이 발생한다.")
+    @DisplayName(value = "삭제된 ShortURL의 대상으로 다시 생성하면 ShortUrlTypeException이 발생한다.")
     fun revokedShortUrlCreateTest() {
         insertShortUrl(
             code = "aB3xK9pQ",

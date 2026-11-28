@@ -73,7 +73,7 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "초대 링크를 발급하면 초대 링크로 이동하는 짧은 링크를 함께 응답한다.")
+    @DisplayName(value = "초대 링크를 발급하면 초대 링크로 이동하는 ShortURL을 함께 응답한다.")
     fun friendInvitationShortUrlTest() {
         val friendInvitation = friendFacade.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
 
@@ -87,7 +87,7 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "초대 링크를 다시 발급하면 같은 짧은 링크를 응답한다.")
+    @DisplayName(value = "초대 링크를 다시 발급하면 같은 ShortURL을 응답한다.")
     fun friendInvitationSameShortUrlTest() {
         val firstFriendInvitation = friendFacade.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
 
