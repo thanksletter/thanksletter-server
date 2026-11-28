@@ -29,6 +29,8 @@ abstract class DatabaseTestBase {
         private val CREATE_ORDER_TABLE_NAMES = listOf(
             "user",
             "user_social_account",
+            "friend",
+            "friend_request",
             "rolling_paper",
             "rolling_paper_member",
             "rolling_paper_post_it",
@@ -259,6 +261,50 @@ abstract class DatabaseTestBase {
             postItId
         )
         return reports
+    }
+
+    protected fun insertFriend(
+        firstUserSeq: Long,
+        secondUserSeq: Long,
+        deleted: Boolean
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO friend (first_user_seq, second_user_seq, deleted) VALUES (?, ?, ?)",
+            firstUserSeq,
+            secondUserSeq,
+            deleted
+        )
+    }
+
+    protected fun insertFriendRequest(
+        requesterUserSeq: Long,
+        receiverUserSeq: Long,
+        status: String
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO friend_request (requester_user_seq, receiver_user_seq, status) VALUES (?, ?, ?)",
+            requesterUserSeq,
+            receiverUserSeq,
+            status
+        )
+    }
+
+    protected fun findFriendRows(): List<Map<String, Any?>> {
+        val friends = jdbcTemplate.queryForList("SELECT first_user_seq, second_user_seq, deleted FROM friend")
+        return friends
+    }
+
+    protected fun findFriendRequestStatus(
+        requesterUserSeq: Long,
+        receiverUserSeq: Long
+    ): String? {
+        val statuses = jdbcTemplate.queryForList(
+            "SELECT status FROM friend_request WHERE requester_user_seq = ? AND receiver_user_seq = ?",
+            String::class.java,
+            requesterUserSeq,
+            receiverUserSeq
+        )
+        return statuses.firstOrNull()
     }
 
     private fun createTablesOnce() {
