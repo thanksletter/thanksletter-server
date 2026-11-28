@@ -34,8 +34,8 @@ class UserBlockFacade(
         blockedUserSeq: Long
     ) {
         val lockKey = FriendLockKeyGenerator.generate(
-            userSeq = tlUser.userSeq,
-            otherUserSeq = blockedUserSeq
+            source = tlUser.userSeq,
+            target = blockedUserSeq
         )
         lockExecutor.executeWithLockWithoutWait(key = lockKey) {
             userBlockCommandService.unblockUserByBlockedUserSeq(
