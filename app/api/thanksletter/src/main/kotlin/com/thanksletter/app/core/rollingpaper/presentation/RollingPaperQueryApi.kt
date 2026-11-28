@@ -2,7 +2,10 @@ package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperDetailResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSummaryResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
+import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.modules.api.paging.CursorPageable
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -17,6 +20,23 @@ class RollingPaperQueryApi(
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val validator: RollingPaperClientValidator
 ) {
+
+    @GetMapping
+    fun findRollingPaperSummariesByCursor(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @CursorPageable cursor: Cursor
+    ): ApiResponse<List<RollingPaperSummaryResponse>> {
+        validator.validateRollingPaperSummariesRequest(cursor = cursor)
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = thanksLetterUser,
+            cursor = cursor
+        )
+        val payload = rollingPaperSummaries.map { RollingPaperSummaryResponse.from(rollingPaperSummary = it) }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
 
     @GetMapping(path = ["/{rollingPaperId}"])
     fun findRollingPaperDetailByRollingPaperId(
