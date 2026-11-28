@@ -7,16 +7,23 @@ import com.thanksletter.app.core.friend.application.command.FriendRequestCreateC
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.FRIEND
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.REQUESTED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_HANDLED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_SENT
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_NOT_FOUND
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE_REQUEST_WAITING
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.friend.facade.FriendRequestFacade
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.friend.entity.FriendJpaEntity.Companion.RE_REQUEST_WAITING_DURATION
 import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.ACCEPTED
 import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.DECLINED
 import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.PENDING
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -27,13 +34,16 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 친구 요청 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 친구 요청, 수락, 거절 통합 테스트")
 internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
         private const val REQUESTER_USER_SEQ = 1L
         private const val RECEIVER_USER_SEQ = 2L
         private const val MISSING_USER_SEQ = 99L
+        private const val OTHER_USER_SEQ = 3L
+        private const val MISSING_FRIEND_REQUEST_SEQ = 999L
+        private val REQUESTED_AT: Instant = Instant.parse("2026-11-28T12:00:00Z")
     }
 
     @Autowired
@@ -59,7 +69,10 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     fun friendRequestCreateTest() {
         val result = friendRequestCommandService.createFriendRequest(
             tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-            command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+            command = FriendRequestCreateCommand(
+                receiverUserSeq = RECEIVER_USER_SEQ,
+                requestedAt = REQUESTED_AT
+            )
         )
 
         assertAll(
@@ -80,7 +93,10 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         val result = friendRequestCommandService.createFriendRequest(
             tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-            command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+            command = FriendRequestCreateCommand(
+                receiverUserSeq = RECEIVER_USER_SEQ,
+                requestedAt = REQUESTED_AT
+            )
         )
 
         val friends = findFriendRows()
@@ -109,7 +125,10 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         friendRequestCommandService.createFriendRequest(
             tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-            command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+            command = FriendRequestCreateCommand(
+                receiverUserSeq = RECEIVER_USER_SEQ,
+                requestedAt = REQUESTED_AT
+            )
         )
 
         val friends = findFriendRows()
@@ -131,7 +150,10 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<FriendTypeException> {
             friendRequestCommandService.createFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-                command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+                command = FriendRequestCreateCommand(
+                    receiverUserSeq = RECEIVER_USER_SEQ,
+                    requestedAt = REQUESTED_AT
+                )
             )
         }
 
@@ -152,7 +174,10 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             friendRequestCommandService.createFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-                command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+                command = FriendRequestCreateCommand(
+                    receiverUserSeq = RECEIVER_USER_SEQ,
+                    requestedAt = REQUESTED_AT
+                )
             )
         }
 
@@ -173,7 +198,10 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             friendRequestCommandService.createFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-                command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+                command = FriendRequestCreateCommand(
+                    receiverUserSeq = RECEIVER_USER_SEQ,
+                    requestedAt = REQUESTED_AT
+                )
             )
         }
 
@@ -192,7 +220,10 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<FriendTypeException> {
             friendRequestCommandService.createFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-                command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+                command = FriendRequestCreateCommand(
+                    receiverUserSeq = RECEIVER_USER_SEQ,
+                    requestedAt = REQUESTED_AT
+                )
             )
         }
 
@@ -211,7 +242,10 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<FriendTypeException> {
             friendRequestCommandService.createFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
-                command = FriendRequestCreateCommand(receiverUserSeq = REQUESTER_USER_SEQ)
+                command = FriendRequestCreateCommand(
+                    receiverUserSeq = REQUESTER_USER_SEQ,
+                    requestedAt = REQUESTED_AT
+                )
             )
         }
 
@@ -222,12 +256,67 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "친구를 삭제한 지 30분이 지나지 않아 다시 요청하면 FriendTypeException이 발생한다.")
+    fun friendReRequestBeforeWaitingTest() {
+        insertFriend(
+            firstUserSeq = REQUESTER_USER_SEQ,
+            secondUserSeq = RECEIVER_USER_SEQ,
+            deleted = true
+        )
+        updateFriendDeletedAt(deletedAt = LocalDateTime.ofInstant(REQUESTED_AT.minus(RE_REQUEST_WAITING_DURATION).plusSeconds(1), UTC))
+
+        val exception = assertThrows<FriendTypeException> {
+            friendRequestCommandService.createFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                command = FriendRequestCreateCommand(
+                    receiverUserSeq = REQUESTER_USER_SEQ,
+                    requestedAt = REQUESTED_AT
+                )
+            )
+        }
+
+        assertEquals(FRIEND_RE_REQUEST_WAITING, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "친구를 삭제한 지 30분이 되면 이전에 수락된 요청을 다시 보낼 수 있다.")
+    fun friendReRequestAfterWaitingTest() {
+        insertFriend(
+            firstUserSeq = REQUESTER_USER_SEQ,
+            secondUserSeq = RECEIVER_USER_SEQ,
+            deleted = true
+        )
+        updateFriendDeletedAt(deletedAt = LocalDateTime.ofInstant(REQUESTED_AT.minus(RE_REQUEST_WAITING_DURATION), UTC))
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = ACCEPTED.name
+        )
+
+        val result = friendRequestCommandService.createFriendRequest(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            command = FriendRequestCreateCommand(
+                receiverUserSeq = RECEIVER_USER_SEQ,
+                requestedAt = REQUESTED_AT
+            )
+        )
+
+        assertAll(
+            { assertEquals(REQUESTED, result) },
+            { assertEquals(PENDING.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "자기 자신에게 요청하면 CommonException이 발생한다.")
     fun selfFriendRequestTest() {
         val exception = assertThrows<CommonException> {
             friendRequestCommandService.createFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-                command = FriendRequestCreateCommand(receiverUserSeq = REQUESTER_USER_SEQ)
+                command = FriendRequestCreateCommand(
+                    receiverUserSeq = REQUESTER_USER_SEQ,
+                    requestedAt = REQUESTED_AT
+                )
             )
         }
 
@@ -240,11 +329,272 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<FriendTypeException> {
             friendRequestCommandService.createFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-                command = FriendRequestCreateCommand(receiverUserSeq = MISSING_USER_SEQ)
+                command = FriendRequestCreateCommand(
+                    receiverUserSeq = MISSING_USER_SEQ,
+                    requestedAt = REQUESTED_AT
+                )
             )
         }
 
         assertEquals(FRIEND_USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "받은 친구 요청을 수락하면 요청은 수락 상태가 되고 친구 관계가 생성된다.")
+    fun friendRequestAcceptTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+
+        friendRequestCommandService.acceptFriendRequest(
+            tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            friendRequestSeq = friendRequestSeq
+        )
+
+        val friends = findFriendRows()
+        assertAll(
+            { assertEquals(ACCEPTED.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
+            { assertEquals(1, friends.size) },
+            { assertFalse(friends.first()["deleted"] as Boolean) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "삭제한 친구의 요청을 수락하면 기존 친구 관계가 복구된다.")
+    fun deletedFriendRequestAcceptTest() {
+        insertFriend(
+            firstUserSeq = REQUESTER_USER_SEQ,
+            secondUserSeq = RECEIVER_USER_SEQ,
+            deleted = true
+        )
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+
+        friendRequestCommandService.acceptFriendRequest(
+            tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            friendRequestSeq = friendRequestSeq
+        )
+
+        val friends = findFriendRows()
+        assertAll(
+            { assertEquals(1, friends.size) },
+            { assertFalse(friends.first()["deleted"] as Boolean) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "요청한 사용자를 차단한 뒤 수락하면 CommonException이 발생한다.")
+    fun blockedRequesterFriendRequestAcceptTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+        insertUserBlock(
+            blockerUserSeq = RECEIVER_USER_SEQ,
+            blockedUserSeq = REQUESTER_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            friendRequestCommandService.acceptFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                friendRequestSeq = friendRequestSeq
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(PENDING.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
+            { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "받은 친구 요청을 거절하면 요청은 거절 상태가 되고 친구 관계는 생성되지 않는다.")
+    fun friendRequestDeclineTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+
+        friendRequestCommandService.declineFriendRequest(
+            tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            friendRequestSeq = friendRequestSeq
+        )
+
+        assertAll(
+            { assertEquals(DECLINED.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
+            { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "요청을 보낸 사용자가 자신의 요청을 수락하면 CommonException이 발생한다.")
+    fun requesterFriendRequestAcceptTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            friendRequestCommandService.acceptFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+                friendRequestSeq = friendRequestSeq
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "요청을 받지 않은 사용자가 거절하면 CommonException이 발생한다.")
+    fun otherUserFriendRequestDeclineTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            friendRequestCommandService.declineFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                friendRequestSeq = friendRequestSeq
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "이미 거절한 요청을 수락하면 FriendTypeException이 발생한다.")
+    fun declinedFriendRequestAcceptTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = DECLINED.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+
+        val exception = assertThrows<FriendTypeException> {
+            friendRequestCommandService.acceptFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                friendRequestSeq = friendRequestSeq
+            )
+        }
+
+        assertEquals(FRIEND_REQUEST_ALREADY_HANDLED, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않는 요청을 수락하면 FriendTypeException이 발생한다.")
+    fun missingFriendRequestAcceptTest() {
+
+        val exception = assertThrows<FriendTypeException> {
+            friendRequestCommandService.acceptFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                friendRequestSeq = MISSING_FRIEND_REQUEST_SEQ
+            )
+        }
+
+        assertEquals(FRIEND_REQUEST_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "요청을 보낸 사용자가 탈퇴한 뒤 수락하면 FriendTypeException이 발생한다.")
+    fun withdrawnRequesterFriendRequestAcceptTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+        updateUserDeleted(userSeq = REQUESTER_USER_SEQ)
+
+        val exception = assertThrows<FriendTypeException> {
+            friendRequestCommandService.acceptFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                friendRequestSeq = friendRequestSeq
+            )
+        }
+
+        assertEquals(FRIEND_USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "받은 요청을 수락하는 동시에 맞요청을 보내도 친구 관계는 하나만 생성된다.")
+    fun concurrentAcceptAndMutualRequestTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+
+        val results = ConcurrencyExecutor.run(
+            tasks = listOf(
+                {
+                    friendRequestFacade.acceptFriendRequest(
+                        tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                        friendRequestSeq = friendRequestSeq
+                    )
+                },
+                {
+                    friendRequestFacade.createFriendRequest(
+                        tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                        command = FriendRequestCreateCommand(
+                            receiverUserSeq = REQUESTER_USER_SEQ,
+                            requestedAt = REQUESTED_AT
+                        )
+                    )
+                }
+            )
+        )
+
+        assertAll(
+            { assertTrue(results.any { it.isSuccess }) },
+            { assertEquals(1, findFriendRows().size) },
+            { assertEquals(ACCEPTED.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) }
+        )
     }
 
     @Test
@@ -255,13 +605,19 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
                 {
                     friendRequestFacade.createFriendRequest(
                         tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-                        command = FriendRequestCreateCommand(receiverUserSeq = RECEIVER_USER_SEQ)
+                        command = FriendRequestCreateCommand(
+                            receiverUserSeq = RECEIVER_USER_SEQ,
+                            requestedAt = REQUESTED_AT
+                        )
                     )
                 },
                 {
                     friendRequestFacade.createFriendRequest(
                         tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
-                        command = FriendRequestCreateCommand(receiverUserSeq = REQUESTER_USER_SEQ)
+                        command = FriendRequestCreateCommand(
+                            receiverUserSeq = REQUESTER_USER_SEQ,
+                            requestedAt = REQUESTED_AT
+                        )
                     )
                 }
             )

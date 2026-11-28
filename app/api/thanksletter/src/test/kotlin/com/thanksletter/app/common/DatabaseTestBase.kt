@@ -277,6 +277,21 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun updateFriendDeletedAt(deletedAt: LocalDateTime) {
+        jdbcTemplate.update(
+            "UPDATE friend SET deleted = TRUE, deleted_at = ?",
+            Timestamp.valueOf(deletedAt)
+        )
+    }
+
+    protected fun findFriendDeletedAt(): LocalDateTime? {
+        val deletedAts = jdbcTemplate.queryForList(
+            "SELECT deleted_at FROM friend",
+            LocalDateTime::class.java
+        )
+        return deletedAts.firstOrNull()
+    }
+
     protected fun insertFriendRequest(
         requesterUserSeq: Long,
         receiverUserSeq: Long,
@@ -298,6 +313,26 @@ abstract class DatabaseTestBase {
             "INSERT INTO user_block (blocker_user_seq, blocked_user_seq) VALUES (?, ?)",
             blockerUserSeq,
             blockedUserSeq
+        )
+    }
+
+    protected fun findFriendRequestSeq(
+        requesterUserSeq: Long,
+        receiverUserSeq: Long
+    ): Long {
+        val friendRequestSeq = jdbcTemplate.queryForObject(
+            "SELECT seq FROM friend_request WHERE requester_user_seq = ? AND receiver_user_seq = ?",
+            Long::class.java,
+            requesterUserSeq,
+            receiverUserSeq
+        )
+        return friendRequestSeq
+    }
+
+    protected fun updateUserDeleted(userSeq: Long) {
+        jdbcTemplate.update(
+            "UPDATE user SET deleted = TRUE WHERE seq = ?",
+            userSeq
         )
     }
 
