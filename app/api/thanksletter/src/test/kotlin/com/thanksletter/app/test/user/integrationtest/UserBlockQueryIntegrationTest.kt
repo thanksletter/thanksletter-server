@@ -91,7 +91,7 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "차단 목록이 한 페이지보다 많으면 한 명을 더 조회해 다음 페이지가 있는지 판단한다.")
+    @DisplayName(value = "다음 페이지 정보를 전달하면 그보다 먼저 차단한 사용자를 조회 개수만큼 조회한다.")
     fun userBlockSummariesFetchLimitTest() {
         listOf(FIRST_BLOCKED_USER_SEQ, SECOND_BLOCKED_USER_SEQ, THIRD_BLOCKED_USER_SEQ).forEach {
             insertUserBlock(
@@ -110,13 +110,13 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
         val secondPage = userBlockQueryService.findUserBlockSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
             cursor = Cursor(
-                index = firstPage[PAGE_LIMIT - 1].userBlockSeq,
+                index = firstPage.last().userBlockSeq,
                 limit = PAGE_LIMIT
             )
         )
 
         assertAll(
-            { assertEquals(listOf(THIRD_BLOCKED_USER_SEQ, SECOND_BLOCKED_USER_SEQ, FIRST_BLOCKED_USER_SEQ), firstPage.map { it.userSeq }) },
+            { assertEquals(listOf(THIRD_BLOCKED_USER_SEQ, SECOND_BLOCKED_USER_SEQ), firstPage.map { it.userSeq }) },
             { assertEquals(listOf(FIRST_BLOCKED_USER_SEQ), secondPage.map { it.userSeq }) }
         )
     }

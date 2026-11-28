@@ -6,7 +6,6 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.api.paging.CursorPageable
 import com.thanksletter.modules.api.response.ApiResponse
-import com.thanksletter.modules.api.response.CursorPagingResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.web.bind.annotation.GetMapping
@@ -24,18 +23,13 @@ class UserBlockQueryApi(
     fun findUserBlockSummariesByCursor(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @CursorPageable cursor: Cursor
-    ): ApiResponse<CursorPagingResponse<UserBlockSummaryResponse>> {
+    ): ApiResponse<List<UserBlockSummaryResponse>> {
         validator.validateUserBlockSummariesRequest(cursor = cursor)
         val userBlockSummaries = userBlockQueryService.findUserBlockSummariesByCursor(
             tlUser = thanksLetterUser,
             cursor = cursor
         )
-        val payload = CursorPagingResponse.of(
-            items = userBlockSummaries,
-            cursor = cursor,
-            indexOf = { it.userBlockSeq },
-            mapper = { UserBlockSummaryResponse.from(userBlock = it) }
-        )
+        val payload = userBlockSummaries.map { UserBlockSummaryResponse.from(userBlock = it) }
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

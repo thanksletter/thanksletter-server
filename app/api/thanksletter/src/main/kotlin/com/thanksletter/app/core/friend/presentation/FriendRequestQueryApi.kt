@@ -6,7 +6,6 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.api.paging.CursorPageable
 import com.thanksletter.modules.api.response.ApiResponse
-import com.thanksletter.modules.api.response.CursorPagingResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.web.bind.annotation.GetMapping
@@ -24,18 +23,13 @@ class FriendRequestQueryApi(
     fun findReceivedFriendRequestSummariesByCursor(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @CursorPageable cursor: Cursor
-    ): ApiResponse<CursorPagingResponse<FriendRequestSummaryResponse>> {
+    ): ApiResponse<List<FriendRequestSummaryResponse>> {
         validator.validateFriendRequestSummariesRequest(cursor = cursor)
         val friendRequestSummaries = friendRequestQueryService.findReceivedFriendRequestSummariesByCursor(
             tlUser = thanksLetterUser,
             cursor = cursor
         )
-        val payload = CursorPagingResponse.of(
-            items = friendRequestSummaries,
-            cursor = cursor,
-            indexOf = { it.friendRequestSeq },
-            mapper = { FriendRequestSummaryResponse.from(friendRequest = it) }
-        )
+        val payload = friendRequestSummaries.map { FriendRequestSummaryResponse.from(friendRequest = it) }
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

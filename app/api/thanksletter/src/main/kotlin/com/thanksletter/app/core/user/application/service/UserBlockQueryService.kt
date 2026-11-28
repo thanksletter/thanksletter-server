@@ -21,7 +21,7 @@ class UserBlockQueryService(
         val userBlockSummaries = userBlockSummaryQueryRepository.findActiveByBlockerUserSeqAndCursor(
             blockerUserSeq = tlUser.userSeq,
             index = cursor.index,
-            size = cursor.fetchLimit()
+            size = cursor.limit
         )
         return userBlockSummaries
     }
