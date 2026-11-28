@@ -20,7 +20,10 @@ class UserJpaEntity(
     private var _nickname: String,
 
     @Column(name = "friend_list_public")
-    private var _friendListPublic: Boolean = true
+    private var _friendListPublic: Boolean = true,
+
+    @Column(name = "invitation_auto_friend")
+    private var _invitationAutoFriend: Boolean = true
 ) : BaseEntity() {
 
     val nickname: String
@@ -28,6 +31,13 @@ class UserJpaEntity(
 
     val friendListPublic: Boolean
         get() = _friendListPublic
+
+    val invitationAutoFriend: Boolean
+        get() = _invitationAutoFriend
+
+    fun updateInvitationAutoFriend(invitationAutoFriend: Boolean) {
+        this._invitationAutoFriend = invitationAutoFriend
+    }
 
     fun updateFriendListPublic(friendListPublic: Boolean) {
         this._friendListPublic = friendListPublic
