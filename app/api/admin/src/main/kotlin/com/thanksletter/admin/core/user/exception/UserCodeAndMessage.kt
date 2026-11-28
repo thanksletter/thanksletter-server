@@ -14,6 +14,10 @@ enum class UserCodeAndMessage(
         code = 400,
         message = "카카오 로그인 정보가 올바르지 않습니다. 다시 로그인해 주세요."
     ),
+    SOCIAL_NICKNAME_REQUIRED(
+        code = 400,
+        message = "카카오 닉네임 제공에 동의해야 가입할 수 있습니다."
+    ),
     WITHDRAWN_USER(
         code = 403,
         message = "탈퇴한 사용자입니다."

@@ -4,7 +4,7 @@ import com.thanksletter.app.core.user.persistence.dto.UserBlockSummaryDto
 
 class UserBlockSummaryResponse(
     val userSeq: Long,
-    val nickname: String?
+    val nickname: String
 ) {
 
     companion object {

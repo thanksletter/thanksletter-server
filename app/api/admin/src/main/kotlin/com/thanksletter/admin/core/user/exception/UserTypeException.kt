@@ -3,6 +3,7 @@ package com.thanksletter.admin.core.user.exception
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
+import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.modules.api.exception.BusinessException
 
@@ -37,6 +38,10 @@ sealed class UserTypeException(
                     cause = cause
                 )
                 INVALID_SOCIAL_LOGIN_CODE -> InvalidSocialLoginCodeException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                SOCIAL_NICKNAME_REQUIRED -> SocialNicknameRequiredException(
                     detailMessage = detailMessage,
                     cause = cause
                 )
