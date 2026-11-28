@@ -57,7 +57,7 @@ class RollingPaperJpaEntity(
 
     @Enumerated(EnumType.STRING)
     @Column(name = "link_status")
-    val linkStatus: RollingPaperLinkStatus,
+    private var _linkStatus: RollingPaperLinkStatus,
 
     @Column(name = "password_hash")
     val passwordHash: String?,
@@ -77,6 +77,9 @@ class RollingPaperJpaEntity(
 
     val title: String
         get() = _title
+
+    val linkStatus: RollingPaperLinkStatus
+        get() = _linkStatus
 
     val description: String?
         get() = _description
@@ -110,6 +113,10 @@ class RollingPaperJpaEntity(
         this._description = description
         this._backgroundColor = backgroundColor
         this._backgroundPattern = backgroundPattern
+    }
+
+    fun updateLinkStatus(linkStatus: RollingPaperLinkStatus) {
+        this._linkStatus = linkStatus
     }
 
     fun isRestorableAt(restoredAt: Instant): Boolean {

@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.application
 
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -12,6 +13,11 @@ interface RollingPaperCommandUseCase {
     fun updateRollingPaper(
         tlUser: ThanksLetterUser,
         command: RollingPaperUpdateCommand
+    )
+
+    fun updateRollingPaperLinkStatus(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperLinkStatusUpdateCommand
     )
 
     fun deleteRollingPaper(

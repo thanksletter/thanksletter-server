@@ -12,15 +12,18 @@ import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCommandApi
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperCreateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperDeleteHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperLinkStatusUpdateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperRestoreHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperUpdateHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.MINT
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.GRID
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperLinkStatus.CLOSED
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import io.mockk.every
 import io.mockk.justRun
@@ -48,7 +51,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         SecurityConfiguration::class
     ]
 )
-@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 삭제, 복구 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 삭제, 복구 문서화 테스트")
 internal class RollingPaperCommandApiDocumentationTest {
 
     companion object {
@@ -58,6 +61,8 @@ internal class RollingPaperCommandApiDocumentationTest {
         private const val DELETE_PATH = "/api/rolling-papers/{rollingPaperId}"
         private const val RESTORE_PATH = "/api/rolling-papers/{rollingPaperId}/restore"
         private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val LINK_STATUS_UPDATE_PATH = "/api/rolling-papers/{rollingPaperId}/link-status"
+        private val LINK_STATUS_UPDATE_REQUEST = RollingPaperLinkStatusUpdateRequest(linkStatus = CLOSED)
         private val GROUP_CREATE_REQUEST = RollingPaperCreateRequest(
             paperType = GROUP,
             title = "개발팀 송년회",
@@ -284,5 +289,65 @@ internal class RollingPaperCommandApiDocumentationTest {
         mockMvc.perform(post(RESTORE_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isConflict)
             .andDo(createRollingPaperRestoreHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크 공개 상태 변경에 성공하면 204 응답을 받는다.")
+    fun linkStatusUpdateNoContentDocumentationTest() {
+        justRun {
+            rollingPaperCommandService.updateRollingPaperLinkStatus(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            put(LINK_STATUS_UPDATE_PATH, ROLLING_PAPER_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(LINK_STATUS_UPDATE_REQUEST))
+        )
+            .andExpect(status().isNoContent)
+            .andDo(createRollingPaperLinkStatusUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 공유 링크 공개 상태를 변경하면 403 응답을 받는다.")
+    fun forbiddenLinkStatusUpdateDocumentationTest() {
+        every {
+            rollingPaperCommandService.updateRollingPaperLinkStatus(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "공유 링크 공개 상태를 변경할 권한이 없습니다."
+        )
+
+        mockMvc.perform(
+            put(LINK_STATUS_UPDATE_PATH, ROLLING_PAPER_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(LINK_STATUS_UPDATE_REQUEST))
+        )
+            .andExpect(status().isForbidden)
+            .andDo(createRollingPaperLinkStatusUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않거나 삭제된 롤링 페이퍼의 공유 링크 공개 상태를 변경하면 404 응답을 받는다.")
+    fun missingRollingPaperLinkStatusUpdateNotFoundDocumentationTest() {
+        every {
+            rollingPaperCommandService.updateRollingPaperLinkStatus(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(
+            put(LINK_STATUS_UPDATE_PATH, ROLLING_PAPER_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(LINK_STATUS_UPDATE_REQUEST))
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperLinkStatusUpdateHandler(identifier = IDENTIFIER))
     }
 }

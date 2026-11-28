@@ -30,7 +30,7 @@ data class RollingPaperCreateCommand(
             _backgroundColor = backgroundColor,
             _backgroundPattern = backgroundPattern,
             shareToken = shareToken,
-            linkStatus = OPEN,
+            _linkStatus = OPEN,
             passwordHash = passwordHash
         )
     }
