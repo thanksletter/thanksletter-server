@@ -338,6 +338,15 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun updateUserBlockDeleted() {
+        jdbcTemplate.update("UPDATE user_block SET deleted = TRUE")
+    }
+
+    protected fun findUserBlockRows(): List<Map<String, Any?>> {
+        val userBlocks = jdbcTemplate.queryForList("SELECT blocker_user_seq, blocked_user_seq, deleted FROM user_block")
+        return userBlocks
+    }
+
     protected fun findFriendRows(): List<Map<String, Any?>> {
         val friends = jdbcTemplate.queryForList("SELECT source_seq, target_seq, deleted FROM friend ORDER BY source_seq")
         return friends
