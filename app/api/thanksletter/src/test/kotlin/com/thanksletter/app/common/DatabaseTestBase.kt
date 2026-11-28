@@ -347,6 +347,22 @@ abstract class DatabaseTestBase {
         return userBlocks
     }
 
+    protected fun findUserFriendListPublic(userSeq: Long): Boolean {
+        val friendListPublic = jdbcTemplate.queryForObject(
+            "SELECT friend_list_public FROM user WHERE seq = ?",
+            Boolean::class.java,
+            userSeq
+        )
+        return friendListPublic
+    }
+
+    protected fun updateUserFriendListPublic(userSeq: Long) {
+        jdbcTemplate.update(
+            "UPDATE user SET friend_list_public = TRUE WHERE seq = ?",
+            userSeq
+        )
+    }
+
     protected fun findFriendRows(): List<Map<String, Any?>> {
         val friends = jdbcTemplate.queryForList("SELECT source_seq, target_seq, deleted FROM friend ORDER BY source_seq")
         return friends
