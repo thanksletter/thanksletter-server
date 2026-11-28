@@ -35,4 +35,21 @@ class FriendRequestQueryApi(
             data = payload
         )
     }
+
+    @GetMapping(path = ["/sent"])
+    fun findSentFriendRequestSummariesByCursor(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @CursorPageable cursor: Cursor
+    ): ApiResponse<List<FriendRequestSummaryResponse>> {
+        validator.validateFriendRequestSummariesRequest(cursor = cursor)
+        val friendRequestSummaries = friendRequestQueryService.findSentFriendRequestSummariesByCursor(
+            tlUser = thanksLetterUser,
+            cursor = cursor
+        )
+        val payload = friendRequestSummaries.map { FriendRequestSummaryResponse.from(friendRequest = it) }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
 }
