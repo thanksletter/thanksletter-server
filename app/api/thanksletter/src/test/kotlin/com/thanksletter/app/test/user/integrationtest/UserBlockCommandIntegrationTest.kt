@@ -4,6 +4,7 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
 import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_BLOCKED_USER
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -24,7 +25,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 사용자 차단 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 사용자 차단, 차단 해제 통합 테스트")
 internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -195,5 +196,82 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(BAD_REQUEST, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "차단을 해제하면 차단 정보가 삭제 상태로 저장되고 친구 관계는 복구되지 않는다.")
+    fun userUnblockTest() {
+        insertUserBlock(
+            blockerUserSeq = BLOCKER_USER_SEQ,
+            blockedUserSeq = BLOCKED_USER_SEQ
+        )
+        insertFriends(
+            userSeq = BLOCKER_USER_SEQ,
+            otherUserSeq = BLOCKED_USER_SEQ,
+            deleted = true
+        )
+
+        userBlockCommandService.unblockUserByBlockedUserSeq(
+            tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+            blockedUserSeq = BLOCKED_USER_SEQ
+        )
+
+        assertAll(
+            { assertTrue(findUserBlockRows().first()["deleted"] as Boolean) },
+            { assertTrue(findFriendRows().all { it["deleted"] as Boolean }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "차단하지 않은 사용자의 차단을 해제하면 UserTypeException이 발생한다.")
+    fun notBlockedUserUnblockTest() {
+        val exception = assertThrows<UserTypeException> {
+            userBlockCommandService.unblockUserByBlockedUserSeq(
+                tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+                blockedUserSeq = BLOCKED_USER_SEQ
+            )
+        }
+
+        assertEquals(USER_BLOCK_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "상대가 나를 차단했어도 내가 차단을 해제하면 UserTypeException이 발생한다.")
+    fun blockedByOtherUserUnblockTest() {
+        insertUserBlock(
+            blockerUserSeq = BLOCKED_USER_SEQ,
+            blockedUserSeq = BLOCKER_USER_SEQ
+        )
+
+        val exception = assertThrows<UserTypeException> {
+            userBlockCommandService.unblockUserByBlockedUserSeq(
+                tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+                blockedUserSeq = BLOCKED_USER_SEQ
+            )
+        }
+
+        assertAll(
+            { assertEquals(USER_BLOCK_NOT_FOUND, exception.codeAndMessage) },
+            { assertFalse(findUserBlockRows().first()["deleted"] as Boolean) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "이미 해제한 차단을 다시 해제하면 UserTypeException이 발생한다.")
+    fun unblockedUserUnblockAgainTest() {
+        insertUserBlock(
+            blockerUserSeq = BLOCKER_USER_SEQ,
+            blockedUserSeq = BLOCKED_USER_SEQ
+        )
+        updateUserBlockDeleted()
+
+        val exception = assertThrows<UserTypeException> {
+            userBlockCommandService.unblockUserByBlockedUserSeq(
+                tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+                blockedUserSeq = BLOCKED_USER_SEQ
+            )
+        }
+
+        assertEquals(USER_BLOCK_NOT_FOUND, exception.codeAndMessage)
     }
 }
