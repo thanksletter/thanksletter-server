@@ -21,12 +21,12 @@ internal class FriendRequestSummaryQueryDslDao(
         index: Long?,
         size: Int
     ): List<FriendRequestSummaryDto> {
-        val firstSocialAccount = QUserSocialAccountJpaEntity("firstSocialAccount")
-        val firstSocialAccountSeq = JPAExpressions.select(firstSocialAccount.seq.min())
-            .from(firstSocialAccount)
+        val fsa = QUserSocialAccountJpaEntity("fsa")
+        val fsaSeq = JPAExpressions.select(fsa.seq.min())
+            .from(fsa)
             .where(
-                firstSocialAccount.userSeq.eq(fr.requesterUserSeq),
-                firstSocialAccount._deleted.isFalse
+                fsa.userSeq.eq(fr.requesterUserSeq),
+                fsa._deleted.isFalse
             )
         val friendRequests = queryFactory.select(
             Projections.constructor(
@@ -38,7 +38,7 @@ internal class FriendRequestSummaryQueryDslDao(
         )
             .from(fr)
             .join(u).on(u.seq.eq(fr.requesterUserSeq))
-            .leftJoin(usa).on(usa.seq.eq(firstSocialAccountSeq))
+            .leftJoin(usa).on(usa.seq.eq(fsaSeq))
             .where(
                 fr.receiverUserSeq.eq(receiverUserSeq),
                 fr._status.eq(PENDING),
