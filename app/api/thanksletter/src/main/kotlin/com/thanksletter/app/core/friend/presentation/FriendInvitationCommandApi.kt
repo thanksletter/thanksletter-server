@@ -18,8 +18,8 @@ class FriendInvitationCommandApi(
 
     @PostMapping
     fun issueFriendInvitation(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<FriendInvitationResponse> {
-        val token = friendFacade.issueFriendInvitation(tlUser = thanksLetterUser)
-        val payload = FriendInvitationResponse.from(token = token)
+        val friendInvitation = friendFacade.issueFriendInvitation(tlUser = thanksLetterUser)
+        val payload = FriendInvitationResponse.from(friendInvitation = friendInvitation)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

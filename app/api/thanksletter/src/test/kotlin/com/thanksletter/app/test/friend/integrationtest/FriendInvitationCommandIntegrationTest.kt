@@ -19,6 +19,7 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
         private const val INVITER_USER_SEQ = 1L
         private const val CONCURRENT_REQUEST_COUNT = 3
         private val TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{32}$")
+        private val SHORT_URL_PATTERN = Regex(pattern = "^https://tl\\.example/s/[A-Za-z0-9]{8}$")
     }
 
     @Autowired
@@ -69,5 +70,32 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(1, findFriendInvitationTokens(inviterUserSeq = INVITER_USER_SEQ).size)
+    }
+
+    @Test
+    @DisplayName(value = "초대 링크를 발급하면 초대 링크로 이동하는 ShortURL을 함께 응답한다.")
+    fun friendInvitationShortUrlTest() {
+        val friendInvitation = friendFacade.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
+
+        val shortUrls = findShortUrlRows()
+        assertAll(
+            { assertTrue(SHORT_URL_PATTERN.matches(input = friendInvitation.shortUrl)) },
+            { assertEquals(1, shortUrls.size) },
+            { assertEquals("FRIEND_INVITATION", shortUrls.first()["target_type"]) },
+            { assertEquals(friendInvitation.token, shortUrls.first()["target_token"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "초대 링크를 다시 발급하면 같은 ShortURL을 응답한다.")
+    fun friendInvitationSameShortUrlTest() {
+        val firstFriendInvitation = friendFacade.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
+
+        val secondFriendInvitation = friendFacade.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
+
+        assertAll(
+            { assertEquals(firstFriendInvitation.shortUrl, secondFriendInvitation.shortUrl) },
+            { assertEquals(1, findShortUrlRows().size) }
+        )
     }
 }

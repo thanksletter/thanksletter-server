@@ -11,7 +11,7 @@ import io.kotest.matchers.shouldBe
 class ShortUrlClientValidatorUnitTest : DescribeSpec(body = {
     val validator = ShortUrlClientValidator()
 
-    describe(name = "짧은 링크 코드 검증") {
+    describe(name = "ShortURL 코드 검증") {
         context(name = "영문과 숫자 8자면") {
             it(name = "예외가 발생하지 않는다.") {
                 shouldNotThrowAny {
