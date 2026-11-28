@@ -18,6 +18,8 @@ jobs:
           BRANCH_NAME: ${{ github.ref_name }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           COMMIT_URL: ${{ github.event.head_commit.url }}
+          COMMIT_AUTHOR_USERNAME: ${{ github.event.head_commit.author.username }}
+          COMMIT_AUTHOR_NAME: ${{ github.event.head_commit.author.name }}
           ACTOR: ${{ github.actor }}
         run: |
           if [ "$BRANCH_NAME" = "prod" ]; then
@@ -30,12 +32,13 @@ jobs:
             exit 0
           fi
           COMMIT_TITLE=$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)
+          COMMIT_AUTHOR="${COMMIT_AUTHOR_USERNAME:-${COMMIT_AUTHOR_NAME:-$ACTOR}}"
           PAYLOAD=$(jq -n \
             --arg branch "$BRANCH_NAME" \
             --arg title "$COMMIT_TITLE" \
-            --arg actor "$ACTOR" \
+            --arg author "$COMMIT_AUTHOR" \
             --arg url "$COMMIT_URL" \
-            '{text: "[Thanks Letter Server] Merge Completion\nBranch: \($branch)\nCommit: \($title)\nAuthor: \($actor)\n\($url)"}')
+            '{text: "[Thanks Letter Server] Merge Completion\nBranch: \($branch)\nCommit: \($title)\nAuthor: \($author)\n\($url)"}')
           curl --fail --silent --show-error \
             --max-time 10 \
             --request POST \
