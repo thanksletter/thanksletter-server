@@ -301,6 +301,26 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findFriendRequestSeq(
+        requesterUserSeq: Long,
+        receiverUserSeq: Long
+    ): Long {
+        val friendRequestSeq = jdbcTemplate.queryForObject(
+            "SELECT seq FROM friend_request WHERE requester_user_seq = ? AND receiver_user_seq = ?",
+            Long::class.java,
+            requesterUserSeq,
+            receiverUserSeq
+        )
+        return friendRequestSeq
+    }
+
+    protected fun updateUserDeleted(userSeq: Long) {
+        jdbcTemplate.update(
+            "UPDATE user SET deleted = TRUE WHERE seq = ?",
+            userSeq
+        )
+    }
+
     protected fun findFriendRows(): List<Map<String, Any?>> {
         val friends = jdbcTemplate.queryForList("SELECT first_user_seq, second_user_seq, deleted FROM friend")
         return friends

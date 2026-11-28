@@ -41,4 +41,24 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "친구 요청 식별자 검증") {
+        context(name = "1 이상이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateFriendRequestSeq(friendRequestSeq = 1L)
+                }
+            }
+        }
+
+        context(name = "0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendRequestSeq(friendRequestSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
 })
