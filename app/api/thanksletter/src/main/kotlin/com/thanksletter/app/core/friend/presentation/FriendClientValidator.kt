@@ -56,4 +56,20 @@ class FriendClientValidator {
             )
         }
     }
+
+    fun validateFriendRequestSummariesRequest(cursor: Cursor) {
+        val index = cursor.index
+        if (index != null && index <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "다음 페이지 정보가 올바르지 않습니다."
+            )
+        }
+        if (cursor.limit < 1 || MAX_PAGE_SIZE < cursor.limit) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "한 번에 조회할 수 있는 친구 요청 수는 1개에서 50개입니다."
+            )
+        }
+    }
 }
