@@ -121,7 +121,7 @@ internal class FriendRequestCommandApiDocumentationTest {
     }
 
     @Test
-    @DisplayName(value = "차단한 사용자나 나를 차단한 사용자에게 친구 요청하면 403 응답을 받는다.")
+    @DisplayName(value = "친구 요청을 할 수 없는 사용자에게 요청하면 403 응답을 받는다.")
     fun blockedUserFriendRequestForbiddenDocumentationTest() {
         every {
             friendFacade.createFriendRequest(
@@ -130,7 +130,7 @@ internal class FriendRequestCommandApiDocumentationTest {
             )
         } throws CommonException.of(
             codeAndMessage = FORBIDDEN,
-            detailMessage = "친구 요청을 보낼 수 없는 사용자입니다."
+            detailMessage = "친구 요청을 할 수 없습니다."
         )
 
         mockMvc.perform(

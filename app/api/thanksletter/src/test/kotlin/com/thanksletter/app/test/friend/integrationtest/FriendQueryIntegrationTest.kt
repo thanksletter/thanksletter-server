@@ -240,4 +240,48 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
 
         assertEquals(FRIEND_USER_NOT_FOUND, exception.codeAndMessage)
     }
+
+    @Test
+    @DisplayName(value = "나를 차단한 사용자의 친구 목록을 조회하면 FriendTypeException이 발생한다.")
+    fun blockedByUserFriendSummariesTest() {
+        insertUserBlock(
+            blockerUserSeq = FIRST_FRIEND_USER_SEQ,
+            blockedUserSeq = USER_SEQ
+        )
+
+        val exception = assertThrows<FriendTypeException> {
+            friendQueryService.findFriendSummariesByUserSeqAndCursor(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                userSeq = FIRST_FRIEND_USER_SEQ,
+                cursor = Cursor(
+                    index = null,
+                    limit = PAGE_LIMIT
+                )
+            )
+        }
+
+        assertEquals(FRIEND_USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "내가 차단한 사용자의 친구 목록을 조회하면 FriendTypeException이 발생한다.")
+    fun blockedUserFriendSummariesTest() {
+        insertUserBlock(
+            blockerUserSeq = USER_SEQ,
+            blockedUserSeq = FIRST_FRIEND_USER_SEQ
+        )
+
+        val exception = assertThrows<FriendTypeException> {
+            friendQueryService.findFriendSummariesByUserSeqAndCursor(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                userSeq = FIRST_FRIEND_USER_SEQ,
+                cursor = Cursor(
+                    index = null,
+                    limit = PAGE_LIMIT
+                )
+            )
+        }
+
+        assertEquals(FRIEND_USER_NOT_FOUND, exception.codeAndMessage)
+    }
 }
