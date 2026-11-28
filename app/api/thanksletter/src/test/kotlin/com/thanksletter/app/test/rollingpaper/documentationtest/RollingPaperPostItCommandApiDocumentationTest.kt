@@ -12,9 +12,11 @@ import com.thanksletter.app.core.rollingpaper.facade.RollingPaperPostItFacade
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperPostItCommandApi
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItCreateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItDeleteHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItLayoutUpdateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItRestoreHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItUpdateHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
@@ -68,6 +70,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
             textSize = S,
             width = 300,
             height = 200
+        )
+        private const val LAYOUT_UPDATE_PATH = "/api/rolling-papers/post-its/{postItId}/layout"
+        private val LAYOUT_UPDATE_REQUEST = RollingPaperPostItLayoutUpdateRequest(
+            positionX = 240,
+            positionY = 160,
+            rotation = 10
         )
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private val CREATE_REQUEST = RollingPaperPostItCreateRequest(
@@ -326,5 +334,65 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
         )
             .andExpect(status().isNotFound)
             .andDo(createPostItUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "포스트잇 배치 변경에 성공하면 204 응답을 받는다.")
+    fun postItLayoutUpdateNoContentDocumentationTest() {
+        justRun {
+            rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            put(LAYOUT_UPDATE_PATH, POST_IT_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(LAYOUT_UPDATE_REQUEST))
+        )
+            .andExpect(status().isNoContent)
+            .andDo(createPostItLayoutUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "권한이 없는 사용자가 포스트잇 배치를 변경하면 403 응답을 받는다.")
+    fun forbiddenPostItLayoutUpdateDocumentationTest() {
+        every {
+            rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "포스트잇 배치를 변경할 권한이 없습니다."
+        )
+
+        mockMvc.perform(
+            put(LAYOUT_UPDATE_PATH, POST_IT_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(LAYOUT_UPDATE_REQUEST))
+        )
+            .andExpect(status().isForbidden)
+            .andDo(createPostItLayoutUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않거나 삭제된 포스트잇의 배치를 변경하면 404 응답을 받는다.")
+    fun missingPostItLayoutUpdateNotFoundDocumentationTest() {
+        every {
+            rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
+
+        mockMvc.perform(
+            put(LAYOUT_UPDATE_PATH, POST_IT_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(LAYOUT_UPDATE_REQUEST))
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createPostItLayoutUpdateHandler(identifier = IDENTIFIER))
     }
 }
