@@ -265,15 +265,15 @@ abstract class DatabaseTestBase {
     }
 
     protected fun insertFriends(
-        userSeq: Long,
-        otherUserSeq: Long,
+        source: Long,
+        target: Long,
         deleted: Boolean
     ) {
-        listOf(userSeq to otherUserSeq, otherUserSeq to userSeq).forEach { (source, target) ->
+        listOf(source to target, target to source).forEach { (rowSource, rowTarget) ->
             jdbcTemplate.update(
                 "INSERT INTO friend (source_seq, target_seq, deleted) VALUES (?, ?, ?)",
-                source,
-                target,
+                rowSource,
+                rowTarget,
                 deleted
             )
         }
@@ -336,6 +336,15 @@ abstract class DatabaseTestBase {
             "UPDATE user SET deleted = TRUE WHERE seq = ?",
             userSeq
         )
+    }
+
+    protected fun updateUserBlockDeleted() {
+        jdbcTemplate.update("UPDATE user_block SET deleted = TRUE")
+    }
+
+    protected fun findUserBlockRows(): List<Map<String, Any?>> {
+        val userBlocks = jdbcTemplate.queryForList("SELECT blocker_user_seq, blocked_user_seq, deleted FROM user_block")
+        return userBlocks
     }
 
     protected fun findFriendRows(): List<Map<String, Any?>> {

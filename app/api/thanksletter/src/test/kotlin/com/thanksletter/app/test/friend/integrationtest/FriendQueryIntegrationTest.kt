@@ -43,13 +43,13 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "친구 목록을 조회하면 최근에 친구가 된 순서로 닉네임을 응답한다.")
     fun friendSummariesTest() {
         insertFriends(
-            userSeq = USER_SEQ,
-            otherUserSeq = FIRST_FRIEND_USER_SEQ,
+            source = USER_SEQ,
+            target = FIRST_FRIEND_USER_SEQ,
             deleted = false
         )
         insertFriends(
-            userSeq = USER_SEQ,
-            otherUserSeq = SECOND_FRIEND_USER_SEQ,
+            source = USER_SEQ,
+            target = SECOND_FRIEND_USER_SEQ,
             deleted = false
         )
 
@@ -71,18 +71,18 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "삭제한 친구와 탈퇴한 친구는 목록에 포함되지 않는다.")
     fun deletedAndWithdrawnFriendExclusionTest() {
         insertFriends(
-            userSeq = USER_SEQ,
-            otherUserSeq = FIRST_FRIEND_USER_SEQ,
+            source = USER_SEQ,
+            target = FIRST_FRIEND_USER_SEQ,
             deleted = true
         )
         insertFriends(
-            userSeq = USER_SEQ,
-            otherUserSeq = SECOND_FRIEND_USER_SEQ,
+            source = USER_SEQ,
+            target = SECOND_FRIEND_USER_SEQ,
             deleted = false
         )
         insertFriends(
-            userSeq = USER_SEQ,
-            otherUserSeq = THIRD_FRIEND_USER_SEQ,
+            source = USER_SEQ,
+            target = THIRD_FRIEND_USER_SEQ,
             deleted = false
         )
         updateUserDeleted(userSeq = THIRD_FRIEND_USER_SEQ)
@@ -103,8 +103,8 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     fun friendSummariesCursorTest() {
         listOf(FIRST_FRIEND_USER_SEQ, SECOND_FRIEND_USER_SEQ, THIRD_FRIEND_USER_SEQ).forEach {
             insertFriends(
-                userSeq = USER_SEQ,
-                otherUserSeq = it,
+                source = USER_SEQ,
+                target = it,
                 deleted = false
             )
         }
@@ -134,8 +134,8 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "다른 사용자의 친구는 내 목록에 포함되지 않는다.")
     fun otherUserFriendExclusionTest() {
         insertFriends(
-            userSeq = FIRST_FRIEND_USER_SEQ,
-            otherUserSeq = SECOND_FRIEND_USER_SEQ,
+            source = FIRST_FRIEND_USER_SEQ,
+            target = SECOND_FRIEND_USER_SEQ,
             deleted = false
         )
 

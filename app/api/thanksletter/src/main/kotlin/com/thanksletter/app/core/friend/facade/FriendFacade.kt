@@ -18,17 +18,14 @@ class FriendFacade(
     private val lockExecutor: LockExecutor
 ) {
 
-    companion object {
-        private const val FRIEND_LOCK_KEY_PREFIX = "friend"
-    }
 
     fun createFriendRequest(
         tlUser: ThanksLetterUser,
         command: FriendRequestCreateCommand
     ): FriendRequestResult {
-        val lockKey = createFriendLockKey(
-            userSeq = tlUser.userSeq,
-            otherUserSeq = command.receiverUserSeq
+        val lockKey = FriendLockKeyGenerator.generate(
+            source = tlUser.userSeq,
+            target = command.receiverUserSeq
         )
         val result = lockExecutor.executeWithLockWithoutWait(key = lockKey) {
             friendRequestCommandService.createFriendRequest(
@@ -69,9 +66,9 @@ class FriendFacade(
         tlUser: ThanksLetterUser,
         command: FriendDeleteCommand
     ) {
-        val lockKey = createFriendLockKey(
-            userSeq = tlUser.userSeq,
-            otherUserSeq = command.friendUserSeq
+        val lockKey = FriendLockKeyGenerator.generate(
+            source = tlUser.userSeq,
+            target = command.friendUserSeq
         )
         lockExecutor.executeWithLockWithoutWait(key = lockKey) {
             friendCommandService.deleteFriend(
@@ -83,25 +80,10 @@ class FriendFacade(
 
     private fun createFriendRequestLockKey(friendRequestSeq: Long): String {
         val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
-        val lockKey = createFriendLockKey(
-            userSeq = friendRequest.requesterUserSeq,
-            otherUserSeq = friendRequest.receiverUserSeq
+        val lockKey = FriendLockKeyGenerator.generate(
+            source = friendRequest.requesterUserSeq,
+            target = friendRequest.receiverUserSeq
         )
         return lockKey
-    }
-
-    private fun createFriendLockKey(
-        userSeq: Long,
-        otherUserSeq: Long
-    ): String {
-        val firstUserSeq = minOf(
-            a = userSeq,
-            b = otherUserSeq
-        )
-        val secondUserSeq = maxOf(
-            a = userSeq,
-            b = otherUserSeq
-        )
-        return "$FRIEND_LOCK_KEY_PREFIX:$firstUserSeq:$secondUserSeq"
     }
 }
