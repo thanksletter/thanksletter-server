@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.user.presentation
 
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
+import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
@@ -44,6 +45,15 @@ class UserClientValidator {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "한 번에 조회할 수 있는 차단 사용자 수는 1명에서 50명입니다."
+            )
+        }
+    }
+
+    fun validateUserFriendListVisibilityUpdateRequest(request: UserFriendListVisibilityUpdateRequest) {
+        if (request.friendListPublic == null) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "친구 목록 공개 여부를 입력해주세요."
             )
         }
     }

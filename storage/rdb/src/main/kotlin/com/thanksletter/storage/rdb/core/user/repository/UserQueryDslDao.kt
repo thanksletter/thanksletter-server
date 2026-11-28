@@ -22,6 +22,16 @@ internal class UserQueryDslDao(
         return user != null
     }
 
+    override fun findActiveByUserSeq(userSeq: Long): UserJpaEntity? {
+        val user = queryFactory.selectFrom(u)
+            .where(
+                u.seq.eq(userSeq),
+                u._deleted.isFalse
+            )
+            .fetchOne()
+        return user
+    }
+
     override fun findActiveByProviderAndProviderSubject(
         provider: String,
         providerSubject: String
