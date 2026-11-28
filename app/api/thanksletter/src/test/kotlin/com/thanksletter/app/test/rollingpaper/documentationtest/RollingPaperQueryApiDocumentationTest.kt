@@ -5,20 +5,25 @@ import com.thanksletter.app.common.configuration.web.SecurityConfiguration
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperPostItDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperQueryApi
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperDetailHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperSummariesHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createSharedRollingPaperDetailHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.MINT
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.GRID
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.YELLOW
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.M
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.PERSONAL
 import io.mockk.every
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -46,6 +51,25 @@ internal class RollingPaperQueryApiDocumentationTest {
 
     companion object {
         private const val IDENTIFIER = "{class_name}/{method_name}"
+        private const val SUMMARIES_PATH = "/api/rolling-papers"
+        private val ROLLING_PAPER_SUMMARIES = listOf(
+            RollingPaperSummaryDto(
+                rollingPaperSeq = 3L,
+                rollingPaperId = "psAbc12345",
+                paperType = PERSONAL,
+                title = "생일",
+                backgroundColor = CREAM,
+                backgroundPattern = DOTS
+            ),
+            RollingPaperSummaryDto(
+                rollingPaperSeq = 2L,
+                rollingPaperId = "rpAbc12345",
+                paperType = GROUP,
+                title = "개발팀 송년회",
+                backgroundColor = MINT,
+                backgroundPattern = GRID
+            )
+        )
         private const val DETAIL_PATH = "/api/rolling-papers/{rollingPaperId}"
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private const val SHARED_DETAIL_PATH = "/api/rolling-papers/shared/{shareToken}"
@@ -176,5 +200,23 @@ internal class RollingPaperQueryApiDocumentationTest {
         mockMvc.perform(get(SHARED_DETAIL_PATH, SHARE_TOKEN))
             .andExpect(status().isNotFound)
             .andDo(createSharedRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "내 롤링 페이퍼 목록 조회에 성공하면 200 응답을 받는다.")
+    fun rollingPaperSummariesOkDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+        } returns ROLLING_PAPER_SUMMARIES
+
+        mockMvc.perform(
+            get(SUMMARIES_PATH)
+                .param("limit", "20")
+        )
+            .andExpect(status().isOk)
+            .andDo(createRollingPaperSummariesHandler(identifier = IDENTIFIER))
     }
 }
