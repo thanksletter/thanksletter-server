@@ -2,6 +2,7 @@ package com.thanksletter.app.test.friend.documentationtest
 
 import com.ninjasquad.springmockk.MockkBean
 import com.thanksletter.app.common.configuration.web.SecurityConfiguration
+import com.thanksletter.app.core.friend.application.dto.FriendInvitationDto
 import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.FriendInvitationCommandApi
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendInvitationCommandSnippet.createFriendInvitationIssueHandler
@@ -28,7 +29,10 @@ internal class FriendInvitationCommandApiDocumentationTest {
     companion object {
         private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val ISSUE_PATH = "/api/friends/invitations"
-        private const val TOKEN = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
+        private val FRIEND_INVITATION = FriendInvitationDto(
+            token = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF",
+            shortUrl = "https://tl.example/s/aB3xK9pQ"
+        )
     }
 
     @Autowired
@@ -40,7 +44,7 @@ internal class FriendInvitationCommandApiDocumentationTest {
     @Test
     @DisplayName(value = "친구 초대 링크 발급에 성공하면 200 응답을 받는다.")
     fun friendInvitationIssueOkDocumentationTest() {
-        every { friendFacade.issueFriendInvitation(tlUser = any()) } returns TOKEN
+        every { friendFacade.issueFriendInvitation(tlUser = any()) } returns FRIEND_INVITATION
 
         mockMvc.perform(post(ISSUE_PATH))
             .andExpect(status().isOk)
