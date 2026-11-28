@@ -356,6 +356,13 @@ abstract class DatabaseTestBase {
         return friendListPublic
     }
 
+    protected fun updateUserFriendListPrivate(userSeq: Long) {
+        jdbcTemplate.update(
+            "UPDATE user SET friend_list_public = FALSE WHERE seq = ?",
+            userSeq
+        )
+    }
+
     protected fun updateUserFriendListPublic(userSeq: Long) {
         jdbcTemplate.update(
             "UPDATE user SET friend_list_public = TRUE WHERE seq = ?",

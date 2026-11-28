@@ -33,14 +33,16 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "가입한 사용자의 친구 목록은 비공개 상태다.")
+    @DisplayName(value = "가입한 사용자의 친구 목록은 공개 상태다.")
     fun defaultFriendListVisibilityTest() {
-        assertFalse(findUserFriendListPublic(userSeq = USER_SEQ))
+        assertTrue(findUserFriendListPublic(userSeq = USER_SEQ))
     }
 
     @Test
-    @DisplayName(value = "친구 목록을 공개로 설정하면 공개 상태로 저장된다.")
+    @DisplayName(value = "비공개한 친구 목록을 공개로 설정하면 공개 상태로 저장된다.")
     fun friendListPublicUpdateTest() {
+        updateUserFriendListPrivate(userSeq = USER_SEQ)
+
         userCommandService.updateFriendListVisibility(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             command = UserFriendListVisibilityUpdateCommand(friendListPublic = true)
@@ -52,8 +54,6 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "공개한 친구 목록을 비공개로 설정하면 비공개 상태로 저장된다.")
     fun friendListPrivateUpdateTest() {
-        updateUserFriendListPublic(userSeq = USER_SEQ)
-
         userCommandService.updateFriendListVisibility(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             command = UserFriendListVisibilityUpdateCommand(friendListPublic = false)

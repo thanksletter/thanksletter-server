@@ -13,7 +13,7 @@ object UserSettingCommandSnippet {
 
     private const val TAG = "사용자 설정"
     private const val FRIEND_LIST_VISIBILITY_SUMMARY = "친구 목록 공개 설정 API"
-    private const val FRIEND_LIST_VISIBILITY_DESCRIPTION = "다른 사용자에게 내 친구 목록을 공개할지 설정합니다. 가입하면 비공개 상태입니다."
+    private const val FRIEND_LIST_VISIBILITY_DESCRIPTION = "다른 사용자에게 내 친구 목록을 공개할지 설정합니다. 가입하면 공개 상태입니다."
     private val FRIEND_LIST_VISIBILITY_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("friendListPublic").description("친구 목록 공개 여부 (true: 공개, false: 비공개)")
     )
