@@ -9,6 +9,7 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTE
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -28,7 +29,10 @@ class FriendRequestCommandApi(
         @RequestBody request: FriendRequestCreateRequest
     ): ApiResponse<FriendRequestCreateResponse> {
         validator.validateFriendRequestCreateRequest(request = request)
-        val command = FriendRequestCreateCommand(receiverUserSeq = request.receiverUserSeq!!)
+        val command = FriendRequestCreateCommand(
+            receiverUserSeq = request.receiverUserSeq!!,
+            requestedAt = Instant.now()
+        )
         val result = friendRequestFacade.createFriendRequest(
             tlUser = thanksLetterUser,
             command = command
