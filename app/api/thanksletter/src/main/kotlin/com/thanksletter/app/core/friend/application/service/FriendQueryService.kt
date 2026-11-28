@@ -27,7 +27,7 @@ class FriendQueryService(
         val friendSummaries = friendSummaryQueryRepository.findActiveBySourceAndCursor(
             source = tlUser.userSeq,
             index = cursor.index,
-            size = cursor.fetchLimit()
+            size = cursor.limit
         )
         return friendSummaries
     }
@@ -56,7 +56,7 @@ class FriendQueryService(
         val friendSummaries = friendSummaryQueryRepository.findActiveBySourceAndCursor(
             source = userSeq,
             index = cursor.index,
-            size = cursor.fetchLimit()
+            size = cursor.limit
         )
         return friendSummaries
     }

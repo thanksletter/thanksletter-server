@@ -32,7 +32,7 @@ class FriendRequestQueryService(
         val friendRequestSummaries = friendRequestSummaryQueryRepository.findPendingByReceiverUserSeqAndCursor(
             receiverUserSeq = tlUser.userSeq,
             index = cursor.index,
-            size = cursor.fetchLimit()
+            size = cursor.limit
         )
         return friendRequestSummaries
     }
