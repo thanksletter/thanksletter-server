@@ -73,8 +73,8 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "친구인 사용자를 차단하면 양방향 친구 관계가 모두 삭제된다.")
     fun friendUserBlockTest() {
         insertFriends(
-            userSeq = BLOCKER_USER_SEQ,
-            otherUserSeq = BLOCKED_USER_SEQ,
+            source = BLOCKER_USER_SEQ,
+            target = BLOCKED_USER_SEQ,
             deleted = false
         )
 

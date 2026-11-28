@@ -47,8 +47,8 @@ internal class FriendCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "친구를 삭제하면 양방향 친구 관계가 모두 삭제 상태로 저장되고 삭제 시각이 마이크로초까지 저장된다.")
     fun friendDeleteTest() {
         insertFriends(
-            userSeq = USER_SEQ,
-            otherUserSeq = FRIEND_USER_SEQ,
+            source = USER_SEQ,
+            target = FRIEND_USER_SEQ,
             deleted = false
         )
 
@@ -86,8 +86,8 @@ internal class FriendCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "이미 삭제한 친구를 다시 삭제하면 FriendTypeException이 발생한다.")
     fun deletedFriendDeleteTest() {
         insertFriends(
-            userSeq = USER_SEQ,
-            otherUserSeq = FRIEND_USER_SEQ,
+            source = USER_SEQ,
+            target = FRIEND_USER_SEQ,
             deleted = true
         )
 

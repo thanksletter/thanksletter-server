@@ -265,15 +265,15 @@ abstract class DatabaseTestBase {
     }
 
     protected fun insertFriends(
-        userSeq: Long,
-        otherUserSeq: Long,
+        source: Long,
+        target: Long,
         deleted: Boolean
     ) {
-        listOf(userSeq to otherUserSeq, otherUserSeq to userSeq).forEach { (source, target) ->
+        listOf(source to target, target to source).forEach { (rowSource, rowTarget) ->
             jdbcTemplate.update(
                 "INSERT INTO friend (source_seq, target_seq, deleted) VALUES (?, ?, ?)",
-                source,
-                target,
+                rowSource,
+                rowTarget,
                 deleted
             )
         }

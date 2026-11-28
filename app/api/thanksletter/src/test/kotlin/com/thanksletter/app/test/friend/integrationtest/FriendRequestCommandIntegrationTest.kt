@@ -113,8 +113,8 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "삭제한 친구와 맞요청으로 다시 친구가 되면 기존 친구 관계가 복구된다.")
     fun deletedFriendMutualRequestTest() {
         insertFriends(
-            userSeq = REQUESTER_USER_SEQ,
-            otherUserSeq = RECEIVER_USER_SEQ,
+            source = REQUESTER_USER_SEQ,
+            target = RECEIVER_USER_SEQ,
             deleted = true
         )
         insertFriendRequest(
@@ -234,8 +234,8 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "이미 친구인 사용자에게 요청하면 FriendTypeException이 발생한다.")
     fun alreadyFriendRequestTest() {
         insertFriends(
-            userSeq = REQUESTER_USER_SEQ,
-            otherUserSeq = RECEIVER_USER_SEQ,
+            source = REQUESTER_USER_SEQ,
+            target = RECEIVER_USER_SEQ,
             deleted = false
         )
 
@@ -259,8 +259,8 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "친구를 삭제한 지 30분이 지나지 않아 다시 요청하면 FriendTypeException이 발생한다.")
     fun friendReRequestBeforeWaitingTest() {
         insertFriends(
-            userSeq = REQUESTER_USER_SEQ,
-            otherUserSeq = RECEIVER_USER_SEQ,
+            source = REQUESTER_USER_SEQ,
+            target = RECEIVER_USER_SEQ,
             deleted = true
         )
         updateFriendDeletedAt(deletedAt = LocalDateTime.ofInstant(REQUESTED_AT.minus(RE_REQUEST_WAITING_DURATION).plusSeconds(1), UTC))
@@ -282,8 +282,8 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "친구를 삭제한 지 30분이 되면 이전에 수락된 요청을 다시 보낼 수 있다.")
     fun friendReRequestAfterWaitingTest() {
         insertFriends(
-            userSeq = REQUESTER_USER_SEQ,
-            otherUserSeq = RECEIVER_USER_SEQ,
+            source = REQUESTER_USER_SEQ,
+            target = RECEIVER_USER_SEQ,
             deleted = true
         )
         updateFriendDeletedAt(deletedAt = LocalDateTime.ofInstant(REQUESTED_AT.minus(RE_REQUEST_WAITING_DURATION), UTC))
@@ -369,8 +369,8 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "삭제한 친구의 요청을 수락하면 기존 친구 관계가 복구된다.")
     fun deletedFriendRequestAcceptTest() {
         insertFriends(
-            userSeq = REQUESTER_USER_SEQ,
-            otherUserSeq = RECEIVER_USER_SEQ,
+            source = REQUESTER_USER_SEQ,
+            target = RECEIVER_USER_SEQ,
             deleted = true
         )
         insertFriendRequest(
