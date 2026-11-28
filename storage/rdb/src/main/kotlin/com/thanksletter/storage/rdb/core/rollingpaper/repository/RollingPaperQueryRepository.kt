@@ -12,4 +12,12 @@ interface RollingPaperQueryRepository {
     fun findActiveByShareTokenForShare(shareToken: String): RollingPaperJpaEntity?
 
     fun findByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity?
+
+    fun findActivePersonalByUserSeq(userSeq: Long): RollingPaperJpaEntity?
+
+    fun findActiveGroupsByMemberUserSeqAndCursor(
+        memberUserSeq: Long,
+        index: Long?,
+        size: Int
+    ): List<RollingPaperJpaEntity>
 }

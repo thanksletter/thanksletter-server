@@ -157,6 +157,17 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun updateRollingPaperMemberDeleted(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ) {
+        jdbcTemplate.update(
+            "UPDATE rolling_paper_member SET deleted = TRUE WHERE rolling_paper_seq = ? AND user_seq = ?",
+            rollingPaperSeq,
+            userSeq
+        )
+    }
+
     protected fun updateRollingPaperDeletion(
         rollingPaperId: String,
         deletedAt: LocalDateTime

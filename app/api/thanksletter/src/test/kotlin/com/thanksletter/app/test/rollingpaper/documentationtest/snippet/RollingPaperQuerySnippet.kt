@@ -16,8 +16,28 @@ object RollingPaperQuerySnippet {
     private const val DETAIL_DESCRIPTION = "주인과 함께 쓰기 멤버가 롤링 페이퍼 정보와 삭제되거나 숨김 처리되지 않은 포스트잇을 조회합니다. 공유 링크 토큰은 주인에게만 응답합니다."
     private const val SHARED_DETAIL_SUMMARY = "공유 링크 롤링 페이퍼 조회 API"
     private const val SHARED_DETAIL_DESCRIPTION = "공유 링크로 들어온 사용자가 롤링 페이퍼를 조회합니다. 공유 링크를 공개 중지한 나에게 받기는 주인만 조회할 수 있고, 함께 쓰기는 멤버만 조회할 수 있습니다. 재발급 전의 공유 링크로는 조회할 수 없습니다."
+    private const val SUMMARIES_SUMMARY = "내 롤링 페이퍼 목록 조회 API"
+    private const val SUMMARIES_DESCRIPTION = "첫 페이지는 맨 앞에 내 나에게 받기 롤링 페이퍼를 두고, 이어서 참여한 함께 쓰기 롤링 페이퍼를 최근에 생성된 순서로 조회합니다. limit 는 함께 쓰기에만 적용합니다. 응답 목록의 마지막 rollingPaperSeq 를 index 로 전달하면 다음 페이지를 조회하고, 함께 쓰기 개수가 limit 보다 적으면 마지막 페이지입니다."
+    private val SUMMARIES_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
+        parameterWithName("index").description("이전 응답 목록의 마지막 rollingPaperSeq (첫 페이지는 생략)").optional(),
+        parameterWithName("limit").description("한 번에 조회할 함께 쓰기 롤링 페이퍼 수 (1~50, 기본 20)").optional()
+    )
     private val SHARE_TOKEN_PATH_PARAMETER: ParameterDescriptor = parameterWithName("shareToken").description("공유 링크 토큰")
     private val ROLLING_PAPER_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("rollingPaperId").description("롤링 페이퍼 아이디")
+
+    fun createRollingPaperSummariesHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(SUMMARIES_SUMMARY)
+                .description(SUMMARIES_DESCRIPTION)
+                .queryParameters(*SUMMARIES_QUERY_PARAMETERS.toTypedArray()),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+        return handler
+    }
 
     fun createRollingPaperDetailHandler(identifier: String): RestDocumentationResultHandler {
         val handler = document(
