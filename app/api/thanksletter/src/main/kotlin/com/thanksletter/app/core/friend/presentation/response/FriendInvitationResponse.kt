@@ -1,12 +1,18 @@
 package com.thanksletter.app.core.friend.presentation.response
 
+import com.thanksletter.app.core.friend.application.dto.FriendInvitationDto
+
 class FriendInvitationResponse(
-    val token: String
+    val token: String,
+    val shortUrl: String
 ) {
 
     companion object {
-        fun from(token: String): FriendInvitationResponse {
-            return FriendInvitationResponse(token = token)
+        fun from(friendInvitation: FriendInvitationDto): FriendInvitationResponse {
+            return FriendInvitationResponse(
+                token = friendInvitation.token,
+                shortUrl = friendInvitation.shortUrl
+            )
         }
     }
 }
