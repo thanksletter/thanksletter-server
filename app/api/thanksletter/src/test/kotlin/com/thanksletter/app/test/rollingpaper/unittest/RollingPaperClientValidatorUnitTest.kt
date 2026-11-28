@@ -4,6 +4,7 @@ import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientVal
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -12,6 +13,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgro
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportReason.ETC
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.PERSONAL
@@ -507,6 +509,61 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                     validator.validateRollingPaperPostItLayoutUpdateRequest(
                         postItId = "aB3xK9pQ2m",
                         request = layoutUpdateRequest.copy(rotation = -181)
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "포스트잇 신고 요청 검증") {
+        val reportRequest = RollingPaperPostItReportRequest(
+            reasonCode = ETC,
+            detail = "가".repeat(n = 500)
+        )
+
+        context(name = "상세 내용이 500자면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperPostItReportRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = reportRequest
+                    )
+                }
+            }
+        }
+
+        context(name = "상세 내용이 없으면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperPostItReportRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = reportRequest.copy(detail = null)
+                    )
+                }
+            }
+        }
+
+        context(name = "포스트잇 아이디가 10자가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItReportRequest(
+                        postItId = "aB3xK9pQ2",
+                        request = reportRequest
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "상세 내용이 500자보다 길면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItReportRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = reportRequest.copy(detail = "가".repeat(n = 501))
                     )
                 }
 

@@ -31,7 +31,8 @@ abstract class DatabaseTestBase {
             "user_social_account",
             "rolling_paper",
             "rolling_paper_member",
-            "rolling_paper_post_it"
+            "rolling_paper_post_it",
+            "rolling_paper_post_it_report"
         )
 
         private val redisContainer: RedisContainer = RedisContainer(DockerImageName.parse(REDIS_IMAGE)).apply { start() }
@@ -250,6 +251,14 @@ abstract class DatabaseTestBase {
             rollingPaperSeq
         )
         return userSeqs
+    }
+
+    protected fun findPostItReportRows(postItId: String): List<Map<String, Any?>> {
+        val reports = jdbcTemplate.queryForList(
+            "SELECT r.reporter_user_seq, r.status, r.reason_code, r.detail FROM rolling_paper_post_it_report r JOIN rolling_paper_post_it p ON p.seq = r.rolling_paper_post_it_seq WHERE p.id = ?",
+            postItId
+        )
+        return reports
     }
 
     private fun createTablesOnce() {

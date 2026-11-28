@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.thanksletter.app.common.configuration.web.SecurityConfiguration
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
@@ -13,10 +14,12 @@ import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientVal
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperPostItCommandApi
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItCreateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItDeleteHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItLayoutUpdateHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItReportHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItRestoreHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItUpdateHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
@@ -25,6 +28,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItC
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.TEXT
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportReason.ABUSE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.S
 import io.mockk.every
@@ -53,7 +57,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         SecurityConfiguration::class
     ]
 )
-@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 포스트잇 작성, 수정, 삭제, 복구 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 포스트잇 작성, 수정, 삭제, 복구, 신고 문서화 테스트")
 internal class RollingPaperPostItCommandApiDocumentationTest {
 
     companion object {
@@ -76,6 +80,11 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
             positionX = 240,
             positionY = 160,
             rotation = 10
+        )
+        private const val REPORT_PATH = "/api/rolling-papers/post-its/{postItId}/reports"
+        private val REPORT_REQUEST = RollingPaperPostItReportRequest(
+            reasonCode = ABUSE,
+            detail = "욕설이 포함되어 있습니다."
         )
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private val CREATE_REQUEST = RollingPaperPostItCreateRequest(
@@ -394,5 +403,84 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
         )
             .andExpect(status().isNotFound)
             .andDo(createPostItLayoutUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "포스트잇 신고에 성공하면 201 응답을 받는다.")
+    fun postItReportCreatedDocumentationTest() {
+        justRun {
+            rollingPaperPostItCommandService.reportRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            post(REPORT_PATH, POST_IT_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(REPORT_REQUEST))
+        )
+            .andExpect(status().isCreated)
+            .andDo(createPostItReportHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 조회할 권한이 없는 사용자가 포스트잇을 신고하면 403 응답을 받는다.")
+    fun forbiddenPostItReportDocumentationTest() {
+        every {
+            rollingPaperPostItCommandService.reportRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "포스트잇을 신고할 권한이 없습니다."
+        )
+
+        mockMvc.perform(
+            post(REPORT_PATH, POST_IT_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(REPORT_REQUEST))
+        )
+            .andExpect(status().isForbidden)
+            .andDo(createPostItReportHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않거나 삭제된 포스트잇을 신고하면 404 응답을 받는다.")
+    fun missingPostItReportNotFoundDocumentationTest() {
+        every {
+            rollingPaperPostItCommandService.reportRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
+
+        mockMvc.perform(
+            post(REPORT_PATH, POST_IT_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(REPORT_REQUEST))
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createPostItReportHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "이미 신고한 포스트잇을 다시 신고하면 409 응답을 받는다.")
+    fun duplicatePostItReportConflictDocumentationTest() {
+        every {
+            rollingPaperPostItCommandService.reportRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = POST_IT_ALREADY_REPORTED)
+
+        mockMvc.perform(
+            post(REPORT_PATH, POST_IT_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(REPORT_REQUEST))
+        )
+            .andExpect(status().isConflict)
+            .andDo(createPostItReportHandler(identifier = IDENTIFIER))
     }
 }
