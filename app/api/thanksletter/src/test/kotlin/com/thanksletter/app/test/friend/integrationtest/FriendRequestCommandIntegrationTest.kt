@@ -308,6 +308,37 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "요청한 사용자를 차단한 뒤 수락하면 CommonException이 발생한다.")
+    fun blockedRequesterFriendRequestAcceptTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+        insertUserBlock(
+            blockerUserSeq = RECEIVER_USER_SEQ,
+            blockedUserSeq = REQUESTER_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            friendRequestCommandService.acceptFriendRequest(
+                tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                friendRequestSeq = friendRequestSeq
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(PENDING.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
+            { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "받은 친구 요청을 거절하면 요청은 거절 상태가 되고 친구 관계는 생성되지 않는다.")
     fun friendRequestDeclineTest() {
         insertFriendRequest(
