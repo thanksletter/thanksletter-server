@@ -3,6 +3,7 @@ package com.thanksletter.app.test.rollingpaper.unittest
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
@@ -321,6 +322,93 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                     validator.validateRollingPaperPostItCreateRequest(
                         rollingPaperId = rollingPaperId,
                         request = postItCreateRequest.copy(rotation = 181)
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "포스트잇 수정 요청 검증") {
+        val updateRequest = RollingPaperPostItUpdateRequest(
+            content = "내년에도 잘 부탁해",
+            colorCode = PINK,
+            displayStyle = NOTE,
+            textSize = L,
+            width = 1,
+            height = 1
+        )
+
+        context(name = "내용이 300자이고 크기가 1이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperPostItUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = updateRequest.copy(content = "가".repeat(n = 300))
+                    )
+                }
+            }
+        }
+
+        context(name = "내용이 공백이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = updateRequest.copy(content = " ")
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "포스트잇 아이디가 10자가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItUpdateRequest(
+                        postItId = "aB3xK9pQ2",
+                        request = updateRequest
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "내용이 300자보다 길면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = updateRequest.copy(content = "가".repeat(n = 301))
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "너비가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = updateRequest.copy(width = 0)
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "높이가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = updateRequest.copy(height = 0)
                     )
                 }
 

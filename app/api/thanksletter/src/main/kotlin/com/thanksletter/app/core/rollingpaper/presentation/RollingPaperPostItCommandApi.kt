@@ -4,21 +4,24 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItComm
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperPostItFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperPostItCreateResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import java.time.Instant
 
 @RestController
 @RequestMapping(path = ["/api/rolling-papers"])
@@ -61,6 +64,32 @@ class RollingPaperPostItCommandApi(
             codeAndMessage = CREATED,
             data = payload
         )
+    }
+
+    @PutMapping(path = ["/post-its/{postItId}"])
+    fun updateRollingPaperPostIt(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "postItId") postItId: String,
+        @RequestBody request: RollingPaperPostItUpdateRequest
+    ): ApiResponse<Unit> {
+        validator.validateRollingPaperPostItUpdateRequest(
+            postItId = postItId,
+            request = request
+        )
+        val command = RollingPaperPostItUpdateCommand(
+            postItId = postItId,
+            content = request.content,
+            colorCode = request.colorCode,
+            displayStyle = request.displayStyle,
+            textSize = request.textSize,
+            width = request.width,
+            height = request.height
+        )
+        rollingPaperPostItCommandService.updateRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
     @DeleteMapping(path = ["/post-its/{postItId}"])

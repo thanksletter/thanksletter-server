@@ -6,6 +6,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItComm
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
@@ -14,9 +15,12 @@ import com.thanksletter.domain.rollingpaper.RollingPaperPostIt.Companion.RESTORA
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.BLUE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.TEXT
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.S
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
@@ -31,7 +35,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 포스트잇 작성, 삭제, 복구 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 포스트잇 작성, 수정, 삭제, 복구 통합 테스트")
 internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -47,6 +51,8 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         private const val NICKNAME = "지민"
         private const val INPUT_AUTHOR_NAME = "민서"
         private const val CONTENT = "올해도 고마웠어"
+        private const val CONTENT_BEFORE_UPDATE = "고마워"
+        private const val UPDATED_CONTENT = "내년에도 잘 부탁해"
         private val POST_IT_ID_PATTERN = Regex(pattern = "^[A-Za-z0-9]{10}$")
     }
 
@@ -275,6 +281,130 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "작성자가 포스트잇을 수정하면 내용, 색, 모양, 글자 크기, 크기가 변경된다.")
+    fun authorPostItUpdateTest() {
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+
+        rollingPaperPostItCommandService.updateRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = createPostItUpdateCommand()
+        )
+
+        val postIt = findPostItRow(postItId = POST_IT_ID)
+        assertAll(
+            { assertEquals(UPDATED_CONTENT, postIt["content"]) },
+            { assertEquals(BLUE.name, postIt["color_code"]) },
+            { assertEquals(TEXT.name, postIt["display_style"]) },
+            { assertEquals(S.name, postIt["text_size"]) },
+            { assertEquals(300, postIt["width"]) },
+            { assertEquals(200, postIt["height"]) },
+            { assertEquals(100, postIt["position_x"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 주인이 다른 사람의 포스트잇을 수정하면 CommonException이 발생한다.")
+    fun ownerPostItUpdateForbiddenTest() {
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                command = createPostItUpdateCommand()
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "삭제된 포스트잇을 수정하면 RollingPaperTypeException이 발생한다.")
+    fun deletedPostItUpdateTest() {
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+        updatePostItDeletion(
+            postItId = POST_IT_ID,
+            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = createPostItUpdateCommand()
+            )
+        }
+
+        assertAll(
+            { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "관리자가 숨긴 포스트잇을 수정하면 RollingPaperTypeException이 발생한다.")
+    fun hiddenPostItUpdateTest() {
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+        updatePostItHidden(postItId = POST_IT_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = createPostItUpdateCommand()
+            )
+        }
+
+        assertAll(
+            { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "삭제된 롤링 페이퍼의 포스트잇을 수정하면 RollingPaperTypeException이 발생한다.")
+    fun deletedRollingPaperPostItUpdateTest() {
+        val deletedRollingPaperSeq = insertRollingPaper(
+            rollingPaperId = DELETED_ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = true
+        )
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = deletedRollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = createPostItUpdateCommand()
+            )
+        }
+
+        assertAll(
+            { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+        )
     }
 
     @Test
@@ -733,6 +863,18 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             width = 220,
             height = 140,
             rotation = -5
+        )
+    }
+
+    private fun createPostItUpdateCommand(): RollingPaperPostItUpdateCommand {
+        return RollingPaperPostItUpdateCommand(
+            postItId = POST_IT_ID,
+            content = UPDATED_CONTENT,
+            colorCode = BLUE,
+            displayStyle = TEXT,
+            textSize = S,
+            width = 300,
+            height = 200
         )
     }
 }

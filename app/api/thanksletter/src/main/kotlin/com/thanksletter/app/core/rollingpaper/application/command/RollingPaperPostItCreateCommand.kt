@@ -32,14 +32,14 @@ data class RollingPaperPostItCreateCommand(
             authorUserSeq = authorUserSeq,
             anonymousKeyHash = null,
             authorName = authorName,
-            content = content,
-            colorCode = colorCode,
-            displayStyle = displayStyle,
-            textSize = textSize,
+            _content = content,
+            _colorCode = colorCode,
+            _displayStyle = displayStyle,
+            _textSize = textSize,
             positionX = positionX,
             positionY = positionY,
-            width = width,
-            height = height,
+            _width = width,
+            _height = height,
             rotation = rotation
         )
     }

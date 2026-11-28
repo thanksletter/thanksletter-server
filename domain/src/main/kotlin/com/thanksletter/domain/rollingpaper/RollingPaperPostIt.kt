@@ -15,6 +15,10 @@ class RollingPaperPostIt(
         val RESTORABLE_DURATION: Duration = Duration.ofSeconds(10)
     }
 
+    fun isEditableBy(userSeq: Long): Boolean {
+        return authorUserSeq == userSeq
+    }
+
     fun isRestorableBy(
         userSeq: Long,
         rollingPaper: RollingPaper

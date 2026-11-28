@@ -30,6 +30,16 @@ object RollingPaperPostItCommandSnippet {
         fieldWithPath("height").description("높이 (1 이상)"),
         fieldWithPath("rotation").description("회전 각도 (-180~180)")
     )
+    private const val UPDATE_SUMMARY = "포스트잇 수정 API"
+    private const val UPDATE_DESCRIPTION = "작성자가 포스트잇의 내용, 색, 모양, 글자 크기, 너비와 높이를 수정합니다."
+    private val UPDATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("content").description("내용 (최대 300자)"),
+        fieldWithPath("colorCode").description("색"),
+        fieldWithPath("displayStyle").description("모양 (NOTE: 포스트잇, TEXT: 글씨만)"),
+        fieldWithPath("textSize").description("글자 크기 (S, M, L)"),
+        fieldWithPath("width").description("너비 (1 이상)"),
+        fieldWithPath("height").description("높이 (1 이상)")
+    )
     private const val DELETE_SUMMARY = "포스트잇 삭제 API"
     private const val DELETE_DESCRIPTION = "작성자나 롤링 페이퍼 주인이 포스트잇을 삭제합니다."
     private const val RESTORE_SUMMARY = "포스트잇 복구 API"
@@ -45,6 +55,21 @@ object RollingPaperPostItCommandSnippet {
                 .description(CREATE_DESCRIPTION)
                 .pathParameters(ROLLING_PAPER_ID_PATH_PARAMETER)
                 .requestFields(CREATE_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+        return handler
+    }
+
+    fun createPostItUpdateHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(UPDATE_SUMMARY)
+                .description(UPDATE_DESCRIPTION)
+                .pathParameters(POST_IT_ID_PATH_PARAMETER)
+                .requestFields(UPDATE_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

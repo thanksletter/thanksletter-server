@@ -135,4 +135,45 @@ class RollingPaperPostItUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "포스트잇 수정 권한 확인") {
+        context(name = "포스트잇 작성자면") {
+            it(name = "수정할 수 있다.") {
+                val postIt = createPostIt(
+                    authorUserSeq = authorUserSeq,
+                    deletedAt = null
+                )
+
+                val editable = postIt.isEditableBy(userSeq = authorUserSeq)
+
+                editable shouldBe true
+            }
+        }
+
+        context(name = "롤링 페이퍼 주인이어도 작성자가 아니면") {
+            it(name = "수정할 수 없다.") {
+                val postIt = createPostIt(
+                    authorUserSeq = authorUserSeq,
+                    deletedAt = null
+                )
+
+                val editable = postIt.isEditableBy(userSeq = rollingPaperUserSeq)
+
+                editable shouldBe false
+            }
+        }
+
+        context(name = "작성자가 없는 포스트잇이면") {
+            it(name = "수정할 수 없다.") {
+                val postIt = createPostIt(
+                    authorUserSeq = null,
+                    deletedAt = null
+                )
+
+                val editable = postIt.isEditableBy(userSeq = otherUserSeq)
+
+                editable shouldBe false
+            }
+        }
+    }
 })
