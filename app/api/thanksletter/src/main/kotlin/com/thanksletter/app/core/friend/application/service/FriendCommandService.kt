@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.friend.application.service
 
 import com.thanksletter.app.core.friend.application.FriendCommandUseCase
+import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -16,11 +17,12 @@ class FriendCommandService(
 ) : FriendCommandUseCase {
 
     @Transactional
-    override fun deleteFriendByFriendUserSeq(
+    override fun deleteFriend(
         tlUser: ThanksLetterUser,
-        friendUserSeq: Long
+        command: FriendDeleteCommand
     ) {
         val userSeq = tlUser.userSeq
+        val friendUserSeq = command.friendUserSeq
         if (userSeq == friendUserSeq) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -40,6 +42,6 @@ class FriendCommandService(
         if (friend == null || friend.deleted) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_NOT_FOUND)
         }
-        friend.delete()
+        friend.delete(deletedAt = command.deletedAt)
     }
 }

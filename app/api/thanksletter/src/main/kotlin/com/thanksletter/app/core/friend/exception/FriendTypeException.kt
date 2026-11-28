@@ -5,6 +5,7 @@ import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_NO
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_HANDLED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_SENT
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_NOT_FOUND
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE_REQUEST_WAITING
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.modules.api.exception.BusinessException
 
@@ -55,6 +56,10 @@ sealed class FriendTypeException(
                     cause = cause
                 )
                 FRIEND_REQUEST_ALREADY_HANDLED -> FriendRequestAlreadyHandledException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                FRIEND_RE_REQUEST_WAITING -> FriendReRequestWaitingException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

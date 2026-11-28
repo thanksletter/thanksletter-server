@@ -9,6 +9,7 @@ import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.REQU
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_HANDLED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_SENT
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE_REQUEST_WAITING
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
@@ -76,6 +77,9 @@ class FriendRequestCommandService(
         if (friend != null && !friend.deleted) {
             throw FriendTypeException.from(codeAndMessage = ALREADY_FRIEND)
         }
+        if (friend != null && !friend.isReRequestableAt(requestedAt = command.requestedAt)) {
+            throw FriendTypeException.from(codeAndMessage = FRIEND_RE_REQUEST_WAITING)
+        }
         val receivedRequest = friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
             requesterUserSeq = receiverUserSeq,
             receiverUserSeq = requesterUserSeq
@@ -93,6 +97,10 @@ class FriendRequestCommandService(
             requesterUserSeq = requesterUserSeq,
             receiverUserSeq = receiverUserSeq
         )
+        if (sentRequest != null && sentRequest.isAccepted()) {
+            sentRequest.resend()
+            return REQUESTED
+        }
         if (sentRequest != null) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_ALREADY_SENT)
         }

@@ -50,4 +50,12 @@ class FriendRequestJpaEntity(
     fun decline() {
         this._status = DECLINED
     }
+
+    fun isAccepted(): Boolean {
+        return _status == ACCEPTED
+    }
+
+    fun resend() {
+        this._status = PENDING
+    }
 }

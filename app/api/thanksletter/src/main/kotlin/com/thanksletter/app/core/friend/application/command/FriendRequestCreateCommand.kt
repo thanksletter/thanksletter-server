@@ -1,3 +1,8 @@
 package com.thanksletter.app.core.friend.application.command
 
-data class FriendRequestCreateCommand(val receiverUserSeq: Long)
+import java.time.Instant
+
+data class FriendRequestCreateCommand(
+    val receiverUserSeq: Long,
+    val requestedAt: Instant
+)
