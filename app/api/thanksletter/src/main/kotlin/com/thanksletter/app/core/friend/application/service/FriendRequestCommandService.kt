@@ -117,6 +117,16 @@ class FriendRequestCommandService(
         if (!userQueryService.existsActiveUserByUserSeq(userSeq = friendRequest.requesterUserSeq)) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
         }
+        val blocked = userQueryService.existsBlockByUserSeqAndOtherUserSeq(
+            userSeq = friendRequest.receiverUserSeq,
+            otherUserSeq = friendRequest.requesterUserSeq
+        )
+        if (blocked) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "차단한 사용자의 친구 요청은 수락할 수 없습니다."
+            )
+        }
         val firstUserSeq = minOf(
             a = friendRequest.requesterUserSeq,
             b = friendRequest.receiverUserSeq
