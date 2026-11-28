@@ -52,9 +52,9 @@ class FriendRequestCommandService(
         if (!userQueryService.existsActiveUserByUserSeq(userSeq = receiverUserSeq)) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
         }
-        val blocked = userQueryService.existsBlockByUserSeqAndOtherUserSeq(
-            userSeq = requesterUserSeq,
-            otherUserSeq = receiverUserSeq
+        val blocked = userQueryService.existsBlockBySourceAndTarget(
+            source = requesterUserSeq,
+            target = receiverUserSeq
         )
         if (blocked) {
             throw CommonException.of(
@@ -79,8 +79,8 @@ class FriendRequestCommandService(
         if (receivedRequest != null && receivedRequest.isPending()) {
             receivedRequest.accept()
             saveFriends(
-                userSeq = requesterUserSeq,
-                otherUserSeq = receiverUserSeq
+                source = requesterUserSeq,
+                target = receiverUserSeq
             )
             return FRIEND
         }
@@ -116,9 +116,9 @@ class FriendRequestCommandService(
         if (!userQueryService.existsActiveUserByUserSeq(userSeq = friendRequest.requesterUserSeq)) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
         }
-        val blocked = userQueryService.existsBlockByUserSeqAndOtherUserSeq(
-            userSeq = friendRequest.receiverUserSeq,
-            otherUserSeq = friendRequest.requesterUserSeq
+        val blocked = userQueryService.existsBlockBySourceAndTarget(
+            source = friendRequest.receiverUserSeq,
+            target = friendRequest.requesterUserSeq
         )
         if (blocked) {
             throw CommonException.of(
@@ -128,24 +128,24 @@ class FriendRequestCommandService(
         }
         friendRequest.accept()
         saveFriends(
-            userSeq = friendRequest.receiverUserSeq,
-            otherUserSeq = friendRequest.requesterUserSeq
+            source = friendRequest.receiverUserSeq,
+            target = friendRequest.requesterUserSeq
         )
     }
 
     @Transactional
-    override fun declinePendingFriendRequestsByUserSeqAndOtherUserSeq(
-        userSeq: Long,
-        otherUserSeq: Long
+    override fun declinePendingFriendRequestsBySourceAndTarget(
+        source: Long,
+        target: Long
     ) {
         val friendRequests = listOfNotNull(
             friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
-                requesterUserSeq = userSeq,
-                receiverUserSeq = otherUserSeq
+                requesterUserSeq = source,
+                receiverUserSeq = target
             ),
             friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
-                requesterUserSeq = otherUserSeq,
-                receiverUserSeq = userSeq
+                requesterUserSeq = target,
+                receiverUserSeq = source
             )
         )
         friendRequests.filter { it.isPending() }
@@ -182,16 +182,16 @@ class FriendRequestCommandService(
     }
 
     private fun saveFriends(
-        userSeq: Long,
-        otherUserSeq: Long
+        source: Long,
+        target: Long
     ) {
         saveFriend(
-            source = userSeq,
-            target = otherUserSeq
+            source = source,
+            target = target
         )
         saveFriend(
-            source = otherUserSeq,
-            target = userSeq
+            source = target,
+            target = source
         )
     }
 

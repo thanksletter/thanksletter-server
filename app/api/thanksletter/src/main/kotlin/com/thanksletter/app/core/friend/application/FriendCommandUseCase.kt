@@ -5,9 +5,9 @@ import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
 
 interface FriendCommandUseCase {
-    fun deleteFriendsByUserSeqAndOtherUserSeq(
-        userSeq: Long,
-        otherUserSeq: Long,
+    fun deleteFriendsBySourceAndTarget(
+        source: Long,
+        target: Long,
         deletedAt: Instant
     )
 

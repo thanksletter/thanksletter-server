@@ -54,14 +54,14 @@ class UserBlockCommandService(
             blockerUserSeq = blockerUserSeq,
             blockedUserSeq = blockedUserSeq
         )
-        friendCommandService.deleteFriendsByUserSeqAndOtherUserSeq(
-            userSeq = blockerUserSeq,
-            otherUserSeq = blockedUserSeq,
+        friendCommandService.deleteFriendsBySourceAndTarget(
+            source = blockerUserSeq,
+            target = blockedUserSeq,
             deletedAt = command.blockedAt
         )
-        friendRequestCommandService.declinePendingFriendRequestsByUserSeqAndOtherUserSeq(
-            userSeq = blockerUserSeq,
-            otherUserSeq = blockedUserSeq
+        friendRequestCommandService.declinePendingFriendRequestsBySourceAndTarget(
+            source = blockerUserSeq,
+            target = blockedUserSeq
         )
     }
 

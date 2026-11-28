@@ -18,19 +18,19 @@ class FriendCommandService(
 ) : FriendCommandUseCase {
 
     @Transactional
-    override fun deleteFriendsByUserSeqAndOtherUserSeq(
-        userSeq: Long,
-        otherUserSeq: Long,
+    override fun deleteFriendsBySourceAndTarget(
+        source: Long,
+        target: Long,
         deletedAt: Instant
     ) {
         val friends = listOfNotNull(
             friendQueryRepository.findBySourceAndTarget(
-                source = userSeq,
-                target = otherUserSeq
+                source = source,
+                target = target
             ),
             friendQueryRepository.findBySourceAndTarget(
-                source = otherUserSeq,
-                target = userSeq
+                source = target,
+                target = source
             )
         )
         friends.filter { !it.deleted }

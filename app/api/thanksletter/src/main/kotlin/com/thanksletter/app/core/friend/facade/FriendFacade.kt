@@ -24,8 +24,8 @@ class FriendFacade(
         command: FriendRequestCreateCommand
     ): FriendRequestResult {
         val lockKey = FriendLockKeyGenerator.generate(
-            userSeq = tlUser.userSeq,
-            otherUserSeq = command.receiverUserSeq
+            source = tlUser.userSeq,
+            target = command.receiverUserSeq
         )
         val result = lockExecutor.executeWithLockWithoutWait(key = lockKey) {
             friendRequestCommandService.createFriendRequest(
@@ -67,8 +67,8 @@ class FriendFacade(
         command: FriendDeleteCommand
     ) {
         val lockKey = FriendLockKeyGenerator.generate(
-            userSeq = tlUser.userSeq,
-            otherUserSeq = command.friendUserSeq
+            source = tlUser.userSeq,
+            target = command.friendUserSeq
         )
         lockExecutor.executeWithLockWithoutWait(key = lockKey) {
             friendCommandService.deleteFriend(
@@ -81,8 +81,8 @@ class FriendFacade(
     private fun createFriendRequestLockKey(friendRequestSeq: Long): String {
         val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
         val lockKey = FriendLockKeyGenerator.generate(
-            userSeq = friendRequest.requesterUserSeq,
-            otherUserSeq = friendRequest.receiverUserSeq
+            source = friendRequest.requesterUserSeq,
+            target = friendRequest.receiverUserSeq
         )
         return lockKey
     }

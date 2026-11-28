@@ -23,15 +23,15 @@ internal class UserBlockQueryDslDao(
         return userBlock
     }
 
-    override fun existsActiveByUserSeqAndOtherUserSeq(
-        userSeq: Long,
-        otherUserSeq: Long
+    override fun existsActiveBySourceAndTarget(
+        source: Long,
+        target: Long
     ): Boolean {
         val blockSeq = queryFactory.select(ub.seq)
             .from(ub)
             .where(
-                ub.blockerUserSeq.eq(userSeq).and(ub.blockedUserSeq.eq(otherUserSeq))
-                    .or(ub.blockerUserSeq.eq(otherUserSeq).and(ub.blockedUserSeq.eq(userSeq))),
+                ub.blockerUserSeq.eq(source).and(ub.blockedUserSeq.eq(target))
+                    .or(ub.blockerUserSeq.eq(target).and(ub.blockedUserSeq.eq(source))),
                 ub._deleted.isFalse
             )
             .fetchFirst()

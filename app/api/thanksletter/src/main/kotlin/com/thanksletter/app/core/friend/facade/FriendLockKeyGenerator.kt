@@ -5,16 +5,16 @@ object FriendLockKeyGenerator {
     private const val FRIEND_LOCK_KEY_PREFIX = "friend"
 
     fun generate(
-        userSeq: Long,
-        otherUserSeq: Long
+        source: Long,
+        target: Long
     ): String {
         val firstUserSeq = minOf(
-            a = userSeq,
-            b = otherUserSeq
+            a = source,
+            b = target
         )
         val secondUserSeq = maxOf(
-            a = userSeq,
-            b = otherUserSeq
+            a = source,
+            b = target
         )
         return "$FRIEND_LOCK_KEY_PREFIX:$firstUserSeq:$secondUserSeq"
     }
