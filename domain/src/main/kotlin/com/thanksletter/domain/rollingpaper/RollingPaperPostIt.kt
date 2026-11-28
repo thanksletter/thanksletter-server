@@ -19,6 +19,14 @@ class RollingPaperPostIt(
         return authorUserSeq == userSeq
     }
 
+    fun isMovableBy(
+        userSeq: Long,
+        rollingPaper: RollingPaper
+    ): Boolean {
+        return authorUserSeq == userSeq
+                || (!rollingPaper.group && rollingPaper.isOwnedBy(userSeq = userSeq))
+    }
+
     fun isRestorableBy(
         userSeq: Long,
         rollingPaper: RollingPaper

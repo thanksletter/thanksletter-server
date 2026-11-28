@@ -3,10 +3,12 @@ package com.thanksletter.app.core.rollingpaper.presentation
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperPostItFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperPostItCreateResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
@@ -86,6 +88,29 @@ class RollingPaperPostItCommandApi(
             height = request.height
         )
         rollingPaperPostItCommandService.updateRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PutMapping(path = ["/post-its/{postItId}/layout"])
+    fun updateRollingPaperPostItLayout(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "postItId") postItId: String,
+        @RequestBody request: RollingPaperPostItLayoutUpdateRequest
+    ): ApiResponse<Unit> {
+        validator.validateRollingPaperPostItLayoutUpdateRequest(
+            postItId = postItId,
+            request = request
+        )
+        val command = RollingPaperPostItLayoutUpdateCommand(
+            postItId = postItId,
+            positionX = request.positionX!!,
+            positionY = request.positionY!!,
+            rotation = request.rotation!!
+        )
+        rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
             tlUser = thanksLetterUser,
             command = command
         )

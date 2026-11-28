@@ -129,7 +129,8 @@ class RollingPaperJpaEntity(
     fun toRollingPaper(): RollingPaper {
         return RollingPaper(
             seq = seq!!,
-            userSeq = userSeq
+            userSeq = userSeq,
+            group = isGroup()
         )
     }
 }

@@ -5,6 +5,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItQuer
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
@@ -86,6 +87,34 @@ class RollingPaperPostItCommandService(
             textSize = command.textSize,
             width = command.width,
             height = command.height
+        )
+    }
+
+    @Transactional
+    override fun updateRollingPaperPostItLayout(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItLayoutUpdateCommand
+    ) {
+        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItIdForUpdate(postItId = command.postItId)
+        if (postItEntity.deleted || postItEntity.isHidden()) {
+            throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
+        }
+        val postIt = postItEntity.toEntity()
+        val rollingPaper = rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
+        val movable = postIt.isMovableBy(
+            userSeq = tlUser.userSeq,
+            rollingPaper = rollingPaper
+        )
+        if (!movable) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "포스트잇 배치를 변경할 권한이 없습니다."
+            )
+        }
+        postItEntity.updateLayout(
+            positionX = command.positionX,
+            positionY = command.positionY,
+            rotation = command.rotation
         )
     }
 
