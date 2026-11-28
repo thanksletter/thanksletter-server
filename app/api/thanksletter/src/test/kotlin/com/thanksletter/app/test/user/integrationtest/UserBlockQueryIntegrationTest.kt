@@ -1,0 +1,142 @@
+package com.thanksletter.app.test.user.integrationtest
+
+import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.user.application.UserBlockQueryUseCase
+import com.thanksletter.modules.api.paging.Cursor
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+
+@DisplayName(value = "[IntegrationTest] 사용자 차단 목록 조회 통합 테스트")
+internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
+
+    companion object {
+        private const val BLOCKER_USER_SEQ = 1L
+        private const val FIRST_BLOCKED_USER_SEQ = 2L
+        private const val SECOND_BLOCKED_USER_SEQ = 3L
+        private const val THIRD_BLOCKED_USER_SEQ = 4L
+        private const val PAGE_LIMIT = 2
+    }
+
+    @Autowired
+    private lateinit var userBlockQueryService: UserBlockQueryUseCase
+
+    @BeforeEach
+    fun setUp() {
+        listOf(
+            BLOCKER_USER_SEQ to "지민",
+            FIRST_BLOCKED_USER_SEQ to "민서",
+            SECOND_BLOCKED_USER_SEQ to "서준",
+            THIRD_BLOCKED_USER_SEQ to "하윤"
+        ).forEach { (userSeq, nickname) ->
+            insertUserSocialAccount(
+                userSeq = userSeq,
+                nickname = nickname
+            )
+        }
+    }
+
+    @Test
+    @DisplayName(value = "차단 목록을 조회하면 최근에 차단한 순서로 닉네임을 응답한다.")
+    fun userBlockSummariesTest() {
+        listOf(FIRST_BLOCKED_USER_SEQ, SECOND_BLOCKED_USER_SEQ).forEach {
+            insertUserBlock(
+                blockerUserSeq = BLOCKER_USER_SEQ,
+                blockedUserSeq = it
+            )
+        }
+
+        val userBlocks = userBlockQueryService.findUserBlockSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(SECOND_BLOCKED_USER_SEQ, FIRST_BLOCKED_USER_SEQ), userBlocks.map { it.userSeq }) },
+            { assertEquals(listOf("서준", "민서"), userBlocks.map { it.nickname }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "차단을 해제한 사용자와 탈퇴한 사용자는 목록에 포함되지 않는다.")
+    fun unblockedAndWithdrawnUserExclusionTest() {
+        insertUserBlock(
+            blockerUserSeq = BLOCKER_USER_SEQ,
+            blockedUserSeq = FIRST_BLOCKED_USER_SEQ
+        )
+        updateUserBlockDeleted()
+        listOf(SECOND_BLOCKED_USER_SEQ, THIRD_BLOCKED_USER_SEQ).forEach {
+            insertUserBlock(
+                blockerUserSeq = BLOCKER_USER_SEQ,
+                blockedUserSeq = it
+            )
+        }
+        updateUserDeleted(userSeq = THIRD_BLOCKED_USER_SEQ)
+
+        val userBlocks = userBlockQueryService.findUserBlockSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertEquals(listOf(SECOND_BLOCKED_USER_SEQ), userBlocks.map { it.userSeq })
+    }
+
+    @Test
+    @DisplayName(value = "차단 목록이 한 페이지보다 많으면 한 명을 더 조회해 다음 페이지가 있는지 판단한다.")
+    fun userBlockSummariesFetchLimitTest() {
+        listOf(FIRST_BLOCKED_USER_SEQ, SECOND_BLOCKED_USER_SEQ, THIRD_BLOCKED_USER_SEQ).forEach {
+            insertUserBlock(
+                blockerUserSeq = BLOCKER_USER_SEQ,
+                blockedUserSeq = it
+            )
+        }
+        val firstPage = userBlockQueryService.findUserBlockSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        val secondPage = userBlockQueryService.findUserBlockSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+            cursor = Cursor(
+                index = firstPage[PAGE_LIMIT - 1].userBlockSeq,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(THIRD_BLOCKED_USER_SEQ, SECOND_BLOCKED_USER_SEQ, FIRST_BLOCKED_USER_SEQ), firstPage.map { it.userSeq }) },
+            { assertEquals(listOf(FIRST_BLOCKED_USER_SEQ), secondPage.map { it.userSeq }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "다른 사용자가 나를 차단한 정보는 내 목록에 포함되지 않는다.")
+    fun blockedByOtherUserExclusionTest() {
+        insertUserBlock(
+            blockerUserSeq = FIRST_BLOCKED_USER_SEQ,
+            blockedUserSeq = BLOCKER_USER_SEQ
+        )
+
+        val userBlocks = userBlockQueryService.findUserBlockSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertEquals(emptyList<Long>(), userBlocks.map { it.userSeq })
+    }
+}

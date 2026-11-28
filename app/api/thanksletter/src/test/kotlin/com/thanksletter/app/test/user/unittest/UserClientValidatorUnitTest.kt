@@ -4,6 +4,7 @@ import com.thanksletter.app.core.user.presentation.UserClientValidator
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.api.paging.Cursor
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
@@ -55,6 +56,51 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateBlockedUserSeq(blockedUserSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "차단 목록 조회 요청 검증") {
+        context(name = "다음 페이지 값이 없고 크기가 50이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateUserBlockSummariesRequest(
+                        cursor = Cursor(
+                            index = null,
+                            limit = 50
+                        )
+                    )
+                }
+            }
+        }
+
+        context(name = "다음 페이지 값이 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserBlockSummariesRequest(
+                        cursor = Cursor(
+                            index = 0L,
+                            limit = 20
+                        )
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "크기가 50보다 크면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserBlockSummariesRequest(
+                        cursor = Cursor(
+                            index = null,
+                            limit = 51
+                        )
+                    )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

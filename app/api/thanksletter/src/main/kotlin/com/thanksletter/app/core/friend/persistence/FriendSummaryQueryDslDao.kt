@@ -20,12 +20,12 @@ internal class FriendSummaryQueryDslDao(
         index: Long?,
         size: Int
     ): List<FriendSummaryDto> {
-        val firstSocialAccount = QUserSocialAccountJpaEntity("firstSocialAccount")
-        val firstSocialAccountSeq = JPAExpressions.select(firstSocialAccount.seq.min())
-            .from(firstSocialAccount)
+        val fsa = QUserSocialAccountJpaEntity("fsa")
+        val fsaSeq = JPAExpressions.select(fsa.seq.min())
+            .from(fsa)
             .where(
-                firstSocialAccount.userSeq.eq(f.target),
-                firstSocialAccount._deleted.isFalse
+                fsa.userSeq.eq(f.target),
+                fsa._deleted.isFalse
             )
         val friends = queryFactory.select(
             Projections.constructor(
@@ -37,7 +37,7 @@ internal class FriendSummaryQueryDslDao(
         )
             .from(f)
             .join(u).on(u.seq.eq(f.target))
-            .leftJoin(usa).on(usa.seq.eq(firstSocialAccountSeq))
+            .leftJoin(usa).on(usa.seq.eq(fsaSeq))
             .where(
                 f.source.eq(source),
                 f._deleted.isFalse,
