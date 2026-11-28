@@ -81,4 +81,56 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "친구 목록 조회 요청 검증") {
+        context(name = "커서가 없고 크기가 50이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateFriendSummariesRequest(
+                        cursor = null,
+                        size = 50
+                    )
+                }
+            }
+        }
+
+        context(name = "커서가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendSummariesRequest(
+                        cursor = 0L,
+                        size = 20
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "크기가 50보다 크면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendSummariesRequest(
+                        cursor = null,
+                        size = 51
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "크기가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendSummariesRequest(
+                        cursor = null,
+                        size = 0
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
 })
