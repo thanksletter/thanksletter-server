@@ -5,6 +5,7 @@ import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
 import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_BLOCKED_USER
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -63,6 +64,21 @@ class UserBlockCommandService(
             source = blockerUserSeq,
             target = blockedUserSeq
         )
+    }
+
+    @Transactional
+    override fun unblockUserByBlockedUserSeq(
+        tlUser: ThanksLetterUser,
+        blockedUserSeq: Long
+    ) {
+        val userBlock = userBlockQueryRepository.findByBlockerUserSeqAndBlockedUserSeq(
+            blockerUserSeq = tlUser.userSeq,
+            blockedUserSeq = blockedUserSeq
+        )
+        if (userBlock == null || userBlock.deleted) {
+            throw UserTypeException.from(codeAndMessage = USER_BLOCK_NOT_FOUND)
+        }
+        userBlock.delete()
     }
 
     private fun saveUserBlock(

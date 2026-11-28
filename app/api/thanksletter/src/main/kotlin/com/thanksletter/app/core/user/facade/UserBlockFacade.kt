@@ -28,4 +28,20 @@ class UserBlockFacade(
             )
         }
     }
+
+    fun unblockUserByBlockedUserSeq(
+        tlUser: ThanksLetterUser,
+        blockedUserSeq: Long
+    ) {
+        val lockKey = FriendLockKeyGenerator.generate(
+            userSeq = tlUser.userSeq,
+            otherUserSeq = blockedUserSeq
+        )
+        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            userBlockCommandService.unblockUserByBlockedUserSeq(
+                tlUser = tlUser,
+                blockedUserSeq = blockedUserSeq
+            )
+        }
+    }
 }

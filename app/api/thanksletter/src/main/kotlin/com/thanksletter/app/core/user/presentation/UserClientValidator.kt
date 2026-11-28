@@ -17,4 +17,13 @@ class UserClientValidator {
             )
         }
     }
+
+    fun validateBlockedUserSeq(blockedUserSeq: Long) {
+        if (blockedUserSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "차단을 해제할 사용자가 올바르지 않습니다."
+            )
+        }
+    }
 }

@@ -8,4 +8,9 @@ interface UserBlockCommandUseCase {
         tlUser: ThanksLetterUser,
         command: UserBlockCreateCommand
     )
+
+    fun unblockUserByBlockedUserSeq(
+        tlUser: ThanksLetterUser,
+        blockedUserSeq: Long
+    )
 }
