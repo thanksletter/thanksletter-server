@@ -24,7 +24,7 @@ internal class RollingPaperQueryDslDao(
     override fun findActiveByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity? {
         val rollingPaper = queryFactory.selectFrom(rp)
             .where(
-                rp.id.eq(rollingPaperId),
+                rp.rollingPaperId.eq(rollingPaperId),
                 rp._deleted.isFalse
             )
             .fetchOne()
@@ -33,7 +33,7 @@ internal class RollingPaperQueryDslDao(
 
     override fun findByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity? {
         val rollingPaper = queryFactory.selectFrom(rp)
-            .where(rp.id.eq(rollingPaperId))
+            .where(rp.rollingPaperId.eq(rollingPaperId))
             .setLockMode(PESSIMISTIC_WRITE)
             .fetchOne()
         return rollingPaper

@@ -1,0 +1,44 @@
+name: 배포 알림
+
+on:
+  push:
+    branches:
+      - dev
+      - prod
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 슬랙 알림 전송
+        env:
+          DEV_DEPLOY_WEBHOOK: ${{ secrets.DEV_DEPLOY_WEBHOOK }}
+          PROD_DEPLOY_WEBHOOK: ${{ secrets.PROD_DEPLOY_WEBHOOK }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          if [ "$BRANCH_NAME" = "prod" ]; then
+            SLACK_WEBHOOK_URL="$PROD_DEPLOY_WEBHOOK"
+          else
+            SLACK_WEBHOOK_URL="$DEV_DEPLOY_WEBHOOK"
+          fi
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "$BRANCH_NAME 슬랙 웹훅 주소가 존재하지 않습니다."
+            exit 0
+          fi
+          COMMIT_TITLE=$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)
+          PAYLOAD=$(jq -n \
+            --arg branch "$BRANCH_NAME" \
+            --arg title "$COMMIT_TITLE" \
+            --arg actor "$ACTOR" \
+            --arg url "$COMMIT_URL" \
+            '{text: "[Thanks Letter Server] Merge Completion\nBranch: \($branch)\nCommit: \($title)\nAuthor: \($actor)\n\($url)"}')
+          curl --fail --silent --show-error \
+            --max-time 10 \
+            --request POST \
+            --header 'Content-Type: application/json' \
+            --data "$PAYLOAD" \
+            "$SLACK_WEBHOOK_URL"

@@ -22,7 +22,7 @@ data class RollingPaperPostItDto(
     companion object {
         fun from(postIt: RollingPaperPostItJpaEntity): RollingPaperPostItDto {
             return RollingPaperPostItDto(
-                postItId = postIt.id,
+                postItId = postIt.postItId,
                 authorName = postIt.authorName,
                 content = postIt.content,
                 colorCode = postIt.colorCode,

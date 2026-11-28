@@ -22,7 +22,7 @@ data class RollingPaperDetailDto(
             postIts: List<RollingPaperPostItJpaEntity>
         ): RollingPaperDetailDto {
             return RollingPaperDetailDto(
-                rollingPaperId = rollingPaper.id,
+                rollingPaperId = rollingPaper.rollingPaperId,
                 paperType = rollingPaper.paperType,
                 title = rollingPaper.title,
                 description = rollingPaper.description,

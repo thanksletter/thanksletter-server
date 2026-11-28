@@ -12,7 +12,7 @@ internal class RollingPaperPostItQueryDslDao(
 
     override fun findByPostItId(postItId: String): RollingPaperPostItJpaEntity? {
         val postIt = queryFactory.selectFrom(rpp)
-            .where(rpp.id.eq(postItId))
+            .where(rpp.postItId.eq(postItId))
             .fetchOne()
         return postIt
     }

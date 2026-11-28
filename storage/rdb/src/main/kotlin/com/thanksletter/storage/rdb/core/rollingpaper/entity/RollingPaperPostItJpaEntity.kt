@@ -23,7 +23,7 @@ class RollingPaperPostItJpaEntity(
     val seq: Long? = null,
 
     @Column(name = "id")
-    val id: String,
+    val postItId: String,
 
     @Column(name = "rolling_paper_seq")
     val rollingPaperSeq: Long,

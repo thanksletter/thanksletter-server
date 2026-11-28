@@ -38,7 +38,7 @@ class RollingPaperCommandService(
     @Transactional
     override fun createRollingPaper(command: RollingPaperCreateCommand): String {
         val newRollingPaper = command.toEntity(
-            id = generateAlphanumeric(length = ID_LENGTH),
+            rollingPaperId = generateAlphanumeric(length = ID_LENGTH),
             shareToken = generateAlphanumeric(length = SHARE_TOKEN_LENGTH),
             passwordHash = command.password?.let { passwordEncoder.encode(it) }
         )
@@ -51,7 +51,7 @@ class RollingPaperCommandService(
                 )
             )
         }
-        return rollingPaper.id
+        return rollingPaper.rollingPaperId
     }
 
     @Transactional
