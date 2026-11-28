@@ -3,6 +3,7 @@ package com.thanksletter.app.test.user.unittest
 import com.thanksletter.app.core.user.presentation.UserClientValidator
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
@@ -122,6 +123,18 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateUserFriendListVisibilityUpdateRequest(request = UserFriendListVisibilityUpdateRequest(friendListPublic = null))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "초대 링크 자동 친구 설정 요청 검증") {
+        context(name = "자동 친구 여부가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserInvitationAutoFriendUpdateRequest(request = UserInvitationAutoFriendUpdateRequest(invitationAutoFriend = null))
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

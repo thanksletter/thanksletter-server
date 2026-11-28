@@ -3,6 +3,7 @@ package com.thanksletter.app.test.user.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -14,7 +15,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 사용자 친구 목록 공개 설정 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 사용자 설정 통합 테스트")
 internal class UserCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -75,5 +76,35 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "가입한 사용자의 초대 링크 자동 친구 설정은 켜져 있다.")
+    fun defaultInvitationAutoFriendTest() {
+        assertTrue(findUserInvitationAutoFriend(userSeq = USER_SEQ))
+    }
+
+    @Test
+    @DisplayName(value = "초대 링크 자동 친구를 끄면 꺼진 상태로 저장된다.")
+    fun invitationAutoFriendOffTest() {
+        userCommandService.updateInvitationAutoFriend(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserInvitationAutoFriendUpdateCommand(invitationAutoFriend = false)
+        )
+
+        assertFalse(findUserInvitationAutoFriend(userSeq = USER_SEQ))
+    }
+
+    @Test
+    @DisplayName(value = "끈 초대 링크 자동 친구를 켜면 켜진 상태로 저장된다.")
+    fun invitationAutoFriendOnTest() {
+        updateUserInvitationAutoFriendOff(userSeq = USER_SEQ)
+
+        userCommandService.updateInvitationAutoFriend(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserInvitationAutoFriendUpdateCommand(invitationAutoFriend = true)
+        )
+
+        assertTrue(findUserInvitationAutoFriend(userSeq = USER_SEQ))
     }
 }
