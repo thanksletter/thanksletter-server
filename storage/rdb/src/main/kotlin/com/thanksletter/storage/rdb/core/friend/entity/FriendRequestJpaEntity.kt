@@ -41,8 +41,4 @@ class FriendRequestJpaEntity(
     fun accept() {
         this._status = ACCEPTED
     }
-
-    fun resend() {
-        this._status = PENDING
-    }
 }

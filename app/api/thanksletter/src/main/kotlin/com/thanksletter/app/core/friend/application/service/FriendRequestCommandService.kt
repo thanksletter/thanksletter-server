@@ -11,6 +11,7 @@ import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_US
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.friend.entity.FriendJpaEntity
@@ -47,6 +48,16 @@ class FriendRequestCommandService(
         if (!userQueryService.existsActiveUserByUserSeq(userSeq = receiverUserSeq)) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
         }
+        val blocked = userQueryService.existsBlockByUserSeqAndOtherUserSeq(
+            userSeq = requesterUserSeq,
+            otherUserSeq = receiverUserSeq
+        )
+        if (blocked) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "친구 요청을 보낼 수 없는 사용자입니다."
+            )
+        }
         val firstUserSeq = minOf(requesterUserSeq, receiverUserSeq)
         val secondUserSeq = maxOf(requesterUserSeq, receiverUserSeq)
         val friend = friendQueryRepository.findByFirstUserSeqAndSecondUserSeq(
@@ -73,19 +84,15 @@ class FriendRequestCommandService(
             requesterUserSeq = requesterUserSeq,
             receiverUserSeq = receiverUserSeq
         )
-        if (sentRequest == null) {
-            friendRequestCommandRepository.save(
-                friendRequest = FriendRequestJpaEntity(
-                    requesterUserSeq = requesterUserSeq,
-                    receiverUserSeq = receiverUserSeq
-                )
-            )
-            return REQUESTED
-        }
-        if (sentRequest.isPending()) {
+        if (sentRequest != null) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_ALREADY_SENT)
         }
-        sentRequest.resend()
+        friendRequestCommandRepository.save(
+            friendRequest = FriendRequestJpaEntity(
+                requesterUserSeq = requesterUserSeq,
+                receiverUserSeq = receiverUserSeq
+            )
+        )
         return REQUESTED
     }
 
