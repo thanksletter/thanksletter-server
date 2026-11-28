@@ -148,7 +148,7 @@ class RollingPaperClientValidator {
             )
         }
         val detail = request.detail
-        if (detail != null && DETAIL_MAX_LENGTH < detail.length) {
+        if (detail != null && DETAIL_MAX_LENGTH < detail.codePointCount(0, detail.length)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "신고 상세 내용은 500자 이하로 입력해주세요."
