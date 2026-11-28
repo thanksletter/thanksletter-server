@@ -11,7 +11,7 @@ import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperC
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperCreateResponse
-import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperShareTokenResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperShareLinkResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
@@ -100,17 +100,34 @@ class RollingPaperCommandApi(
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
+    @PostMapping(path = ["/{rollingPaperId}/share-link"])
+    fun issueRollingPaperShareLink(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String
+    ): ApiResponse<RollingPaperShareLinkResponse> {
+        validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
+        val shareLink = rollingPaperFacade.issueRollingPaperShareLink(
+            tlUser = thanksLetterUser,
+            rollingPaperId = rollingPaperId
+        )
+        val payload = RollingPaperShareLinkResponse.from(shareLink = shareLink)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
     @PostMapping(path = ["/{rollingPaperId}/share-token"])
     fun reissueRollingPaperShareToken(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @PathVariable(name = "rollingPaperId") rollingPaperId: String
-    ): ApiResponse<RollingPaperShareTokenResponse> {
+    ): ApiResponse<RollingPaperShareLinkResponse> {
         validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
-        val shareToken = rollingPaperCommandService.reissueRollingPaperShareToken(
+        val shareLink = rollingPaperFacade.reissueRollingPaperShareLink(
             tlUser = thanksLetterUser,
             rollingPaperId = rollingPaperId
         )
-        val payload = RollingPaperShareTokenResponse.from(shareToken = shareToken)
+        val payload = RollingPaperShareLinkResponse.from(shareLink = shareLink)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

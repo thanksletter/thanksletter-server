@@ -13,6 +13,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
@@ -58,6 +59,9 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var rollingPaperQueryService: RollingPaperQueryUseCase
+
+    @Autowired
+    private lateinit var rollingPaperFacade: RollingPaperFacade
 
     @Autowired
     private lateinit var rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase
@@ -602,6 +606,77 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             description = UPDATED_DESCRIPTION,
             backgroundColor = MINT,
             backgroundPattern = GRID
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크 ShortURL을 발급하면 현재 공유 링크 토큰으로 이동하는 ShortURL을 응답한다.")
+    fun shareLinkIssueTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        val shareToken = findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)["share_token"]
+
+        val shareLink = rollingPaperFacade.issueRollingPaperShareLink(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
+
+        val shortUrls = findShortUrlRows()
+        assertAll(
+            { assertEquals(shareToken, shareLink.shareToken) },
+            { assertEquals(1, shortUrls.size) },
+            { assertEquals("ROLLING_PAPER_SHARE", shortUrls.first()["target_type"]) },
+            { assertEquals(shareToken, shortUrls.first()["target_token"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크를 재발급하면 새 토큰으로 이동하는 새 ShortURL을 응답한다.")
+    fun shareLinkReissueTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        val previousShareLink = rollingPaperFacade.issueRollingPaperShareLink(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
+
+        val shareLink = rollingPaperFacade.reissueRollingPaperShareLink(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
+
+        assertAll(
+            { assertNotEquals(previousShareLink.shareToken, shareLink.shareToken) },
+            { assertNotEquals(previousShareLink.shortUrl, shareLink.shortUrl) },
+            { assertEquals(2, findShortUrlRows().size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 공유 링크 ShortURL을 발급하면 CommonException이 발생한다.")
+    fun forbiddenShareLinkIssueTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperFacade.issueRollingPaperShareLink(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(0, findShortUrlRows().size) }
         )
     }
 }
