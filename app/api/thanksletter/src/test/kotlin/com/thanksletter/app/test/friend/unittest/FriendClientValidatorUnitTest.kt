@@ -142,4 +142,34 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "받은 친구 요청 목록 조회 요청 검증") {
+        context(name = "다음 페이지 값이 없고 크기가 50이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateFriendRequestSummariesRequest(
+                        cursor = Cursor(
+                            index = null,
+                            limit = 50
+                        )
+                    )
+                }
+            }
+        }
+
+        context(name = "크기가 50보다 크면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendRequestSummariesRequest(
+                        cursor = Cursor(
+                            index = null,
+                            limit = 51
+                        )
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
 })
