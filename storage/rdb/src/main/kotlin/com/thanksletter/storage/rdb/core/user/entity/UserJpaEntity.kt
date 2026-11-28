@@ -16,9 +16,15 @@ class UserJpaEntity(
     @Column(name = "seq")
     val seq: Long? = null,
 
+    @Column(name = "nickname")
+    private var _nickname: String,
+
     @Column(name = "friend_list_public")
     private var _friendListPublic: Boolean = true
 ) : BaseEntity() {
+
+    val nickname: String
+        get() = _nickname
 
     val friendListPublic: Boolean
         get() = _friendListPublic

@@ -1,13 +1,10 @@
 package com.thanksletter.app.core.friend.persistence
 
 import com.querydsl.core.types.Projections
-import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.friend.persistence.dto.FriendSummaryDto
 import com.thanksletter.storage.rdb.core.friend.entity.QFriendJpaEntity.friendJpaEntity as f
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
-import com.thanksletter.storage.rdb.core.user.entity.QUserSocialAccountJpaEntity
-import com.thanksletter.storage.rdb.core.user.entity.QUserSocialAccountJpaEntity.userSocialAccountJpaEntity as usa
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -20,24 +17,16 @@ internal class FriendSummaryQueryDslDao(
         index: Long?,
         size: Int
     ): List<FriendSummaryDto> {
-        val fsa = QUserSocialAccountJpaEntity("fsa")
-        val fsaSeq = JPAExpressions.select(fsa.seq.min())
-            .from(fsa)
-            .where(
-                fsa.userSeq.eq(f.target),
-                fsa._deleted.isFalse
-            )
         val friends = queryFactory.select(
             Projections.constructor(
                 FriendSummaryDto::class.java,
                 f.seq,
                 f.target,
-                usa.nickname
+                u._nickname
             )
         )
             .from(f)
             .join(u).on(u.seq.eq(f.target))
-            .leftJoin(usa).on(usa.seq.eq(fsaSeq))
             .where(
                 f.source.eq(source),
                 f._deleted.isFalse,

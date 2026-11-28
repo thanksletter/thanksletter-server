@@ -5,7 +5,7 @@ import com.thanksletter.app.core.friend.persistence.dto.FriendRequestSummaryDto
 class FriendRequestSummaryResponse(
     val friendRequestSeq: Long,
     val userSeq: Long,
-    val nickname: String?
+    val nickname: String
 ) {
 
     companion object {
