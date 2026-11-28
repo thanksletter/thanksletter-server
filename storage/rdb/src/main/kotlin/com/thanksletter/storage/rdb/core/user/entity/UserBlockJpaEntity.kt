@@ -26,4 +26,8 @@ class UserBlockJpaEntity(
     fun restore() {
         this._deleted = false
     }
+
+    fun delete() {
+        this._deleted = true
+    }
 }

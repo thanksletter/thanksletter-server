@@ -41,4 +41,24 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "차단 해제 사용자 식별자 검증") {
+        context(name = "1 이상이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateBlockedUserSeq(blockedUserSeq = 1L)
+                }
+            }
+        }
+
+        context(name = "0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateBlockedUserSeq(blockedUserSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
 })
