@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
@@ -72,6 +73,30 @@ class RollingPaperClientValidator {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "포스트잇 회전 각도가 올바르지 않습니다."
+            )
+        }
+    }
+
+    fun validateRollingPaperPostItUpdateRequest(
+        postItId: String,
+        request: RollingPaperPostItUpdateRequest
+    ) {
+        if (!ID_PATTERN.matches(input = postItId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 Id가 올바르지 않습니다."
+            )
+        }
+        if (request.content.isBlank() || POST_IT_CONTENT_MAX_LENGTH < request.content.codePointCount(0, request.content.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 내용이 올바르지 않습니다."
+            )
+        }
+        if (request.width <= 0 || request.height <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 크기가 올바르지 않습니다."
             )
         }
     }

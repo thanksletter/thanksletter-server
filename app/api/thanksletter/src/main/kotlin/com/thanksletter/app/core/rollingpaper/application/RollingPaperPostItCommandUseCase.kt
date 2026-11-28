@@ -3,6 +3,7 @@ package com.thanksletter.app.core.rollingpaper.application
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface RollingPaperPostItCommandUseCase {
@@ -10,6 +11,11 @@ interface RollingPaperPostItCommandUseCase {
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItCreateCommand
     ): String
+
+    fun updateRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItUpdateCommand
+    )
 
     fun deleteRollingPaperPostIt(
         tlUser: ThanksLetterUser,

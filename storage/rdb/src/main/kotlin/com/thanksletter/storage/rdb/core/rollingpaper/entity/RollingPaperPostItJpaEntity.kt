@@ -13,8 +13,10 @@ import jakarta.persistence.Table
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
+import org.hibernate.annotations.DynamicUpdate
 
 @Entity
+@DynamicUpdate
 @Table(name = "rolling_paper_post_it")
 class RollingPaperPostItJpaEntity(
     @Id
@@ -38,19 +40,19 @@ class RollingPaperPostItJpaEntity(
     val authorName: String,
 
     @Column(name = "content")
-    val content: String,
+    private var _content: String,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "color_code")
-    val colorCode: RollingPaperPostItColor,
+    private var _colorCode: RollingPaperPostItColor,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "display_style")
-    val displayStyle: RollingPaperPostItDisplayStyle,
+    private var _displayStyle: RollingPaperPostItDisplayStyle,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "text_size")
-    val textSize: RollingPaperPostItTextSize,
+    private var _textSize: RollingPaperPostItTextSize,
 
     @Column(name = "position_x")
     val positionX: Int,
@@ -59,10 +61,10 @@ class RollingPaperPostItJpaEntity(
     val positionY: Int,
 
     @Column(name = "width")
-    val width: Int,
+    private var _width: Int,
 
     @Column(name = "height")
-    val height: Int,
+    private var _height: Int,
 
     @Column(name = "rotation")
     val rotation: Short,
@@ -78,8 +80,46 @@ class RollingPaperPostItJpaEntity(
         const val AUTHOR_NAME_MAX_LENGTH = 10
     }
 
+    val content: String
+        get() = _content
+
+    val colorCode: RollingPaperPostItColor
+        get() = _colorCode
+
+    val displayStyle: RollingPaperPostItDisplayStyle
+        get() = _displayStyle
+
+    val textSize: RollingPaperPostItTextSize
+        get() = _textSize
+
+    val width: Int
+        get() = _width
+
+    val height: Int
+        get() = _height
+
     val deletedAt: LocalDateTime?
         get() = _deletedAt
+
+    fun isHidden(): Boolean {
+        return hiddenAt != null
+    }
+
+    fun updateContent(
+        content: String,
+        colorCode: RollingPaperPostItColor,
+        displayStyle: RollingPaperPostItDisplayStyle,
+        textSize: RollingPaperPostItTextSize,
+        width: Int,
+        height: Int
+    ) {
+        this._content = content
+        this._colorCode = colorCode
+        this._displayStyle = displayStyle
+        this._textSize = textSize
+        this._width = width
+        this._height = height
+    }
 
     fun updateDeletedStatus(
         deleted: Boolean,

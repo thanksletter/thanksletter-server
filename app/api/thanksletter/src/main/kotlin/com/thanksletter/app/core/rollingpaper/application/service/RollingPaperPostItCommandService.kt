@@ -6,7 +6,9 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCa
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
@@ -58,6 +60,33 @@ class RollingPaperPostItCommandService(
         )
         val postIt = rollingPaperPostItCommandRepository.save(postIt = newPostIt)
         return postIt.postItId
+    }
+
+    @Transactional
+    override fun updateRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItUpdateCommand
+    ) {
+        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
+        if (postItEntity.deleted || postItEntity.isHidden()) {
+            throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
+        }
+        val postIt = postItEntity.toEntity()
+        rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
+        if (!postIt.isEditableBy(userSeq = tlUser.userSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "포스트잇을 수정할 권한이 없습니다."
+            )
+        }
+        postItEntity.updateContent(
+            content = command.content,
+            colorCode = command.colorCode,
+            displayStyle = command.displayStyle,
+            textSize = command.textSize,
+            width = command.width,
+            height = command.height
+        )
     }
 
     @Transactional
