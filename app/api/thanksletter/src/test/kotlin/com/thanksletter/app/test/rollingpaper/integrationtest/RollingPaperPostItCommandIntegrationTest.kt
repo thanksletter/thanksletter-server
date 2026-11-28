@@ -5,6 +5,7 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
@@ -404,6 +405,167 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
             { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "작성자가 포스트잇 배치를 변경하면 위치와 회전 각도만 변경된다.")
+    fun authorPostItLayoutUpdateTest() {
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+
+        rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = createPostItLayoutUpdateCommand()
+        )
+
+        val postIt = findPostItRow(postItId = POST_IT_ID)
+        assertAll(
+            { assertEquals(240, postIt["position_x"]) },
+            { assertEquals(160, postIt["position_y"]) },
+            { assertEquals(10.toShort(), (postIt["rotation"] as Number).toShort()) },
+            { assertEquals(CONTENT_BEFORE_UPDATE, postIt["content"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 주인은 다른 사람의 포스트잇 배치를 변경할 수 있다.")
+    fun ownerPostItLayoutUpdateTest() {
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+
+        rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = createPostItLayoutUpdateCommand()
+        )
+
+        val postIt = findPostItRow(postItId = POST_IT_ID)
+        assertAll(
+            { assertEquals(240, postIt["position_x"]) },
+            { assertEquals(160, postIt["position_y"]) },
+            { assertEquals(10.toShort(), (postIt["rotation"] as Number).toShort()) },
+            { assertEquals(CONTENT_BEFORE_UPDATE, postIt["content"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 주인이 다른 사람의 포스트잇 배치를 변경하면 CommonException이 발생한다.")
+    fun groupOwnerPostItLayoutUpdateForbiddenTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                command = createPostItLayoutUpdateCommand()
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(100, findPostItRow(postItId = POST_IT_ID)["position_x"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "권한이 없는 사용자가 포스트잇 배치를 변경하면 CommonException이 발생한다.")
+    fun otherUserPostItLayoutUpdateForbiddenTest() {
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = createPostItLayoutUpdateCommand()
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(100, findPostItRow(postItId = POST_IT_ID)["position_x"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 포스트잇의 배치를 동시에 변경하면 한 요청의 위치와 회전 각도가 함께 저장된다.")
+    fun concurrentPostItLayoutUpdateTest() {
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+        val commands = listOf(
+            RollingPaperPostItLayoutUpdateCommand(
+                postItId = POST_IT_ID,
+                positionX = 240,
+                positionY = 160,
+                rotation = 10
+            ),
+            RollingPaperPostItLayoutUpdateCommand(
+                postItId = POST_IT_ID,
+                positionX = 100,
+                positionY = 200,
+                rotation = 0
+            )
+        )
+
+        val results = ConcurrencyExecutor.run(
+            tasks = commands.map { command ->
+                {
+                    rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+                        tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                        command = command
+                    )
+                }
+            }
+        )
+
+        val postIt = findPostItRow(postItId = POST_IT_ID)
+        val savedLayout = listOf(
+            postIt["position_x"],
+            postIt["position_y"],
+            (postIt["rotation"] as Number).toInt()
+        )
+        val requestedLayouts = commands.map { listOf(it.positionX, it.positionY, it.rotation.toInt()) }
+        assertAll(
+            { assertTrue(results.all { it.isSuccess }) },
+            { assertTrue(requestedLayouts.contains(savedLayout)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "관리자가 숨긴 포스트잇의 배치를 변경하면 RollingPaperTypeException이 발생한다.")
+    fun hiddenPostItLayoutUpdateTest() {
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+        updatePostItHidden(postItId = POST_IT_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = createPostItLayoutUpdateCommand()
+            )
+        }
+
+        assertAll(
+            { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(100, findPostItRow(postItId = POST_IT_ID)["position_x"]) }
         )
     }
 
@@ -875,6 +1037,15 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             textSize = S,
             width = 300,
             height = 200
+        )
+    }
+
+    private fun createPostItLayoutUpdateCommand(): RollingPaperPostItLayoutUpdateCommand {
+        return RollingPaperPostItLayoutUpdateCommand(
+            postItId = POST_IT_ID,
+            positionX = 240,
+            positionY = 160,
+            rotation = 10
         )
     }
 }

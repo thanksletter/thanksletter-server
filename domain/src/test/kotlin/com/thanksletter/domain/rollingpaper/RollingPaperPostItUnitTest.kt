@@ -13,7 +13,13 @@ class RollingPaperPostItUnitTest : DescribeSpec(body = {
     val tenSeconds = Duration.ofSeconds(10)
     val rollingPaper = RollingPaper(
         seq = 10L,
-        userSeq = rollingPaperUserSeq
+        userSeq = rollingPaperUserSeq,
+        group = false
+    )
+    val groupRollingPaper = RollingPaper(
+        seq = 11L,
+        userSeq = rollingPaperUserSeq,
+        group = true
     )
 
     fun createPostIt(
@@ -173,6 +179,72 @@ class RollingPaperPostItUnitTest : DescribeSpec(body = {
                 val editable = postIt.isEditableBy(userSeq = otherUserSeq)
 
                 editable shouldBe false
+            }
+        }
+    }
+
+    describe(name = "포스트잇 배치 변경 권한 확인") {
+        context(name = "포스트잇 작성자면") {
+            it(name = "배치를 변경할 수 있다.") {
+                val postIt = createPostIt(
+                    authorUserSeq = authorUserSeq,
+                    deletedAt = null
+                )
+
+                val movable = postIt.isMovableBy(
+                    userSeq = authorUserSeq,
+                    rollingPaper = groupRollingPaper
+                )
+
+                movable shouldBe true
+            }
+        }
+
+        context(name = "나에게 받기 주인이면") {
+            it(name = "다른 사람의 포스트잇 배치를 변경할 수 있다.") {
+                val postIt = createPostIt(
+                    authorUserSeq = authorUserSeq,
+                    deletedAt = null
+                )
+
+                val movable = postIt.isMovableBy(
+                    userSeq = rollingPaperUserSeq,
+                    rollingPaper = rollingPaper
+                )
+
+                movable shouldBe true
+            }
+        }
+
+        context(name = "함께 쓰기 주인이어도 작성자가 아니면") {
+            it(name = "배치를 변경할 수 없다.") {
+                val postIt = createPostIt(
+                    authorUserSeq = authorUserSeq,
+                    deletedAt = null
+                )
+
+                val movable = postIt.isMovableBy(
+                    userSeq = rollingPaperUserSeq,
+                    rollingPaper = groupRollingPaper
+                )
+
+                movable shouldBe false
+            }
+        }
+
+        context(name = "작성자도 나에게 받기 주인도 아니면") {
+            it(name = "배치를 변경할 수 없다.") {
+                val postIt = createPostIt(
+                    authorUserSeq = authorUserSeq,
+                    deletedAt = null
+                )
+
+                val movable = postIt.isMovableBy(
+                    userSeq = otherUserSeq,
+                    rollingPaper = rollingPaper
+                )
+
+                movable shouldBe false
             }
         }
     }

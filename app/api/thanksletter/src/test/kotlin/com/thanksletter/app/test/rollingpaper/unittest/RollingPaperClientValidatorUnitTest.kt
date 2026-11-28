@@ -3,6 +3,7 @@ package com.thanksletter.app.test.rollingpaper.unittest
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -409,6 +410,103 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                     validator.validateRollingPaperPostItUpdateRequest(
                         postItId = "aB3xK9pQ2m",
                         request = updateRequest.copy(height = 0)
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "포스트잇 배치 변경 요청 검증") {
+        val layoutUpdateRequest = RollingPaperPostItLayoutUpdateRequest(
+            positionX = 0,
+            positionY = 0,
+            rotation = 180
+        )
+
+        context(name = "위치가 0이고 회전 각도가 180이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperPostItLayoutUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = layoutUpdateRequest
+                    )
+                }
+            }
+        }
+
+        context(name = "포스트잇 아이디가 10자가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItLayoutUpdateRequest(
+                        postItId = "aB3xK9pQ2",
+                        request = layoutUpdateRequest
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "위치나 회전 각도가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItLayoutUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = layoutUpdateRequest.copy(rotation = null)
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "가로 위치가 음수면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItLayoutUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = layoutUpdateRequest.copy(positionX = -1)
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "세로 위치가 음수면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItLayoutUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = layoutUpdateRequest.copy(positionY = -1)
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "회전 각도가 180보다 크면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItLayoutUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = layoutUpdateRequest.copy(rotation = 181)
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "회전 각도가 -180보다 작으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperPostItLayoutUpdateRequest(
+                        postItId = "aB3xK9pQ2m",
+                        request = layoutUpdateRequest.copy(rotation = -181)
                     )
                 }
 

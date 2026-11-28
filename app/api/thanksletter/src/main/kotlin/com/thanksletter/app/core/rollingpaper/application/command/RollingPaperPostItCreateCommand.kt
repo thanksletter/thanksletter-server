@@ -36,11 +36,11 @@ data class RollingPaperPostItCreateCommand(
             _colorCode = colorCode,
             _displayStyle = displayStyle,
             _textSize = textSize,
-            positionX = positionX,
-            positionY = positionY,
+            _positionX = positionX,
+            _positionY = positionY,
             _width = width,
             _height = height,
-            rotation = rotation
+            _rotation = rotation
         )
     }
 }

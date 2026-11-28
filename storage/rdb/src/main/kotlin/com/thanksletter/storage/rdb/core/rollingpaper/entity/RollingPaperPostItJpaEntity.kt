@@ -55,10 +55,10 @@ class RollingPaperPostItJpaEntity(
     private var _textSize: RollingPaperPostItTextSize,
 
     @Column(name = "position_x")
-    val positionX: Int,
+    private var _positionX: Int,
 
     @Column(name = "position_y")
-    val positionY: Int,
+    private var _positionY: Int,
 
     @Column(name = "width")
     private var _width: Int,
@@ -67,7 +67,7 @@ class RollingPaperPostItJpaEntity(
     private var _height: Int,
 
     @Column(name = "rotation")
-    val rotation: Short,
+    private var _rotation: Short,
 
     @Column(name = "hidden_at")
     val hiddenAt: LocalDateTime? = null,
@@ -98,6 +98,15 @@ class RollingPaperPostItJpaEntity(
     val height: Int
         get() = _height
 
+    val positionX: Int
+        get() = _positionX
+
+    val positionY: Int
+        get() = _positionY
+
+    val rotation: Short
+        get() = _rotation
+
     val deletedAt: LocalDateTime?
         get() = _deletedAt
 
@@ -119,6 +128,16 @@ class RollingPaperPostItJpaEntity(
         this._textSize = textSize
         this._width = width
         this._height = height
+    }
+
+    fun updateLayout(
+        positionX: Int,
+        positionY: Int,
+        rotation: Short
+    ) {
+        this._positionX = positionX
+        this._positionY = positionY
+        this._rotation = rotation
     }
 
     fun updateDeletedStatus(

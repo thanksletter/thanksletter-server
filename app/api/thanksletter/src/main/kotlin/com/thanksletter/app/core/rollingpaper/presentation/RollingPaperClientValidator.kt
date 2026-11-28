@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -97,6 +98,39 @@ class RollingPaperClientValidator {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "포스트잇 크기가 올바르지 않습니다."
+            )
+        }
+    }
+
+    fun validateRollingPaperPostItLayoutUpdateRequest(
+        postItId: String,
+        request: RollingPaperPostItLayoutUpdateRequest
+    ) {
+        if (!ID_PATTERN.matches(input = postItId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 Id가 올바르지 않습니다."
+            )
+        }
+        val positionX = request.positionX
+        val positionY = request.positionY
+        val rotation = request.rotation
+        if (positionX == null || positionY == null || rotation == null) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 위치와 회전 각도를 입력해주세요."
+            )
+        }
+        if (positionX < 0 || positionY < 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 위치가 올바르지 않습니다."
+            )
+        }
+        if (rotation < ROTATION_MIN || ROTATION_MAX < rotation) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 회전 각도가 올바르지 않습니다."
             )
         }
     }
