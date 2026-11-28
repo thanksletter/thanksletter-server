@@ -59,7 +59,7 @@ class FriendRequestCommandService(
         if (blocked) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
-                detailMessage = "친구 요청을 보낼 수 없는 사용자입니다."
+                detailMessage = "친구 요청을 할 수 없습니다."
             )
         }
         val friend = friendQueryRepository.findBySourceAndTarget(
@@ -123,7 +123,7 @@ class FriendRequestCommandService(
         if (blocked) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
-                detailMessage = "차단한 사용자의 친구 요청은 수락할 수 없습니다."
+                detailMessage = "친구 요청을 수락할 수 없습니다."
             )
         }
         friendRequest.accept()
