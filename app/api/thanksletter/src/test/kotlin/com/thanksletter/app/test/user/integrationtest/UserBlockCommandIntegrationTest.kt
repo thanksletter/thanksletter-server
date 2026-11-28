@@ -206,8 +206,8 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
             blockedUserSeq = BLOCKED_USER_SEQ
         )
         insertFriends(
-            userSeq = BLOCKER_USER_SEQ,
-            otherUserSeq = BLOCKED_USER_SEQ,
+            source = BLOCKER_USER_SEQ,
+            target = BLOCKED_USER_SEQ,
             deleted = true
         )
 
