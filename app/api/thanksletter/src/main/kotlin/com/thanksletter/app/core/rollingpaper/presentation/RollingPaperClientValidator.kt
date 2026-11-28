@@ -3,11 +3,13 @@ package com.thanksletter.app.core.rollingpaper.presentation
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportJpaEntity.Companion.DETAIL_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import org.springframework.stereotype.Component
 
@@ -131,6 +133,25 @@ class RollingPaperClientValidator {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "포스트잇 회전 각도가 올바르지 않습니다."
+            )
+        }
+    }
+
+    fun validateRollingPaperPostItReportRequest(
+        postItId: String,
+        request: RollingPaperPostItReportRequest
+    ) {
+        if (!ID_PATTERN.matches(input = postItId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 Id가 올바르지 않습니다."
+            )
+        }
+        val detail = request.detail
+        if (detail != null && DETAIL_MAX_LENGTH < detail.length) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "신고 상세 내용은 500자 이하로 입력해주세요."
             )
         }
     }

@@ -25,5 +25,9 @@ enum class RollingPaperCodeAndMessage(
     ROLLING_PAPER_RESTORE_EXPIRED(
         code = 409,
         message = "롤링 페이퍼를 복구할 수 있는 시간이 지났습니다."
+    ),
+    POST_IT_ALREADY_REPORTED(
+        code = 409,
+        message = "이미 신고한 포스트잇입니다."
     )
 }

@@ -4,11 +4,13 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItComm
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperPostItFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperPostItCreateResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
@@ -149,5 +151,27 @@ class RollingPaperPostItCommandApi(
             command = command
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PostMapping(path = ["/post-its/{postItId}/reports"])
+    fun reportRollingPaperPostIt(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "postItId") postItId: String,
+        @RequestBody request: RollingPaperPostItReportRequest
+    ): ApiResponse<Unit> {
+        validator.validateRollingPaperPostItReportRequest(
+            postItId = postItId,
+            request = request
+        )
+        val command = RollingPaperPostItReportCommand(
+            postItId = postItId,
+            reasonCode = request.reasonCode,
+            detail = request.detail
+        )
+        rollingPaperPostItCommandService.reportRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = CREATED)
     }
 }
