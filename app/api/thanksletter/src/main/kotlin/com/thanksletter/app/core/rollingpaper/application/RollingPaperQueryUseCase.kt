@@ -10,6 +10,15 @@ interface RollingPaperQueryUseCase {
         tlUser: ThanksLetterUser
     ): RollingPaperDetailDto
 
+    fun findRollingPaperDetailByShareTokenAndUser(
+        shareToken: String,
+        tlUser: ThanksLetterUser
+    ): RollingPaperDetailDto
+
+    fun findRollingPaperEntityByShareToken(shareToken: String): RollingPaperJpaEntity
+
+    fun findRollingPaperEntityByShareTokenForShare(shareToken: String): RollingPaperJpaEntity
+
     fun findRollingPaperEntityByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity
 
     fun findRollingPaperEntityByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity

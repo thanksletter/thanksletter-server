@@ -9,6 +9,7 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPo
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
@@ -19,6 +20,7 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQU
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItCommandRepository
@@ -51,22 +53,36 @@ class RollingPaperPostItCommandService(
         command: RollingPaperPostItCreateCommand
     ): String {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        validator.validateOwnerOrMember(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "포스트잇을 작성할 권한이 없습니다."
+        )
+        val postItId = savePostIt(
+            tlUser = tlUser,
+            rollingPaper = rollingPaper,
+            command = command
+        )
+        return postItId
+    }
+
+    @Transactional
+    override fun createSharedRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperSharedPostItCreateCommand
+    ): String {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareTokenForShare(shareToken = command.shareToken)
         validator.validateParticipant(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
             detailMessage = "포스트잇을 작성할 권한이 없습니다."
         )
-        val newPostIt = command.toEntity(
-            postItId = generateAlphanumeric(length = ID_LENGTH),
-            rollingPaperSeq = rollingPaper.seq!!,
-            authorUserSeq = tlUser.userSeq,
-            authorName = findAuthorName(
-                tlUser = tlUser,
-                command = command
-            )
+        val postItId = savePostIt(
+            tlUser = tlUser,
+            rollingPaper = rollingPaper,
+            command = command.toPostItCreateCommand(rollingPaperId = rollingPaper.rollingPaperId)
         )
-        val postIt = rollingPaperPostItCommandRepository.save(postIt = newPostIt)
-        return postIt.postItId
+        return postItId
     }
 
     @Transactional
@@ -209,6 +225,24 @@ class RollingPaperPostItCommandService(
             reporterUserSeq = tlUser.userSeq
         )
         rollingPaperPostItReportCommandRepository.save(postItReport = newPostItReport)
+    }
+
+    private fun savePostIt(
+        tlUser: ThanksLetterUser,
+        rollingPaper: RollingPaperJpaEntity,
+        command: RollingPaperPostItCreateCommand
+    ): String {
+        val newPostIt = command.toEntity(
+            postItId = generateAlphanumeric(length = ID_LENGTH),
+            rollingPaperSeq = rollingPaper.seq!!,
+            authorUserSeq = tlUser.userSeq,
+            authorName = findAuthorName(
+                tlUser = tlUser,
+                command = command
+            )
+        )
+        val postIt = rollingPaperPostItCommandRepository.save(postIt = newPostIt)
+        return postIt.postItId
     }
 
     private fun findAuthorName(

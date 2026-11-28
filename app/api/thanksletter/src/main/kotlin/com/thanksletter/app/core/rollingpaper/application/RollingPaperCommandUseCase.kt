@@ -20,6 +20,11 @@ interface RollingPaperCommandUseCase {
         command: RollingPaperLinkStatusUpdateCommand
     )
 
+    fun reissueRollingPaperShareToken(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String
+    ): String
+
     fun deleteRollingPaper(
         tlUser: ThanksLetterUser,
         command: RollingPaperDeleteCommand

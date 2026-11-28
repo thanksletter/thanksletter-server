@@ -31,6 +31,27 @@ class RollingPaperValidator(
         )
     }
 
+    fun validateOwnerOrMember(
+        rollingPaper: RollingPaperJpaEntity,
+        tlUser: ThanksLetterUser,
+        detailMessage: String
+    ) {
+        if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            return
+        }
+        val member = rollingPaper.isGroup()
+                && rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
+                    rollingPaperSeq = rollingPaper.seq!!,
+                    userSeq = tlUser.userSeq
+                )
+        if (!member) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = detailMessage
+            )
+        }
+    }
+
     fun validateParticipant(
         rollingPaper: RollingPaperJpaEntity,
         tlUser: ThanksLetterUser,

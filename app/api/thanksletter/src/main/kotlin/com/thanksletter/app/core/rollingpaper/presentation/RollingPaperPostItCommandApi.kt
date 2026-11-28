@@ -7,6 +7,7 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPo
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperPostItFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
@@ -60,6 +61,41 @@ class RollingPaperPostItCommandApi(
             rotation = request.rotation
         )
         val postItId = rollingPaperPostItFacade.createRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        val payload = RollingPaperPostItCreateResponse.from(postItId = postItId)
+        return ApiResponse.of(
+            codeAndMessage = CREATED,
+            data = payload
+        )
+    }
+
+    @PostMapping(path = ["/shared/{shareToken}/post-its"])
+    fun createSharedRollingPaperPostIt(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "shareToken") shareToken: String,
+        @RequestBody request: RollingPaperPostItCreateRequest
+    ): ApiResponse<RollingPaperPostItCreateResponse> {
+        validator.validateSharedRollingPaperPostItCreateRequest(
+            shareToken = shareToken,
+            request = request
+        )
+        val command = RollingPaperSharedPostItCreateCommand(
+            shareToken = shareToken,
+            anonymous = request.anonymous,
+            authorName = request.authorName,
+            content = request.content,
+            colorCode = request.colorCode,
+            displayStyle = request.displayStyle,
+            textSize = request.textSize,
+            positionX = request.positionX,
+            positionY = request.positionY,
+            width = request.width,
+            height = request.height,
+            rotation = request.rotation
+        )
+        val postItId = rollingPaperPostItFacade.createSharedRollingPaperPostIt(
             tlUser = thanksLetterUser,
             command = command
         )

@@ -6,12 +6,18 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPo
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface RollingPaperPostItCommandUseCase {
     fun createRollingPaperPostIt(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItCreateCommand
+    ): String
+
+    fun createSharedRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperSharedPostItCreateCommand
     ): String
 
     fun updateRollingPaperPostIt(

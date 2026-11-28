@@ -25,18 +25,44 @@ class RollingPaperQueryService(
         tlUser: ThanksLetterUser
     ): RollingPaperDetailDto {
         val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        validator.validateOwnerOrMember(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
+        )
+        val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
+        val rollingPaperDetail = RollingPaperDetailDto.of(
+            rollingPaper = rollingPaper,
+            postIts = postIts,
+            userSeq = tlUser.userSeq
+        )
+        return rollingPaperDetail
+    }
+
+    @Transactional(readOnly = true)
+    override fun findRollingPaperDetailByShareTokenAndUser(
+        shareToken: String,
+        tlUser: ThanksLetterUser
+    ): RollingPaperDetailDto {
+        val rollingPaper = findRollingPaperEntityByShareToken(shareToken = shareToken)
         validator.validateParticipant(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
         )
-        val rollingPaperSeq = rollingPaper.seq!!
-        val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq)
+        val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
         val rollingPaperDetail = RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
-            postIts = postIts
+            postIts = postIts,
+            userSeq = tlUser.userSeq
         )
         return rollingPaperDetail
+    }
+
+    @Transactional(readOnly = true)
+    override fun findRollingPaperEntityByShareToken(shareToken: String): RollingPaperJpaEntity {
+        return rollingPaperQueryRepository.findActiveByShareToken(shareToken = shareToken)
+            ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 
     @Transactional(readOnly = true)
@@ -48,6 +74,12 @@ class RollingPaperQueryService(
     @Transactional(readOnly = true)
     override fun findRollingPaperEntityByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity {
         return rollingPaperQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq)
+            ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+    }
+
+    @Transactional
+    override fun findRollingPaperEntityByShareTokenForShare(shareToken: String): RollingPaperJpaEntity {
+        return rollingPaperQueryRepository.findActiveByShareTokenForShare(shareToken = shareToken)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 

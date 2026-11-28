@@ -7,5 +7,9 @@ interface RollingPaperQueryRepository {
 
     fun findActiveByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity?
 
+    fun findActiveByShareToken(shareToken: String): RollingPaperJpaEntity?
+
+    fun findActiveByShareTokenForShare(shareToken: String): RollingPaperJpaEntity?
+
     fun findByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity?
 }
