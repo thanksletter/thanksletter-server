@@ -163,7 +163,6 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             target = SECOND_FRIEND_USER_SEQ,
             deleted = false
         )
-        updateUserFriendListPublic(userSeq = FIRST_FRIEND_USER_SEQ)
 
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
@@ -185,6 +184,7 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             target = SECOND_FRIEND_USER_SEQ,
             deleted = false
         )
+        updateUserFriendListPrivate(userSeq = FIRST_FRIEND_USER_SEQ)
 
         val exception = assertThrows<CommonException> {
             friendQueryService.findFriendSummariesByUserSeqAndCursor(
@@ -208,6 +208,7 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             target = FIRST_FRIEND_USER_SEQ,
             deleted = false
         )
+        updateUserFriendListPrivate(userSeq = USER_SEQ)
 
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
