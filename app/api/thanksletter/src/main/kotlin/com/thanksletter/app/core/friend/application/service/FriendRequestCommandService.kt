@@ -1,0 +1,115 @@
+package com.thanksletter.app.core.friend.application.service
+
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
+import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
+import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.FRIEND
+import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.REQUESTED
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_SENT
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
+import com.thanksletter.app.core.friend.exception.FriendTypeException
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.friend.entity.FriendJpaEntity
+import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestJpaEntity
+import com.thanksletter.storage.rdb.core.friend.repository.FriendCommandRepository
+import com.thanksletter.storage.rdb.core.friend.repository.FriendQueryRepository
+import com.thanksletter.storage.rdb.core.friend.repository.FriendRequestCommandRepository
+import com.thanksletter.storage.rdb.core.friend.repository.FriendRequestQueryRepository
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+class FriendRequestCommandService(
+    private val friendQueryRepository: FriendQueryRepository,
+    private val friendCommandRepository: FriendCommandRepository,
+    private val friendRequestQueryRepository: FriendRequestQueryRepository,
+    private val friendRequestCommandRepository: FriendRequestCommandRepository,
+    private val userQueryService: UserQueryUseCase
+) : FriendRequestCommandUseCase {
+
+    @Transactional
+    override fun createFriendRequest(
+        tlUser: ThanksLetterUser,
+        command: FriendRequestCreateCommand
+    ): FriendRequestResult {
+        val requesterUserSeq = tlUser.userSeq
+        val receiverUserSeq = command.receiverUserSeq
+        if (requesterUserSeq == receiverUserSeq) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "자기 자신에게 친구 요청을 보낼 수 없습니다."
+            )
+        }
+        if (!userQueryService.existsActiveUserByUserSeq(userSeq = receiverUserSeq)) {
+            throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
+        }
+        val blocked = userQueryService.existsBlockByUserSeqAndOtherUserSeq(
+            userSeq = requesterUserSeq,
+            otherUserSeq = receiverUserSeq
+        )
+        if (blocked) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "친구 요청을 보낼 수 없는 사용자입니다."
+            )
+        }
+        val firstUserSeq = minOf(requesterUserSeq, receiverUserSeq)
+        val secondUserSeq = maxOf(requesterUserSeq, receiverUserSeq)
+        val friend = friendQueryRepository.findByFirstUserSeqAndSecondUserSeq(
+            firstUserSeq = firstUserSeq,
+            secondUserSeq = secondUserSeq
+        )
+        if (friend != null && !friend.deleted) {
+            throw FriendTypeException.from(codeAndMessage = ALREADY_FRIEND)
+        }
+        val receivedRequest = friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
+            requesterUserSeq = receiverUserSeq,
+            receiverUserSeq = requesterUserSeq
+        )
+        if (receivedRequest != null && receivedRequest.isPending()) {
+            receivedRequest.accept()
+            saveFriend(
+                friend = friend,
+                firstUserSeq = firstUserSeq,
+                secondUserSeq = secondUserSeq
+            )
+            return FRIEND
+        }
+        val sentRequest = friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
+            requesterUserSeq = requesterUserSeq,
+            receiverUserSeq = receiverUserSeq
+        )
+        if (sentRequest != null) {
+            throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_ALREADY_SENT)
+        }
+        friendRequestCommandRepository.save(
+            friendRequest = FriendRequestJpaEntity(
+                requesterUserSeq = requesterUserSeq,
+                receiverUserSeq = receiverUserSeq
+            )
+        )
+        return REQUESTED
+    }
+
+    private fun saveFriend(
+        friend: FriendJpaEntity?,
+        firstUserSeq: Long,
+        secondUserSeq: Long
+    ) {
+        if (friend != null) {
+            friend.restore()
+            return
+        }
+        friendCommandRepository.save(
+            friend = FriendJpaEntity(
+                firstUserSeq = firstUserSeq,
+                secondUserSeq = secondUserSeq
+            )
+        )
+    }
+}
