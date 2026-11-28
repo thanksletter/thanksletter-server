@@ -13,9 +13,9 @@ object UserBlockQuerySnippet {
 
     private const val TAG = "차단"
     private const val SUMMARIES_SUMMARY = "차단 목록 조회 API"
-    private const val SUMMARIES_DESCRIPTION = "내가 차단한 사용자 목록을 최근에 차단한 순서로 조회합니다. 응답의 nextIndex 를 index 로 전달하면 다음 페이지를 조회하고, hasNext 가 false 이면 마지막 페이지입니다."
+    private const val SUMMARIES_DESCRIPTION = "내가 차단한 사용자 목록을 최근에 차단한 순서로 조회합니다. 응답 목록의 마지막 userBlockSeq 를 index 로 전달하면 다음 페이지를 조회하고, 응답 개수가 limit 보다 적으면 마지막 페이지입니다."
     private val SUMMARIES_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
-        parameterWithName("index").description("이전 응답의 nextIndex (첫 페이지는 생략)").optional(),
+        parameterWithName("index").description("이전 응답 목록의 마지막 userBlockSeq (첫 페이지는 생략)").optional(),
         parameterWithName("limit").description("한 번에 조회할 차단 사용자 수 (1~50, 기본 20)").optional()
     )
 

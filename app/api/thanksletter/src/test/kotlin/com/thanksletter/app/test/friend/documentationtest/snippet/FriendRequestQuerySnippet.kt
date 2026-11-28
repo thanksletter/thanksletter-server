@@ -13,9 +13,9 @@ object FriendRequestQuerySnippet {
 
     private const val TAG = "친구"
     private const val RECEIVED_SUMMARY = "받은 친구 요청 목록 조회 API"
-    private const val RECEIVED_DESCRIPTION = "내가 받은 대기 중인 친구 요청을 최근에 받은 순서로 조회합니다. 응답의 nextIndex 를 index 로 전달하면 다음 페이지를 조회하고, hasNext 가 false 이면 마지막 페이지입니다."
+    private const val RECEIVED_DESCRIPTION = "내가 받은 대기 중인 친구 요청을 최근에 받은 순서로 조회합니다. 응답 목록의 마지막 friendRequestSeq 를 index 로 전달하면 다음 페이지를 조회하고, 응답 개수가 limit 보다 적으면 마지막 페이지입니다."
     private val RECEIVED_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
-        parameterWithName("index").description("이전 응답의 nextIndex (첫 페이지는 생략)").optional(),
+        parameterWithName("index").description("이전 응답 목록의 마지막 friendRequestSeq (첫 페이지는 생략)").optional(),
         parameterWithName("limit").description("한 번에 조회할 요청 수 (1~50, 기본 20)").optional()
     )
 

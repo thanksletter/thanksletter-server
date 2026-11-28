@@ -104,7 +104,7 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "다음 페이지 정보를 전달하면 그보다 먼저 친구가 된 친구부터 조회 개수보다 한 명 더 조회한다.")
+    @DisplayName(value = "다음 페이지 정보를 전달하면 그보다 먼저 친구가 된 친구를 조회 개수만큼 조회한다.")
     fun friendSummariesCursorTest() {
         listOf(FIRST_FRIEND_USER_SEQ, SECOND_FRIEND_USER_SEQ, THIRD_FRIEND_USER_SEQ).forEach {
             insertFriends(
@@ -130,8 +130,8 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertAll(
-            { assertEquals(listOf(THIRD_FRIEND_USER_SEQ, SECOND_FRIEND_USER_SEQ), firstPage.map { it.userSeq }) },
-            { assertEquals(listOf(SECOND_FRIEND_USER_SEQ, FIRST_FRIEND_USER_SEQ), secondPage.map { it.userSeq }) }
+            { assertEquals(listOf(THIRD_FRIEND_USER_SEQ), firstPage.map { it.userSeq }) },
+            { assertEquals(listOf(SECOND_FRIEND_USER_SEQ), secondPage.map { it.userSeq }) }
         )
     }
 

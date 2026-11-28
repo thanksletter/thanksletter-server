@@ -139,13 +139,13 @@ internal class FriendRequestQueryIntegrationTest : DatabaseTestBase() {
         val secondPage = friendRequestQueryService.findReceivedFriendRequestSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
             cursor = Cursor(
-                index = firstPage[PAGE_LIMIT - 1].friendRequestSeq,
+                index = firstPage.last().friendRequestSeq,
                 limit = PAGE_LIMIT
             )
         )
 
         assertAll(
-            { assertEquals(listOf(THIRD_REQUESTER_USER_SEQ, SECOND_REQUESTER_USER_SEQ, FIRST_REQUESTER_USER_SEQ), firstPage.map { it.userSeq }) },
+            { assertEquals(listOf(THIRD_REQUESTER_USER_SEQ, SECOND_REQUESTER_USER_SEQ), firstPage.map { it.userSeq }) },
             { assertEquals(listOf(FIRST_REQUESTER_USER_SEQ), secondPage.map { it.userSeq }) }
         )
     }
