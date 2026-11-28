@@ -277,6 +277,21 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun updateFriendDeletedAt(deletedAt: LocalDateTime) {
+        jdbcTemplate.update(
+            "UPDATE friend SET deleted = TRUE, deleted_at = ?",
+            Timestamp.valueOf(deletedAt)
+        )
+    }
+
+    protected fun findFriendDeletedAt(): LocalDateTime? {
+        val deletedAts = jdbcTemplate.queryForList(
+            "SELECT deleted_at FROM friend",
+            LocalDateTime::class.java
+        )
+        return deletedAts.firstOrNull()
+    }
+
     protected fun insertFriendRequest(
         requesterUserSeq: Long,
         receiverUserSeq: Long,

@@ -50,9 +50,9 @@ internal class FriendCommandApiDocumentationTest {
     @DisplayName(value = "친구 삭제에 성공하면 204 응답을 받는다.")
     fun friendDeleteNoContentDocumentationTest() {
         justRun {
-            friendFacade.deleteFriendByFriendUserSeq(
+            friendFacade.deleteFriend(
                 tlUser = any(),
-                friendUserSeq = any()
+                command = any()
             )
         }
 
@@ -65,9 +65,9 @@ internal class FriendCommandApiDocumentationTest {
     @DisplayName(value = "친구가 아닌 사용자를 삭제하면 404 응답을 받는다.")
     fun notFriendDeleteNotFoundDocumentationTest() {
         every {
-            friendFacade.deleteFriendByFriendUserSeq(
+            friendFacade.deleteFriend(
                 tlUser = any(),
-                friendUserSeq = any()
+                command = any()
             )
         } throws FriendTypeException.from(codeAndMessage = FRIEND_NOT_FOUND)
 
