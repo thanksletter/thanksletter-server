@@ -13,10 +13,10 @@ object FriendQuerySnippet {
 
     private const val TAG = "친구"
     private const val SUMMARIES_SUMMARY = "친구 목록 조회 API"
-    private const val SUMMARIES_DESCRIPTION = "내 친구 목록을 최근에 친구가 된 순서로 조회합니다. 응답의 nextCursor 를 cursor 로 전달하면 다음 페이지를 조회하고, nextCursor 가 null 이면 마지막 페이지입니다."
+    private const val SUMMARIES_DESCRIPTION = "내 친구 목록을 최근에 친구가 된 순서로 조회합니다. 응답의 nextIndex 를 index 로 전달하면 다음 페이지를 조회하고, hasNext 가 false 이면 마지막 페이지입니다."
     private val SUMMARIES_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
-        parameterWithName("cursor").description("이전 응답의 nextCursor (첫 페이지는 생략)").optional(),
-        parameterWithName("size").description("한 번에 조회할 친구 수 (1~50, 기본 20)").optional()
+        parameterWithName("index").description("이전 응답의 nextIndex (첫 페이지는 생략)").optional(),
+        parameterWithName("limit").description("한 번에 조회할 친구 수 (1~50, 기본 20)").optional()
     )
 
     fun createFriendSummariesHandler(identifier: String): RestDocumentationResultHandler {

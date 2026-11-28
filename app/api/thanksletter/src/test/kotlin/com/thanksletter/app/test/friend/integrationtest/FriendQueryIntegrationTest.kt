@@ -2,10 +2,9 @@ package com.thanksletter.app.test.friend.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.modules.api.paging.Cursor
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -19,7 +18,7 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
         private const val FIRST_FRIEND_USER_SEQ = 2L
         private const val SECOND_FRIEND_USER_SEQ = 3L
         private const val THIRD_FRIEND_USER_SEQ = 4L
-        private const val PAGE_SIZE = 2
+        private const val PAGE_LIMIT = 2
     }
 
     @Autowired
@@ -41,7 +40,7 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "친구 목록을 조회하면 최근에 친구가 된 순서로 닉네임과 친구가 된 시각을 응답한다.")
+    @DisplayName(value = "친구 목록을 조회하면 최근에 친구가 된 순서로 닉네임을 응답한다.")
     fun friendSummariesTest() {
         insertFriends(
             userSeq = USER_SEQ,
@@ -56,15 +55,15 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
 
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = null,
-            size = PAGE_SIZE
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
         )
 
         assertAll(
-            { assertEquals(listOf(SECOND_FRIEND_USER_SEQ, FIRST_FRIEND_USER_SEQ), friendSummaries.friends.map { it.friendUserSeq }) },
-            { assertEquals(listOf("서준", "민서"), friendSummaries.friends.map { it.nickname }) },
-            { assertNotNull(friendSummaries.friends.first().friendedAt) },
-            { assertNull(friendSummaries.nextCursor) }
+            { assertEquals(listOf(SECOND_FRIEND_USER_SEQ, FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq }) },
+            { assertEquals(listOf("서준", "민서"), friendSummaries.map { it.nickname }) }
         )
     }
 
@@ -90,15 +89,17 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
 
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = null,
-            size = PAGE_SIZE
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
         )
 
-        assertEquals(listOf(SECOND_FRIEND_USER_SEQ), friendSummaries.friends.map { it.friendUserSeq })
+        assertEquals(listOf(SECOND_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
     }
 
     @Test
-    @DisplayName(value = "친구가 한 페이지보다 많으면 다음 페이지 커서로 나머지 친구를 조회한다.")
+    @DisplayName(value = "다음 페이지 정보를 전달하면 그보다 먼저 친구가 된 친구부터 조회 개수보다 한 명 더 조회한다.")
     fun friendSummariesCursorTest() {
         listOf(FIRST_FRIEND_USER_SEQ, SECOND_FRIEND_USER_SEQ, THIRD_FRIEND_USER_SEQ).forEach {
             insertFriends(
@@ -109,21 +110,23 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
         }
         val firstPage = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = null,
-            size = PAGE_SIZE
+            cursor = Cursor(
+                index = null,
+                limit = 1
+            )
         )
 
         val secondPage = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = firstPage.nextCursor,
-            size = PAGE_SIZE
+            cursor = Cursor(
+                index = firstPage.first().friendSeq,
+                limit = 1
+            )
         )
 
         assertAll(
-            { assertEquals(listOf(THIRD_FRIEND_USER_SEQ, SECOND_FRIEND_USER_SEQ), firstPage.friends.map { it.friendUserSeq }) },
-            { assertNotNull(firstPage.nextCursor) },
-            { assertEquals(listOf(FIRST_FRIEND_USER_SEQ), secondPage.friends.map { it.friendUserSeq }) },
-            { assertNull(secondPage.nextCursor) }
+            { assertEquals(listOf(THIRD_FRIEND_USER_SEQ, SECOND_FRIEND_USER_SEQ), firstPage.map { it.userSeq }) },
+            { assertEquals(listOf(SECOND_FRIEND_USER_SEQ, FIRST_FRIEND_USER_SEQ), secondPage.map { it.userSeq }) }
         )
     }
 
@@ -138,10 +141,12 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
 
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = null,
-            size = PAGE_SIZE
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
         )
 
-        assertEquals(emptyList<Long>(), friendSummaries.friends.map { it.friendUserSeq })
+        assertEquals(emptyList<Long>(), friendSummaries.map { it.userSeq })
     }
 }

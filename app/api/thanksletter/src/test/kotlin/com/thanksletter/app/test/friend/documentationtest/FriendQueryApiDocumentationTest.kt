@@ -3,13 +3,11 @@ package com.thanksletter.app.test.friend.documentationtest
 import com.ninjasquad.springmockk.MockkBean
 import com.thanksletter.app.common.configuration.web.SecurityConfiguration
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
-import com.thanksletter.app.core.friend.application.dto.FriendSummariesDto
 import com.thanksletter.app.core.friend.persistence.dto.FriendSummaryDto
 import com.thanksletter.app.core.friend.presentation.FriendClientValidator
 import com.thanksletter.app.core.friend.presentation.FriendQueryApi
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendQuerySnippet.createFriendSummariesHandler
 import io.mockk.every
-import java.time.LocalDateTime
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -37,16 +35,17 @@ internal class FriendQueryApiDocumentationTest {
     companion object {
         private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val SUMMARIES_PATH = "/api/friends"
-        private val FRIEND_SUMMARIES = FriendSummariesDto(
-            friends = listOf(
-                FriendSummaryDto(
-                    friendSeq = 12L,
-                    friendUserSeq = 2L,
-                    nickname = "민서",
-                    friendedAt = LocalDateTime.of(2026, 11, 28, 12, 0)
-                )
+        private val FRIEND_SUMMARIES = listOf(
+            FriendSummaryDto(
+                friendSeq = 12L,
+                userSeq = 2L,
+                nickname = "민서"
             ),
-            nextCursor = 12L
+            FriendSummaryDto(
+                friendSeq = 11L,
+                userSeq = 3L,
+                nickname = "서준"
+            )
         )
     }
 
@@ -62,15 +61,14 @@ internal class FriendQueryApiDocumentationTest {
         every {
             friendQueryService.findFriendSummariesByCursor(
                 tlUser = any(),
-                cursor = any(),
-                size = any()
+                cursor = any()
             )
         } returns FRIEND_SUMMARIES
 
         mockMvc.perform(
             get(SUMMARIES_PATH)
-                .param("cursor", "20")
-                .param("size", "20")
+                .param("index", "20")
+                .param("limit", "1")
         )
             .andExpect(status().isOk)
             .andDo(createFriendSummariesHandler(identifier = IDENTIFIER))
