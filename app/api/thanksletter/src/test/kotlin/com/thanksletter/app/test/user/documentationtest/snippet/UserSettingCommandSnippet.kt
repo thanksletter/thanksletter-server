@@ -18,6 +18,12 @@ object UserSettingCommandSnippet {
         fieldWithPath("friendListPublic").description("친구 목록 공개 여부 (true: 공개, false: 비공개)")
     )
 
+    private const val INVITATION_AUTO_FRIEND_SUMMARY = "초대 링크 자동 친구 설정 API"
+    private const val INVITATION_AUTO_FRIEND_DESCRIPTION = "내 친구 초대 링크로 들어온 사람을 요청 수락 없이 바로 친구로 등록할지 설정합니다. 가입하면 켜져 있습니다."
+    private val INVITATION_AUTO_FRIEND_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("invitationAutoFriend").description("초대 링크 자동 친구 여부 (true: 바로 친구 등록, false: 친구 요청으로 처리)")
+    )
+
     fun createFriendListVisibilityUpdateHandler(identifier: String): RestDocumentationResultHandler {
         val handler = document(
             identifier,
@@ -26,6 +32,20 @@ object UserSettingCommandSnippet {
                 .summary(FRIEND_LIST_VISIBILITY_SUMMARY)
                 .description(FRIEND_LIST_VISIBILITY_DESCRIPTION)
                 .requestFields(FRIEND_LIST_VISIBILITY_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+        return handler
+    }
+
+    fun createInvitationAutoFriendUpdateHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(INVITATION_AUTO_FRIEND_SUMMARY)
+                .description(INVITATION_AUTO_FRIEND_DESCRIPTION)
+                .requestFields(INVITATION_AUTO_FRIEND_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

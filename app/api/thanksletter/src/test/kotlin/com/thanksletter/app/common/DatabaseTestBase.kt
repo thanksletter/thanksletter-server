@@ -357,6 +357,22 @@ abstract class DatabaseTestBase {
         return friendListPublic
     }
 
+    protected fun findUserInvitationAutoFriend(userSeq: Long): Boolean {
+        val invitationAutoFriend = jdbcTemplate.queryForObject(
+            "SELECT invitation_auto_friend FROM user WHERE seq = ?",
+            Boolean::class.java,
+            userSeq
+        )
+        return invitationAutoFriend
+    }
+
+    protected fun updateUserInvitationAutoFriendOff(userSeq: Long) {
+        jdbcTemplate.update(
+            "UPDATE user SET invitation_auto_friend = FALSE WHERE seq = ?",
+            userSeq
+        )
+    }
+
     protected fun updateUserFriendListPrivate(userSeq: Long) {
         jdbcTemplate.update(
             "UPDATE user SET friend_list_public = FALSE WHERE seq = ?",
