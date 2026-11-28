@@ -582,4 +582,24 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "공유 링크 토큰 형식 검증") {
+        context(name = "영문과 숫자 32자면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateShareToken(shareToken = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF")
+                }
+            }
+        }
+
+        context(name = "32자가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateShareToken(shareToken = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1d")
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
 })

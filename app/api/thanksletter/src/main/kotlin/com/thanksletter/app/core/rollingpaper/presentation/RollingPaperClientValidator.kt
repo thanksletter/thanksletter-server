@@ -18,6 +18,7 @@ class RollingPaperClientValidator {
 
     companion object {
         private val ID_PATTERN = Regex(pattern = "^[A-Za-z0-9]{10}$")
+        private val SHARE_TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{32}$")
         private val PASSWORD_PATTERN = Regex(pattern = "^[0-9]{4}$")
         private const val TITLE_MAX_LENGTH = 20
         private const val DESCRIPTION_MAX_LENGTH = 40
@@ -44,6 +45,15 @@ class RollingPaperClientValidator {
         }
     }
 
+    fun validateShareToken(shareToken: String) {
+        if (!SHARE_TOKEN_PATTERN.matches(input = shareToken)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "공유 링크가 올바르지 않습니다."
+            )
+        }
+    }
+
     fun validateRollingPaperPostItCreateRequest(
         rollingPaperId: String,
         request: RollingPaperPostItCreateRequest
@@ -54,30 +64,20 @@ class RollingPaperClientValidator {
                 detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
             )
         }
-        if (request.content.isBlank() || POST_IT_CONTENT_MAX_LENGTH < request.content.codePointCount(0, request.content.length)) {
+        validatePostItCreateFields(request = request)
+    }
+
+    fun validateSharedRollingPaperPostItCreateRequest(
+        shareToken: String,
+        request: RollingPaperPostItCreateRequest
+    ) {
+        if (!SHARE_TOKEN_PATTERN.matches(input = shareToken)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
-                detailMessage = "포스트잇 내용이 올바르지 않습니다."
+                detailMessage = "공유 링크가 올바르지 않습니다."
             )
         }
-        if (request.authorName != null && (request.authorName.isBlank() || AUTHOR_NAME_MAX_LENGTH < request.authorName.codePointCount(0, request.authorName.length))) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "포스트잇 작성자 이름이 올바르지 않습니다."
-            )
-        }
-        if (request.positionX < 0 || request.positionY < 0 || request.width <= 0 || request.height <= 0) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "포스트잇 위치나 크기가 올바르지 않습니다."
-            )
-        }
-        if (request.rotation < ROTATION_MIN || ROTATION_MAX < request.rotation) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "포스트잇 회전 각도가 올바르지 않습니다."
-            )
-        }
+        validatePostItCreateFields(request = request)
     }
 
     fun validateRollingPaperPostItUpdateRequest(
@@ -205,6 +205,33 @@ class RollingPaperClientValidator {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "롤링 페이퍼 설명이 올바르지 않습니다."
+            )
+        }
+    }
+
+    private fun validatePostItCreateFields(request: RollingPaperPostItCreateRequest) {
+        if (request.content.isBlank() || POST_IT_CONTENT_MAX_LENGTH < request.content.codePointCount(0, request.content.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 내용이 올바르지 않습니다."
+            )
+        }
+        if (request.authorName != null && (request.authorName.isBlank() || AUTHOR_NAME_MAX_LENGTH < request.authorName.codePointCount(0, request.authorName.length))) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 작성자 이름이 올바르지 않습니다."
+            )
+        }
+        if (request.positionX < 0 || request.positionY < 0 || request.width <= 0 || request.height <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 위치나 크기가 올바르지 않습니다."
+            )
+        }
+        if (request.rotation < ROTATION_MIN || ROTATION_MAX < request.rotation) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 회전 각도가 올바르지 않습니다."
             )
         }
     }

@@ -13,14 +13,17 @@ data class RollingPaperDetailDto(
     val description: String?,
     val backgroundColor: RollingPaperBackgroundColor,
     val backgroundPattern: RollingPaperBackgroundPattern,
+    val shareToken: String?,
     val postIts: List<RollingPaperPostItDto>
 ) {
 
     companion object {
         fun of(
             rollingPaper: RollingPaperJpaEntity,
-            postIts: List<RollingPaperPostItJpaEntity>
+            postIts: List<RollingPaperPostItJpaEntity>,
+            userSeq: Long
         ): RollingPaperDetailDto {
+            val shareToken = if (rollingPaper.isOwnedBy(userSeq = userSeq)) rollingPaper.shareToken else null
             return RollingPaperDetailDto(
                 rollingPaperId = rollingPaper.rollingPaperId,
                 paperType = rollingPaper.paperType,
@@ -28,6 +31,7 @@ data class RollingPaperDetailDto(
                 description = rollingPaper.description,
                 backgroundColor = rollingPaper.backgroundColor,
                 backgroundPattern = rollingPaper.backgroundPattern,
+                shareToken = shareToken,
                 postIts = postIts.map { RollingPaperPostItDto.from(postIt = it) }
             )
         }

@@ -11,8 +11,10 @@ import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperC
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperCreateResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperShareTokenResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -96,6 +98,23 @@ class RollingPaperCommandApi(
             command = command
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PostMapping(path = ["/{rollingPaperId}/share-token"])
+    fun reissueRollingPaperShareToken(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String
+    ): ApiResponse<RollingPaperShareTokenResponse> {
+        validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
+        val shareToken = rollingPaperCommandService.reissueRollingPaperShareToken(
+            tlUser = thanksLetterUser,
+            rollingPaperId = rollingPaperId
+        )
+        val payload = RollingPaperShareTokenResponse.from(shareToken = shareToken)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
     }
 
     @DeleteMapping(path = ["/{rollingPaperId}"])

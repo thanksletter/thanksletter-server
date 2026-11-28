@@ -22,6 +22,7 @@ import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingP
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItReportHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItRestoreHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItUpdateHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createSharedPostItCreateHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.BLUE
@@ -66,6 +67,8 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
         private const val RESTORE_PATH = "/api/rolling-papers/post-its/{postItId}/restore"
         private const val POST_IT_ID = "aB3xK9pQ2m"
         private const val CREATE_PATH = "/api/rolling-papers/{rollingPaperId}/post-its"
+        private const val SHARED_CREATE_PATH = "/api/rolling-papers/shared/{shareToken}/post-its"
+        private const val SHARE_TOKEN = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
         private const val UPDATE_PATH = "/api/rolling-papers/post-its/{postItId}"
         private val UPDATE_REQUEST = RollingPaperPostItUpdateRequest(
             content = "내년에도 잘 부탁해",
@@ -482,5 +485,65 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
         )
             .andExpect(status().isConflict)
             .andDo(createPostItReportHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크로 포스트잇 작성에 성공하면 201 응답을 받는다.")
+    fun sharedPostItCreateCreatedDocumentationTest() {
+        every {
+            rollingPaperPostItFacade.createSharedRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } returns "aB3xK9pQ2m"
+
+        mockMvc.perform(
+            post(SHARED_CREATE_PATH, SHARE_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(CREATE_REQUEST))
+        )
+            .andExpect(status().isCreated)
+            .andDo(createSharedPostItCreateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 공유 링크로 포스트잇을 작성하면 403 응답을 받는다.")
+    fun forbiddenSharedPostItCreateDocumentationTest() {
+        every {
+            rollingPaperPostItFacade.createSharedRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "포스트잇을 작성할 권한이 없습니다."
+        )
+
+        mockMvc.perform(
+            post(SHARED_CREATE_PATH, SHARE_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(CREATE_REQUEST))
+        )
+            .andExpect(status().isForbidden)
+            .andDo(createSharedPostItCreateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "재발급 전의 공유 링크로 작성하거나 공개를 중지한 나에게 받기에 주인이 아닌 사용자가 작성하면 404 응답을 받는다.")
+    fun missingSharedPostItCreateNotFoundDocumentationTest() {
+        every {
+            rollingPaperPostItFacade.createSharedRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(
+            post(SHARED_CREATE_PATH, SHARE_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(CREATE_REQUEST))
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createSharedPostItCreateHandler(identifier = IDENTIFIER))
     }
 }

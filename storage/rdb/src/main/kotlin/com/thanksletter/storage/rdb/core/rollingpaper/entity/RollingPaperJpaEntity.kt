@@ -53,7 +53,7 @@ class RollingPaperJpaEntity(
     private var _backgroundPattern: RollingPaperBackgroundPattern,
 
     @Column(name = "share_token")
-    val shareToken: String,
+    private var _shareToken: String,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "link_status")
@@ -80,6 +80,9 @@ class RollingPaperJpaEntity(
 
     val linkStatus: RollingPaperLinkStatus
         get() = _linkStatus
+
+    val shareToken: String
+        get() = _shareToken
 
     val description: String?
         get() = _description
@@ -113,6 +116,10 @@ class RollingPaperJpaEntity(
         this._description = description
         this._backgroundColor = backgroundColor
         this._backgroundPattern = backgroundPattern
+    }
+
+    fun updateShareToken(shareToken: String) {
+        this._shareToken = shareToken
     }
 
     fun updateLinkStatus(linkStatus: RollingPaperLinkStatus) {

@@ -13,6 +13,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.PE
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -27,6 +28,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         private const val MEMBER_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val SHARE_TOKEN = "rpAbc12345xxxxxxxxxxxxxxxxxxxxxx"
         private const val DELETED_ROLLING_PAPER_ID = "rpDel12345"
         private const val MISSING_ROLLING_PAPER_ID = "zZ9yY8xX7w"
         private const val VISIBLE_POST_IT_ID = "aB3xK9pQ2m"
@@ -88,29 +90,56 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "다른 사용자도 나에게 받기 롤링 페이퍼를 조회할 수 있다.")
-    fun otherUserPersonalRollingPaperDetailTest() {
-        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
-            rollingPaperId = ROLLING_PAPER_ID,
+    @DisplayName(value = "다른 사용자는 공유 링크로 나에게 받기를 조회할 수 있고 공유 링크 토큰은 응답받지 않는다.")
+    fun otherUserSharedRollingPaperDetailTest() {
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+            shareToken = SHARE_TOKEN,
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
         )
 
-        assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId)
+        assertAll(
+            { assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId) },
+            { assertNull(rollingPaperDetail.shareToken) }
+        )
     }
 
     @Test
-    @DisplayName(value = "공유 링크를 공개 중지한 나에게 받기를 다른 사용자가 조회하면 RollingPaperTypeException이 발생한다.")
-    fun closedRollingPaperOtherUserDetailTest() {
-        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
-
-        val exception = assertThrows<RollingPaperTypeException> {
+    @DisplayName(value = "다른 사용자가 아이디로 나에게 받기를 조회하면 CommonException이 발생한다.")
+    fun otherUserPersonalRollingPaperDetailByIdTest() {
+        val exception = assertThrows<CommonException> {
             rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
                 rollingPaperId = ROLLING_PAPER_ID,
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
             )
         }
 
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크를 공개 중지한 나에게 받기를 다른 사용자가 공유 링크로 조회하면 RollingPaperTypeException이 발생한다.")
+    fun closedRollingPaperOtherUserDetailTest() {
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = SHARE_TOKEN,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
         assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "주인이 아이디로 조회하면 공유 링크 토큰을 응답받는다.")
+    fun ownerRollingPaperDetailShareTokenTest() {
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+        )
+
+        assertEquals(SHARE_TOKEN, rollingPaperDetail.shareToken)
     }
 
     @Test

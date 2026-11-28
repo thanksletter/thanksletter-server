@@ -29,7 +29,7 @@ data class RollingPaperCreateCommand(
             _description = description,
             _backgroundColor = backgroundColor,
             _backgroundPattern = backgroundPattern,
-            shareToken = shareToken,
+            _shareToken = shareToken,
             _linkStatus = OPEN,
             passwordHash = passwordHash
         )

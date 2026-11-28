@@ -34,4 +34,21 @@ class RollingPaperQueryApi(
             data = payload
         )
     }
+
+    @GetMapping(path = ["/shared/{shareToken}"])
+    fun findRollingPaperDetailByShareToken(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "shareToken") shareToken: String
+    ): ApiResponse<RollingPaperDetailResponse> {
+        validator.validateShareToken(shareToken = shareToken)
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+            shareToken = shareToken,
+            tlUser = thanksLetterUser
+        )
+        val payload = RollingPaperDetailResponse.from(rollingPaperDetail = rollingPaperDetail)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
 }

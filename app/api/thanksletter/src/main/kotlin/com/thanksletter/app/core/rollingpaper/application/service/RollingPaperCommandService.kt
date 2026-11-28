@@ -9,6 +9,7 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRe
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -86,6 +87,25 @@ class RollingPaperCommandService(
             detailMessage = "공유 링크 공개 상태를 변경할 권한이 없습니다."
         )
         rollingPaper.updateLinkStatus(linkStatus = command.linkStatus)
+    }
+
+    @Transactional
+    override fun reissueRollingPaperShareToken(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String
+    ): String {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = rollingPaperId)
+        if (rollingPaper.deleted) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "공유 링크를 재발급할 권한이 없습니다."
+        )
+        val shareToken = generateAlphanumeric(length = SHARE_TOKEN_LENGTH)
+        rollingPaper.updateShareToken(shareToken = shareToken)
+        return shareToken
     }
 
     @Transactional
