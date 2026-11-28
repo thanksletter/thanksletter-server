@@ -40,6 +40,13 @@ class FriendQueryService(
     ): List<FriendSummaryDto> {
         val friendListPublic = userQueryService.findFriendListPublicByUserSeq(userSeq = userSeq)
             ?: throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
+        val blocked = userQueryService.existsBlockBySourceAndTarget(
+            source = tlUser.userSeq,
+            target = userSeq
+        )
+        if (blocked) {
+            throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
+        }
         if (!friendListPublic && tlUser.userSeq != userSeq) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
