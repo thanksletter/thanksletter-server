@@ -1,8 +1,13 @@
 package com.thanksletter.app.core.friend.application.service
 
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
+import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.friend.persistence.FriendSummaryQueryRepository
 import com.thanksletter.app.core.friend.persistence.dto.FriendSummaryDto
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.stereotype.Service
@@ -10,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional
 
 @Service
 class FriendQueryService(
-    private val friendSummaryQueryRepository: FriendSummaryQueryRepository
+    private val friendSummaryQueryRepository: FriendSummaryQueryRepository,
+    private val userQueryService: UserQueryUseCase
 ) : FriendQueryUseCase {
 
     @Transactional(readOnly = true)
@@ -20,6 +26,28 @@ class FriendQueryService(
     ): List<FriendSummaryDto> {
         val friendSummaries = friendSummaryQueryRepository.findActiveBySourceAndCursor(
             source = tlUser.userSeq,
+            index = cursor.index,
+            size = cursor.fetchLimit()
+        )
+        return friendSummaries
+    }
+
+    @Transactional(readOnly = true)
+    override fun findFriendSummariesByUserSeqAndCursor(
+        tlUser: ThanksLetterUser,
+        userSeq: Long,
+        cursor: Cursor
+    ): List<FriendSummaryDto> {
+        val friendListPublic = userQueryService.findFriendListPublicByUserSeq(userSeq = userSeq)
+            ?: throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
+        if (!friendListPublic && tlUser.userSeq != userSeq) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "친구 목록을 공개하지 않은 사용자입니다."
+            )
+        }
+        val friendSummaries = friendSummaryQueryRepository.findActiveBySourceAndCursor(
+            source = userSeq,
             index = cursor.index,
             size = cursor.fetchLimit()
         )

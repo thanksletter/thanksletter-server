@@ -41,7 +41,16 @@ class FriendClientValidator {
         }
     }
 
-    fun validateFriendSummariesRequest(cursor: Cursor) {
+    fun validateFriendSummariesRequest(
+        userSeq: Long?,
+        cursor: Cursor
+    ) {
+        if (userSeq != null && userSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "친구 목록을 조회할 사용자가 올바르지 않습니다."
+            )
+        }
         val index = cursor.index
         if (index != null && index <= 0) {
             throw CommonException.of(

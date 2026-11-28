@@ -9,4 +9,10 @@ interface FriendQueryUseCase {
         tlUser: ThanksLetterUser,
         cursor: Cursor
     ): List<FriendSummaryDto>
+
+    fun findFriendSummariesByUserSeqAndCursor(
+        tlUser: ThanksLetterUser,
+        userSeq: Long,
+        cursor: Cursor
+    ): List<FriendSummaryDto>
 }
