@@ -20,6 +20,12 @@ class UserQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun findFriendListPublicByUserSeq(userSeq: Long): Boolean? {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
+        return user?.friendListPublic
+    }
+
+    @Transactional(readOnly = true)
     override fun existsBlockBySourceAndTarget(
         source: Long,
         target: Long

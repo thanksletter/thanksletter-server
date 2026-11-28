@@ -2,15 +2,20 @@ package com.thanksletter.app.test.friend.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
+import com.thanksletter.app.core.friend.exception.FriendTypeException
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 친구 목록 조회 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 친구 목록, 다른 사용자 친구 목록 조회 통합 테스트")
 internal class FriendQueryIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -148,5 +153,91 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(emptyList<Long>(), friendSummaries.map { it.userSeq })
+    }
+
+    @Test
+    @DisplayName(value = "친구 목록을 공개한 사용자의 친구 목록을 조회할 수 있다.")
+    fun publicFriendSummariesTest() {
+        insertFriends(
+            source = FIRST_FRIEND_USER_SEQ,
+            target = SECOND_FRIEND_USER_SEQ,
+            deleted = false
+        )
+
+        val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            userSeq = FIRST_FRIEND_USER_SEQ,
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertEquals(listOf(SECOND_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
+    }
+
+    @Test
+    @DisplayName(value = "친구 목록을 공개하지 않은 사용자의 친구 목록을 조회하면 CommonException이 발생한다.")
+    fun privateFriendSummariesTest() {
+        insertFriends(
+            source = FIRST_FRIEND_USER_SEQ,
+            target = SECOND_FRIEND_USER_SEQ,
+            deleted = false
+        )
+        updateUserFriendListPrivate(userSeq = FIRST_FRIEND_USER_SEQ)
+
+        val exception = assertThrows<CommonException> {
+            friendQueryService.findFriendSummariesByUserSeqAndCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            userSeq = FIRST_FRIEND_USER_SEQ,
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "비공개여도 내 식별자로 조회하면 내 친구 목록을 응답한다.")
+    fun privateMyFriendSummariesByUserSeqTest() {
+        insertFriends(
+            source = USER_SEQ,
+            target = FIRST_FRIEND_USER_SEQ,
+            deleted = false
+        )
+        updateUserFriendListPrivate(userSeq = USER_SEQ)
+
+        val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            userSeq = USER_SEQ,
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertEquals(listOf(FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴한 사용자의 친구 목록을 조회하면 FriendTypeException이 발생한다.")
+    fun withdrawnUserFriendSummariesTest() {
+        updateUserDeleted(userSeq = FIRST_FRIEND_USER_SEQ)
+
+        val exception = assertThrows<FriendTypeException> {
+            friendQueryService.findFriendSummariesByUserSeqAndCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            userSeq = FIRST_FRIEND_USER_SEQ,
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+        }
+
+        assertEquals(FRIEND_USER_NOT_FOUND, exception.codeAndMessage)
     }
 }

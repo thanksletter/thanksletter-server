@@ -11,6 +11,7 @@ import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -23,13 +24,25 @@ class FriendQueryApi(
     @GetMapping
     fun findFriendSummariesByCursor(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestParam(name = "userSeq", required = false) userSeq: Long?,
         @CursorPageable cursor: Cursor
     ): ApiResponse<CursorPagingResponse<FriendSummaryResponse>> {
-        validator.validateFriendSummariesRequest(cursor = cursor)
-        val friendSummaries = friendQueryService.findFriendSummariesByCursor(
-            tlUser = thanksLetterUser,
+        validator.validateFriendSummariesRequest(
+            userSeq = userSeq,
             cursor = cursor
         )
+        val friendSummaries = if (userSeq == null) {
+            friendQueryService.findFriendSummariesByCursor(
+                tlUser = thanksLetterUser,
+                cursor = cursor
+            )
+        } else {
+            friendQueryService.findFriendSummariesByUserSeqAndCursor(
+                tlUser = thanksLetterUser,
+                userSeq = userSeq,
+                cursor = cursor
+            )
+        }
         val payload = CursorPagingResponse.of(
             items = friendSummaries,
             cursor = cursor,

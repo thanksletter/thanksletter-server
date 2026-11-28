@@ -88,6 +88,7 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "예외가 발생하지 않는다.") {
                 shouldNotThrowAny {
                     validator.validateFriendSummariesRequest(
+                        userSeq = null,
                         cursor = Cursor(
                             index = null,
                             limit = 50
@@ -101,6 +102,7 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateFriendSummariesRequest(
+                        userSeq = null,
                         cursor = Cursor(
                             index = 0L,
                             limit = 20
@@ -116,6 +118,7 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateFriendSummariesRequest(
+                        userSeq = null,
                         cursor = Cursor(
                             index = null,
                             limit = 51
@@ -131,6 +134,7 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateFriendSummariesRequest(
+                        userSeq = null,
                         cursor = Cursor(
                             index = null,
                             limit = 0
@@ -164,6 +168,24 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
                         cursor = Cursor(
                             index = null,
                             limit = 51
+                        )
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "다른 사용자 친구 목록 조회 요청 검증") {
+        context(name = "사용자 식별자가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendSummariesRequest(
+                        userSeq = 0L,
+                        cursor = Cursor(
+                            index = null,
+                            limit = 20
                         )
                     )
                 }
