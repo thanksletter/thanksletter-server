@@ -8,4 +8,10 @@ interface FriendRequestSummaryQueryRepository {
         index: Long?,
         size: Int
     ): List<FriendRequestSummaryDto>
+
+    fun findPendingByRequesterUserSeqAndCursor(
+        requesterUserSeq: Long,
+        index: Long?,
+        size: Int
+    ): List<FriendRequestSummaryDto>
 }

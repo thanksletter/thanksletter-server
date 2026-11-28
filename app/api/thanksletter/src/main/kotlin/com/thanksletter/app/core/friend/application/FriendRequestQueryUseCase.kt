@@ -12,4 +12,9 @@ interface FriendRequestQueryUseCase {
         tlUser: ThanksLetterUser,
         cursor: Cursor
     ): List<FriendRequestSummaryDto>
+
+    fun findSentFriendRequestSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor
+    ): List<FriendRequestSummaryDto>
 }

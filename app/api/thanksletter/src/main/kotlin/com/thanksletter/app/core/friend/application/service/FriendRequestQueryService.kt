@@ -36,4 +36,17 @@ class FriendRequestQueryService(
         )
         return friendRequestSummaries
     }
+
+    @Transactional(readOnly = true)
+    override fun findSentFriendRequestSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor
+    ): List<FriendRequestSummaryDto> {
+        val friendRequestSummaries = friendRequestSummaryQueryRepository.findPendingByRequesterUserSeqAndCursor(
+            requesterUserSeq = tlUser.userSeq,
+            index = cursor.index,
+            size = cursor.limit
+        )
+        return friendRequestSummaries
+    }
 }

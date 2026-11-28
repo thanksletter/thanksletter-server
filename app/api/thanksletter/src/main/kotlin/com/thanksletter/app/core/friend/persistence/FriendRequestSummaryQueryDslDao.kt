@@ -40,4 +40,32 @@ internal class FriendRequestSummaryQueryDslDao(
             .fetch()
         return friendRequests
     }
+
+    override fun findPendingByRequesterUserSeqAndCursor(
+        requesterUserSeq: Long,
+        index: Long?,
+        size: Int
+    ): List<FriendRequestSummaryDto> {
+        val friendRequests = queryFactory.select(
+            Projections.constructor(
+                FriendRequestSummaryDto::class.java,
+                fr.seq,
+                fr.receiverUserSeq,
+                u._nickname
+            )
+        )
+            .from(fr)
+            .join(u).on(u.seq.eq(fr.receiverUserSeq))
+            .where(
+                fr.requesterUserSeq.eq(requesterUserSeq),
+                fr._status.eq(PENDING),
+                fr._deleted.isFalse,
+                u._deleted.isFalse,
+                index?.let { fr.seq.lt(it) }
+            )
+            .orderBy(fr.seq.desc())
+            .limit(size.toLong())
+            .fetch()
+        return friendRequests
+    }
 }
