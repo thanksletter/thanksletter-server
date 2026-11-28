@@ -21,4 +21,9 @@ class UserBlockJpaEntity(
 
     @Column(name = "blocked_user_seq")
     val blockedUserSeq: Long
-) : BaseEntity()
+) : BaseEntity() {
+
+    fun restore() {
+        this._deleted = false
+    }
+}

@@ -134,6 +134,25 @@ class FriendRequestCommandService(
     }
 
     @Transactional
+    override fun declinePendingFriendRequestsByUserSeqAndOtherUserSeq(
+        userSeq: Long,
+        otherUserSeq: Long
+    ) {
+        val friendRequests = listOfNotNull(
+            friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
+                requesterUserSeq = userSeq,
+                receiverUserSeq = otherUserSeq
+            ),
+            friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
+                requesterUserSeq = otherUserSeq,
+                receiverUserSeq = userSeq
+            )
+        )
+        friendRequests.filter { it.isPending() }
+            .forEach { it.decline() }
+    }
+
+    @Transactional
     override fun declineFriendRequest(
         tlUser: ThanksLetterUser,
         friendRequestSeq: Long

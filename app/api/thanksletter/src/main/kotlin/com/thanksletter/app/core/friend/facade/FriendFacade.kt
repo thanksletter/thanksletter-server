@@ -18,15 +18,12 @@ class FriendFacade(
     private val lockExecutor: LockExecutor
 ) {
 
-    companion object {
-        private const val FRIEND_LOCK_KEY_PREFIX = "friend"
-    }
 
     fun createFriendRequest(
         tlUser: ThanksLetterUser,
         command: FriendRequestCreateCommand
     ): FriendRequestResult {
-        val lockKey = createFriendLockKey(
+        val lockKey = FriendLockKeyGenerator.generate(
             userSeq = tlUser.userSeq,
             otherUserSeq = command.receiverUserSeq
         )
@@ -69,7 +66,7 @@ class FriendFacade(
         tlUser: ThanksLetterUser,
         command: FriendDeleteCommand
     ) {
-        val lockKey = createFriendLockKey(
+        val lockKey = FriendLockKeyGenerator.generate(
             userSeq = tlUser.userSeq,
             otherUserSeq = command.friendUserSeq
         )
@@ -83,25 +80,10 @@ class FriendFacade(
 
     private fun createFriendRequestLockKey(friendRequestSeq: Long): String {
         val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
-        val lockKey = createFriendLockKey(
+        val lockKey = FriendLockKeyGenerator.generate(
             userSeq = friendRequest.requesterUserSeq,
             otherUserSeq = friendRequest.receiverUserSeq
         )
         return lockKey
-    }
-
-    private fun createFriendLockKey(
-        userSeq: Long,
-        otherUserSeq: Long
-    ): String {
-        val firstUserSeq = minOf(
-            a = userSeq,
-            b = otherUserSeq
-        )
-        val secondUserSeq = maxOf(
-            a = userSeq,
-            b = otherUserSeq
-        )
-        return "$FRIEND_LOCK_KEY_PREFIX:$firstUserSeq:$secondUserSeq"
     }
 }
