@@ -3,6 +3,7 @@ package com.thanksletter.app.test.rollingpaper.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
@@ -15,6 +16,8 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgro
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.MINT
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.GRID
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.RESTORABLE_DURATION
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperLinkStatus.CLOSED
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperLinkStatus.OPEN
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
@@ -28,7 +31,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 수정, 삭제, 복구 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 수정, 공유 링크 공개 상태 변경, 삭제, 복구 통합 테스트")
 internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -117,6 +120,99 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperCommandService.updateRollingPaper(
                 tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
                 command = createCommand(rollingPaperId = MISSING_ROLLING_PAPER_ID)
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만든 사용자가 공개를 중지하면 공유 링크가 공개 중지 상태로 저장된다.")
+    fun ownerLinkCloseTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+
+        rollingPaperCommandService.updateRollingPaperLinkStatus(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = RollingPaperLinkStatusUpdateCommand(
+                rollingPaperId = ROLLING_PAPER_ID,
+                linkStatus = CLOSED
+            )
+        )
+
+        assertEquals(CLOSED.name, findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)["link_status"])
+    }
+
+    @Test
+    @DisplayName(value = "공개를 중지한 롤링 페이퍼를 다시 공개하면 같은 공유 링크가 공개 상태로 저장된다.")
+    fun ownerLinkReopenTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+        val shareToken = findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)["share_token"]
+
+        rollingPaperCommandService.updateRollingPaperLinkStatus(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = RollingPaperLinkStatusUpdateCommand(
+                rollingPaperId = ROLLING_PAPER_ID,
+                linkStatus = OPEN
+            )
+        )
+
+        val rollingPaper = findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)
+        assertAll(
+            { assertEquals(OPEN.name, rollingPaper["link_status"]) },
+            { assertEquals(shareToken, rollingPaper["share_token"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 공개를 중지하면 CommonException이 발생한다.")
+    fun forbiddenLinkCloseTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperCommandService.updateRollingPaperLinkStatus(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = RollingPaperLinkStatusUpdateCommand(
+                    rollingPaperId = ROLLING_PAPER_ID,
+                    linkStatus = CLOSED
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(OPEN.name, findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)["link_status"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "삭제된 롤링 페이퍼의 공개를 중지하면 RollingPaperTypeException이 발생한다.")
+    fun deletedRollingPaperLinkCloseTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = true
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.updateRollingPaperLinkStatus(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                command = RollingPaperLinkStatusUpdateCommand(
+                    rollingPaperId = ROLLING_PAPER_ID,
+                    linkStatus = CLOSED
+                )
             )
         }
 

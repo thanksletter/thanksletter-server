@@ -26,6 +26,11 @@ object RollingPaperCommandSnippet {
     )
     private const val UPDATE_SUMMARY = "롤링 페이퍼 수정 API"
     private const val UPDATE_DESCRIPTION = "롤링 페이퍼를 만든 사용자가 제목, 설명, 배경 색, 배경 무늬를 수정합니다."
+    private const val LINK_STATUS_UPDATE_SUMMARY = "공유 링크 공개 상태 변경 API"
+    private const val LINK_STATUS_UPDATE_DESCRIPTION = "롤링 페이퍼를 만든 사용자가 공유 링크 공개를 중지하거나 다시 공개합니다. 공개를 중지한 나에게 받기는 주인만 확인할 수 있고, 다시 공개하면 같은 링크로 들어갈 수 있습니다."
+    private val LINK_STATUS_UPDATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("linkStatus").description("공유 링크 공개 상태 (OPEN: 공개, CLOSED: 공개 중지)")
+    )
     private const val DELETE_SUMMARY = "롤링 페이퍼 삭제 API"
     private const val DELETE_DESCRIPTION = "함께 쓰기를 만든 사용자가 롤링 페이퍼를 삭제합니다. 나에게 받기는 삭제할 수 없습니다."
     private const val RESTORE_SUMMARY = "롤링 페이퍼 복구 API"
@@ -61,6 +66,21 @@ object RollingPaperCommandSnippet {
                 .description(UPDATE_DESCRIPTION)
                 .pathParameters(ROLLING_PAPER_ID_PATH_PARAMETER)
                 .requestFields(UPDATE_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+        return handler
+    }
+
+    fun createRollingPaperLinkStatusUpdateHandler(identifier: String): RestDocumentationResultHandler {
+        val handler = document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(LINK_STATUS_UPDATE_SUMMARY)
+                .description(LINK_STATUS_UPDATE_DESCRIPTION)
+                .pathParameters(ROLLING_PAPER_ID_PATH_PARAMETER)
+                .requestFields(LINK_STATUS_UPDATE_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
