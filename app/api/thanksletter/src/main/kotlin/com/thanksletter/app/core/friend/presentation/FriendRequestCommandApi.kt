@@ -5,9 +5,11 @@ import com.thanksletter.app.core.friend.facade.FriendRequestFacade
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest
 import com.thanksletter.app.core.friend.presentation.response.FriendRequestCreateResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -36,5 +38,31 @@ class FriendRequestCommandApi(
             codeAndMessage = CREATED,
             data = payload
         )
+    }
+
+    @PostMapping(path = ["/requests/{friendRequestSeq}/accept"])
+    fun acceptFriendRequest(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "friendRequestSeq") friendRequestSeq: Long
+    ): ApiResponse<Unit> {
+        validator.validateFriendRequestSeq(friendRequestSeq = friendRequestSeq)
+        friendRequestFacade.acceptFriendRequest(
+            tlUser = thanksLetterUser,
+            friendRequestSeq = friendRequestSeq
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PostMapping(path = ["/requests/{friendRequestSeq}/decline"])
+    fun declineFriendRequest(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "friendRequestSeq") friendRequestSeq: Long
+    ): ApiResponse<Unit> {
+        validator.validateFriendRequestSeq(friendRequestSeq = friendRequestSeq)
+        friendRequestFacade.declineFriendRequest(
+            tlUser = thanksLetterUser,
+            friendRequestSeq = friendRequestSeq
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 }

@@ -2,6 +2,7 @@ package com.thanksletter.storage.rdb.core.friend.entity
 
 import com.thanksletter.storage.rdb.core.BaseEntity
 import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.ACCEPTED
+import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.DECLINED
 import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.PENDING
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -40,5 +41,13 @@ class FriendRequestJpaEntity(
 
     fun accept() {
         this._status = ACCEPTED
+    }
+
+    fun isReceivedBy(userSeq: Long): Boolean {
+        return receiverUserSeq == userSeq
+    }
+
+    fun decline() {
+        this._status = DECLINED
     }
 }

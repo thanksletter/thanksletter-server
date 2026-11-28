@@ -9,4 +9,14 @@ interface FriendRequestCommandUseCase {
         tlUser: ThanksLetterUser,
         command: FriendRequestCreateCommand
     ): FriendRequestResult
+
+    fun acceptFriendRequest(
+        tlUser: ThanksLetterUser,
+        friendRequestSeq: Long
+    )
+
+    fun declineFriendRequest(
+        tlUser: ThanksLetterUser,
+        friendRequestSeq: Long
+    )
 }

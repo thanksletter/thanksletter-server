@@ -1,11 +1,13 @@
 package com.thanksletter.app.core.friend.application.service
 
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.FRIEND
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.REQUESTED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_HANDLED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_SENT
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
@@ -29,6 +31,7 @@ class FriendRequestCommandService(
     private val friendCommandRepository: FriendCommandRepository,
     private val friendRequestQueryRepository: FriendRequestQueryRepository,
     private val friendRequestCommandRepository: FriendRequestCommandRepository,
+    private val friendRequestQueryService: FriendRequestQueryUseCase,
     private val userQueryService: UserQueryUseCase
 ) : FriendRequestCommandUseCase {
 
@@ -58,8 +61,14 @@ class FriendRequestCommandService(
                 detailMessage = "친구 요청을 보낼 수 없는 사용자입니다."
             )
         }
-        val firstUserSeq = minOf(requesterUserSeq, receiverUserSeq)
-        val secondUserSeq = maxOf(requesterUserSeq, receiverUserSeq)
+        val firstUserSeq = minOf(
+            a = requesterUserSeq,
+            b = receiverUserSeq
+        )
+        val secondUserSeq = maxOf(
+            a = requesterUserSeq,
+            b = receiverUserSeq
+        )
         val friend = friendQueryRepository.findByFirstUserSeqAndSecondUserSeq(
             firstUserSeq = firstUserSeq,
             secondUserSeq = secondUserSeq
@@ -94,6 +103,70 @@ class FriendRequestCommandService(
             )
         )
         return REQUESTED
+    }
+
+    @Transactional
+    override fun acceptFriendRequest(
+        tlUser: ThanksLetterUser,
+        friendRequestSeq: Long
+    ) {
+        val friendRequest = findPendingReceivedRequest(
+            tlUser = tlUser,
+            friendRequestSeq = friendRequestSeq
+        )
+        if (!userQueryService.existsActiveUserByUserSeq(userSeq = friendRequest.requesterUserSeq)) {
+            throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
+        }
+        val firstUserSeq = minOf(
+            a = friendRequest.requesterUserSeq,
+            b = friendRequest.receiverUserSeq
+        )
+        val secondUserSeq = maxOf(
+            a = friendRequest.requesterUserSeq,
+            b = friendRequest.receiverUserSeq
+        )
+        val friend = friendQueryRepository.findByFirstUserSeqAndSecondUserSeq(
+            firstUserSeq = firstUserSeq,
+            secondUserSeq = secondUserSeq
+        )
+        friendRequest.accept()
+        if (friend != null && !friend.deleted) {
+            return
+        }
+        saveFriend(
+            friend = friend,
+            firstUserSeq = firstUserSeq,
+            secondUserSeq = secondUserSeq
+        )
+    }
+
+    @Transactional
+    override fun declineFriendRequest(
+        tlUser: ThanksLetterUser,
+        friendRequestSeq: Long
+    ) {
+        val friendRequest = findPendingReceivedRequest(
+            tlUser = tlUser,
+            friendRequestSeq = friendRequestSeq
+        )
+        friendRequest.decline()
+    }
+
+    private fun findPendingReceivedRequest(
+        tlUser: ThanksLetterUser,
+        friendRequestSeq: Long
+    ): FriendRequestJpaEntity {
+        val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
+        if (!friendRequest.isReceivedBy(userSeq = tlUser.userSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "친구 요청을 처리할 권한이 없습니다."
+            )
+        }
+        if (!friendRequest.isPending()) {
+            throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_ALREADY_HANDLED)
+        }
+        return friendRequest
     }
 
     private fun saveFriend(

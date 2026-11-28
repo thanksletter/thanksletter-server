@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.friend.facade
 
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class FriendRequestFacade(
     private val friendRequestCommandService: FriendRequestCommandUseCase,
+    private val friendRequestQueryService: FriendRequestQueryUseCase,
     private val lockExecutor: LockExecutor
 ) {
 
@@ -34,12 +36,53 @@ class FriendRequestFacade(
         return result
     }
 
+    fun acceptFriendRequest(
+        tlUser: ThanksLetterUser,
+        friendRequestSeq: Long
+    ) {
+        val lockKey = createFriendRequestLockKey(friendRequestSeq = friendRequestSeq)
+        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            friendRequestCommandService.acceptFriendRequest(
+                tlUser = tlUser,
+                friendRequestSeq = friendRequestSeq
+            )
+        }
+    }
+
+    fun declineFriendRequest(
+        tlUser: ThanksLetterUser,
+        friendRequestSeq: Long
+    ) {
+        val lockKey = createFriendRequestLockKey(friendRequestSeq = friendRequestSeq)
+        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            friendRequestCommandService.declineFriendRequest(
+                tlUser = tlUser,
+                friendRequestSeq = friendRequestSeq
+            )
+        }
+    }
+
+    private fun createFriendRequestLockKey(friendRequestSeq: Long): String {
+        val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
+        val lockKey = createFriendLockKey(
+            userSeq = friendRequest.requesterUserSeq,
+            otherUserSeq = friendRequest.receiverUserSeq
+        )
+        return lockKey
+    }
+
     private fun createFriendLockKey(
         userSeq: Long,
         otherUserSeq: Long
     ): String {
-        val firstUserSeq = minOf(userSeq, otherUserSeq)
-        val secondUserSeq = maxOf(userSeq, otherUserSeq)
+        val firstUserSeq = minOf(
+            a = userSeq,
+            b = otherUserSeq
+        )
+        val secondUserSeq = maxOf(
+            a = userSeq,
+            b = otherUserSeq
+        )
         return "$FRIEND_LOCK_KEY_PREFIX:$firstUserSeq:$secondUserSeq"
     }
 }

@@ -10,6 +10,16 @@ internal class FriendRequestQueryDslDao(
     private val queryFactory: JPAQueryFactory
 ) : FriendRequestQueryRepository {
 
+    override fun findActiveByFriendRequestSeq(friendRequestSeq: Long): FriendRequestJpaEntity? {
+        val friendRequest = queryFactory.selectFrom(fr)
+            .where(
+                fr.seq.eq(friendRequestSeq),
+                fr._deleted.isFalse
+            )
+            .fetchOne()
+        return friendRequest
+    }
+
     override fun findByRequesterUserSeqAndReceiverUserSeq(
         requesterUserSeq: Long,
         receiverUserSeq: Long
