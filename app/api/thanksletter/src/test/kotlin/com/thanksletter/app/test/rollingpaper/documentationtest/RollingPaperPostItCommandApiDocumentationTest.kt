@@ -12,14 +12,19 @@ import com.thanksletter.app.core.rollingpaper.facade.RollingPaperPostItFacade
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperPostItCommandApi
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItCreateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItDeleteHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItRestoreHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItUpdateHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.BLUE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.TEXT
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.S
 import io.mockk.every
 import io.mockk.justRun
 import org.junit.jupiter.api.DisplayName
@@ -31,6 +36,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
+import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.put
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -45,7 +51,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         SecurityConfiguration::class
     ]
 )
-@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 포스트잇 작성, 삭제, 복구 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 포스트잇 작성, 수정, 삭제, 복구 문서화 테스트")
 internal class RollingPaperPostItCommandApiDocumentationTest {
 
     companion object {
@@ -54,6 +60,15 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
         private const val RESTORE_PATH = "/api/rolling-papers/post-its/{postItId}/restore"
         private const val POST_IT_ID = "aB3xK9pQ2m"
         private const val CREATE_PATH = "/api/rolling-papers/{rollingPaperId}/post-its"
+        private const val UPDATE_PATH = "/api/rolling-papers/post-its/{postItId}"
+        private val UPDATE_REQUEST = RollingPaperPostItUpdateRequest(
+            content = "내년에도 잘 부탁해",
+            colorCode = BLUE,
+            displayStyle = TEXT,
+            textSize = S,
+            width = 300,
+            height = 200
+        )
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private val CREATE_REQUEST = RollingPaperPostItCreateRequest(
             anonymous = false,
@@ -251,5 +266,65 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
         mockMvc.perform(post(RESTORE_PATH, POST_IT_ID))
             .andExpect(status().isConflict)
             .andDo(createPostItRestoreHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "포스트잇 수정에 성공하면 204 응답을 받는다.")
+    fun postItUpdateNoContentDocumentationTest() {
+        justRun {
+            rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            put(UPDATE_PATH, POST_IT_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(UPDATE_REQUEST))
+        )
+            .andExpect(status().isNoContent)
+            .andDo(createPostItUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "작성자가 아닌 사용자가 포스트잇을 수정하면 403 응답을 받는다.")
+    fun forbiddenPostItUpdateDocumentationTest() {
+        every {
+            rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "포스트잇을 수정할 권한이 없습니다."
+        )
+
+        mockMvc.perform(
+            put(UPDATE_PATH, POST_IT_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(UPDATE_REQUEST))
+        )
+            .andExpect(status().isForbidden)
+            .andDo(createPostItUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않거나 삭제된 포스트잇을 수정하면 404 응답을 받는다.")
+    fun missingPostItUpdateNotFoundDocumentationTest() {
+        every {
+            rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
+
+        mockMvc.perform(
+            put(UPDATE_PATH, POST_IT_ID)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(UPDATE_REQUEST))
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createPostItUpdateHandler(identifier = IDENTIFIER))
     }
 }
