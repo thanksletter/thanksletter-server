@@ -17,7 +17,7 @@ internal class FriendSummaryQueryDslDao(
 
     override fun findActiveBySourceAndCursor(
         source: Long,
-        cursor: Long?,
+        index: Long?,
         size: Int
     ): List<FriendSummaryDto> {
         val firstSocialAccount = QUserSocialAccountJpaEntity("firstSocialAccount")
@@ -32,8 +32,7 @@ internal class FriendSummaryQueryDslDao(
                 FriendSummaryDto::class.java,
                 f.seq,
                 f.target,
-                usa.nickname,
-                f._createdAt
+                usa.nickname
             )
         )
             .from(f)
@@ -43,7 +42,7 @@ internal class FriendSummaryQueryDslDao(
                 f.source.eq(source),
                 f._deleted.isFalse,
                 u._deleted.isFalse,
-                cursor?.let { f.seq.lt(it) }
+                index?.let { f.seq.lt(it) }
             )
             .orderBy(f.seq.desc())
             .limit(size.toLong())
