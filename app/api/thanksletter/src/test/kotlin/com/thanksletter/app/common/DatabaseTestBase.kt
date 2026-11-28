@@ -23,6 +23,8 @@ abstract class DatabaseTestBase {
 
     companion object {
         private const val ALLOWED_ORIGIN = "https://thanksletter.example.com"
+        const val SHORT_URL_BASE_URL = "https://tl.example"
+        const val SHORT_URL_REDIRECT_BASE_URL = "https://client.example"
         private const val SHARE_TOKEN_LENGTH = 32
         private const val ANONYMOUS_KEY_HASH_LENGTH = 64
         private const val REDIS_IMAGE = "redis:7.2-bookworm"
@@ -33,6 +35,7 @@ abstract class DatabaseTestBase {
             "friend",
             "friend_request",
             "friend_invitation",
+            "short_url",
             "rolling_paper",
             "rolling_paper_member",
             "rolling_paper_post_it",
@@ -49,6 +52,8 @@ abstract class DatabaseTestBase {
             registry.add("spring.data.redis.url") { redisContainer.redisURI }
             registry.add("spring.jpa.open-in-view") { false }
             registry.add("cors.allowed-origins") { ALLOWED_ORIGIN }
+            registry.add("short-url.base-url") { SHORT_URL_BASE_URL }
+            registry.add("short-url.redirect-base-url") { SHORT_URL_REDIRECT_BASE_URL }
         }
     }
 
@@ -394,6 +399,28 @@ abstract class DatabaseTestBase {
             inviterUserSeq
         )
         return tokens
+    }
+
+    protected fun findShortUrlRows(): List<Map<String, Any?>> {
+        val shortUrls = jdbcTemplate.queryForList("SELECT code, target_type, target_token FROM short_url")
+        return shortUrls
+    }
+
+    protected fun updateShortUrlDeleted() {
+        jdbcTemplate.update("UPDATE short_url SET deleted = TRUE")
+    }
+
+    protected fun insertShortUrl(
+        code: String,
+        targetType: String,
+        targetToken: String
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO short_url (code, target_type, target_token) VALUES (?, ?, ?)",
+            code,
+            targetType,
+            targetToken
+        )
     }
 
     protected fun findFriendRows(): List<Map<String, Any?>> {
