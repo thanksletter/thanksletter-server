@@ -103,18 +103,18 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         assertAll(
             { assertEquals(FRIEND, result) },
             { assertEquals(ACCEPTED.name, findFriendRequestStatus(requesterUserSeq = RECEIVER_USER_SEQ, receiverUserSeq = REQUESTER_USER_SEQ)) },
-            { assertEquals(1, friends.size) },
-            { assertEquals(REQUESTER_USER_SEQ, friends.first()["first_user_seq"]) },
-            { assertEquals(RECEIVER_USER_SEQ, friends.first()["second_user_seq"]) }
+            { assertEquals(2, friends.size) },
+            { assertEquals(listOf(REQUESTER_USER_SEQ, RECEIVER_USER_SEQ), friends.map { it["source_seq"] }) },
+            { assertEquals(listOf(RECEIVER_USER_SEQ, REQUESTER_USER_SEQ), friends.map { it["target_seq"] }) }
         )
     }
 
     @Test
     @DisplayName(value = "삭제한 친구와 맞요청으로 다시 친구가 되면 기존 친구 관계가 복구된다.")
     fun deletedFriendMutualRequestTest() {
-        insertFriend(
-            firstUserSeq = REQUESTER_USER_SEQ,
-            secondUserSeq = RECEIVER_USER_SEQ,
+        insertFriends(
+            userSeq = REQUESTER_USER_SEQ,
+            otherUserSeq = RECEIVER_USER_SEQ,
             deleted = true
         )
         insertFriendRequest(
@@ -133,8 +133,8 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         val friends = findFriendRows()
         assertAll(
-            { assertEquals(1, friends.size) },
-            { assertFalse(friends.first()["deleted"] as Boolean) }
+            { assertEquals(2, friends.size) },
+            { assertTrue(friends.none { it["deleted"] as Boolean }) }
         )
     }
 
@@ -233,9 +233,9 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "이미 친구인 사용자에게 요청하면 FriendTypeException이 발생한다.")
     fun alreadyFriendRequestTest() {
-        insertFriend(
-            firstUserSeq = REQUESTER_USER_SEQ,
-            secondUserSeq = RECEIVER_USER_SEQ,
+        insertFriends(
+            userSeq = REQUESTER_USER_SEQ,
+            otherUserSeq = RECEIVER_USER_SEQ,
             deleted = false
         )
 
@@ -258,9 +258,9 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "친구를 삭제한 지 30분이 지나지 않아 다시 요청하면 FriendTypeException이 발생한다.")
     fun friendReRequestBeforeWaitingTest() {
-        insertFriend(
-            firstUserSeq = REQUESTER_USER_SEQ,
-            secondUserSeq = RECEIVER_USER_SEQ,
+        insertFriends(
+            userSeq = REQUESTER_USER_SEQ,
+            otherUserSeq = RECEIVER_USER_SEQ,
             deleted = true
         )
         updateFriendDeletedAt(deletedAt = LocalDateTime.ofInstant(REQUESTED_AT.minus(RE_REQUEST_WAITING_DURATION).plusSeconds(1), UTC))
@@ -281,9 +281,9 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "친구를 삭제한 지 30분이 되면 이전에 수락된 요청을 다시 보낼 수 있다.")
     fun friendReRequestAfterWaitingTest() {
-        insertFriend(
-            firstUserSeq = REQUESTER_USER_SEQ,
-            secondUserSeq = RECEIVER_USER_SEQ,
+        insertFriends(
+            userSeq = REQUESTER_USER_SEQ,
+            otherUserSeq = RECEIVER_USER_SEQ,
             deleted = true
         )
         updateFriendDeletedAt(deletedAt = LocalDateTime.ofInstant(REQUESTED_AT.minus(RE_REQUEST_WAITING_DURATION), UTC))
@@ -360,17 +360,17 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val friends = findFriendRows()
         assertAll(
             { assertEquals(ACCEPTED.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
-            { assertEquals(1, friends.size) },
-            { assertFalse(friends.first()["deleted"] as Boolean) }
+            { assertEquals(2, friends.size) },
+            { assertTrue(friends.none { it["deleted"] as Boolean }) }
         )
     }
 
     @Test
     @DisplayName(value = "삭제한 친구의 요청을 수락하면 기존 친구 관계가 복구된다.")
     fun deletedFriendRequestAcceptTest() {
-        insertFriend(
-            firstUserSeq = REQUESTER_USER_SEQ,
-            secondUserSeq = RECEIVER_USER_SEQ,
+        insertFriends(
+            userSeq = REQUESTER_USER_SEQ,
+            otherUserSeq = RECEIVER_USER_SEQ,
             deleted = true
         )
         insertFriendRequest(
@@ -390,8 +390,8 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         val friends = findFriendRows()
         assertAll(
-            { assertEquals(1, friends.size) },
-            { assertFalse(friends.first()["deleted"] as Boolean) }
+            { assertEquals(2, friends.size) },
+            { assertTrue(friends.none { it["deleted"] as Boolean }) }
         )
     }
 
@@ -592,7 +592,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertTrue(results.any { it.isSuccess }) },
-            { assertEquals(1, findFriendRows().size) },
+            { assertEquals(2, findFriendRows().size) },
             { assertEquals(ACCEPTED.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) }
         )
     }
@@ -628,7 +628,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
             findFriendRequestStatus(requesterUserSeq = RECEIVER_USER_SEQ, receiverUserSeq = REQUESTER_USER_SEQ)
         )
         val bothPending = statuses.all { it == PENDING.name }
-        val friendCreated = findFriendRows().size == 1
+        val friendCreated = findFriendRows().size == 2
         assertAll(
             { assertTrue(results.any { it.isSuccess }) },
             { assertFalse(bothPending) },

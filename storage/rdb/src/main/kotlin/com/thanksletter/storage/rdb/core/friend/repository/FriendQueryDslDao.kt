@@ -10,14 +10,14 @@ internal class FriendQueryDslDao(
     private val queryFactory: JPAQueryFactory
 ) : FriendQueryRepository {
 
-    override fun findByFirstUserSeqAndSecondUserSeq(
-        firstUserSeq: Long,
-        secondUserSeq: Long
+    override fun findBySourceAndTarget(
+        source: Long,
+        target: Long
     ): FriendJpaEntity? {
         val friend = queryFactory.selectFrom(f)
             .where(
-                f.firstUserSeq.eq(firstUserSeq),
-                f.secondUserSeq.eq(secondUserSeq)
+                f.source.eq(source),
+                f.target.eq(target)
             )
             .fetchOne()
         return friend

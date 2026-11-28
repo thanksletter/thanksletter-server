@@ -21,11 +21,11 @@ class FriendJpaEntity(
     @Column(name = "seq")
     val seq: Long? = null,
 
-    @Column(name = "first_user_seq")
-    val firstUserSeq: Long,
+    @Column(name = "source_seq")
+    val source: Long,
 
-    @Column(name = "second_user_seq")
-    val secondUserSeq: Long,
+    @Column(name = "target_seq")
+    val target: Long,
 
     @Column(name = "deleted_at")
     private var _deletedAt: LocalDateTime? = null

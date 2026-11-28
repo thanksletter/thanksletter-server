@@ -62,17 +62,9 @@ class FriendRequestCommandService(
                 detailMessage = "친구 요청을 보낼 수 없는 사용자입니다."
             )
         }
-        val firstUserSeq = minOf(
-            a = requesterUserSeq,
-            b = receiverUserSeq
-        )
-        val secondUserSeq = maxOf(
-            a = requesterUserSeq,
-            b = receiverUserSeq
-        )
-        val friend = friendQueryRepository.findByFirstUserSeqAndSecondUserSeq(
-            firstUserSeq = firstUserSeq,
-            secondUserSeq = secondUserSeq
+        val friend = friendQueryRepository.findBySourceAndTarget(
+            source = requesterUserSeq,
+            target = receiverUserSeq
         )
         if (friend != null && !friend.deleted) {
             throw FriendTypeException.from(codeAndMessage = ALREADY_FRIEND)
@@ -86,10 +78,9 @@ class FriendRequestCommandService(
         )
         if (receivedRequest != null && receivedRequest.isPending()) {
             receivedRequest.accept()
-            saveFriend(
-                friend = friend,
-                firstUserSeq = firstUserSeq,
-                secondUserSeq = secondUserSeq
+            saveFriends(
+                userSeq = requesterUserSeq,
+                otherUserSeq = receiverUserSeq
             )
             return FRIEND
         }
@@ -135,26 +126,10 @@ class FriendRequestCommandService(
                 detailMessage = "차단한 사용자의 친구 요청은 수락할 수 없습니다."
             )
         }
-        val firstUserSeq = minOf(
-            a = friendRequest.requesterUserSeq,
-            b = friendRequest.receiverUserSeq
-        )
-        val secondUserSeq = maxOf(
-            a = friendRequest.requesterUserSeq,
-            b = friendRequest.receiverUserSeq
-        )
-        val friend = friendQueryRepository.findByFirstUserSeqAndSecondUserSeq(
-            firstUserSeq = firstUserSeq,
-            secondUserSeq = secondUserSeq
-        )
         friendRequest.accept()
-        if (friend != null && !friend.deleted) {
-            return
-        }
-        saveFriend(
-            friend = friend,
-            firstUserSeq = firstUserSeq,
-            secondUserSeq = secondUserSeq
+        saveFriends(
+            userSeq = friendRequest.receiverUserSeq,
+            otherUserSeq = friendRequest.requesterUserSeq
         )
     }
 
@@ -187,20 +162,37 @@ class FriendRequestCommandService(
         return friendRequest
     }
 
-    private fun saveFriend(
-        friend: FriendJpaEntity?,
-        firstUserSeq: Long,
-        secondUserSeq: Long
+    private fun saveFriends(
+        userSeq: Long,
+        otherUserSeq: Long
     ) {
-        if (friend != null) {
-            friend.restore()
+        saveFriend(
+            source = userSeq,
+            target = otherUserSeq
+        )
+        saveFriend(
+            source = otherUserSeq,
+            target = userSeq
+        )
+    }
+
+    private fun saveFriend(
+        source: Long,
+        target: Long
+    ) {
+        val friend = friendQueryRepository.findBySourceAndTarget(
+            source = source,
+            target = target
+        )
+        if (friend == null) {
+            friendCommandRepository.save(
+                friend = FriendJpaEntity(
+                    source = source,
+                    target = target
+                )
+            )
             return
         }
-        friendCommandRepository.save(
-            friend = FriendJpaEntity(
-                firstUserSeq = firstUserSeq,
-                secondUserSeq = secondUserSeq
-            )
-        )
+        friend.restore()
     }
 }

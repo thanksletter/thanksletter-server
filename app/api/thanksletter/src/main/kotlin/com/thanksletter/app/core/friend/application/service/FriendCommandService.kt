@@ -29,19 +29,18 @@ class FriendCommandService(
                 detailMessage = "자기 자신은 친구에서 삭제할 수 없습니다."
             )
         }
-        val friend = friendQueryRepository.findByFirstUserSeqAndSecondUserSeq(
-            firstUserSeq = minOf(
-                a = userSeq,
-                b = friendUserSeq
-            ),
-            secondUserSeq = maxOf(
-                a = userSeq,
-                b = friendUserSeq
-            )
+        val friend = friendQueryRepository.findBySourceAndTarget(
+            source = userSeq,
+            target = friendUserSeq
+        )
+        val reverseFriend = friendQueryRepository.findBySourceAndTarget(
+            source = friendUserSeq,
+            target = userSeq
         )
         if (friend == null || friend.deleted) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_NOT_FOUND)
         }
         friend.delete(deletedAt = command.deletedAt)
+        reverseFriend?.delete(deletedAt = command.deletedAt)
     }
 }
