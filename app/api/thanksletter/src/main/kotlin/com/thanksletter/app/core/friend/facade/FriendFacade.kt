@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.friend.facade
 
 import com.thanksletter.app.core.friend.application.FriendCommandUseCase
+import com.thanksletter.app.core.friend.application.FriendInvitationCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
@@ -15,9 +16,13 @@ class FriendFacade(
     private val friendRequestCommandService: FriendRequestCommandUseCase,
     private val friendRequestQueryService: FriendRequestQueryUseCase,
     private val friendCommandService: FriendCommandUseCase,
+    private val friendInvitationCommandService: FriendInvitationCommandUseCase,
     private val lockExecutor: LockExecutor
 ) {
 
+    companion object {
+        private const val FRIEND_INVITATION_LOCK_KEY_PREFIX = "friend-invitation"
+    }
 
     fun createFriendRequest(
         tlUser: ThanksLetterUser,
@@ -76,6 +81,14 @@ class FriendFacade(
                 command = command
             )
         }
+    }
+
+    fun issueFriendInvitation(tlUser: ThanksLetterUser): String {
+        val lockKey = "$FRIEND_INVITATION_LOCK_KEY_PREFIX:${tlUser.userSeq}"
+        val token = lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            friendInvitationCommandService.issueFriendInvitation(tlUser = tlUser)
+        }
+        return token
     }
 
     private fun createFriendRequestLockKey(friendRequestSeq: Long): String {
