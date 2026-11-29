@@ -26,6 +26,7 @@ import org.springframework.data.redis.core.RedisCallback
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.crypto.keygen.KeyGenerators
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
@@ -52,6 +53,7 @@ abstract class DatabaseTestBase {
         const val FAKE_AGE_RANGE = "20~29"
         const val FAKE_BIRTHDAY = "0101"
         const val FAKE_BIRTHDAY_TYPE = "SOLAR"
+        const val NO_NICKNAME_SUBJECT = "no-nickname"
         private const val FAKE_ACCESS_TOKEN_PREFIX = "access-token:"
         private const val REDIS_IMAGE = "redis:7.2-bookworm"
         private const val FAKE_AUTHORIZATION_URL = "https://login.example.com/authorize"
@@ -77,6 +79,11 @@ abstract class DatabaseTestBase {
         @DynamicPropertySource
         fun registerProperties(registry: DynamicPropertyRegistry) {
             registry.add("spring.data.redis.url") { redisContainer.redisURI }
+            registry.add("encryption.password") { UUID.randomUUID().toString() }
+            registry.add("encryption.salt") { KeyGenerators.string().generateKey() }
+            registry.add("redisson.address") { redisContainer.redisURI }
+            registry.add("redisson.connect-timeout") { "1s" }
+            registry.add("redisson.timeout") { "1s" }
             registry.add("spring.jpa.open-in-view") { false }
             registry.add("jwt.secret-key") { jwtSecretKey }
             registry.add("jwt.payload-secret-key") { jwtPayloadSecretKey }
@@ -124,12 +131,11 @@ abstract class DatabaseTestBase {
 
     protected fun requestLogin(subject: String): MvcResult {
         val authorizationResult = requestAuthorization()
-        val result = requestLoginCallback(
+        return requestLoginCallback(
             code = "$VALID_CODE_PREFIX$subject",
             state = readState(authorizationResult = authorizationResult),
             stateCookie = readStateCookie(authorizationResult = authorizationResult)
         )
-        return result
     }
 
     protected fun requestLoginCallback(
@@ -137,7 +143,7 @@ abstract class DatabaseTestBase {
         state: String,
         stateCookie: String?
     ): MvcResult {
-        val result = mockMvc.get("/api/auth/login/callback") {
+        return mockMvc.get("/api/auth/login/callback") {
             param(
                 "code",
                 code
@@ -155,12 +161,10 @@ abstract class DatabaseTestBase {
                 )
             }
         }.andReturn()
-        return result
     }
 
     protected fun requestAuthorization(): MvcResult {
-        val result = mockMvc.get("/api/auth/login").andReturn()
-        return result
+        return mockMvc.get("/api/auth/login").andReturn()
     }
 
     protected fun readState(authorizationResult: MvcResult): String {
@@ -215,7 +219,15 @@ abstract class DatabaseTestBase {
 
     protected fun findSocialProfileByProviderSubject(providerSubject: String): Map<String, Any?> {
         return jdbcTemplate.queryForMap(
-            "SELECT nickname, profile_image_url, email, gender, age_range, birthday, birthday_type FROM user_social_account WHERE provider_subject = ?",
+            "SELECT profile_image_url, email, gender, age_range, birthday, birthday_type FROM user_social_account WHERE provider_subject = ?",
+            providerSubject
+        )
+    }
+
+    protected fun findNicknameByProviderSubject(providerSubject: String): String {
+        return jdbcTemplate.queryForObject(
+            "SELECT u.nickname FROM user u JOIN user_social_account usa ON usa.user_seq = u.seq WHERE usa.provider_subject = ?",
+            String::class.java,
             providerSubject
         )
     }
@@ -225,7 +237,7 @@ abstract class DatabaseTestBase {
         nickname: String
     ) {
         jdbcTemplate.update(
-            "UPDATE user_social_account SET nickname = ? WHERE provider_subject = ?",
+            "UPDATE user u JOIN user_social_account usa ON usa.user_seq = u.seq SET u.nickname = ? WHERE usa.provider_subject = ?",
             nickname,
             providerSubject
         )
@@ -313,9 +325,9 @@ abstract class DatabaseTestBase {
 
     private fun toFakeKakaoUser(accessToken: String): KakaoUserDto {
         val subject = accessToken.removePrefix(FAKE_ACCESS_TOKEN_PREFIX)
-        val kakaoUser = KakaoUserDto(
+        return KakaoUserDto(
             id = subject,
-            nickname = createFakeNickname(subject = subject),
+            nickname = if (subject == NO_NICKNAME_SUBJECT) null else createFakeNickname(subject = subject),
             profileImageUrl = "https://image.example.com/$subject.jpg",
             email = "$subject@example.com",
             gender = FAKE_GENDER,
@@ -323,6 +335,5 @@ abstract class DatabaseTestBase {
             birthday = FAKE_BIRTHDAY,
             birthdayType = FAKE_BIRTHDAY_TYPE
         )
-        return kakaoUser
     }
 }

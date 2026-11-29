@@ -1,0 +1,18 @@
+package com.thanksletter.app.core.friend.application
+
+import com.thanksletter.app.core.friend.persistence.dto.FriendSummaryDto
+import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+
+interface FriendQueryUseCase {
+    fun findFriendSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor
+    ): List<FriendSummaryDto>
+
+    fun findFriendSummariesByUserSeqAndCursor(
+        tlUser: ThanksLetterUser,
+        userSeq: Long,
+        cursor: Cursor
+    ): List<FriendSummaryDto>
+}

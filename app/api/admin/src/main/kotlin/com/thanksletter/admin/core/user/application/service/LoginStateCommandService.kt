@@ -21,7 +21,6 @@ class LoginStateCommandService(
     }
 
     fun deleteLoginStateByState(state: String): Boolean {
-        val deleted = loginStateCommandRepository.deleteByState(state = state)
-        return deleted
+        return loginStateCommandRepository.deleteByState(state = state)
     }
 }

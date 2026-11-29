@@ -31,4 +31,7 @@ abstract class BaseEntity {
 
     @Column(name = "deleted")
     protected var _deleted: Boolean = false
+
+    val deleted: Boolean
+        get() = _deleted
 }

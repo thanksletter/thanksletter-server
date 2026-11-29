@@ -7,4 +7,6 @@ interface UserSocialAccountQueryRepository {
         provider: String,
         providerSubject: String
     ): UserSocialAccountJpaEntity?
+
+    fun findActiveByUserSeq(userSeq: Long): UserSocialAccountJpaEntity?
 }

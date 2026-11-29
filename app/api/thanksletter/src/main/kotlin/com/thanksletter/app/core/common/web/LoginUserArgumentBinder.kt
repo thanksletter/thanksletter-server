@@ -26,10 +26,9 @@ class LoginUserArgumentBinder : HandlerMethodArgumentResolver {
         webRequest: NativeWebRequest,
         binderFactory: WebDataBinderFactory?
     ): ThanksLetterUser {
-        val thanksLetterUser = ThanksLetterUser.of(
+        return ThanksLetterUser.of(
             userSeq = FIXED_LOGIN_USER_SEQ,
             sessionId = FIXED_LOGIN_SESSION_ID
         )
-        return thanksLetterUser
     }
 }

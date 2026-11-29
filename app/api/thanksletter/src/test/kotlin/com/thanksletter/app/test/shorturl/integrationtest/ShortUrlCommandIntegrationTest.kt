@@ -1,0 +1,136 @@
+package com.thanksletter.app.test.shorturl.integrationtest
+
+import com.thanksletter.app.common.ConcurrencyExecutor
+import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.common.DatabaseTestBase.Companion.SHORT_URL_BASE_URL
+import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
+import com.thanksletter.app.core.shorturl.application.command.ShortUrlCreateCommand
+import com.thanksletter.app.core.shorturl.exception.ShortUrlCodeAndMessage.SHORT_URL_REVOKED
+import com.thanksletter.app.core.shorturl.exception.ShortUrlTypeException
+import com.thanksletter.storage.rdb.core.shorturl.entity.ShortUrlTargetType.FRIEND_INVITATION
+import com.thanksletter.storage.rdb.core.shorturl.entity.ShortUrlTargetType.ROLLING_PAPER_SHARE
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+
+@DisplayName(value = "[IntegrationTest] ShortURL 생성 통합 테스트")
+internal class ShortUrlCommandIntegrationTest : DatabaseTestBase() {
+
+    companion object {
+        private const val TARGET_TOKEN = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
+        private const val CONCURRENT_REQUEST_COUNT = 5
+        private val SHORT_URL_PATTERN = Regex(pattern = "^https://tl\\.example/s/[A-Za-z0-9]{8}$")
+    }
+
+    @Autowired
+    private lateinit var shortUrlCommandService: ShortUrlCommandUseCase
+
+    @Test
+    @DisplayName(value = "ShortURL을 생성하면 8자 코드가 저장되고 ShortURL 주소를 응답한다.")
+    fun shortUrlCreateTest() {
+        val shortUrl = shortUrlCommandService.createShortUrl(
+            command = ShortUrlCreateCommand(
+                targetType = FRIEND_INVITATION,
+                targetToken = TARGET_TOKEN
+            )
+        )
+
+        val shortUrls = findShortUrlRows()
+        assertAll(
+            { assertTrue(SHORT_URL_PATTERN.matches(input = shortUrl)) },
+            { assertEquals(1, shortUrls.size) },
+            { assertEquals(shortUrl.removePrefix(prefix = "$SHORT_URL_BASE_URL/s/"), shortUrls.first()["code"]) },
+            { assertEquals(FRIEND_INVITATION.name, shortUrls.first()["target_type"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 대상으로 다시 생성하면 같은 ShortURL을 응답한다.")
+    fun sameTargetShortUrlCreateTest() {
+        val command = ShortUrlCreateCommand(
+            targetType = FRIEND_INVITATION,
+            targetToken = TARGET_TOKEN
+        )
+        val firstShortUrl = shortUrlCommandService.createShortUrl(command = command)
+
+        val secondShortUrl = shortUrlCommandService.createShortUrl(command = command)
+
+        assertAll(
+            { assertEquals(firstShortUrl, secondShortUrl) },
+            { assertEquals(1, findShortUrlRows().size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 토큰이어도 대상 종류가 다르면 다른 ShortURL을 생성한다.")
+    fun differentTargetTypeShortUrlCreateTest() {
+        val friendInvitationShortUrl = shortUrlCommandService.createShortUrl(
+            command = ShortUrlCreateCommand(
+                targetType = FRIEND_INVITATION,
+                targetToken = TARGET_TOKEN
+            )
+        )
+
+        val rollingPaperShareShortUrl = shortUrlCommandService.createShortUrl(
+            command = ShortUrlCreateCommand(
+                targetType = ROLLING_PAPER_SHARE,
+                targetToken = TARGET_TOKEN
+            )
+        )
+
+        assertAll(
+            { assertNotEquals(friendInvitationShortUrl, rollingPaperShareShortUrl) },
+            { assertEquals(2, findShortUrlRows().size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 대상으로 동시에 생성해도 ShortURL은 하나만 저장되고 모두 같은 주소를 응답한다.")
+    fun concurrentSameTargetShortUrlCreateTest() {
+        val results = ConcurrencyExecutor.run(
+            tasks = List(size = CONCURRENT_REQUEST_COUNT) {
+                {
+                    shortUrlCommandService.createShortUrl(
+                        command = ShortUrlCreateCommand(
+                            targetType = FRIEND_INVITATION,
+                            targetToken = TARGET_TOKEN
+                        )
+                    )
+                }
+            }
+        )
+
+        val shortUrls = results.map { it.getOrThrow() }
+        assertAll(
+            { assertEquals(1, shortUrls.toSet().size) },
+            { assertEquals(1, findShortUrlRows().size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "삭제된 ShortURL의 대상으로 다시 생성하면 ShortUrlTypeException이 발생한다.")
+    fun revokedShortUrlCreateTest() {
+        insertShortUrl(
+            code = "aB3xK9pQ",
+            targetType = FRIEND_INVITATION.name,
+            targetToken = TARGET_TOKEN
+        )
+        updateShortUrlDeleted()
+
+        val exception = assertThrows<ShortUrlTypeException> {
+            shortUrlCommandService.createShortUrl(
+                command = ShortUrlCreateCommand(
+                    targetType = FRIEND_INVITATION,
+                    targetToken = TARGET_TOKEN
+                )
+            )
+        }
+
+        assertEquals(SHORT_URL_REVOKED, exception.codeAndMessage)
+    }
+}

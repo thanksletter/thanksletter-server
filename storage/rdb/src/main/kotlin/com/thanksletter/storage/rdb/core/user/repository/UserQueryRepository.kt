@@ -3,6 +3,10 @@ package com.thanksletter.storage.rdb.core.user.repository
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity
 
 interface UserQueryRepository {
+    fun existsActiveByUserSeq(userSeq: Long): Boolean
+
+    fun findActiveByUserSeq(userSeq: Long): UserJpaEntity?
+
     fun findActiveByProviderAndProviderSubject(
         provider: String,
         providerSubject: String

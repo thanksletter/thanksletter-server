@@ -6,5 +6,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJ
 interface RollingPaperPostItQueryUseCase {
     fun findPostItEntityByPostItId(postItId: String): RollingPaperPostItJpaEntity
 
+    fun findPostItEntityByPostItIdForUpdate(postItId: String): RollingPaperPostItJpaEntity
+
     fun findRollingPaperBySeq(rollingPaperSeq: Long): RollingPaper
 }

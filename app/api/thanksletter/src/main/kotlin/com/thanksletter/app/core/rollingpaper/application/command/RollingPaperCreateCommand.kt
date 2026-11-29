@@ -17,20 +17,20 @@ data class RollingPaperCreateCommand(
 ) {
 
     fun toEntity(
-        id: String,
+        rollingPaperId: String,
         shareToken: String,
         passwordHash: String?
     ): RollingPaperJpaEntity {
         return RollingPaperJpaEntity(
-            id = id,
+            rollingPaperId = rollingPaperId,
             userSeq = userSeq,
             paperType = paperType,
-            title = title,
-            description = description,
-            backgroundColor = backgroundColor,
-            backgroundPattern = backgroundPattern,
-            shareToken = shareToken,
-            linkStatus = OPEN,
+            _title = title,
+            _description = description,
+            _backgroundColor = backgroundColor,
+            _backgroundPattern = backgroundPattern,
+            _shareToken = shareToken,
+            _linkStatus = OPEN,
             passwordHash = passwordHash
         )
     }

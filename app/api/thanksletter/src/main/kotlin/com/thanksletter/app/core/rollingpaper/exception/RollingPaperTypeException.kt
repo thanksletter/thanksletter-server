@@ -1,9 +1,11 @@
 package com.thanksletter.app.core.rollingpaper.exception
 
-import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_DELETE_FORBIDDEN
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
-import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_FORBIDDEN
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.modules.api.exception.BusinessException
 
 sealed class RollingPaperTypeException(
@@ -18,12 +20,11 @@ sealed class RollingPaperTypeException(
 
     companion object {
         fun from(codeAndMessage: RollingPaperCodeAndMessage): RollingPaperTypeException {
-            val exception = of(
+            return of(
                 codeAndMessage = codeAndMessage,
                 detailMessage = null,
                 cause = null
             )
-            return exception
         }
 
         fun of(
@@ -31,16 +32,12 @@ sealed class RollingPaperTypeException(
             detailMessage: String?,
             cause: Throwable?
         ): RollingPaperTypeException {
-            val exception = when (codeAndMessage) {
-                POST_IT_DELETE_FORBIDDEN -> PostItDeleteForbiddenException(
-                    detailMessage = detailMessage,
-                    cause = cause
-                )
-                POST_IT_RESTORE_FORBIDDEN -> PostItRestoreForbiddenException(
-                    detailMessage = detailMessage,
-                    cause = cause
-                )
+            return when (codeAndMessage) {
                 POST_IT_NOT_FOUND -> PostItNotFoundException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                ROLLING_PAPER_NOT_FOUND -> RollingPaperNotFoundException(
                     detailMessage = detailMessage,
                     cause = cause
                 )
@@ -48,8 +45,19 @@ sealed class RollingPaperTypeException(
                     detailMessage = detailMessage,
                     cause = cause
                 )
+                PERSONAL_ROLLING_PAPER_UNDELETABLE -> PersonalRollingPaperUndeletableException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                ROLLING_PAPER_RESTORE_EXPIRED -> RollingPaperRestoreExpiredException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                POST_IT_ALREADY_REPORTED -> PostItAlreadyReportedException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
             }
-            return exception
         }
     }
 }

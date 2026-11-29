@@ -70,7 +70,7 @@ class KakaoOAuthClient(
     }
 
     fun createAuthorizationUrl(state: String): String {
-        val authorizationUrl = UriComponentsBuilder.fromUriString(AUTHORIZATION_URI)
+        return UriComponentsBuilder.fromUriString(AUTHORIZATION_URI)
             .queryParam(
                 CLIENT_ID,
                 clientId
@@ -90,7 +90,6 @@ class KakaoOAuthClient(
             .encode()
             .build()
             .toUriString()
-        return authorizationUrl
     }
 
     fun findAccessTokenByCode(code: String): String {
@@ -155,7 +154,7 @@ class KakaoOAuthClient(
         }
         val account = body.path(KAKAO_ACCOUNT)
         val profile = account.path(PROFILE)
-        val kakaoUser = KakaoUserDto(
+        return KakaoUserDto(
             id = userId.asText(),
             nickname = findText(node = profile.path(NICKNAME)),
             profileImageUrl = findText(node = profile.path(PROFILE_IMAGE_URL)),
@@ -165,7 +164,6 @@ class KakaoOAuthClient(
             birthday = findText(node = account.path(BIRTHDAY)),
             birthdayType = findText(node = account.path(BIRTHDAY_TYPE))
         )
-        return kakaoUser
     }
 
     private fun createRestClient(connectTimeout: Duration): RestClient {
@@ -174,10 +172,9 @@ class KakaoOAuthClient(
             .build()
         val requestFactory = JdkClientHttpRequestFactory(httpClient)
         requestFactory.setReadTimeout(readTimeout)
-        val restClient = RestClient.builder()
+        return RestClient.builder()
             .requestFactory(requestFactory)
             .build()
-        return restClient
     }
 
     private fun request(request: () -> JsonNode?): JsonNode {

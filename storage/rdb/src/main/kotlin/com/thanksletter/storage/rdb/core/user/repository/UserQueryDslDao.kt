@@ -11,11 +11,31 @@ internal class UserQueryDslDao(
     private val queryFactory: JPAQueryFactory
 ) : UserQueryRepository {
 
+    override fun existsActiveByUserSeq(userSeq: Long): Boolean {
+        val user = queryFactory.select(u.seq)
+            .from(u)
+            .where(
+                u.seq.eq(userSeq),
+                u._deleted.isFalse
+            )
+            .fetchFirst()
+        return user != null
+    }
+
+    override fun findActiveByUserSeq(userSeq: Long): UserJpaEntity? {
+        return queryFactory.selectFrom(u)
+            .where(
+                u.seq.eq(userSeq),
+                u._deleted.isFalse
+            )
+            .fetchOne()
+    }
+
     override fun findActiveByProviderAndProviderSubject(
         provider: String,
         providerSubject: String
     ): UserJpaEntity? {
-        val user = queryFactory.select(u)
+        return queryFactory.select(u)
             .from(usa)
             .join(u).on(u.seq.eq(usa.userSeq))
             .where(
@@ -25,7 +45,6 @@ internal class UserQueryDslDao(
                 u._deleted.isFalse
             )
             .fetchOne()
-        return user
     }
 
     override fun existsDeletedByProviderAndProviderSubject(

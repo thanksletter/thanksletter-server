@@ -25,7 +25,6 @@ class UserSocialAccountJpaEntity(
     @Column(name = "provider_subject")
     val providerSubject: String,
 
-    nickname: String?,
     profileImageUrl: String?,
     email: String?,
     gender: String?,
@@ -33,10 +32,6 @@ class UserSocialAccountJpaEntity(
     birthday: String?,
     birthdayType: String?
 ) : BaseEntity() {
-
-    @Column(name = "nickname")
-    var nickname: String? = nickname
-        protected set
 
     @Column(name = "profile_image_url")
     var profileImageUrl: String? = profileImageUrl
@@ -63,7 +58,6 @@ class UserSocialAccountJpaEntity(
         protected set
 
     fun updateProfile(
-        nickname: String?,
         profileImageUrl: String?,
         email: String?,
         gender: String?,
@@ -71,7 +65,6 @@ class UserSocialAccountJpaEntity(
         birthday: String?,
         birthdayType: String?
     ) {
-        this.nickname = nickname
         this.profileImageUrl = profileImageUrl
         this.email = email
         this.gender = gender

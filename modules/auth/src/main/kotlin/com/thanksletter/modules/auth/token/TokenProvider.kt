@@ -46,13 +46,12 @@ class TokenProvider(
                 expiredTime = jwtProperties.refreshExpiredTime
             )
         )
-        val token = ThanksLetterToken(
+        return ThanksLetterToken(
             accessToken = accessToken,
             refreshToken = refreshToken,
             accessTokenExpiresInSeconds = jwtProperties.accessExpiredTime,
             refreshTokenExpiresInSeconds = jwtProperties.refreshExpiredTime
         )
-        return token
     }
 
     private fun createSigningKey(secretKey: String): SecretKey {
@@ -101,7 +100,6 @@ class TokenProvider(
         now: Date,
         expiredTime: Int
     ): Date {
-        val expiry = Date(now.time + Duration.ofSeconds(expiredTime.toLong()).toMillis())
-        return expiry
+        return Date(now.time + Duration.ofSeconds(expiredTime.toLong()).toMillis())
     }
 }

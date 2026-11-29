@@ -13,8 +13,10 @@ import jakarta.persistence.Table
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
+import org.hibernate.annotations.DynamicUpdate
 
 @Entity
+@DynamicUpdate
 @Table(name = "rolling_paper_post_it")
 class RollingPaperPostItJpaEntity(
     @Id
@@ -23,7 +25,7 @@ class RollingPaperPostItJpaEntity(
     val seq: Long? = null,
 
     @Column(name = "id")
-    val id: String,
+    val postItId: String,
 
     @Column(name = "rolling_paper_seq")
     val rollingPaperSeq: Long,
@@ -38,34 +40,34 @@ class RollingPaperPostItJpaEntity(
     val authorName: String,
 
     @Column(name = "content")
-    val content: String,
+    private var _content: String,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "color_code")
-    val colorCode: RollingPaperPostItColor,
+    private var _colorCode: RollingPaperPostItColor,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "display_style")
-    val displayStyle: RollingPaperPostItDisplayStyle,
+    private var _displayStyle: RollingPaperPostItDisplayStyle,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "text_size")
-    val textSize: RollingPaperPostItTextSize,
+    private var _textSize: RollingPaperPostItTextSize,
 
     @Column(name = "position_x")
-    val positionX: Int,
+    private var _positionX: Int,
 
     @Column(name = "position_y")
-    val positionY: Int,
+    private var _positionY: Int,
 
     @Column(name = "width")
-    val width: Int,
+    private var _width: Int,
 
     @Column(name = "height")
-    val height: Int,
+    private var _height: Int,
 
     @Column(name = "rotation")
-    val rotation: Short,
+    private var _rotation: Short,
 
     @Column(name = "hidden_at")
     val hiddenAt: LocalDateTime? = null,
@@ -74,8 +76,69 @@ class RollingPaperPostItJpaEntity(
     private var _deletedAt: LocalDateTime? = null
 ) : BaseEntity() {
 
+    companion object {
+        const val AUTHOR_NAME_MAX_LENGTH = 10
+    }
+
+    val content: String
+        get() = _content
+
+    val colorCode: RollingPaperPostItColor
+        get() = _colorCode
+
+    val displayStyle: RollingPaperPostItDisplayStyle
+        get() = _displayStyle
+
+    val textSize: RollingPaperPostItTextSize
+        get() = _textSize
+
+    val width: Int
+        get() = _width
+
+    val height: Int
+        get() = _height
+
+    val positionX: Int
+        get() = _positionX
+
+    val positionY: Int
+        get() = _positionY
+
+    val rotation: Short
+        get() = _rotation
+
     val deletedAt: LocalDateTime?
         get() = _deletedAt
+
+    fun isHidden(): Boolean {
+        return hiddenAt != null
+    }
+
+    fun updateContent(
+        content: String,
+        colorCode: RollingPaperPostItColor,
+        displayStyle: RollingPaperPostItDisplayStyle,
+        textSize: RollingPaperPostItTextSize,
+        width: Int,
+        height: Int
+    ) {
+        this._content = content
+        this._colorCode = colorCode
+        this._displayStyle = displayStyle
+        this._textSize = textSize
+        this._width = width
+        this._height = height
+    }
+
+    fun updateLayout(
+        positionX: Int,
+        positionY: Int,
+        rotation: Short
+    ) {
+        this._positionX = positionX
+        this._positionY = positionY
+        this._rotation = rotation
+    }
 
     fun updateDeletedStatus(
         deleted: Boolean,

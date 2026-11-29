@@ -8,6 +8,7 @@ dependencies {
     implementation(project(":modules:api"))
     implementation(project(":modules:auth"))
     implementation(project(":modules:lock"))
+    implementation(project(":modules:security"))
     implementation(project(":storage:rdb"))
     implementation(project(":storage:memory"))
 
@@ -28,10 +29,27 @@ dependencies {
 
 tasks.bootJar {
     enabled = true
+    exclude("**/application-local.yml")
 }
 
 tasks.jar {
     enabled = true
+    exclude("**/application-local.yml")
+}
+
+tasks.processResources {
+    from(rootProject.file("secret/server/thanksletter")) {
+        include("application-*.yml")
+        exclude("application-test.yml")
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.processTestResources {
+    from(rootProject.file("secret/server/thanksletter")) {
+        include("application-test.yml")
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 openapi3 {
