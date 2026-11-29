@@ -3,6 +3,7 @@ dependencies {
     implementation(project(":modules:auth"))
     implementation(project(":modules:external:oauth:kakao"))
     implementation(project(":modules:lock"))
+    implementation(project(":modules:security"))
     implementation(project(":storage:memory"))
     implementation(project(":storage:rdb"))
     implementation(project(":support"))
