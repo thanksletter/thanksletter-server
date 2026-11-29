@@ -17,6 +17,7 @@ import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperL
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperCreateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperDeleteHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperLeaveHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperLinkStatusUpdateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperRestoreHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperShareLinkIssueHandler
@@ -54,7 +55,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         SecurityConfiguration::class
     ]
 )
-@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구, 나가기 문서화 테스트")
 internal class RollingPaperCommandApiDocumentationTest {
 
     companion object {
@@ -63,6 +64,7 @@ internal class RollingPaperCommandApiDocumentationTest {
         private const val UPDATE_PATH = "/api/rolling-papers/{rollingPaperId}"
         private const val DELETE_PATH = "/api/rolling-papers/{rollingPaperId}"
         private const val RESTORE_PATH = "/api/rolling-papers/{rollingPaperId}/restore"
+        private const val LEAVE_PATH = "/api/rolling-papers/{rollingPaperId}/leave"
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private const val SHARE_TOKEN_REISSUE_PATH = "/api/rolling-papers/{rollingPaperId}/share-token"
         private const val SHARE_LINK_ISSUE_PATH = "/api/rolling-papers/{rollingPaperId}/share-link"
@@ -298,6 +300,54 @@ internal class RollingPaperCommandApiDocumentationTest {
         mockMvc.perform(post(RESTORE_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isConflict)
             .andDo(createRollingPaperRestoreHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼 나가기에 성공하면 204 응답을 받는다.")
+    fun rollingPaperLeaveNoContentDocumentationTest() {
+        justRun {
+            rollingPaperCommandService.leaveRollingPaper(
+                tlUser = any(),
+                rollingPaperId = ROLLING_PAPER_ID
+            )
+        }
+
+        mockMvc.perform(post(LEAVE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isNoContent)
+            .andDo(createRollingPaperLeaveHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만든 사용자가 나가면 403 응답을 받는다.")
+    fun ownerRollingPaperLeaveForbiddenDocumentationTest() {
+        every {
+            rollingPaperCommandService.leaveRollingPaper(
+                tlUser = any(),
+                rollingPaperId = ROLLING_PAPER_ID
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼를 만든 사용자는 나갈 수 없습니다."
+        )
+
+        mockMvc.perform(post(LEAVE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isForbidden)
+            .andDo(createRollingPaperLeaveHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않는 롤링 페이퍼에서 나가면 404 응답을 받는다.")
+    fun missingRollingPaperLeaveNotFoundDocumentationTest() {
+        every {
+            rollingPaperCommandService.leaveRollingPaper(
+                tlUser = any(),
+                rollingPaperId = ROLLING_PAPER_ID
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(post(LEAVE_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperLeaveHandler(identifier = IDENTIFIER))
     }
 
     @Test
