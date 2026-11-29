@@ -15,4 +15,9 @@ interface FriendQueryUseCase {
         userSeq: Long,
         cursor: Cursor
     ): List<FriendSummaryDto>
+
+    fun existsFriendBySourceAndTarget(
+        source: Long,
+        target: Long
+    ): Boolean
 }

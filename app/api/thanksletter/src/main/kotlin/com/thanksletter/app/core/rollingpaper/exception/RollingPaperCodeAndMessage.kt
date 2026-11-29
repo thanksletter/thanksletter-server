@@ -33,5 +33,13 @@ enum class RollingPaperCodeAndMessage(
     POST_IT_ALREADY_REPORTED(
         code = 409,
         message = "이미 신고한 포스트잇입니다."
+    ),
+    ALREADY_ROLLING_PAPER_MEMBER(
+        code = 409,
+        message = "이미 롤링 페이퍼 멤버입니다."
+    ),
+    ROLLING_PAPER_INVITATION_ALREADY_SENT(
+        code = 409,
+        message = "이미 초대한 사용자입니다."
     )
 }

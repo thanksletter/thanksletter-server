@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
@@ -9,6 +10,7 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPo
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperInvitationCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
@@ -70,6 +72,29 @@ class RollingPaperClientValidator {
                 detailMessage = "내보낼 멤버가 올바르지 않습니다."
             )
         }
+    }
+
+    fun validateRollingPaperInvitationCreateRequest(
+        rollingPaperId: String,
+        request: RollingPaperInvitationCreateRequest
+    ): RollingPaperInvitationCreateCommand {
+        if (!ID_PATTERN.matches(input = rollingPaperId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
+            )
+        }
+        val inviteeUserSeq = request.inviteeUserSeq
+        if (inviteeUserSeq == null || inviteeUserSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "초대할 사용자가 올바르지 않습니다."
+            )
+        }
+        return RollingPaperInvitationCreateCommand(
+            rollingPaperId = rollingPaperId,
+            inviteeUserSeq = inviteeUserSeq
+        )
     }
 
     fun validateShareToken(shareToken: String) {

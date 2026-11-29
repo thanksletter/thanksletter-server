@@ -3,7 +3,7 @@ package com.thanksletter.app.core.rollingpaper.presentation
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
-import com.thanksletter.app.core.rollingpaper.facade.RollingPaperPostItFacade
+import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping(path = ["/api/rolling-papers"])
 class RollingPaperPostItCommandApi(
     private val rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase,
-    private val rollingPaperPostItFacade: RollingPaperPostItFacade,
+    private val rollingPaperFacade: RollingPaperFacade,
     private val validator: RollingPaperClientValidator
 ) {
 
@@ -41,7 +41,7 @@ class RollingPaperPostItCommandApi(
             rollingPaperId = rollingPaperId,
             request = request
         )
-        val postItId = rollingPaperPostItFacade.createRollingPaperPostIt(
+        val postItId = rollingPaperFacade.createRollingPaperPostIt(
             tlUser = thanksLetterUser,
             command = command
         )
@@ -62,7 +62,7 @@ class RollingPaperPostItCommandApi(
             shareToken = shareToken,
             request = request
         )
-        val postItId = rollingPaperPostItFacade.createSharedRollingPaperPostIt(
+        val postItId = rollingPaperFacade.createSharedRollingPaperPostIt(
             tlUser = thanksLetterUser,
             command = command
         )
