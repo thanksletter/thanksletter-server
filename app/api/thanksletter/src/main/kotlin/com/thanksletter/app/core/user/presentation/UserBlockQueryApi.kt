@@ -15,8 +15,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping(path = ["/api/users/blocks"])
 class UserBlockQueryApi(
-    private val userBlockQueryService: UserBlockQueryUseCase,
-    private val validator: UserClientValidator
+    private val userBlockQueryService: UserBlockQueryUseCase
 ) {
 
     @GetMapping
@@ -24,7 +23,6 @@ class UserBlockQueryApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @CursorPageable cursor: Cursor
     ): ApiResponse<List<UserBlockSummaryResponse>> {
-        validator.validateUserBlockSummariesRequest(cursor = cursor)
         val userBlockSummaries = userBlockQueryService.findUserBlockSummariesByCursor(
             tlUser = thanksLetterUser,
             cursor = cursor

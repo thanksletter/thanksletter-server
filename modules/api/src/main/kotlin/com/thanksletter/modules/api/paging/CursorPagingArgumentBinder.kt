@@ -30,7 +30,8 @@ class CursorPagingArgumentBinder : HandlerMethodArgumentResolver {
         val index = parseIndex(index = webRequest.getParameter(INDEX))
         val limit = parseLimit(
             limit = webRequest.getParameter(LIMIT),
-            defaultLimit = cursorPageable.limit
+            defaultLimit = cursorPageable.limit,
+            maxLimit = cursorPageable.maxLimit
         )
         return Cursor(
             index = index,
@@ -42,22 +43,31 @@ class CursorPagingArgumentBinder : HandlerMethodArgumentResolver {
         if (index.isNullOrBlank()) {
             return null
         }
-        return index.toLongOrNull() ?: throw CommonException.of(
-            codeAndMessage = BAD_REQUEST,
-            detailMessage = "다음 페이지 정보가 올바르지 않습니다."
-        )
+        val parsedIndex = index.toLongOrNull()
+        if (parsedIndex == null || parsedIndex <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "다음 페이지 정보가 올바르지 않습니다."
+            )
+        }
+        return parsedIndex
     }
 
     private fun parseLimit(
         limit: String?,
-        defaultLimit: Int
+        defaultLimit: Int,
+        maxLimit: Int
     ): Int {
         if (limit.isNullOrBlank()) {
             return defaultLimit
         }
-        return limit.toIntOrNull() ?: throw CommonException.of(
-            codeAndMessage = BAD_REQUEST,
-            detailMessage = "한 번에 조회할 개수가 올바르지 않습니다."
-        )
+        val parsedLimit = limit.toIntOrNull()
+        if (parsedLimit == null || parsedLimit < 1 || maxLimit < parsedLimit) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "한 번에 조회할 수 있는 개수는 1개에서 ${maxLimit}개입니다."
+            )
+        }
+        return parsedLimit
     }
 }
