@@ -4,6 +4,7 @@ import com.redis.testcontainers.RedisContainer
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.sql.Timestamp
 import java.time.LocalDateTime
+import java.util.UUID
 import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -12,6 +13,7 @@ import org.springframework.data.redis.core.RedisCallback
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.crypto.keygen.KeyGenerators
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
@@ -50,6 +52,8 @@ abstract class DatabaseTestBase {
         @DynamicPropertySource
         fun registerProperties(registry: DynamicPropertyRegistry) {
             registry.add("spring.data.redis.url") { redisContainer.redisURI }
+            registry.add("encryption.password") { UUID.randomUUID().toString() }
+            registry.add("encryption.salt") { KeyGenerators.string().generateKey() }
             registry.add("spring.jpa.open-in-view") { false }
             registry.add("cors.allowed-origins") { ALLOWED_ORIGIN }
             registry.add("short-url.base-url") { SHORT_URL_BASE_URL }

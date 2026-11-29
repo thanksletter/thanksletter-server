@@ -34,6 +34,7 @@ include(
     "modules:auth",
     "modules:external:oauth:kakao",
     "modules:lock",
+    "modules:security",
     "storage:memory",
     "storage:rdb",
     "support"

@@ -26,6 +26,7 @@ import org.springframework.data.redis.core.RedisCallback
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.crypto.keygen.KeyGenerators
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
@@ -78,6 +79,8 @@ abstract class DatabaseTestBase {
         @DynamicPropertySource
         fun registerProperties(registry: DynamicPropertyRegistry) {
             registry.add("spring.data.redis.url") { redisContainer.redisURI }
+            registry.add("encryption.password") { UUID.randomUUID().toString() }
+            registry.add("encryption.salt") { KeyGenerators.string().generateKey() }
             registry.add("spring.jpa.open-in-view") { false }
             registry.add("jwt.secret-key") { jwtSecretKey }
             registry.add("jwt.payload-secret-key") { jwtPayloadSecretKey }
