@@ -26,7 +26,6 @@ class RollingPaperQueryApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @CursorPageable cursor: Cursor
     ): ApiResponse<List<RollingPaperSummaryResponse>> {
-        validator.validateRollingPaperSummariesRequest(cursor = cursor)
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = thanksLetterUser,
             cursor = cursor

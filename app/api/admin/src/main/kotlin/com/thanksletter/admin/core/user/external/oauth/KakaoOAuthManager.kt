@@ -18,8 +18,7 @@ class KakaoOAuthManager(
 ) {
 
     fun createAuthorizationUrl(state: String): String {
-        val authorizationUrl = kakaoOAuthClient.createAuthorizationUrl(state = state)
-        return authorizationUrl
+        return kakaoOAuthClient.createAuthorizationUrl(state = state)
     }
 
     fun findSocialUserByCode(code: String): SocialUserDto {
@@ -33,7 +32,7 @@ class KakaoOAuthManager(
                 cause = ex
             )
         }
-        val socialUser = SocialUserDto(
+        return SocialUserDto(
             socialAccount = SocialAccount(
                 provider = KAKAO,
                 subject = kakaoUser.id
@@ -48,7 +47,6 @@ class KakaoOAuthManager(
                 birthdayType = kakaoUser.birthdayType
             )
         )
-        return socialUser
     }
 
     private fun toUserCodeAndMessage(exception: KakaoOAuthException): UserCodeAndMessage {

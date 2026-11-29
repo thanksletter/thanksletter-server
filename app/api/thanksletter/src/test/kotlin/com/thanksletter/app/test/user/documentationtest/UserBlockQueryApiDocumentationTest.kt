@@ -5,7 +5,6 @@ import com.thanksletter.app.common.configuration.web.SecurityConfiguration
 import com.thanksletter.app.core.user.application.UserBlockQueryUseCase
 import com.thanksletter.app.core.user.persistence.dto.UserBlockSummaryDto
 import com.thanksletter.app.core.user.presentation.UserBlockQueryApi
-import com.thanksletter.app.core.user.presentation.UserClientValidator
 import com.thanksletter.app.test.user.documentationtest.snippet.UserBlockQuerySnippet.createUserBlockSummariesHandler
 import io.mockk.every
 import org.junit.jupiter.api.DisplayName
@@ -23,12 +22,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
     controllers = [UserBlockQueryApi::class],
     properties = ["cors.allowed-origins=https://client.thanksletter.com"]
 )
-@Import(
-    value = [
-        UserClientValidator::class,
-        SecurityConfiguration::class
-    ]
-)
+@Import(value = [SecurityConfiguration::class])
 @DisplayName(value = "[DocumentationTest] 사용자 차단 목록 조회 문서화 테스트")
 internal class UserBlockQueryApiDocumentationTest {
 

@@ -4,7 +4,6 @@ import com.ninjasquad.springmockk.MockkBean
 import com.thanksletter.app.common.configuration.web.SecurityConfiguration
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.persistence.dto.FriendRequestSummaryDto
-import com.thanksletter.app.core.friend.presentation.FriendClientValidator
 import com.thanksletter.app.core.friend.presentation.FriendRequestQueryApi
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendRequestQuerySnippet.createReceivedFriendRequestSummariesHandler
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendRequestQuerySnippet.createSentFriendRequestSummariesHandler
@@ -24,12 +23,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
     controllers = [FriendRequestQueryApi::class],
     properties = ["cors.allowed-origins=https://client.thanksletter.com"]
 )
-@Import(
-    value = [
-        FriendClientValidator::class,
-        SecurityConfiguration::class
-    ]
-)
+@Import(value = [SecurityConfiguration::class])
 @DisplayName(value = "[DocumentationTest] 받은 친구 요청 목록 조회 문서화 테스트")
 internal class FriendRequestQueryApiDocumentationTest {
 

@@ -11,13 +11,12 @@ object TableSchema {
 
     fun readCreateTableStatements(tableNames: List<String>): List<String> {
         val schema = Files.readString(findSchemaPath())
-        val statements = tableNames.map {
+        return tableNames.map {
             findCreateTableStatement(
                 schema = schema,
                 tableName = it
             )
         }
-        return statements
     }
 
     private fun findSchemaPath(): Path {

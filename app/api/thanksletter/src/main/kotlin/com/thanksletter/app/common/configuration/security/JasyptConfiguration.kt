@@ -16,10 +16,9 @@ class JasyptConfiguration {
 
     @Bean(name = ["jasyptStringEncryptor"])
     fun jasyptStringEncryptor(environment: Environment): StringEncryptor {
-        val stringEncryptor = AesStringEncryptor(
+        return AesStringEncryptor(
             password = environment.getProperty(PASSWORD_PROPERTY).orEmpty(),
             salt = environment.getProperty(SALT_PROPERTY).orEmpty()
         )
-        return stringEncryptor
     }
 }

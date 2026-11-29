@@ -17,12 +17,11 @@ sealed class UserTypeException(
 
     companion object {
         fun from(codeAndMessage: UserCodeAndMessage): UserTypeException {
-            val exception = of(
+            return of(
                 codeAndMessage = codeAndMessage,
                 detailMessage = null,
                 cause = null
             )
-            return exception
         }
 
         fun of(
@@ -30,7 +29,7 @@ sealed class UserTypeException(
             detailMessage: String?,
             cause: Throwable?
         ): UserTypeException {
-            val exception = when (codeAndMessage) {
+            return when (codeAndMessage) {
                 USER_NOT_FOUND -> UserNotFoundException(
                     detailMessage = detailMessage,
                     cause = cause
@@ -44,7 +43,6 @@ sealed class UserTypeException(
                     cause = cause
                 )
             }
-            return exception
         }
     }
 }

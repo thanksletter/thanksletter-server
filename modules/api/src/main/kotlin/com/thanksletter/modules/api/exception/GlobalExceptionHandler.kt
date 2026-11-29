@@ -95,10 +95,9 @@ class GlobalExceptionHandler {
             codeAndMessage = codeAndMessage,
             exception = exception
         )
-        val errorResponse = ResponseEntity.status(codeAndMessage.code)
+        return ResponseEntity.status(codeAndMessage.code)
             .headers(headers)
             .body(ErrorResponse.from(codeAndMessage = codeAndMessage))
-        return errorResponse
     }
 
     private fun logException(

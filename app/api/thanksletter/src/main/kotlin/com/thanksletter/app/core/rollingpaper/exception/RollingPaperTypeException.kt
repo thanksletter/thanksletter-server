@@ -20,12 +20,11 @@ sealed class RollingPaperTypeException(
 
     companion object {
         fun from(codeAndMessage: RollingPaperCodeAndMessage): RollingPaperTypeException {
-            val exception = of(
+            return of(
                 codeAndMessage = codeAndMessage,
                 detailMessage = null,
                 cause = null
             )
-            return exception
         }
 
         fun of(
@@ -33,7 +32,7 @@ sealed class RollingPaperTypeException(
             detailMessage: String?,
             cause: Throwable?
         ): RollingPaperTypeException {
-            val exception = when (codeAndMessage) {
+            return when (codeAndMessage) {
                 POST_IT_NOT_FOUND -> PostItNotFoundException(
                     detailMessage = detailMessage,
                     cause = cause
@@ -59,7 +58,6 @@ sealed class RollingPaperTypeException(
                     cause = cause
                 )
             }
-            return exception
         }
     }
 }

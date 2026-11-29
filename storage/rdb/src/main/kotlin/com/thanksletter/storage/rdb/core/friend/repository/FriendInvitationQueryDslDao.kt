@@ -11,22 +11,20 @@ internal class FriendInvitationQueryDslDao(
 ) : FriendInvitationQueryRepository {
 
     override fun findActiveByInviterUserSeq(inviterUserSeq: Long): FriendInvitationJpaEntity? {
-        val friendInvitation = queryFactory.selectFrom(fi)
+        return queryFactory.selectFrom(fi)
             .where(
                 fi.inviterUserSeq.eq(inviterUserSeq),
                 fi._deleted.isFalse
             )
             .fetchOne()
-        return friendInvitation
     }
 
     override fun findActiveByToken(token: String): FriendInvitationJpaEntity? {
-        val friendInvitation = queryFactory.selectFrom(fi)
+        return queryFactory.selectFrom(fi)
             .where(
                 fi.token.eq(token),
                 fi._deleted.isFalse
             )
             .fetchOne()
-        return friendInvitation
     }
 }

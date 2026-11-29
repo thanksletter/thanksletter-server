@@ -23,8 +23,7 @@ class SecurityConfiguration {
             .requestCache { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(STATELESS) }
             .authorizeHttpRequests { it.anyRequest().permitAll() }
-        val securityFilterChain = http.build()
-        return securityFilterChain
+        return http.build()
     }
 
     @Bean

@@ -23,11 +23,10 @@ class ShortUrlQueryApi(
     fun redirectByCode(@PathVariable(name = "code") code: String): ResponseEntity<Unit> {
         validator.validateCode(code = code)
         val redirectUrl = shortUrlQueryService.findRedirectUrlByCode(code = code)
-        val response = ResponseEntity.status(302)
+        return ResponseEntity.status(302)
             .location(URI.create(redirectUrl))
             .cacheControl(CacheControl.noStore())
             .header(REFERRER_POLICY_HEADER, NO_REFERRER)
             .build<Unit>()
-        return response
     }
 }

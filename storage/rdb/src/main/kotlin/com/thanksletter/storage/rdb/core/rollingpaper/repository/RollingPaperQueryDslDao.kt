@@ -16,56 +16,51 @@ internal class RollingPaperQueryDslDao(
 ) : RollingPaperQueryRepository {
 
     override fun findActiveByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity? {
-        val rollingPaper = queryFactory.selectFrom(rp)
+        return queryFactory.selectFrom(rp)
             .where(
                 rp.seq.eq(rollingPaperSeq),
                 rp._deleted.isFalse
             )
             .fetchOne()
-        return rollingPaper
     }
 
     override fun findActiveByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity? {
-        val rollingPaper = queryFactory.selectFrom(rp)
+        return queryFactory.selectFrom(rp)
             .where(
                 rp.rollingPaperId.eq(rollingPaperId),
                 rp._deleted.isFalse
             )
             .fetchOne()
-        return rollingPaper
     }
 
     override fun findActiveByShareToken(shareToken: String): RollingPaperJpaEntity? {
-        val rollingPaper = queryFactory.selectFrom(rp)
+        return queryFactory.selectFrom(rp)
             .where(
                 rp._shareToken.eq(shareToken),
                 rp._deleted.isFalse
             )
             .fetchOne()
-        return rollingPaper
     }
 
     override fun findActiveByShareTokenForShare(shareToken: String): RollingPaperJpaEntity? {
-        val rollingPaper = queryFactory.selectFrom(rp)
+        return queryFactory.selectFrom(rp)
             .where(
                 rp._shareToken.eq(shareToken),
                 rp._deleted.isFalse
             )
             .setLockMode(PESSIMISTIC_READ)
             .fetchOne()
-        return rollingPaper
     }
 
     override fun findByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity? {
-        val rollingPaper = queryFactory.selectFrom(rp)
+        return queryFactory.selectFrom(rp)
             .where(rp.rollingPaperId.eq(rollingPaperId))
             .setLockMode(PESSIMISTIC_WRITE)
             .fetchOne()
-        return rollingPaper
     }
 
     override fun findActivePersonalByUserSeq(userSeq: Long): RollingPaperJpaEntity? {
-        val rollingPaper = queryFactory.selectFrom(rp)
+        return queryFactory.selectFrom(rp)
             .where(
                 rp.userSeq.eq(userSeq),
                 rp.paperType.eq(PERSONAL),
@@ -73,7 +68,6 @@ internal class RollingPaperQueryDslDao(
             )
             .orderBy(rp.seq.desc())
             .fetchFirst()
-        return rollingPaper
     }
 
     override fun findActiveGroupsByMemberUserSeqAndCursor(
@@ -81,7 +75,7 @@ internal class RollingPaperQueryDslDao(
         index: Long?,
         size: Int
     ): List<RollingPaperJpaEntity> {
-        val rollingPapers = queryFactory.selectFrom(rp)
+        return queryFactory.selectFrom(rp)
             .join(rpm).on(rpm.rollingPaperSeq.eq(rp.seq))
             .where(
                 rpm.userSeq.eq(memberUserSeq),
@@ -93,6 +87,5 @@ internal class RollingPaperQueryDslDao(
             .orderBy(rp.seq.desc())
             .limit(size.toLong())
             .fetch()
-        return rollingPapers
     }
 }

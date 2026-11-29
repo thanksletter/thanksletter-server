@@ -18,11 +18,10 @@ class UserBlockQueryService(
         tlUser: ThanksLetterUser,
         cursor: Cursor
     ): List<UserBlockSummaryDto> {
-        val userBlockSummaries = userBlockSummaryQueryRepository.findActiveByBlockerUserSeqAndCursor(
+        return userBlockSummaryQueryRepository.findActiveByBlockerUserSeqAndCursor(
             blockerUserSeq = tlUser.userSeq,
             index = cursor.index,
             size = cursor.limit
         )
-        return userBlockSummaries
     }
 }

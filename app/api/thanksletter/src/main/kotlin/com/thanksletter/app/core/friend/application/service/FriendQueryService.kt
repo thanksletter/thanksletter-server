@@ -24,12 +24,11 @@ class FriendQueryService(
         tlUser: ThanksLetterUser,
         cursor: Cursor
     ): List<FriendSummaryDto> {
-        val friendSummaries = friendSummaryQueryRepository.findActiveBySourceAndCursor(
+        return friendSummaryQueryRepository.findActiveBySourceAndCursor(
             source = tlUser.userSeq,
             index = cursor.index,
             size = cursor.limit
         )
-        return friendSummaries
     }
 
     @Transactional(readOnly = true)
@@ -53,11 +52,10 @@ class FriendQueryService(
                 detailMessage = "친구 목록을 공개하지 않은 사용자입니다."
             )
         }
-        val friendSummaries = friendSummaryQueryRepository.findActiveBySourceAndCursor(
+        return friendSummaryQueryRepository.findActiveBySourceAndCursor(
             source = userSeq,
             index = cursor.index,
             size = cursor.limit
         )
-        return friendSummaries
     }
 }

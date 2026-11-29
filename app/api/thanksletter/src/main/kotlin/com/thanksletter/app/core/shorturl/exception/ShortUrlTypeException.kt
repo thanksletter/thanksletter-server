@@ -17,12 +17,11 @@ sealed class ShortUrlTypeException(
 
     companion object {
         fun from(codeAndMessage: ShortUrlCodeAndMessage): ShortUrlTypeException {
-            val exception = of(
+            return of(
                 codeAndMessage = codeAndMessage,
                 detailMessage = null,
                 cause = null
             )
-            return exception
         }
 
         fun of(
@@ -30,7 +29,7 @@ sealed class ShortUrlTypeException(
             detailMessage: String?,
             cause: Throwable?
         ): ShortUrlTypeException {
-            val exception = when (codeAndMessage) {
+            return when (codeAndMessage) {
                 SHORT_URL_NOT_FOUND -> ShortUrlNotFoundException(
                     detailMessage = detailMessage,
                     cause = cause
@@ -44,7 +43,6 @@ sealed class ShortUrlTypeException(
                     cause = cause
                 )
             }
-            return exception
         }
     }
 }

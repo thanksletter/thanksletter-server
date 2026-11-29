@@ -10,7 +10,6 @@ class JacksonTestController {
 
     @PostMapping(path = ["/test/statuses"])
     fun receiveStatus(@RequestBody request: JacksonTestRequest): ResponseEntity<Unit> {
-        val response = ResponseEntity.noContent().build<Unit>()
-        return response
+        return ResponseEntity.noContent().build<Unit>()
     }
 }

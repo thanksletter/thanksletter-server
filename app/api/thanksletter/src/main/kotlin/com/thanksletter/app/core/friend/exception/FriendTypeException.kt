@@ -21,12 +21,11 @@ sealed class FriendTypeException(
 
     companion object {
         fun from(codeAndMessage: FriendCodeAndMessage): FriendTypeException {
-            val exception = of(
+            return of(
                 codeAndMessage = codeAndMessage,
                 detailMessage = null,
                 cause = null
             )
-            return exception
         }
 
         fun of(
@@ -34,7 +33,7 @@ sealed class FriendTypeException(
             detailMessage: String?,
             cause: Throwable?
         ): FriendTypeException {
-            val exception = when (codeAndMessage) {
+            return when (codeAndMessage) {
                 FRIEND_USER_NOT_FOUND -> FriendUserNotFoundException(
                     detailMessage = detailMessage,
                     cause = cause
@@ -64,7 +63,6 @@ sealed class FriendTypeException(
                     cause = cause
                 )
             }
-            return exception
         }
     }
 }

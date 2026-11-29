@@ -20,7 +20,7 @@ object UserBlockQuerySnippet {
     )
 
     fun createUserBlockSummariesHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -30,6 +30,5 @@ object UserBlockQuerySnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }

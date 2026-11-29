@@ -63,7 +63,7 @@ object RollingPaperPostItCommandSnippet {
     private val POST_IT_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("postItId").description("포스트잇 아이디")
 
     fun createPostItCreateHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -74,11 +74,10 @@ object RollingPaperPostItCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createSharedPostItCreateHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -89,11 +88,10 @@ object RollingPaperPostItCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createPostItUpdateHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -104,11 +102,10 @@ object RollingPaperPostItCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createPostItLayoutUpdateHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -119,11 +116,10 @@ object RollingPaperPostItCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createPostItReportHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -134,25 +130,22 @@ object RollingPaperPostItCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createPostItDeleteHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = createHandler(
+        return createHandler(
             identifier = identifier,
             summary = DELETE_SUMMARY,
             description = DELETE_DESCRIPTION
         )
-        return handler
     }
 
     fun createPostItRestoreHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = createHandler(
+        return createHandler(
             identifier = identifier,
             summary = RESTORE_SUMMARY,
             description = RESTORE_DESCRIPTION
         )
-        return handler
     }
 
     private fun createHandler(
@@ -160,7 +153,7 @@ object RollingPaperPostItCommandSnippet {
         summary: String,
         description: String
     ): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -170,6 +163,5 @@ object RollingPaperPostItCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }

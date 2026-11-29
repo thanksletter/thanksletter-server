@@ -17,7 +17,7 @@ object ShortUrlQuerySnippet {
     private val CODE_PATH_PARAMETER: ParameterDescriptor = parameterWithName("code").description("ShortURL 코드 (영문 대소문자, 숫자 8자)")
 
     fun createShortUrlRedirectHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -27,6 +27,5 @@ object ShortUrlQuerySnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }

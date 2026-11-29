@@ -26,10 +26,7 @@ class FriendQueryApi(
         @RequestParam(name = "userSeq", required = false) userSeq: Long?,
         @CursorPageable cursor: Cursor
     ): ApiResponse<List<FriendSummaryResponse>> {
-        validator.validateFriendSummariesRequest(
-            userSeq = userSeq,
-            cursor = cursor
-        )
+        validator.validateFriendSummariesRequest(userSeq = userSeq)
         val friendSummaries = if (userSeq == null) {
             friendQueryService.findFriendSummariesByCursor(
                 tlUser = thanksLetterUser,

@@ -15,8 +15,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping(path = ["/api/friends/requests"])
 class FriendRequestQueryApi(
-    private val friendRequestQueryService: FriendRequestQueryUseCase,
-    private val validator: FriendClientValidator
+    private val friendRequestQueryService: FriendRequestQueryUseCase
 ) {
 
     @GetMapping(path = ["/received"])
@@ -24,7 +23,6 @@ class FriendRequestQueryApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @CursorPageable cursor: Cursor
     ): ApiResponse<List<FriendRequestSummaryResponse>> {
-        validator.validateFriendRequestSummariesRequest(cursor = cursor)
         val friendRequestSummaries = friendRequestQueryService.findReceivedFriendRequestSummariesByCursor(
             tlUser = thanksLetterUser,
             cursor = cursor
@@ -41,7 +39,6 @@ class FriendRequestQueryApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @CursorPageable cursor: Cursor
     ): ApiResponse<List<FriendRequestSummaryResponse>> {
-        validator.validateFriendRequestSummariesRequest(cursor = cursor)
         val friendRequestSummaries = friendRequestQueryService.findSentFriendRequestSummariesByCursor(
             tlUser = thanksLetterUser,
             cursor = cursor

@@ -58,12 +58,11 @@ class RollingPaperPostItCommandService(
             tlUser = tlUser,
             detailMessage = "포스트잇을 작성할 권한이 없습니다."
         )
-        val postItId = savePostIt(
+        return savePostIt(
             tlUser = tlUser,
             rollingPaper = rollingPaper,
             command = command
         )
-        return postItId
     }
 
     @Transactional
@@ -77,12 +76,11 @@ class RollingPaperPostItCommandService(
             tlUser = tlUser,
             detailMessage = "포스트잇을 작성할 권한이 없습니다."
         )
-        val postItId = savePostIt(
+        return savePostIt(
             tlUser = tlUser,
             rollingPaper = rollingPaper,
             command = command.toPostItCreateCommand(rollingPaperId = rollingPaper.rollingPaperId)
         )
-        return postItId
     }
 
     @Transactional

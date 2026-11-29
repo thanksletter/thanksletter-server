@@ -26,13 +26,12 @@ class RollingPaperPostItFacade(
             userSeq = tlUser.userSeq,
             rollingPaperId = command.rollingPaperId
         )
-        val postItId = lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
             rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = tlUser,
                 command = command
             )
         }
-        return postItId
     }
 
     fun createSharedRollingPaperPostIt(
@@ -43,13 +42,12 @@ class RollingPaperPostItFacade(
             userSeq = tlUser.userSeq,
             shareToken = command.shareToken
         )
-        val postItId = lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
             rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
                 tlUser = tlUser,
                 command = command
             )
         }
-        return postItId
     }
 
     private fun createPostItCreateLockKey(

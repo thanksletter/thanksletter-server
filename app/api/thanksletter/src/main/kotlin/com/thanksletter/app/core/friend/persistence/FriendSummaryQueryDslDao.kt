@@ -17,7 +17,7 @@ internal class FriendSummaryQueryDslDao(
         index: Long?,
         size: Int
     ): List<FriendSummaryDto> {
-        val friends = queryFactory.select(
+        return queryFactory.select(
             Projections.constructor(
                 FriendSummaryDto::class.java,
                 f.seq,
@@ -36,6 +36,5 @@ internal class FriendSummaryQueryDslDao(
             .orderBy(f.seq.desc())
             .limit(size.toLong())
             .fetch()
-        return friends
     }
 }

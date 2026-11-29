@@ -60,6 +60,24 @@ class CursorPagingArgumentBinderUnitTest : DescribeSpec(body = {
             }
         }
 
+        context(name = "조회 개수가 최대 개수이면") {
+            it(name = "요청 값으로 생성한다.") {
+                val webRequest = createWebRequest(parameters = mapOf("limit" to "50"))
+
+                val cursor = binder.resolveArgument(
+                    parameter = parameter,
+                    mavContainer = null,
+                    webRequest = webRequest,
+                    binderFactory = null
+                )
+
+                cursor shouldBe Cursor(
+                    index = null,
+                    limit = 50
+                )
+            }
+        }
+
         context(name = "다음 페이지 정보가 숫자가 아니면") {
             it(name = "CommonException이 발생한다.") {
                 val webRequest = createWebRequest(parameters = mapOf("index" to "abc"))
@@ -77,9 +95,77 @@ class CursorPagingArgumentBinderUnitTest : DescribeSpec(body = {
             }
         }
 
+        context(name = "다음 페이지 정보가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val webRequest = createWebRequest(parameters = mapOf("index" to "0"))
+
+                val exception = shouldThrow<CommonException> {
+                    binder.resolveArgument(
+                        parameter = parameter,
+                        mavContainer = null,
+                        webRequest = webRequest,
+                        binderFactory = null
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "다음 페이지 정보가 음수이면") {
+            it(name = "CommonException이 발생한다.") {
+                val webRequest = createWebRequest(parameters = mapOf("index" to "-1"))
+
+                val exception = shouldThrow<CommonException> {
+                    binder.resolveArgument(
+                        parameter = parameter,
+                        mavContainer = null,
+                        webRequest = webRequest,
+                        binderFactory = null
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
         context(name = "조회 개수가 숫자가 아니면") {
             it(name = "CommonException이 발생한다.") {
                 val webRequest = createWebRequest(parameters = mapOf("limit" to "abc"))
+
+                val exception = shouldThrow<CommonException> {
+                    binder.resolveArgument(
+                        parameter = parameter,
+                        mavContainer = null,
+                        webRequest = webRequest,
+                        binderFactory = null
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "조회 개수가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val webRequest = createWebRequest(parameters = mapOf("limit" to "0"))
+
+                val exception = shouldThrow<CommonException> {
+                    binder.resolveArgument(
+                        parameter = parameter,
+                        mavContainer = null,
+                        webRequest = webRequest,
+                        binderFactory = null
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "조회 개수가 최대 개수보다 크면") {
+            it(name = "CommonException이 발생한다.") {
+                val webRequest = createWebRequest(parameters = mapOf("limit" to "51"))
 
                 val exception = shouldThrow<CommonException> {
                     binder.resolveArgument(

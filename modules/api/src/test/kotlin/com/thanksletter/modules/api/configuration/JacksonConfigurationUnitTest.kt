@@ -25,11 +25,10 @@ class JacksonConfigurationUnitTest : DescribeSpec(body = {
     fun createMockMvc(): MockMvc {
         val builder = Jackson2ObjectMapperBuilder()
         JacksonConfiguration().enumNumberRejectionCustomizer().customize(builder)
-        val mockMvc = MockMvcBuilders.standaloneSetup(JacksonTestController())
+        return MockMvcBuilders.standaloneSetup(JacksonTestController())
             .setMessageConverters(MappingJackson2HttpMessageConverter(builder.build()))
             .setControllerAdvice(GlobalExceptionHandler())
             .build()
-        return mockMvc
     }
 
     describe(name = "요청 본문 enum 변환") {

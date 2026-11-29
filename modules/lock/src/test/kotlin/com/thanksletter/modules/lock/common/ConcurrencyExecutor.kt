@@ -37,7 +37,6 @@ object ConcurrencyExecutor {
             SECONDS
         )
         executor.shutdownNow()
-        val taskResults = tasks.indices.map { results[it] ?: Result.failure(exception = TIMEOUT_EXCEPTION) }
-        return taskResults
+        return tasks.indices.map { results[it] ?: Result.failure(exception = TIMEOUT_EXCEPTION) }
     }
 }

@@ -31,11 +31,10 @@ class RollingPaperPostIt(
         userSeq: Long,
         rollingPaper: RollingPaper
     ): Boolean {
-        val restorable = isDeletableBy(
+        return isDeletableBy(
             userSeq = userSeq,
             rollingPaper = rollingPaper
         )
-        return restorable
     }
 
     fun isDeletableBy(

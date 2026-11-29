@@ -82,7 +82,7 @@ class LoginCommandApi(
         state: String,
         maxAge: Duration
     ): ResponseCookie {
-        val cookie = ResponseCookie.from(
+        return ResponseCookie.from(
             LOGIN_STATE_COOKIE_NAME,
             state
         )
@@ -92,6 +92,5 @@ class LoginCommandApi(
             .path(LOGIN_STATE_COOKIE_PATH)
             .maxAge(maxAge)
             .build()
-        return cookie
     }
 }

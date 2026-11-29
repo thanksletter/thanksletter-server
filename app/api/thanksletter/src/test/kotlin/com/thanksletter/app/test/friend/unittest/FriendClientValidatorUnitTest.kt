@@ -4,7 +4,6 @@ import com.thanksletter.app.core.friend.presentation.FriendClientValidator
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
-import com.thanksletter.modules.api.paging.Cursor
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
@@ -84,110 +83,18 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
     }
 
     describe(name = "친구 목록 조회 요청 검증") {
-        context(name = "다음 페이지 정보가 없고 조회 개수가 50이면") {
+        context(name = "사용자 식별자가 없으면") {
             it(name = "예외가 발생하지 않는다.") {
                 shouldNotThrowAny {
-                    validator.validateFriendSummariesRequest(
-                        userSeq = null,
-                        cursor = Cursor(
-                            index = null,
-                            limit = 50
-                        )
-                    )
+                    validator.validateFriendSummariesRequest(userSeq = null)
                 }
             }
         }
 
-        context(name = "다음 페이지 정보가 0이면") {
-            it(name = "CommonException이 발생한다.") {
-                val exception = shouldThrow<CommonException> {
-                    validator.validateFriendSummariesRequest(
-                        userSeq = null,
-                        cursor = Cursor(
-                            index = 0L,
-                            limit = 20
-                        )
-                    )
-                }
-
-                exception.codeAndMessage shouldBe BAD_REQUEST
-            }
-        }
-
-        context(name = "조회 개수가 50보다 크면") {
-            it(name = "CommonException이 발생한다.") {
-                val exception = shouldThrow<CommonException> {
-                    validator.validateFriendSummariesRequest(
-                        userSeq = null,
-                        cursor = Cursor(
-                            index = null,
-                            limit = 51
-                        )
-                    )
-                }
-
-                exception.codeAndMessage shouldBe BAD_REQUEST
-            }
-        }
-
-        context(name = "조회 개수가 0이면") {
-            it(name = "CommonException이 발생한다.") {
-                val exception = shouldThrow<CommonException> {
-                    validator.validateFriendSummariesRequest(
-                        userSeq = null,
-                        cursor = Cursor(
-                            index = null,
-                            limit = 0
-                        )
-                    )
-                }
-
-                exception.codeAndMessage shouldBe BAD_REQUEST
-            }
-        }
-    }
-
-    describe(name = "받은 친구 요청 목록 조회 요청 검증") {
-        context(name = "다음 페이지 값이 없고 크기가 50이면") {
-            it(name = "예외가 발생하지 않는다.") {
-                shouldNotThrowAny {
-                    validator.validateFriendRequestSummariesRequest(
-                        cursor = Cursor(
-                            index = null,
-                            limit = 50
-                        )
-                    )
-                }
-            }
-        }
-
-        context(name = "크기가 50보다 크면") {
-            it(name = "CommonException이 발생한다.") {
-                val exception = shouldThrow<CommonException> {
-                    validator.validateFriendRequestSummariesRequest(
-                        cursor = Cursor(
-                            index = null,
-                            limit = 51
-                        )
-                    )
-                }
-
-                exception.codeAndMessage shouldBe BAD_REQUEST
-            }
-        }
-    }
-
-    describe(name = "다른 사용자 친구 목록 조회 요청 검증") {
         context(name = "사용자 식별자가 0이면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateFriendSummariesRequest(
-                        userSeq = 0L,
-                        cursor = Cursor(
-                            index = null,
-                            limit = 20
-                        )
-                    )
+                    validator.validateFriendSummariesRequest(userSeq = 0L)
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

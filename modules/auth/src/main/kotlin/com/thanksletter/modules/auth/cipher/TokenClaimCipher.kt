@@ -47,8 +47,7 @@ class TokenClaimCipher(
                 cause = ex
             )
         }
-        val encryptedTextWithIv = Base64.getEncoder().encodeToString(iv + encrypted)
-        return encryptedTextWithIv
+        return Base64.getEncoder().encodeToString(iv + encrypted)
     }
 
     private fun createSecretKeySpec(

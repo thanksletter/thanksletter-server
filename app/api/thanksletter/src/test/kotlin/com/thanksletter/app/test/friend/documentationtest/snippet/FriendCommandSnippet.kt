@@ -17,7 +17,7 @@ object FriendCommandSnippet {
     private val FRIEND_USER_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("friendUserSeq").description("친구 사용자 식별자")
 
     fun createFriendDeleteHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -27,6 +27,5 @@ object FriendCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }

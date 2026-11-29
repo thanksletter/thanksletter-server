@@ -14,7 +14,7 @@ object FriendInvitationCommandSnippet {
     private const val ISSUE_DESCRIPTION = "친구를 초대할 링크의 토큰과 ShortURL을 발급합니다. 이미 발급한 링크가 있으면 같은 토큰과 ShortURL을 응답합니다."
 
     fun createFriendInvitationIssueHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -23,6 +23,5 @@ object FriendInvitationCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }

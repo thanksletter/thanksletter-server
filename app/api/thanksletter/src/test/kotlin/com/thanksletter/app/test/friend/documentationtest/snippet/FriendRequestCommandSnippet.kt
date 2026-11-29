@@ -26,7 +26,7 @@ object FriendRequestCommandSnippet {
     )
 
     fun createFriendRequestCreateHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -36,25 +36,22 @@ object FriendRequestCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createFriendRequestAcceptHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = createPathOnlyHandler(
+        return createPathOnlyHandler(
             identifier = identifier,
             summary = ACCEPT_SUMMARY,
             description = ACCEPT_DESCRIPTION
         )
-        return handler
     }
 
     fun createFriendRequestDeclineHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = createPathOnlyHandler(
+        return createPathOnlyHandler(
             identifier = identifier,
             summary = DECLINE_SUMMARY,
             description = DECLINE_DESCRIPTION
         )
-        return handler
     }
 
     private fun createPathOnlyHandler(
@@ -62,7 +59,7 @@ object FriendRequestCommandSnippet {
         summary: String,
         description: String
     ): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -72,6 +69,5 @@ object FriendRequestCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }
