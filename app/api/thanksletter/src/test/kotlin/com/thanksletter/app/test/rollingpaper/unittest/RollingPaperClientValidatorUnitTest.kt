@@ -20,6 +20,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.PE
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 
 class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
@@ -116,22 +117,26 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
 
     describe(name = "롤링 페이퍼 생성 요청 검증") {
         context(name = "제목이 20자이고 비밀번호가 숫자 4자리면") {
-            it(name = "예외가 발생하지 않는다.") {
-                shouldNotThrowAny {
-                    validator.validateRollingPaperCreateRequest(
-                        request = groupCreateRequest.copy(
-                            title = "가".repeat(n = 20),
-                            password = "0123"
-                        )
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateRollingPaperCreateRequest(
+                    userSeq = 1L,
+                    request = groupCreateRequest.copy(
+                        title = "가".repeat(n = 20),
+                        password = "0123"
                     )
-                }
+                )
+
+                command.shouldNotBeNull()
             }
         }
 
         context(name = "제목이 공백이면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(title = " "))
+                    validator.validateRollingPaperCreateRequest(
+                        userSeq = 1L,
+                        request = groupCreateRequest.copy(title = " ")
+                    )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
@@ -141,7 +146,10 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "제목이 20자보다 길면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(title = "가".repeat(n = 21)))
+                    validator.validateRollingPaperCreateRequest(
+                        userSeq = 1L,
+                        request = groupCreateRequest.copy(title = "가".repeat(n = 21))
+                    )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
@@ -151,7 +159,10 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "설명이 40자보다 길면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(description = "가".repeat(n = 41)))
+                    validator.validateRollingPaperCreateRequest(
+                        userSeq = 1L,
+                        request = groupCreateRequest.copy(description = "가".repeat(n = 41))
+                    )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
@@ -161,7 +172,10 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "비밀번호가 숫자 4자리가 아니면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(password = "12a4"))
+                    validator.validateRollingPaperCreateRequest(
+                        userSeq = 1L,
+                        request = groupCreateRequest.copy(password = "12a4")
+                    )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
@@ -171,7 +185,10 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "나에게 받기면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateRollingPaperCreateRequest(request = groupCreateRequest.copy(paperType = PERSONAL))
+                    validator.validateRollingPaperCreateRequest(
+                        userSeq = 1L,
+                        request = groupCreateRequest.copy(paperType = PERSONAL)
+                    )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
@@ -181,24 +198,24 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
 
     describe(name = "롤링 페이퍼 수정 요청 검증") {
         context(name = "아이디가 10자이고 제목이 20자면") {
-            it(name = "예외가 발생하지 않는다.") {
-                shouldNotThrowAny {
-                    validator.validateRollingPaperUpdateRequest(
-                        rollingPaperId = rollingPaperId,
-                        request = updateRequest.copy(title = "가".repeat(n = 20))
-                    )
-                }
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateRollingPaperUpdateRequest(
+                    rollingPaperId = rollingPaperId,
+                    request = updateRequest.copy(title = "가".repeat(n = 20))
+                )
+
+                command.shouldNotBeNull()
             }
         }
 
         context(name = "제목이 이모지 20개면") {
-            it(name = "예외가 발생하지 않는다.") {
-                shouldNotThrowAny {
-                    validator.validateRollingPaperUpdateRequest(
-                        rollingPaperId = rollingPaperId,
-                        request = updateRequest.copy(title = "🎉".repeat(n = 20))
-                    )
-                }
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateRollingPaperUpdateRequest(
+                    rollingPaperId = rollingPaperId,
+                    request = updateRequest.copy(title = "🎉".repeat(n = 20))
+                )
+
+                command.shouldNotBeNull()
             }
         }
 
@@ -257,13 +274,13 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
 
     describe(name = "포스트잇 작성 요청 검증") {
         context(name = "내용이 300자이고 위치가 0, 회전이 180이면") {
-            it(name = "예외가 발생하지 않는다.") {
-                shouldNotThrowAny {
-                    validator.validateRollingPaperPostItCreateRequest(
-                        rollingPaperId = rollingPaperId,
-                        request = postItCreateRequest.copy(content = "가".repeat(n = 300))
-                    )
-                }
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateRollingPaperPostItCreateRequest(
+                    rollingPaperId = rollingPaperId,
+                    request = postItCreateRequest.copy(content = "가".repeat(n = 300))
+                )
+
+                command.shouldNotBeNull()
             }
         }
 
@@ -344,13 +361,13 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         )
 
         context(name = "내용이 300자이고 크기가 1이면") {
-            it(name = "예외가 발생하지 않는다.") {
-                shouldNotThrowAny {
-                    validator.validateRollingPaperPostItUpdateRequest(
-                        postItId = "aB3xK9pQ2m",
-                        request = updateRequest.copy(content = "가".repeat(n = 300))
-                    )
-                }
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateRollingPaperPostItUpdateRequest(
+                    postItId = "aB3xK9pQ2m",
+                    request = updateRequest.copy(content = "가".repeat(n = 300))
+                )
+
+                command.shouldNotBeNull()
             }
         }
 
@@ -428,13 +445,13 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         )
 
         context(name = "위치가 0이고 회전 각도가 180이면") {
-            it(name = "예외가 발생하지 않는다.") {
-                shouldNotThrowAny {
-                    validator.validateRollingPaperPostItLayoutUpdateRequest(
-                        postItId = "aB3xK9pQ2m",
-                        request = layoutUpdateRequest
-                    )
-                }
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateRollingPaperPostItLayoutUpdateRequest(
+                    postItId = "aB3xK9pQ2m",
+                    request = layoutUpdateRequest
+                )
+
+                command.shouldNotBeNull()
             }
         }
 
@@ -524,35 +541,35 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         )
 
         context(name = "상세 내용이 500자면") {
-            it(name = "예외가 발생하지 않는다.") {
-                shouldNotThrowAny {
-                    validator.validateRollingPaperPostItReportRequest(
-                        postItId = "aB3xK9pQ2m",
-                        request = reportRequest
-                    )
-                }
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateRollingPaperPostItReportRequest(
+                    postItId = "aB3xK9pQ2m",
+                    request = reportRequest
+                )
+
+                command.shouldNotBeNull()
             }
         }
 
         context(name = "상세 내용이 이모지 500자면") {
-            it(name = "예외가 발생하지 않는다.") {
-                shouldNotThrowAny {
-                    validator.validateRollingPaperPostItReportRequest(
-                        postItId = "aB3xK9pQ2m",
-                        request = reportRequest.copy(detail = "😀".repeat(n = 500))
-                    )
-                }
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateRollingPaperPostItReportRequest(
+                    postItId = "aB3xK9pQ2m",
+                    request = reportRequest.copy(detail = "😀".repeat(n = 500))
+                )
+
+                command.shouldNotBeNull()
             }
         }
 
         context(name = "상세 내용이 없으면") {
-            it(name = "예외가 발생하지 않는다.") {
-                shouldNotThrowAny {
-                    validator.validateRollingPaperPostItReportRequest(
-                        postItId = "aB3xK9pQ2m",
-                        request = reportRequest.copy(detail = null)
-                    )
-                }
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateRollingPaperPostItReportRequest(
+                    postItId = "aB3xK9pQ2m",
+                    request = reportRequest.copy(detail = null)
+                )
+
+                command.shouldNotBeNull()
             }
         }
 
