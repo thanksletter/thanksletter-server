@@ -34,4 +34,9 @@ interface RollingPaperCommandUseCase {
         tlUser: ThanksLetterUser,
         command: RollingPaperRestoreCommand
     )
+
+    fun leaveRollingPaper(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String
+    )
 }

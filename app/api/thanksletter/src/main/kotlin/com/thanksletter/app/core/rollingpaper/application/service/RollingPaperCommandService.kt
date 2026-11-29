@@ -12,12 +12,15 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.SHARE_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import java.security.SecureRandom
 import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -29,6 +32,7 @@ class RollingPaperCommandService(
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val rollingPaperCommandRepository: RollingPaperCommandRepository,
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
+    private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
     private val passwordEncoder: PasswordEncoder,
     private val validator: RollingPaperValidator
 ) : RollingPaperCommandUseCase {
@@ -152,6 +156,28 @@ class RollingPaperCommandService(
             deleted = false,
             deletedAt = null
         )
+    }
+
+    @Transactional
+    override fun leaveRollingPaper(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String
+    ) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "롤링 페이퍼를 만든 사용자는 나갈 수 없습니다."
+            )
+        }
+        val member = rollingPaperMemberQueryRepository.findActiveByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaper.seq!!,
+            userSeq = tlUser.userSeq
+        ) ?: throw CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼를 나갈 권한이 없습니다."
+        )
+        member.leave()
     }
 
     private fun generateAlphanumeric(length: Int): String {

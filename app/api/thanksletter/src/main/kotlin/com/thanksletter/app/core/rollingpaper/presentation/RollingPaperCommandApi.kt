@@ -150,4 +150,17 @@ class RollingPaperCommandApi(
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
+
+    @PostMapping(path = ["/{rollingPaperId}/leave"])
+    fun leaveRollingPaper(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String
+    ): ApiResponse<Unit> {
+        validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
+        rollingPaperCommandService.leaveRollingPaper(
+            tlUser = thanksLetterUser,
+            rollingPaperId = rollingPaperId
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
 }

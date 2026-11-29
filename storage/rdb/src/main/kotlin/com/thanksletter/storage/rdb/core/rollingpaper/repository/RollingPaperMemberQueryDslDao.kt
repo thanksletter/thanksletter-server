@@ -1,6 +1,7 @@
 package com.thanksletter.storage.rdb.core.rollingpaper.repository
 
 import com.querydsl.jpa.impl.JPAQueryFactory
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperMemberJpaEntity.rollingPaperMemberJpaEntity as rpm
 import org.springframework.stereotype.Repository
 
@@ -22,5 +23,18 @@ internal class RollingPaperMemberQueryDslDao(
             )
             .fetchFirst()
         return memberSeq != null
+    }
+
+    override fun findActiveByRollingPaperSeqAndUserSeq(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ): RollingPaperMemberJpaEntity? {
+        return queryFactory.selectFrom(rpm)
+            .where(
+                rpm.rollingPaperSeq.eq(rollingPaperSeq),
+                rpm.userSeq.eq(userSeq),
+                rpm._deleted.isFalse
+            )
+            .fetchOne()
     }
 }
