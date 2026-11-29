@@ -62,7 +62,7 @@ class FriendQueryService(
     }
 
     @Transactional(readOnly = true)
-    override fun existsFriendBySourceAndTarget(
+    override fun existsActiveFriendBySourceAndTarget(
         source: Long,
         target: Long
     ): Boolean {
@@ -70,7 +70,9 @@ class FriendQueryService(
             source = source,
             target = target
         )
-        return friend != null
-                && !friend.deleted
+        if (friend == null || friend.deleted) {
+            return false
+        }
+        return userQueryService.existsActiveUserByUserSeq(userSeq = target)
     }
 }

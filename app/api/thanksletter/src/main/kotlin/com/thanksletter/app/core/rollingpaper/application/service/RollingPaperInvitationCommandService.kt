@@ -11,7 +11,6 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeExceptio
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperInvitationJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
@@ -39,7 +38,7 @@ class RollingPaperInvitationCommandService(
             tlUser = tlUser,
             detailMessage = "롤링 페이퍼에 친구를 초대할 권한이 없습니다."
         )
-        val friend = friendQueryService.existsFriendBySourceAndTarget(
+        val friend = friendQueryService.existsActiveFriendBySourceAndTarget(
             source = tlUser.userSeq,
             target = command.inviteeUserSeq
         )
@@ -62,13 +61,19 @@ class RollingPaperInvitationCommandService(
             inviteeUserSeq = command.inviteeUserSeq
         )
         if (invitation == null) {
-            val newInvitation = RollingPaperInvitationJpaEntity(
+            val inserted = rollingPaperInvitationCommandRepository.insertIgnoringDuplicate(
                 rollingPaperSeq = rollingPaperSeq,
-                _inviterUserSeq = tlUser.userSeq,
+                inviterUserSeq = tlUser.userSeq,
                 inviteeUserSeq = command.inviteeUserSeq
             )
-            val savedInvitation = rollingPaperInvitationCommandRepository.save(rollingPaperInvitation = newInvitation)
-            return savedInvitation.seq!!
+            if (!inserted) {
+                throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_INVITATION_ALREADY_SENT)
+            }
+            val savedInvitation = rollingPaperInvitationQueryRepository.findByRollingPaperSeqAndInviteeUserSeq(
+                rollingPaperSeq = rollingPaperSeq,
+                inviteeUserSeq = command.inviteeUserSeq
+            )
+            return savedInvitation!!.seq!!
         }
         if (invitation.isPending()) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_INVITATION_ALREADY_SENT)
