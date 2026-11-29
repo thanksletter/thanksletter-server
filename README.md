@@ -20,11 +20,12 @@ git submodule update --init
 
 ### 2. 로컬 MySQL, Redis 실행
 
-`thanksletter/server-local-setting` 저장소의 docker compose 로 실행합니다. 테이블은 `secret/server/schema.sql` 을 적용합니다.
+`thanksletter/server-local-setting` 저장소의 docker compose 로 실행합니다. 접속 정보는 그 저장소의 README 를 확인합니다.
+
+테이블은 `secret/server/schema.sql` 을 적용합니다. 컨테이너의 환경 변수로 접속하므로 계정과 비밀번호를 입력하지 않습니다. 이미 있는 테이블은 건너뜁니다.
 
 ```bash
-docker compose up -d
-docker exec -i thanksletter-mysql mysql -uthanksletter -p thanksletter < secret/server/schema.sql
+docker exec -i thanksletter-mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < secret/server/schema.sql
 ```
 
 ### 3. 환경 변수
