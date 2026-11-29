@@ -81,6 +81,9 @@ abstract class DatabaseTestBase {
             registry.add("spring.data.redis.url") { redisContainer.redisURI }
             registry.add("encryption.password") { UUID.randomUUID().toString() }
             registry.add("encryption.salt") { KeyGenerators.string().generateKey() }
+            registry.add("redisson.address") { redisContainer.redisURI }
+            registry.add("redisson.connect-timeout") { "1s" }
+            registry.add("redisson.timeout") { "1s" }
             registry.add("spring.jpa.open-in-view") { false }
             registry.add("jwt.secret-key") { jwtSecretKey }
             registry.add("jwt.payload-secret-key") { jwtPayloadSecretKey }
