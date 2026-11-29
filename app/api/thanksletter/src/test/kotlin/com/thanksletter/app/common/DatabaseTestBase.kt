@@ -40,6 +40,7 @@ abstract class DatabaseTestBase {
             "short_url",
             "rolling_paper",
             "rolling_paper_member",
+            "rolling_paper_invitation",
             "rolling_paper_post_it",
             "rolling_paper_post_it_report"
         )
@@ -439,6 +440,71 @@ abstract class DatabaseTestBase {
             receiverUserSeq
         )
         return statuses.firstOrNull()
+    }
+
+    protected fun insertRollingPaperInvitation(
+        rollingPaperSeq: Long,
+        inviterUserSeq: Long,
+        inviteeUserSeq: Long,
+        status: String
+    ): Long {
+        jdbcTemplate.update(
+            "INSERT INTO rolling_paper_invitation (rolling_paper_seq, inviter_user_seq, invitee_user_seq, status) VALUES (?, ?, ?, ?)",
+            rollingPaperSeq,
+            inviterUserSeq,
+            inviteeUserSeq,
+            status
+        )
+        return findRollingPaperInvitationSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            inviteeUserSeq = inviteeUserSeq
+        )
+    }
+
+    protected fun findRollingPaperInvitationSeq(
+        rollingPaperSeq: Long,
+        inviteeUserSeq: Long
+    ): Long {
+        return jdbcTemplate.queryForObject(
+            "SELECT seq FROM rolling_paper_invitation WHERE rolling_paper_seq = ? AND invitee_user_seq = ?",
+            Long::class.java,
+            rollingPaperSeq,
+            inviteeUserSeq
+        )
+    }
+
+    protected fun findRollingPaperInvitationStatus(
+        rollingPaperSeq: Long,
+        inviteeUserSeq: Long
+    ): String? {
+        val statuses = jdbcTemplate.queryForList(
+            "SELECT status FROM rolling_paper_invitation WHERE rolling_paper_seq = ? AND invitee_user_seq = ?",
+            String::class.java,
+            rollingPaperSeq,
+            inviteeUserSeq
+        )
+        return statuses.firstOrNull()
+    }
+
+    protected fun findRollingPaperInvitationInviterUserSeq(
+        rollingPaperSeq: Long,
+        inviteeUserSeq: Long
+    ): Long? {
+        val inviterUserSeqs = jdbcTemplate.queryForList(
+            "SELECT inviter_user_seq FROM rolling_paper_invitation WHERE rolling_paper_seq = ? AND invitee_user_seq = ?",
+            Long::class.java,
+            rollingPaperSeq,
+            inviteeUserSeq
+        )
+        return inviterUserSeqs.firstOrNull()
+    }
+
+    protected fun countRollingPaperInvitations(rollingPaperSeq: Long): Int {
+        return jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM rolling_paper_invitation WHERE rolling_paper_seq = ?",
+            Int::class.java,
+            rollingPaperSeq
+        )
     }
 
     private fun createTablesOnce() {
