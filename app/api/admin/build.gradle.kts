@@ -19,8 +19,25 @@ dependencies {
 
 tasks.bootJar {
     enabled = true
+    exclude("**/application-local.yml")
 }
 
 tasks.jar {
     enabled = true
+    exclude("**/application-local.yml")
+}
+
+tasks.processResources {
+    from(rootProject.file("secret/server/admin")) {
+        include("application-*.yml")
+        exclude("application-test.yml")
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.processTestResources {
+    from(rootProject.file("secret/server/admin")) {
+        include("application-test.yml")
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
