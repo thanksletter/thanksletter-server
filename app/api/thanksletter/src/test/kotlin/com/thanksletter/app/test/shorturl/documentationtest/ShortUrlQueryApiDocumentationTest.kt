@@ -1,50 +1,28 @@
 package com.thanksletter.app.test.shorturl.documentationtest
 
-import com.ninjasquad.springmockk.MockkBean
-import com.thanksletter.app.common.configuration.web.SecurityConfiguration
+import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.shorturl.application.ShortUrlQueryUseCase
 import com.thanksletter.app.core.shorturl.exception.ShortUrlCodeAndMessage.SHORT_URL_NOT_FOUND
 import com.thanksletter.app.core.shorturl.exception.ShortUrlTypeException
-import com.thanksletter.app.core.shorturl.presentation.ShortUrlClientValidator
-import com.thanksletter.app.core.shorturl.presentation.ShortUrlQueryApi
 import com.thanksletter.app.test.shorturl.documentationtest.snippet.ShortUrlQuerySnippet.createShortUrlRedirectHandler
 import io.mockk.every
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.restdocs.AutoConfigureRestDocs
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.get
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@AutoConfigureRestDocs
-@WebMvcTest(
-    controllers = [ShortUrlQueryApi::class],
-    properties = ["cors.allowed-origins=https://client.thanksletter.com"]
-)
-@Import(
-    value = [
-        ShortUrlClientValidator::class,
-        SecurityConfiguration::class
-    ]
-)
 @DisplayName(value = "[DocumentationTest] ShortURL 이동 문서화 테스트")
-internal class ShortUrlQueryApiDocumentationTest {
+internal class ShortUrlQueryApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
-        private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val REDIRECT_PATH = "/s/{code}"
         private const val CODE = "aB3xK9pQ"
         private const val REDIRECT_URL = "https://client.thanksletter.com/friends/invitations/Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
     }
 
     @Autowired
-    private lateinit var mockMvc: MockMvc
-
-    @MockkBean
     private lateinit var shortUrlQueryService: ShortUrlQueryUseCase
 
     @Test

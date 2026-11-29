@@ -1,34 +1,21 @@
 package com.thanksletter.app.test.friend.documentationtest
 
-import com.ninjasquad.springmockk.MockkBean
-import com.thanksletter.app.common.configuration.web.SecurityConfiguration
+import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.persistence.dto.FriendRequestSummaryDto
-import com.thanksletter.app.core.friend.presentation.FriendRequestQueryApi
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendRequestQuerySnippet.createReceivedFriendRequestSummariesHandler
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendRequestQuerySnippet.createSentFriendRequestSummariesHandler
 import io.mockk.every
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.restdocs.AutoConfigureRestDocs
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.get
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@AutoConfigureRestDocs
-@WebMvcTest(
-    controllers = [FriendRequestQueryApi::class],
-    properties = ["cors.allowed-origins=https://client.thanksletter.com"]
-)
-@Import(value = [SecurityConfiguration::class])
 @DisplayName(value = "[DocumentationTest] 받은 친구 요청 목록 조회 문서화 테스트")
-internal class FriendRequestQueryApiDocumentationTest {
+internal class FriendRequestQueryApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
-        private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val RECEIVED_PATH = "/api/friends/requests/received"
         private const val SENT_PATH = "/api/friends/requests/sent"
         private val FRIEND_REQUEST_SUMMARIES = listOf(
@@ -46,9 +33,6 @@ internal class FriendRequestQueryApiDocumentationTest {
     }
 
     @Autowired
-    private lateinit var mockMvc: MockMvc
-
-    @MockkBean
     private lateinit var friendRequestQueryService: FriendRequestQueryUseCase
 
     @Test
