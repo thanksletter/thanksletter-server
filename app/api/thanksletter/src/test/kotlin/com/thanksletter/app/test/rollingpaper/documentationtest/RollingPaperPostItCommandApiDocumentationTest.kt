@@ -1,8 +1,7 @@
 package com.thanksletter.app.test.rollingpaper.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.ninjasquad.springmockk.MockkBean
-import com.thanksletter.app.common.configuration.web.SecurityConfiguration
+import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
@@ -10,8 +9,6 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperPostItCommandApi
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
@@ -37,32 +34,16 @@ import io.mockk.justRun
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.restdocs.AutoConfigureRestDocs
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.put
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@AutoConfigureRestDocs
-@WebMvcTest(
-    controllers = [RollingPaperPostItCommandApi::class],
-    properties = ["cors.allowed-origins=https://client.thanksletter.com"]
-)
-@Import(
-    value = [
-        RollingPaperClientValidator::class,
-        SecurityConfiguration::class
-    ]
-)
 @DisplayName(value = "[DocumentationTest] 롤링 페이퍼 포스트잇 작성, 수정, 삭제, 복구, 신고 문서화 테스트")
-internal class RollingPaperPostItCommandApiDocumentationTest {
+internal class RollingPaperPostItCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
-        private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val DELETE_PATH = "/api/rolling-papers/post-its/{postItId}"
         private const val RESTORE_PATH = "/api/rolling-papers/post-its/{postItId}/restore"
         private const val POST_IT_ID = "aB3xK9pQ2m"
@@ -106,15 +87,12 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     }
 
     @Autowired
-    private lateinit var mockMvc: MockMvc
-
-    @Autowired
     private lateinit var objectMapper: ObjectMapper
 
-    @MockkBean
+    @Autowired
     private lateinit var rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase
 
-    @MockkBean
+    @Autowired
     private lateinit var rollingPaperFacade: RollingPaperFacade
 
     @Test

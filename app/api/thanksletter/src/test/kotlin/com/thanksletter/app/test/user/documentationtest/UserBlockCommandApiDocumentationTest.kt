@@ -1,15 +1,12 @@
 package com.thanksletter.app.test.user.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.ninjasquad.springmockk.MockkBean
-import com.thanksletter.app.common.configuration.web.SecurityConfiguration
+import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_BLOCKED_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.UserBlockFacade
-import com.thanksletter.app.core.user.presentation.UserBlockCommandApi
-import com.thanksletter.app.core.user.presentation.UserClientValidator
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.app.test.user.documentationtest.snippet.UserBlockCommandSnippet.createUserBlockHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserBlockCommandSnippet.createUserUnblockHandler
@@ -18,31 +15,15 @@ import io.mockk.justRun
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.restdocs.AutoConfigureRestDocs
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@AutoConfigureRestDocs
-@WebMvcTest(
-    controllers = [UserBlockCommandApi::class],
-    properties = ["cors.allowed-origins=https://client.thanksletter.com"]
-)
-@Import(
-    value = [
-        UserClientValidator::class,
-        SecurityConfiguration::class
-    ]
-)
 @DisplayName(value = "[DocumentationTest] 사용자 차단, 차단 해제 문서화 테스트")
-internal class UserBlockCommandApiDocumentationTest {
+internal class UserBlockCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
-        private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val BLOCK_PATH = "/api/users/blocks"
         private const val UNBLOCK_PATH = "/api/users/blocks/{blockedUserSeq}"
         private const val BLOCKED_USER_SEQ = 2L
@@ -50,12 +31,9 @@ internal class UserBlockCommandApiDocumentationTest {
     }
 
     @Autowired
-    private lateinit var mockMvc: MockMvc
-
-    @Autowired
     private lateinit var objectMapper: ObjectMapper
 
-    @MockkBean
+    @Autowired
     private lateinit var userBlockFacade: UserBlockFacade
 
     @Test

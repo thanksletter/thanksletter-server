@@ -1,0 +1,50 @@
+package com.thanksletter.app.common
+
+import com.thanksletter.app.core.friend.presentation.FriendCommandApi
+import com.thanksletter.app.core.friend.presentation.FriendInvitationCommandApi
+import com.thanksletter.app.core.friend.presentation.FriendQueryApi
+import com.thanksletter.app.core.friend.presentation.FriendRequestCommandApi
+import com.thanksletter.app.core.friend.presentation.FriendRequestQueryApi
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCommandApi
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperInvitationCommandApi
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperPostItCommandApi
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperQueryApi
+import com.thanksletter.app.core.shorturl.presentation.ShortUrlQueryApi
+import com.thanksletter.app.core.user.presentation.UserBlockCommandApi
+import com.thanksletter.app.core.user.presentation.UserBlockQueryApi
+import com.thanksletter.app.core.user.presentation.UserSettingCommandApi
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.restdocs.AutoConfigureRestDocs
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
+import org.springframework.context.annotation.Import
+import org.springframework.test.web.servlet.MockMvc
+
+@AutoConfigureRestDocs
+@WebMvcTest(
+    controllers = [
+        FriendCommandApi::class,
+        FriendInvitationCommandApi::class,
+        FriendQueryApi::class,
+        FriendRequestCommandApi::class,
+        FriendRequestQueryApi::class,
+        RollingPaperCommandApi::class,
+        RollingPaperInvitationCommandApi::class,
+        RollingPaperPostItCommandApi::class,
+        RollingPaperQueryApi::class,
+        ShortUrlQueryApi::class,
+        UserBlockCommandApi::class,
+        UserBlockQueryApi::class,
+        UserSettingCommandApi::class
+    ],
+    properties = ["cors.allowed-origins=https://client.thanksletter.com"]
+)
+@Import(value = [DocumentationTestDependencies::class])
+abstract class DocumentationTestBase {
+
+    companion object {
+        const val IDENTIFIER = "{class_name}/{method_name}"
+    }
+
+    @Autowired
+    protected lateinit var mockMvc: MockMvc
+}

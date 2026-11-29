@@ -1,8 +1,7 @@
 package com.thanksletter.app.test.rollingpaper.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.ninjasquad.springmockk.MockkBean
-import com.thanksletter.app.common.configuration.web.SecurityConfiguration
+import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
@@ -11,8 +10,6 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCommandApi
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
@@ -36,32 +33,16 @@ import io.mockk.justRun
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.restdocs.AutoConfigureRestDocs
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.put
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@AutoConfigureRestDocs
-@WebMvcTest(
-    controllers = [RollingPaperCommandApi::class],
-    properties = ["cors.allowed-origins=https://client.thanksletter.com"]
-)
-@Import(
-    value = [
-        RollingPaperClientValidator::class,
-        SecurityConfiguration::class
-    ]
-)
 @DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구, 나가기, 멤버 내보내기 문서화 테스트")
-internal class RollingPaperCommandApiDocumentationTest {
+internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
-        private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val CREATE_PATH = "/api/rolling-papers"
         private const val UPDATE_PATH = "/api/rolling-papers/{rollingPaperId}"
         private const val DELETE_PATH = "/api/rolling-papers/{rollingPaperId}"
@@ -95,15 +76,12 @@ internal class RollingPaperCommandApiDocumentationTest {
     }
 
     @Autowired
-    private lateinit var mockMvc: MockMvc
-
-    @Autowired
     private lateinit var objectMapper: ObjectMapper
 
-    @MockkBean
+    @Autowired
     private lateinit var rollingPaperFacade: RollingPaperFacade
 
-    @MockkBean
+    @Autowired
     private lateinit var rollingPaperCommandService: RollingPaperCommandUseCase
 
     @Test

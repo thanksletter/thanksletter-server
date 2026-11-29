@@ -1,15 +1,12 @@
 package com.thanksletter.app.test.rollingpaper.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.ninjasquad.springmockk.MockkBean
-import com.thanksletter.app.common.configuration.web.SecurityConfiguration
+import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ALREADY_ROLLING_PAPER_MEMBER
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_SENT
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperInvitationCommandApi
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperInvitationCreateRequest
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperInvitationCommandSnippet.createRollingPaperInvitationCreateHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
@@ -18,30 +15,14 @@ import io.mockk.every
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.restdocs.AutoConfigureRestDocs
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@AutoConfigureRestDocs
-@WebMvcTest(
-    controllers = [RollingPaperInvitationCommandApi::class],
-    properties = ["cors.allowed-origins=https://client.thanksletter.com"]
-)
-@Import(
-    value = [
-        RollingPaperClientValidator::class,
-        SecurityConfiguration::class
-    ]
-)
 @DisplayName(value = "[DocumentationTest] 롤링 페이퍼 그룹 초대 문서화 테스트")
-internal class RollingPaperInvitationCommandApiDocumentationTest {
+internal class RollingPaperInvitationCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
-        private const val IDENTIFIER = "{class_name}/{method_name}"
         private const val CREATE_PATH = "/api/rolling-papers/{rollingPaperId}/invitations"
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private const val INVITATION_SEQ = 1L
@@ -49,12 +30,9 @@ internal class RollingPaperInvitationCommandApiDocumentationTest {
     }
 
     @Autowired
-    private lateinit var mockMvc: MockMvc
-
-    @Autowired
     private lateinit var objectMapper: ObjectMapper
 
-    @MockkBean
+    @Autowired
     private lateinit var rollingPaperFacade: RollingPaperFacade
 
     @Test
