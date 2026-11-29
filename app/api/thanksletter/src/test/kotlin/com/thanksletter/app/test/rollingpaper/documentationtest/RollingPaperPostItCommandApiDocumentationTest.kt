@@ -9,7 +9,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
-import com.thanksletter.app.core.rollingpaper.facade.RollingPaperPostItFacade
+import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperPostItCommandApi
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
@@ -115,13 +115,13 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     private lateinit var rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase
 
     @MockkBean
-    private lateinit var rollingPaperPostItFacade: RollingPaperPostItFacade
+    private lateinit var rollingPaperFacade: RollingPaperFacade
 
     @Test
     @DisplayName(value = "포스트잇 작성에 성공하면 201 응답을 받는다.")
     fun postItCreateCreatedDocumentationTest() {
         every {
-            rollingPaperPostItFacade.createRollingPaperPostIt(
+            rollingPaperFacade.createRollingPaperPostIt(
                 tlUser = any(),
                 command = any()
             )
@@ -140,7 +140,7 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 포스트잇을 작성하면 403 응답을 받는다.")
     fun forbiddenPostItCreateDocumentationTest() {
         every {
-            rollingPaperPostItFacade.createRollingPaperPostIt(
+            rollingPaperFacade.createRollingPaperPostIt(
                 tlUser = any(),
                 command = any()
             )
@@ -162,7 +162,7 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @DisplayName(value = "존재하지 않거나 삭제된 롤링 페이퍼에 포스트잇을 작성하면 404 응답을 받는다.")
     fun missingRollingPaperPostItCreateNotFoundDocumentationTest() {
         every {
-            rollingPaperPostItFacade.createRollingPaperPostIt(
+            rollingPaperFacade.createRollingPaperPostIt(
                 tlUser = any(),
                 command = any()
             )
@@ -491,7 +491,7 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @DisplayName(value = "공유 링크로 포스트잇 작성에 성공하면 201 응답을 받는다.")
     fun sharedPostItCreateCreatedDocumentationTest() {
         every {
-            rollingPaperPostItFacade.createSharedRollingPaperPostIt(
+            rollingPaperFacade.createSharedRollingPaperPostIt(
                 tlUser = any(),
                 command = any()
             )
@@ -510,7 +510,7 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 공유 링크로 포스트잇을 작성하면 403 응답을 받는다.")
     fun forbiddenSharedPostItCreateDocumentationTest() {
         every {
-            rollingPaperPostItFacade.createSharedRollingPaperPostIt(
+            rollingPaperFacade.createSharedRollingPaperPostIt(
                 tlUser = any(),
                 command = any()
             )
@@ -532,7 +532,7 @@ internal class RollingPaperPostItCommandApiDocumentationTest {
     @DisplayName(value = "재발급 전의 공유 링크로 작성하거나 공개를 중지한 나에게 받기에 주인이 아닌 사용자가 작성하면 404 응답을 받는다.")
     fun missingSharedPostItCreateNotFoundDocumentationTest() {
         every {
-            rollingPaperPostItFacade.createSharedRollingPaperPostIt(
+            rollingPaperFacade.createSharedRollingPaperPostIt(
                 tlUser = any(),
                 command = any()
             )

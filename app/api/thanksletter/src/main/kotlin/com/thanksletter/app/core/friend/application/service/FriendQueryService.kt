@@ -10,12 +10,14 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDE
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.friend.repository.FriendQueryRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class FriendQueryService(
     private val friendSummaryQueryRepository: FriendSummaryQueryRepository,
+    private val friendQueryRepository: FriendQueryRepository,
     private val userQueryService: UserQueryUseCase
 ) : FriendQueryUseCase {
 
@@ -57,5 +59,20 @@ class FriendQueryService(
             index = cursor.index,
             size = cursor.limit
         )
+    }
+
+    @Transactional(readOnly = true)
+    override fun existsActiveFriendBySourceAndTarget(
+        source: Long,
+        target: Long
+    ): Boolean {
+        val friend = friendQueryRepository.findBySourceAndTarget(
+            source = source,
+            target = target
+        )
+        if (friend == null || friend.deleted) {
+            return false
+        }
+        return userQueryService.existsActiveUserByUserSeq(userSeq = target)
     }
 }

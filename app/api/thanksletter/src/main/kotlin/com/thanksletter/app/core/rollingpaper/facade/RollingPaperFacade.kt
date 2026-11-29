@@ -1,8 +1,13 @@
 package com.thanksletter.app.core.rollingpaper.facade
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
 import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
 import com.thanksletter.app.core.shorturl.application.command.ShortUrlCreateCommand
@@ -15,12 +20,17 @@ import org.springframework.stereotype.Component
 class RollingPaperFacade(
     private val rollingPaperCommandService: RollingPaperCommandUseCase,
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
+    private val rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase,
+    private val rollingPaperInvitationCommandService: RollingPaperInvitationCommandUseCase,
     private val shortUrlCommandService: ShortUrlCommandUseCase,
     private val lockExecutor: LockExecutor
 ) {
 
     companion object {
         private const val ROLLING_PAPER_CREATE_LOCK_KEY_PREFIX = "rolling-paper-create"
+        private const val POST_IT_CREATE_LOCK_KEY_PREFIX = "rolling-paper-post-it-create"
+        private const val SHARED_POST_IT_CREATE_LOCK_KEY_PREFIX = "rolling-paper-shared-post-it-create"
+        private const val INVITATION_LOCK_KEY_PREFIX = "rolling-paper-invitation"
     }
 
     fun createRollingPaper(command: RollingPaperCreateCommand): String {
@@ -51,6 +61,54 @@ class RollingPaperFacade(
         return createShareLink(shareToken = shareToken)
     }
 
+    fun createRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItCreateCommand
+    ): String {
+        val lockKey = createPostItCreateLockKey(
+            userSeq = tlUser.userSeq,
+            rollingPaperId = command.rollingPaperId
+        )
+        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            rollingPaperPostItCommandService.createRollingPaperPostIt(
+                tlUser = tlUser,
+                command = command
+            )
+        }
+    }
+
+    fun createSharedRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperSharedPostItCreateCommand
+    ): String {
+        val lockKey = createSharedPostItCreateLockKey(
+            userSeq = tlUser.userSeq,
+            shareToken = command.shareToken
+        )
+        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+                tlUser = tlUser,
+                command = command
+            )
+        }
+    }
+
+    fun createRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperInvitationCreateCommand
+    ): Long {
+        val lockKey = createInvitationLockKey(
+            rollingPaperId = command.rollingPaperId,
+            inviteeUserSeq = command.inviteeUserSeq
+        )
+        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            rollingPaperInvitationCommandService.createRollingPaperInvitation(
+                tlUser = tlUser,
+                command = command
+            )
+        }
+    }
+
     private fun createShareLink(shareToken: String): RollingPaperShareLinkDto {
         val shortUrl = shortUrlCommandService.createShortUrl(
             command = ShortUrlCreateCommand(
@@ -66,5 +124,26 @@ class RollingPaperFacade(
 
     private fun createRollingPaperCreateLockKey(userSeq: Long): String {
         return "$ROLLING_PAPER_CREATE_LOCK_KEY_PREFIX:$userSeq"
+    }
+
+    private fun createPostItCreateLockKey(
+        userSeq: Long,
+        rollingPaperId: String
+    ): String {
+        return "$POST_IT_CREATE_LOCK_KEY_PREFIX:$userSeq:$rollingPaperId"
+    }
+
+    private fun createSharedPostItCreateLockKey(
+        userSeq: Long,
+        shareToken: String
+    ): String {
+        return "$SHARED_POST_IT_CREATE_LOCK_KEY_PREFIX:$userSeq:$shareToken"
+    }
+
+    private fun createInvitationLockKey(
+        rollingPaperId: String,
+        inviteeUserSeq: Long
+    ): String {
+        return "$INVITATION_LOCK_KEY_PREFIX:$rollingPaperId:$inviteeUserSeq"
     }
 }

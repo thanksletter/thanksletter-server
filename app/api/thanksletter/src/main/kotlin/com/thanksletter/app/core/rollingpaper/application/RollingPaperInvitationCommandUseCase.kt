@@ -1,0 +1,11 @@
+package com.thanksletter.app.core.rollingpaper.application
+
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+
+interface RollingPaperInvitationCommandUseCase {
+    fun createRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperInvitationCreateCommand
+    ): Long
+}
