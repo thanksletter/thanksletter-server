@@ -1,4 +1,4 @@
-package com.thanksletter.modules.lock.exception
+package com.thanksletter.admin.common.exception
 
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 

@@ -1,9 +1,8 @@
 package com.thanksletter.modules.lock
 
-import com.thanksletter.modules.api.log.ExceptionSummary.summarize
-import com.thanksletter.modules.lock.exception.LockCodeAndMessage.REQUEST_IN_PROGRESS
 import com.thanksletter.modules.lock.exception.LockTypeException
 import com.thanksletter.storage.memory.core.lock.LockCommandRepository
+import com.thanksletter.support.log.ExceptionSummary.summarize
 import java.time.Duration
 import java.util.UUID
 import org.springframework.dao.DataAccessException
@@ -41,9 +40,8 @@ class LockExecutor(
     ): T {
         val lockToken = UUID.randomUUID().toString()
         if (!tryAcquire(key = key, lockToken = lockToken)) {
-            throw LockTypeException.of(
-                codeAndMessage = REQUEST_IN_PROGRESS,
-                detailMessage = "같은 요청을 이미 처리하고 있습니다.",
+            throw LockTypeException(
+                message = "같은 요청을 이미 처리하고 있습니다.",
                 cause = null
             )
         }
@@ -62,9 +60,8 @@ class LockExecutor(
         val deadline = System.nanoTime() + LOCK_WAIT.toNanos()
         while (!tryAcquire(key = key, lockToken = lockToken)) {
             if (deadline <= System.nanoTime()) {
-                throw LockTypeException.of(
-                    codeAndMessage = REQUEST_IN_PROGRESS,
-                    detailMessage = "같은 요청의 처리 대기 시간이 초과되었습니다.",
+                throw LockTypeException(
+                    message = "같은 요청의 처리 대기 시간이 초과되었습니다.",
                     cause = null
                 )
             }

@@ -1,6 +1,6 @@
 dependencies {
-    api(project(":modules:api"))
     api(project(":storage:memory"))
+    implementation(project(":support"))
 
     api("org.redisson:redisson:${property("redissonVersion")}")
     implementation("org.springframework.boot:spring-boot-starter-aop")

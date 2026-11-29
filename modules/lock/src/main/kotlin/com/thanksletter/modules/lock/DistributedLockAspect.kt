@@ -1,8 +1,7 @@
 package com.thanksletter.modules.lock
 
-import com.thanksletter.modules.api.log.ExceptionSummary.summarize
-import com.thanksletter.modules.lock.exception.LockCodeAndMessage.REQUEST_IN_PROGRESS
 import com.thanksletter.modules.lock.exception.LockTypeException
+import com.thanksletter.support.log.ExceptionSummary.summarize
 import java.util.concurrent.TimeUnit.NANOSECONDS
 import org.aspectj.lang.ProceedingJoinPoint
 import org.aspectj.lang.annotation.Around
@@ -116,9 +115,8 @@ class DistributedLockAspect(
             )
             if (!acquired) {
                 acquiredLocks.forEach { acquiredLock -> release(lock = acquiredLock) }
-                throw LockTypeException.of(
-                    codeAndMessage = REQUEST_IN_PROGRESS,
-                    detailMessage = "같은 요청을 이미 처리하고 있습니다.",
+                throw LockTypeException(
+                    message = "같은 요청을 이미 처리하고 있습니다.",
                     cause = null
                 )
             }
@@ -148,9 +146,8 @@ class DistributedLockAspect(
         } catch (ex: InterruptedException) {
             acquiredLocks.forEach { release(lock = it) }
             Thread.currentThread().interrupt()
-            throw LockTypeException.of(
-                codeAndMessage = REQUEST_IN_PROGRESS,
-                detailMessage = "같은 요청의 처리 대기가 중단되었습니다.",
+            throw LockTypeException(
+                message = "같은 요청의 처리 대기가 중단되었습니다.",
                 cause = ex
             )
         } catch (ex: RuntimeException) {
@@ -190,9 +187,8 @@ class DistributedLockAspect(
         if (!interrupted) {
             return exception
         }
-        val lockException = LockTypeException.of(
-            codeAndMessage = REQUEST_IN_PROGRESS,
-            detailMessage = "같은 요청의 처리 대기가 중단되었습니다.",
+        val lockException = LockTypeException(
+            message = "같은 요청의 처리 대기가 중단되었습니다.",
             cause = exception
         )
         return lockException
