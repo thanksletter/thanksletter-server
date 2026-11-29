@@ -17,11 +17,11 @@ import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperP
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
+import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportJpaEntity.Companion.DETAIL_MAX_LENGTH
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import org.springframework.stereotype.Component
 
 @Component

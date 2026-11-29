@@ -16,6 +16,8 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.domain.rollingpaper.RollingPaperPostIt.Companion.RESTORABLE_DURATION
+import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportReason.ABUSE
+import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportStatus.RECEIVED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -23,8 +25,6 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItC
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.TEXT
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportReason.ABUSE
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportStatus.RECEIVED
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.S
 import java.time.Instant

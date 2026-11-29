@@ -11,9 +11,9 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSh
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
 import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
 import com.thanksletter.app.core.shorturl.application.command.ShortUrlCreateCommand
+import com.thanksletter.domain.shorturl.ShortUrlTargetType.ROLLING_PAPER_SHARE
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.LockExecutor
-import com.thanksletter.storage.rdb.core.shorturl.entity.ShortUrlTargetType.ROLLING_PAPER_SHARE
 import org.springframework.stereotype.Component
 
 @Component

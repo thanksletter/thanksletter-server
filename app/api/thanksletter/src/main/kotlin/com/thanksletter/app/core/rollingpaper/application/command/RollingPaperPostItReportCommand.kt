@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.application.command
 
+import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportReason
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportJpaEntity
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportReason
 
 data class RollingPaperPostItReportCommand(
     val postItId: String,

@@ -1,4 +1,4 @@
-package com.thanksletter.storage.rdb.core.shorturl.entity
+package com.thanksletter.domain.shorturl
 
 enum class ShortUrlTargetType {
     FRIEND_INVITATION,

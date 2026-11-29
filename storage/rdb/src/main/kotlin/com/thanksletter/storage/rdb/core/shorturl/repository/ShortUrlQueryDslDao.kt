@@ -1,9 +1,9 @@
 package com.thanksletter.storage.rdb.core.shorturl.repository
 
 import com.querydsl.jpa.impl.JPAQueryFactory
+import com.thanksletter.domain.shorturl.ShortUrlTargetType
 import com.thanksletter.storage.rdb.core.shorturl.entity.QShortUrlJpaEntity.shortUrlJpaEntity as su
 import com.thanksletter.storage.rdb.core.shorturl.entity.ShortUrlJpaEntity
-import com.thanksletter.storage.rdb.core.shorturl.entity.ShortUrlTargetType
 import org.springframework.stereotype.Repository
 
 @Repository

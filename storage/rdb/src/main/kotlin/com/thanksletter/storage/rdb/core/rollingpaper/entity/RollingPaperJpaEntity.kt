@@ -1,9 +1,11 @@
 package com.thanksletter.storage.rdb.core.rollingpaper.entity
 
 import com.thanksletter.domain.rollingpaper.RollingPaper
+import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus
+import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.CLOSED
+import com.thanksletter.domain.rollingpaper.RollingPaperType
+import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
 import com.thanksletter.storage.rdb.core.BaseEntity
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperLinkStatus.CLOSED
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType

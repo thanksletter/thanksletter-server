@@ -1,9 +1,10 @@
 package com.thanksletter.storage.rdb.core.friend.entity
 
+import com.thanksletter.domain.friend.FriendRequestStatus
+import com.thanksletter.domain.friend.FriendRequestStatus.ACCEPTED
+import com.thanksletter.domain.friend.FriendRequestStatus.DECLINED
+import com.thanksletter.domain.friend.FriendRequestStatus.PENDING
 import com.thanksletter.storage.rdb.core.BaseEntity
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.ACCEPTED
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.DECLINED
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.PENDING
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType

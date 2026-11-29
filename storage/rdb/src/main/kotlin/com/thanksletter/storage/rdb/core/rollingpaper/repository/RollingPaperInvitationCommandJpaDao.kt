@@ -1,6 +1,6 @@
 package com.thanksletter.storage.rdb.core.rollingpaper.repository
 
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperInvitationStatus.PENDING
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.PENDING
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Repository
 

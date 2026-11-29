@@ -1,10 +1,10 @@
 package com.thanksletter.app.core.rollingpaper.application.dto
 
+import com.thanksletter.domain.rollingpaper.RollingPaperType
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType
 
 data class RollingPaperDetailDto(
     val rollingPaperId: String,

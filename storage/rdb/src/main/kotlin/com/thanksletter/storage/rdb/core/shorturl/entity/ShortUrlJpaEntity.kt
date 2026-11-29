@@ -1,5 +1,6 @@
 package com.thanksletter.storage.rdb.core.shorturl.entity
 
+import com.thanksletter.domain.shorturl.ShortUrlTargetType
 import com.thanksletter.storage.rdb.core.BaseEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity

@@ -3,7 +3,7 @@ package com.thanksletter.app.core.friend.persistence
 import com.querydsl.core.types.Projections
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.friend.persistence.dto.FriendRequestSummaryDto
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.PENDING
+import com.thanksletter.domain.friend.FriendRequestStatus.PENDING
 import com.thanksletter.storage.rdb.core.friend.entity.QFriendRequestJpaEntity.friendRequestJpaEntity as fr
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
 import org.springframework.stereotype.Repository

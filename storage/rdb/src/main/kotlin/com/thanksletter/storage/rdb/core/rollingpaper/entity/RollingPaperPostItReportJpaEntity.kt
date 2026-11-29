@@ -1,7 +1,9 @@
 package com.thanksletter.storage.rdb.core.rollingpaper.entity
 
+import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportReason
+import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportStatus
+import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportStatus.RECEIVED
 import com.thanksletter.storage.rdb.core.BaseEntity
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportStatus.RECEIVED
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType

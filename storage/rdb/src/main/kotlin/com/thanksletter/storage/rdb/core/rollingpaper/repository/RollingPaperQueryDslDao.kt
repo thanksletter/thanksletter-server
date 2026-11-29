@@ -1,11 +1,11 @@
 package com.thanksletter.storage.rdb.core.rollingpaper.repository
 
 import com.querydsl.jpa.impl.JPAQueryFactory
+import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
+import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperJpaEntity.rollingPaperJpaEntity as rp
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperMemberJpaEntity.rollingPaperMemberJpaEntity as rpm
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.PERSONAL
 import jakarta.persistence.LockModeType.PESSIMISTIC_READ
 import jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
 import org.springframework.stereotype.Repository

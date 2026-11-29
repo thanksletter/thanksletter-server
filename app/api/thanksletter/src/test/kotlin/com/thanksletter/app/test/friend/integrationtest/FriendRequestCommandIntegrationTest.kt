@@ -14,13 +14,13 @@ import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.friend.facade.FriendFacade
+import com.thanksletter.domain.friend.FriendRequestStatus.ACCEPTED
+import com.thanksletter.domain.friend.FriendRequestStatus.DECLINED
+import com.thanksletter.domain.friend.FriendRequestStatus.PENDING
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.friend.entity.FriendJpaEntity.Companion.RE_REQUEST_WAITING_DURATION
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.ACCEPTED
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.DECLINED
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.PENDING
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC

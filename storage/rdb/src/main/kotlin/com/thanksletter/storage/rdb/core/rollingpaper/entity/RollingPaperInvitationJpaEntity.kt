@@ -1,7 +1,8 @@
 package com.thanksletter.storage.rdb.core.rollingpaper.entity
 
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.PENDING
 import com.thanksletter.storage.rdb.core.BaseEntity
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperInvitationStatus.PENDING
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
