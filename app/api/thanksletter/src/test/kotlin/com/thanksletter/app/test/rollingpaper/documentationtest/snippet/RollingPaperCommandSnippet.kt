@@ -39,6 +39,8 @@ object RollingPaperCommandSnippet {
     private const val DELETE_DESCRIPTION = "함께 쓰기를 만든 사용자가 롤링 페이퍼를 삭제합니다. 나에게 받기는 삭제할 수 없습니다."
     private const val RESTORE_SUMMARY = "롤링 페이퍼 복구 API"
     private const val RESTORE_DESCRIPTION = "삭제한 지 10초 안에 롤링 페이퍼를 복구합니다. 포스트잇과 멤버도 그대로 복구됩니다."
+    private const val LEAVE_SUMMARY = "롤링 페이퍼 나가기 API"
+    private const val LEAVE_DESCRIPTION = "함께 쓰기 멤버가 롤링 페이퍼에서 나갑니다. 나간 롤링 페이퍼는 내 롤링 페이퍼 목록에 표시되지 않고, 작성한 포스트잇은 그대로 유지됩니다. 롤링 페이퍼를 만든 사용자는 나갈 수 없습니다."
     private val ROLLING_PAPER_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("rollingPaperId").description("롤링 페이퍼 아이디")
     private val UPDATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("title").description("제목 (최대 20자)"),
@@ -117,6 +119,14 @@ object RollingPaperCommandSnippet {
             identifier = identifier,
             summary = RESTORE_SUMMARY,
             description = RESTORE_DESCRIPTION
+        )
+    }
+
+    fun createRollingPaperLeaveHandler(identifier: String): RestDocumentationResultHandler {
+        return createPathOnlyHandler(
+            identifier = identifier,
+            summary = LEAVE_SUMMARY,
+            description = LEAVE_DESCRIPTION
         )
     }
 
