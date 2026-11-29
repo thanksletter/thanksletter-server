@@ -1,4 +1,4 @@
-package com.thanksletter.modules.api.log
+package com.thanksletter.support.log
 
 object ExceptionSummary {
     private const val CAUSE_SEPARATOR = " <- "
