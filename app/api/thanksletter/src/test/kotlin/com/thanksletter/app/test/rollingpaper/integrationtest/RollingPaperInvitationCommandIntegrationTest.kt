@@ -1,5 +1,6 @@
 package com.thanksletter.app.test.rollingpaper.integrationtest
 
+import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
@@ -15,6 +16,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperInvitat
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -30,6 +32,8 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         private const val FRIEND_USER_SEQ = 3L
         private const val OTHER_USER_SEQ = 4L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val FRIEND_NICKNAME = "친구"
+        private const val CONCURRENT_REQUEST_COUNT = 5
         private val DELETED_AT: LocalDateTime = LocalDateTime.of(2026, 11, 27, 11, 0)
     }
 
@@ -58,6 +62,10 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
             source = MEMBER_USER_SEQ,
             target = FRIEND_USER_SEQ,
             deleted = false
+        )
+        insertUserSocialAccount(
+            userSeq = FRIEND_USER_SEQ,
+            nickname = FRIEND_NICKNAME
         )
     }
 
@@ -154,6 +162,46 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         }
 
         assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴한 친구를 초대하면 CommonException이 발생한다.")
+    fun withdrawnFriendInvitationCreateTest() {
+        updateUserDeleted(userSeq = FRIEND_USER_SEQ)
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperInvitationCommandService.createRollingPaperInvitation(
+                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(null, findStatus()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 친구를 동시에 초대하면 초대는 하나만 저장된다.")
+    fun concurrentInvitationCreateTest() {
+        val results = ConcurrencyExecutor.run(
+            tasks = List(size = CONCURRENT_REQUEST_COUNT) {
+                {
+                    rollingPaperInvitationCommandService.createRollingPaperInvitation(
+                        tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                        command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
+                    )
+                }
+            }
+        )
+        val failures = results.mapNotNull { it.exceptionOrNull() }
+
+        assertAll(
+            { assertEquals(1, results.count { it.isSuccess }) },
+            { assertTrue(failures.all { it is RollingPaperTypeException && it.codeAndMessage == ROLLING_PAPER_INVITATION_ALREADY_SENT }) },
+            { assertEquals(PENDING.name, findStatus()) }
+        )
     }
 
     @Test
