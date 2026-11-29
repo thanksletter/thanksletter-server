@@ -24,3 +24,18 @@ tasks.bootJar {
 tasks.jar {
     enabled = true
 }
+
+tasks.processResources {
+    from(rootProject.file("secret/server/admin")) {
+        include("application-*.yml")
+        exclude("application-test.yml")
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.processTestResources {
+    from(rootProject.file("secret/server/admin")) {
+        include("application-test.yml")
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}

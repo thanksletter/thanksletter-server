@@ -35,6 +35,21 @@ tasks.jar {
     enabled = true
 }
 
+tasks.processResources {
+    from(rootProject.file("secret/server/thanksletter")) {
+        include("application-*.yml")
+        exclude("application-test.yml")
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.processTestResources {
+    from(rootProject.file("secret/server/thanksletter")) {
+        include("application-test.yml")
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 openapi3 {
     title = "Thanksletter API"
     version = project.version.toString()
