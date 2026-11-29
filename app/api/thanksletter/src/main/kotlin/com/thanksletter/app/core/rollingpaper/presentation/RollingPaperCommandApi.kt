@@ -1,11 +1,8 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
@@ -40,15 +37,9 @@ class RollingPaperCommandApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @RequestBody request: RollingPaperCreateRequest
     ): ApiResponse<RollingPaperCreateResponse> {
-        validator.validateRollingPaperCreateRequest(request = request)
-        val command = RollingPaperCreateCommand(
+        val command = validator.validateRollingPaperCreateRequest(
             userSeq = thanksLetterUser.userSeq,
-            paperType = request.paperType,
-            title = request.title,
-            description = request.description,
-            backgroundColor = request.backgroundColor,
-            backgroundPattern = request.backgroundPattern,
-            password = request.password
+            request = request
         )
         val rollingPaperId = rollingPaperFacade.createRollingPaper(command = command)
         val payload = RollingPaperCreateResponse.from(rollingPaperId = rollingPaperId)
@@ -64,16 +55,9 @@ class RollingPaperCommandApi(
         @PathVariable(name = "rollingPaperId") rollingPaperId: String,
         @RequestBody request: RollingPaperUpdateRequest
     ): ApiResponse<Unit> {
-        validator.validateRollingPaperUpdateRequest(
+        val command = validator.validateRollingPaperUpdateRequest(
             rollingPaperId = rollingPaperId,
             request = request
-        )
-        val command = RollingPaperUpdateCommand(
-            rollingPaperId = rollingPaperId,
-            title = request.title,
-            description = request.description,
-            backgroundColor = request.backgroundColor,
-            backgroundPattern = request.backgroundPattern
         )
         rollingPaperCommandService.updateRollingPaper(
             tlUser = thanksLetterUser,
@@ -88,10 +72,9 @@ class RollingPaperCommandApi(
         @PathVariable(name = "rollingPaperId") rollingPaperId: String,
         @RequestBody request: RollingPaperLinkStatusUpdateRequest
     ): ApiResponse<Unit> {
-        validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
-        val command = RollingPaperLinkStatusUpdateCommand(
+        val command = validator.validateRollingPaperLinkStatusUpdateRequest(
             rollingPaperId = rollingPaperId,
-            linkStatus = request.linkStatus
+            request = request
         )
         rollingPaperCommandService.updateRollingPaperLinkStatus(
             tlUser = thanksLetterUser,

@@ -1,16 +1,23 @@
 package com.thanksletter.app.core.user.presentation
 
+import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
+import java.time.Instant
 import org.springframework.stereotype.Component
 
 @Component
 class UserClientValidator {
 
-    fun validateUserBlockCreateRequest(request: UserBlockCreateRequest) {
+    fun validateUserBlockCreateRequest(
+        request: UserBlockCreateRequest,
+        blockedAt: Instant
+    ): UserBlockCreateCommand {
         val blockedUserSeq = request.blockedUserSeq
         if (blockedUserSeq == null || blockedUserSeq <= 0) {
             throw CommonException.of(
@@ -18,6 +25,10 @@ class UserClientValidator {
                 detailMessage = "차단할 사용자가 올바르지 않습니다."
             )
         }
+        return UserBlockCreateCommand(
+            blockedUserSeq = blockedUserSeq,
+            blockedAt = blockedAt
+        )
     }
 
     fun validateBlockedUserSeq(blockedUserSeq: Long) {
@@ -29,21 +40,25 @@ class UserClientValidator {
         }
     }
 
-    fun validateUserFriendListVisibilityUpdateRequest(request: UserFriendListVisibilityUpdateRequest) {
-        if (request.friendListPublic == null) {
+    fun validateUserFriendListVisibilityUpdateRequest(request: UserFriendListVisibilityUpdateRequest): UserFriendListVisibilityUpdateCommand {
+        val friendListPublic = request.friendListPublic
+        if (friendListPublic == null) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "친구 목록 공개 여부를 입력해주세요."
             )
         }
+        return UserFriendListVisibilityUpdateCommand(friendListPublic = friendListPublic)
     }
 
-    fun validateUserInvitationAutoFriendUpdateRequest(request: UserInvitationAutoFriendUpdateRequest) {
-        if (request.invitationAutoFriend == null) {
+    fun validateUserInvitationAutoFriendUpdateRequest(request: UserInvitationAutoFriendUpdateRequest): UserInvitationAutoFriendUpdateCommand {
+        val invitationAutoFriend = request.invitationAutoFriend
+        if (invitationAutoFriend == null) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "초대 링크 자동 친구 여부를 입력해주세요."
             )
         }
+        return UserInvitationAutoFriendUpdateCommand(invitationAutoFriend = invitationAutoFriend)
     }
 }
