@@ -17,7 +17,6 @@ class RedissonConfiguration {
             .setPassword(redissonProperties.password)
             .setConnectTimeout(redissonProperties.connectTimeout.toMillis().toInt())
             .setTimeout(redissonProperties.timeout.toMillis().toInt())
-        val redissonClient = Redisson.create(config)
-        return redissonClient
+        return Redisson.create(config)
     }
 }

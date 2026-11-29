@@ -71,7 +71,7 @@ class DistributedLockAspect(
             joinPoint.args,
             PARAMETER_NAME_DISCOVERER
         )
-        val lockKeys = distributedLock.keys
+        return distributedLock.keys
             .map {
                 createLockKey(
                     name = distributedLock.name,
@@ -81,7 +81,6 @@ class DistributedLockAspect(
             }
             .distinct()
             .sorted()
-        return lockKeys
     }
 
     private fun createLockKey(
@@ -137,12 +136,11 @@ class DistributedLockAspect(
         acquiredLocks: List<RLock>
     ): Boolean {
         try {
-            val acquired = lock.tryLock(
+            return lock.tryLock(
                 waitNanos,
                 leaseNanos,
                 NANOSECONDS
             )
-            return acquired
         } catch (ex: InterruptedException) {
             acquiredLocks.forEach { release(lock = it) }
             Thread.currentThread().interrupt()
@@ -187,11 +185,10 @@ class DistributedLockAspect(
         if (!interrupted) {
             return exception
         }
-        val lockException = LockTypeException(
+        return LockTypeException(
             message = "같은 요청의 처리 대기가 중단되었습니다.",
             cause = exception
         )
-        return lockException
     }
 
     private fun release(lock: RLock) {

@@ -25,7 +25,7 @@ object UserSettingCommandSnippet {
     )
 
     fun createFriendListVisibilityUpdateHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -35,11 +35,10 @@ object UserSettingCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createInvitationAutoFriendUpdateHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -49,6 +48,5 @@ object UserSettingCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }

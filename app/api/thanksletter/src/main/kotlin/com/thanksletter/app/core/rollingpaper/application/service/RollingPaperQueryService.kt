@@ -33,12 +33,11 @@ class RollingPaperQueryService(
             detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
         )
         val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
-        val rollingPaperDetail = RollingPaperDetailDto.of(
+        return RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
             postIts = postIts,
             userSeq = tlUser.userSeq
         )
-        return rollingPaperDetail
     }
 
     @Transactional(readOnly = true)
@@ -53,12 +52,11 @@ class RollingPaperQueryService(
             detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
         )
         val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
-        val rollingPaperDetail = RollingPaperDetailDto.of(
+        return RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
             postIts = postIts,
             userSeq = tlUser.userSeq
         )
-        return rollingPaperDetail
     }
 
     @Transactional(readOnly = true)
@@ -77,8 +75,7 @@ class RollingPaperQueryService(
             size = cursor.limit
         )
         val rollingPapers = listOfNotNull(personalRollingPaper) + groupRollingPapers
-        val rollingPaperSummaries = rollingPapers.map { RollingPaperSummaryDto.from(rollingPaper = it) }
-        return rollingPaperSummaries
+        return rollingPapers.map { RollingPaperSummaryDto.from(rollingPaper = it) }
     }
 
     @Transactional(readOnly = true)

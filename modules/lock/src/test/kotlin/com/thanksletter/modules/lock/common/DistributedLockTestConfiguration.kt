@@ -28,13 +28,11 @@ class DistributedLockTestConfiguration {
         val config = Config()
         config.useSingleServer()
             .setAddress(address)
-        val redissonClient = Redisson.create(config)
-        return redissonClient
+        return Redisson.create(config)
     }
 
     @Bean
     fun transactionManager(): PlatformTransactionManager {
-        val transactionManager = FakeTransactionManager()
-        return transactionManager
+        return FakeTransactionManager()
     }
 }

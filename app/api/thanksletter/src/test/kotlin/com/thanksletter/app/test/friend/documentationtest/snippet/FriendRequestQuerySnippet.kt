@@ -22,7 +22,7 @@ object FriendRequestQuerySnippet {
     )
 
     fun createReceivedFriendRequestSummariesHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -32,11 +32,10 @@ object FriendRequestQuerySnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createSentFriendRequestSummariesHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -46,6 +45,5 @@ object FriendRequestQuerySnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }

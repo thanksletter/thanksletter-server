@@ -21,7 +21,7 @@ object FriendQuerySnippet {
     )
 
     fun createFriendSummariesHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -31,6 +31,5 @@ object FriendQuerySnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }

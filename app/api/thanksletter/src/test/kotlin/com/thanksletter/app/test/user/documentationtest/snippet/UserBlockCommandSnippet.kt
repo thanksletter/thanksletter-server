@@ -24,7 +24,7 @@ object UserBlockCommandSnippet {
     )
 
     fun createUserBlockHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -34,11 +34,10 @@ object UserBlockCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createUserUnblockHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -48,6 +47,5 @@ object UserBlockCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }

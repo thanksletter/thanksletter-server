@@ -21,8 +21,7 @@ class LockExceptionHandler {
             REQUEST_IN_PROGRESS.name,
             exception.message
         )
-        val errorResponse = ResponseEntity.status(REQUEST_IN_PROGRESS.code)
+        return ResponseEntity.status(REQUEST_IN_PROGRESS.code)
             .body(ErrorResponse.from(codeAndMessage = REQUEST_IN_PROGRESS))
-        return errorResponse
     }
 }

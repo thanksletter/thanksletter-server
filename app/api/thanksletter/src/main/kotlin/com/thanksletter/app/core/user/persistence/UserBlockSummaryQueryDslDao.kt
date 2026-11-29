@@ -17,7 +17,7 @@ internal class UserBlockSummaryQueryDslDao(
         index: Long?,
         size: Int
     ): List<UserBlockSummaryDto> {
-        val userBlocks = queryFactory.select(
+        return queryFactory.select(
             Projections.constructor(
                 UserBlockSummaryDto::class.java,
                 ub.seq,
@@ -36,6 +36,5 @@ internal class UserBlockSummaryQueryDslDao(
             .orderBy(ub.seq.desc())
             .limit(size.toLong())
             .fetch()
-        return userBlocks
     }
 }

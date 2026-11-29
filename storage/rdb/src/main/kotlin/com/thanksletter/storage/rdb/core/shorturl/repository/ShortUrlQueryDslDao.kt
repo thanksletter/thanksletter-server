@@ -12,25 +12,23 @@ internal class ShortUrlQueryDslDao(
 ) : ShortUrlQueryRepository {
 
     override fun findActiveByCode(code: String): ShortUrlJpaEntity? {
-        val shortUrl = queryFactory.selectFrom(su)
+        return queryFactory.selectFrom(su)
             .where(
                 su.code.eq(code),
                 su._deleted.isFalse
             )
             .fetchOne()
-        return shortUrl
     }
 
     override fun findByTargetTypeAndTargetToken(
         targetType: ShortUrlTargetType,
         targetToken: String
     ): ShortUrlJpaEntity? {
-        val shortUrl = queryFactory.selectFrom(su)
+        return queryFactory.selectFrom(su)
             .where(
                 su.targetType.eq(targetType),
                 su.targetToken.eq(targetToken)
             )
             .fetchOne()
-        return shortUrl
     }
 }

@@ -12,22 +12,20 @@ internal class RollingPaperPostItQueryDslDao(
 ) : RollingPaperPostItQueryRepository {
 
     override fun findByPostItId(postItId: String): RollingPaperPostItJpaEntity? {
-        val postIt = queryFactory.selectFrom(rpp)
+        return queryFactory.selectFrom(rpp)
             .where(rpp.postItId.eq(postItId))
             .fetchOne()
-        return postIt
     }
 
     override fun findByPostItIdForUpdate(postItId: String): RollingPaperPostItJpaEntity? {
-        val postIt = queryFactory.selectFrom(rpp)
+        return queryFactory.selectFrom(rpp)
             .where(rpp.postItId.eq(postItId))
             .setLockMode(PESSIMISTIC_WRITE)
             .fetchOne()
-        return postIt
     }
 
     override fun findVisibleByRollingPaperSeq(rollingPaperSeq: Long): List<RollingPaperPostItJpaEntity> {
-        val postIts = queryFactory.selectFrom(rpp)
+        return queryFactory.selectFrom(rpp)
             .where(
                 rpp.rollingPaperSeq.eq(rollingPaperSeq),
                 rpp._deleted.isFalse,
@@ -35,6 +33,5 @@ internal class RollingPaperPostItQueryDslDao(
             )
             .orderBy(rpp.seq.asc())
             .fetch()
-        return postIts
     }
 }

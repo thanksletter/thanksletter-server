@@ -48,7 +48,7 @@ object RollingPaperCommandSnippet {
     )
 
     fun createRollingPaperCreateHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -58,11 +58,10 @@ object RollingPaperCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createRollingPaperUpdateHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -73,11 +72,10 @@ object RollingPaperCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createRollingPaperLinkStatusUpdateHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -88,43 +86,38 @@ object RollingPaperCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 
     fun createRollingPaperShareTokenReissueHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = createPathOnlyHandler(
+        return createPathOnlyHandler(
             identifier = identifier,
             summary = SHARE_TOKEN_REISSUE_SUMMARY,
             description = SHARE_TOKEN_REISSUE_DESCRIPTION
         )
-        return handler
     }
 
     fun createRollingPaperShareLinkIssueHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = createPathOnlyHandler(
+        return createPathOnlyHandler(
             identifier = identifier,
             summary = SHARE_LINK_ISSUE_SUMMARY,
             description = SHARE_LINK_ISSUE_DESCRIPTION
         )
-        return handler
     }
 
     fun createRollingPaperDeleteHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = createPathOnlyHandler(
+        return createPathOnlyHandler(
             identifier = identifier,
             summary = DELETE_SUMMARY,
             description = DELETE_DESCRIPTION
         )
-        return handler
     }
 
     fun createRollingPaperRestoreHandler(identifier: String): RestDocumentationResultHandler {
-        val handler = createPathOnlyHandler(
+        return createPathOnlyHandler(
             identifier = identifier,
             summary = RESTORE_SUMMARY,
             description = RESTORE_DESCRIPTION
         )
-        return handler
     }
 
     private fun createPathOnlyHandler(
@@ -132,7 +125,7 @@ object RollingPaperCommandSnippet {
         summary: String,
         description: String
     ): RestDocumentationResultHandler {
-        val handler = document(
+        return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
@@ -142,6 +135,5 @@ object RollingPaperCommandSnippet {
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
-        return handler
     }
 }

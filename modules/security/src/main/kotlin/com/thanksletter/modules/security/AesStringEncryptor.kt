@@ -19,13 +19,11 @@ class AesStringEncryptor(
     )
 
     override fun encrypt(message: String): String {
-        val encryptedMessage = textEncryptor.encrypt(message)
-        return encryptedMessage
+        return textEncryptor.encrypt(message)
     }
 
     override fun decrypt(encryptedMessage: String): String {
-        val message = textEncryptor.decrypt(encryptedMessage)
-        return message
+        return textEncryptor.decrypt(encryptedMessage)
     }
 
     private fun createTextEncryptor(
@@ -35,10 +33,9 @@ class AesStringEncryptor(
         val validKey = password.isNotBlank()
                 && SALT_PATTERN.matches(input = salt)
         check(value = validKey) { "설정값 암호화 키가 올바르지 않습니다." }
-        val textEncryptor = Encryptors.delux(
+        return Encryptors.delux(
             password,
             salt
         )
-        return textEncryptor
     }
 }

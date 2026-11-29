@@ -24,10 +24,9 @@ class RollingPaperFacade(
     }
 
     fun createRollingPaper(command: RollingPaperCreateCommand): String {
-        val rollingPaperId = lockExecutor.executeWithLockWithoutWait(key = createRollingPaperCreateLockKey(userSeq = command.userSeq)) {
+        return lockExecutor.executeWithLockWithoutWait(key = createRollingPaperCreateLockKey(userSeq = command.userSeq)) {
             rollingPaperCommandService.createRollingPaper(command = command)
         }
-        return rollingPaperId
     }
 
     fun issueRollingPaperShareLink(
@@ -38,8 +37,7 @@ class RollingPaperFacade(
             rollingPaperId = rollingPaperId,
             tlUser = tlUser
         )
-        val shareLink = createShareLink(shareToken = shareToken)
-        return shareLink
+        return createShareLink(shareToken = shareToken)
     }
 
     fun reissueRollingPaperShareLink(
@@ -50,8 +48,7 @@ class RollingPaperFacade(
             tlUser = tlUser,
             rollingPaperId = rollingPaperId
         )
-        val shareLink = createShareLink(shareToken = shareToken)
-        return shareLink
+        return createShareLink(shareToken = shareToken)
     }
 
     private fun createShareLink(shareToken: String): RollingPaperShareLinkDto {
@@ -61,11 +58,10 @@ class RollingPaperFacade(
                 targetToken = shareToken
             )
         )
-        val shareLink = RollingPaperShareLinkDto(
+        return RollingPaperShareLinkDto(
             shareToken = shareToken,
             shortUrl = shortUrl
         )
-        return shareLink
     }
 
     private fun createRollingPaperCreateLockKey(userSeq: Long): String {

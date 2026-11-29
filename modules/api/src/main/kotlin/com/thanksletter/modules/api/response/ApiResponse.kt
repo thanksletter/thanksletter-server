@@ -40,11 +40,10 @@ class ApiResponse<T> private constructor(
             if (codeAndMessage.code == HttpStatus.NO_CONTENT.value()) {
                 return null
             }
-            val payload = Payload.of(
+            return Payload.of(
                 codeAndMessage = codeAndMessage,
                 data = data
             )
-            return payload
         }
     }
 }

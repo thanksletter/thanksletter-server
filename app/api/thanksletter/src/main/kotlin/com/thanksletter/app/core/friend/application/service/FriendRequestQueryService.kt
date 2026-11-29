@@ -29,12 +29,11 @@ class FriendRequestQueryService(
         tlUser: ThanksLetterUser,
         cursor: Cursor
     ): List<FriendRequestSummaryDto> {
-        val friendRequestSummaries = friendRequestSummaryQueryRepository.findPendingByReceiverUserSeqAndCursor(
+        return friendRequestSummaryQueryRepository.findPendingByReceiverUserSeqAndCursor(
             receiverUserSeq = tlUser.userSeq,
             index = cursor.index,
             size = cursor.limit
         )
-        return friendRequestSummaries
     }
 
     @Transactional(readOnly = true)
@@ -42,11 +41,10 @@ class FriendRequestQueryService(
         tlUser: ThanksLetterUser,
         cursor: Cursor
     ): List<FriendRequestSummaryDto> {
-        val friendRequestSummaries = friendRequestSummaryQueryRepository.findPendingByRequesterUserSeqAndCursor(
+        return friendRequestSummaryQueryRepository.findPendingByRequesterUserSeqAndCursor(
             requesterUserSeq = tlUser.userSeq,
             index = cursor.index,
             size = cursor.limit
         )
-        return friendRequestSummaries
     }
 }

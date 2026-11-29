@@ -14,13 +14,12 @@ internal class UserBlockQueryDslDao(
         blockerUserSeq: Long,
         blockedUserSeq: Long
     ): UserBlockJpaEntity? {
-        val userBlock = queryFactory.selectFrom(ub)
+        return queryFactory.selectFrom(ub)
             .where(
                 ub.blockerUserSeq.eq(blockerUserSeq),
                 ub.blockedUserSeq.eq(blockedUserSeq)
             )
             .fetchOne()
-        return userBlock
     }
 
     override fun existsActiveBySourceAndTarget(

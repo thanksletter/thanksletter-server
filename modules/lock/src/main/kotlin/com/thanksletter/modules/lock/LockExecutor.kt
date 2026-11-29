@@ -74,12 +74,11 @@ class LockExecutor(
         key: String,
         lockToken: String
     ): Boolean {
-        val acquired = lockCommandRepository.acquire(
+        return lockCommandRepository.acquire(
             key = key,
             lockToken = lockToken,
             expiration = LOCK_EXPIRATION
         )
-        return acquired
     }
 
     private fun release(

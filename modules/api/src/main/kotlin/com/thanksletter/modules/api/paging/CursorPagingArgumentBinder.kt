@@ -32,22 +32,20 @@ class CursorPagingArgumentBinder : HandlerMethodArgumentResolver {
             limit = webRequest.getParameter(LIMIT),
             defaultLimit = cursorPageable.limit
         )
-        val cursor = Cursor(
+        return Cursor(
             index = index,
             limit = limit
         )
-        return cursor
     }
 
     private fun parseIndex(index: String?): Long? {
         if (index.isNullOrBlank()) {
             return null
         }
-        val parsedIndex = index.toLongOrNull() ?: throw CommonException.of(
+        return index.toLongOrNull() ?: throw CommonException.of(
             codeAndMessage = BAD_REQUEST,
             detailMessage = "다음 페이지 정보가 올바르지 않습니다."
         )
-        return parsedIndex
     }
 
     private fun parseLimit(
@@ -57,10 +55,9 @@ class CursorPagingArgumentBinder : HandlerMethodArgumentResolver {
         if (limit.isNullOrBlank()) {
             return defaultLimit
         }
-        val parsedLimit = limit.toIntOrNull() ?: throw CommonException.of(
+        return limit.toIntOrNull() ?: throw CommonException.of(
             codeAndMessage = BAD_REQUEST,
             detailMessage = "한 번에 조회할 개수가 올바르지 않습니다."
         )
-        return parsedLimit
     }
 }

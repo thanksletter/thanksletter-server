@@ -14,12 +14,11 @@ internal class FriendQueryDslDao(
         source: Long,
         target: Long
     ): FriendJpaEntity? {
-        val friend = queryFactory.selectFrom(f)
+        return queryFactory.selectFrom(f)
             .where(
                 f.source.eq(source),
                 f.target.eq(target)
             )
             .fetchOne()
-        return friend
     }
 }

@@ -131,12 +131,11 @@ abstract class DatabaseTestBase {
 
     protected fun requestLogin(subject: String): MvcResult {
         val authorizationResult = requestAuthorization()
-        val result = requestLoginCallback(
+        return requestLoginCallback(
             code = "$VALID_CODE_PREFIX$subject",
             state = readState(authorizationResult = authorizationResult),
             stateCookie = readStateCookie(authorizationResult = authorizationResult)
         )
-        return result
     }
 
     protected fun requestLoginCallback(
@@ -144,7 +143,7 @@ abstract class DatabaseTestBase {
         state: String,
         stateCookie: String?
     ): MvcResult {
-        val result = mockMvc.get("/api/auth/login/callback") {
+        return mockMvc.get("/api/auth/login/callback") {
             param(
                 "code",
                 code
@@ -162,12 +161,10 @@ abstract class DatabaseTestBase {
                 )
             }
         }.andReturn()
-        return result
     }
 
     protected fun requestAuthorization(): MvcResult {
-        val result = mockMvc.get("/api/auth/login").andReturn()
-        return result
+        return mockMvc.get("/api/auth/login").andReturn()
     }
 
     protected fun readState(authorizationResult: MvcResult): String {
@@ -328,7 +325,7 @@ abstract class DatabaseTestBase {
 
     private fun toFakeKakaoUser(accessToken: String): KakaoUserDto {
         val subject = accessToken.removePrefix(FAKE_ACCESS_TOKEN_PREFIX)
-        val kakaoUser = KakaoUserDto(
+        return KakaoUserDto(
             id = subject,
             nickname = if (subject == NO_NICKNAME_SUBJECT) null else createFakeNickname(subject = subject),
             profileImageUrl = "https://image.example.com/$subject.jpg",
@@ -338,6 +335,5 @@ abstract class DatabaseTestBase {
             birthday = FAKE_BIRTHDAY,
             birthdayType = FAKE_BIRTHDAY_TYPE
         )
-        return kakaoUser
     }
 }

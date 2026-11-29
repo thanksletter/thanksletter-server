@@ -28,10 +28,9 @@ class UserQueryService(
 
     @Transactional(readOnly = true)
     fun existsDeletedUserBySocialAccount(socialAccount: SocialAccount): Boolean {
-        val exists = userQueryRepository.existsDeletedByProviderAndProviderSubject(
+        return userQueryRepository.existsDeletedByProviderAndProviderSubject(
             provider = socialAccount.providerCode(),
             providerSubject = socialAccount.subject
         )
-        return exists
     }
 }
