@@ -6,10 +6,12 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItComm
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
@@ -39,7 +41,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구, 나가기 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구, 나가기, 멤버 내보내기 통합 테스트")
 internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -696,6 +698,178 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperCommandService.leaveRollingPaper(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
                 rollingPaperId = ROLLING_PAPER_ID
+            )
+        }
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(listOf(OWNER_USER_SEQ, MEMBER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기를 만든 사용자가 멤버를 내보내면 멤버에서 제외되고 작성한 포스트잇은 유지된다.")
+    fun ownerRollingPaperMemberRemoveTest() {
+        val rollingPaperSeq = insertGroupMembers()
+        insertPostIt(
+            postItId = MEMBER_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = MEMBER_USER_SEQ
+        )
+
+        rollingPaperCommandService.removeRollingPaperMember(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            memberUserSeq = MEMBER_USER_SEQ
+        )
+
+        assertAll(
+            { assertEquals(listOf(OWNER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) },
+            { assertFalse(findPostItDeleted(postItId = MEMBER_POST_IT_ID)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "내보낸 멤버가 롤링 페이퍼를 조회하면 CommonException이 발생한다.")
+    fun removedMemberRollingPaperDetailTest() {
+        insertGroupMembers()
+        rollingPaperCommandService.removeRollingPaperMember(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            memberUserSeq = MEMBER_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+                rollingPaperId = ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "내보낸 멤버가 포스트잇을 작성하면 CommonException이 발생한다.")
+    fun removedMemberPostItCreateTest() {
+        insertGroupMembers()
+        rollingPaperCommandService.removeRollingPaperMember(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            memberUserSeq = MEMBER_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.createRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                command = RollingPaperPostItCreateCommand(
+                    rollingPaperId = ROLLING_PAPER_ID,
+                    anonymous = false,
+                    authorName = "민서",
+                    content = "올해도 고마웠어",
+                    colorCode = PINK,
+                    displayStyle = NOTE,
+                    textSize = L,
+                    positionX = 120,
+                    positionY = 80,
+                    width = 220,
+                    height = 140,
+                    rotation = -5
+                )
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기를 만들지 않은 사용자가 멤버를 내보내면 CommonException이 발생한다.")
+    fun forbiddenRollingPaperMemberRemoveTest() {
+        val rollingPaperSeq = insertGroupMembers()
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperCommandService.removeRollingPaperMember(
+                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                memberUserSeq = MEMBER_USER_SEQ
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(listOf(OWNER_USER_SEQ, MEMBER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기를 만든 사용자가 자신을 내보내면 CommonException이 발생한다.")
+    fun ownerSelfRollingPaperMemberRemoveTest() {
+        val rollingPaperSeq = insertGroupMembers()
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperCommandService.removeRollingPaperMember(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                memberUserSeq = OWNER_USER_SEQ
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(listOf(OWNER_USER_SEQ, MEMBER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "멤버가 아닌 사용자를 내보내면 RollingPaperTypeException이 발생한다.")
+    fun nonMemberRollingPaperMemberRemoveTest() {
+        insertGroupMembers()
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.removeRollingPaperMember(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                memberUserSeq = OTHER_USER_SEQ
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_MEMBER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "이미 나간 멤버를 내보내면 RollingPaperTypeException이 발생한다.")
+    fun leftMemberRollingPaperMemberRemoveTest() {
+        val rollingPaperSeq = insertGroupMembers()
+        updateRollingPaperMemberDeleted(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = MEMBER_USER_SEQ
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.removeRollingPaperMember(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                memberUserSeq = MEMBER_USER_SEQ
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_MEMBER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "삭제된 함께 쓰기의 멤버를 내보내면 RollingPaperTypeException이 발생한다.")
+    fun deletedRollingPaperMemberRemoveTest() {
+        val rollingPaperSeq = insertGroupMembers()
+        updateRollingPaperDeletion(
+            rollingPaperId = ROLLING_PAPER_ID,
+            deletedAt = EARLIER_DELETED_AT
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.removeRollingPaperMember(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                memberUserSeq = MEMBER_USER_SEQ
             )
         }
 

@@ -6,6 +6,7 @@ import com.thanksletter.app.common.configuration.web.SecurityConfiguration
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
@@ -19,6 +20,7 @@ import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingP
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperDeleteHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperLeaveHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperLinkStatusUpdateHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperMemberRemoveHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperRestoreHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperShareLinkIssueHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperShareTokenReissueHandler
@@ -55,7 +57,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         SecurityConfiguration::class
     ]
 )
-@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구, 나가기 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구, 나가기, 멤버 내보내기 문서화 테스트")
 internal class RollingPaperCommandApiDocumentationTest {
 
     companion object {
@@ -65,6 +67,8 @@ internal class RollingPaperCommandApiDocumentationTest {
         private const val DELETE_PATH = "/api/rolling-papers/{rollingPaperId}"
         private const val RESTORE_PATH = "/api/rolling-papers/{rollingPaperId}/restore"
         private const val LEAVE_PATH = "/api/rolling-papers/{rollingPaperId}/leave"
+        private const val MEMBER_REMOVE_PATH = "/api/rolling-papers/{rollingPaperId}/members/{memberUserSeq}"
+        private const val MEMBER_USER_SEQ = 3L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private const val SHARE_TOKEN_REISSUE_PATH = "/api/rolling-papers/{rollingPaperId}/share-token"
         private const val SHARE_LINK_ISSUE_PATH = "/api/rolling-papers/{rollingPaperId}/share-link"
@@ -348,6 +352,75 @@ internal class RollingPaperCommandApiDocumentationTest {
         mockMvc.perform(post(LEAVE_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isNotFound)
             .andDo(createRollingPaperLeaveHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼 멤버 내보내기에 성공하면 204 응답을 받는다.")
+    fun rollingPaperMemberRemoveNoContentDocumentationTest() {
+        justRun {
+            rollingPaperCommandService.removeRollingPaperMember(
+                tlUser = any(),
+                rollingPaperId = ROLLING_PAPER_ID,
+                memberUserSeq = MEMBER_USER_SEQ
+            )
+        }
+
+        mockMvc.perform(
+            delete(
+                MEMBER_REMOVE_PATH,
+                ROLLING_PAPER_ID,
+                MEMBER_USER_SEQ
+            )
+        )
+            .andExpect(status().isNoContent)
+            .andDo(createRollingPaperMemberRemoveHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼를 만들지 않은 사용자가 멤버를 내보내면 403 응답을 받는다.")
+    fun forbiddenRollingPaperMemberRemoveDocumentationTest() {
+        every {
+            rollingPaperCommandService.removeRollingPaperMember(
+                tlUser = any(),
+                rollingPaperId = ROLLING_PAPER_ID,
+                memberUserSeq = MEMBER_USER_SEQ
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼 멤버를 내보낼 권한이 없습니다."
+        )
+
+        mockMvc.perform(
+            delete(
+                MEMBER_REMOVE_PATH,
+                ROLLING_PAPER_ID,
+                MEMBER_USER_SEQ
+            )
+        )
+            .andExpect(status().isForbidden)
+            .andDo(createRollingPaperMemberRemoveHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "멤버가 아닌 사용자를 내보내면 404 응답을 받는다.")
+    fun missingRollingPaperMemberRemoveNotFoundDocumentationTest() {
+        every {
+            rollingPaperCommandService.removeRollingPaperMember(
+                tlUser = any(),
+                rollingPaperId = ROLLING_PAPER_ID,
+                memberUserSeq = MEMBER_USER_SEQ
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_MEMBER_NOT_FOUND)
+
+        mockMvc.perform(
+            delete(
+                MEMBER_REMOVE_PATH,
+                ROLLING_PAPER_ID,
+                MEMBER_USER_SEQ
+            )
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperMemberRemoveHandler(identifier = IDENTIFIER))
     }
 
     @Test
