@@ -1,6 +1,15 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
@@ -57,7 +66,7 @@ class RollingPaperClientValidator {
     fun validateRollingPaperPostItCreateRequest(
         rollingPaperId: String,
         request: RollingPaperPostItCreateRequest
-    ) {
+    ): RollingPaperPostItCreateCommand {
         if (!ID_PATTERN.matches(input = rollingPaperId)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -65,12 +74,26 @@ class RollingPaperClientValidator {
             )
         }
         validatePostItCreateFields(request = request)
+        return RollingPaperPostItCreateCommand(
+            rollingPaperId = rollingPaperId,
+            anonymous = request.anonymous,
+            authorName = request.authorName,
+            content = request.content,
+            colorCode = request.colorCode,
+            displayStyle = request.displayStyle,
+            textSize = request.textSize,
+            positionX = request.positionX,
+            positionY = request.positionY,
+            width = request.width,
+            height = request.height,
+            rotation = request.rotation
+        )
     }
 
     fun validateSharedRollingPaperPostItCreateRequest(
         shareToken: String,
         request: RollingPaperPostItCreateRequest
-    ) {
+    ): RollingPaperSharedPostItCreateCommand {
         if (!SHARE_TOKEN_PATTERN.matches(input = shareToken)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -78,12 +101,26 @@ class RollingPaperClientValidator {
             )
         }
         validatePostItCreateFields(request = request)
+        return RollingPaperSharedPostItCreateCommand(
+            shareToken = shareToken,
+            anonymous = request.anonymous,
+            authorName = request.authorName,
+            content = request.content,
+            colorCode = request.colorCode,
+            displayStyle = request.displayStyle,
+            textSize = request.textSize,
+            positionX = request.positionX,
+            positionY = request.positionY,
+            width = request.width,
+            height = request.height,
+            rotation = request.rotation
+        )
     }
 
     fun validateRollingPaperPostItUpdateRequest(
         postItId: String,
         request: RollingPaperPostItUpdateRequest
-    ) {
+    ): RollingPaperPostItUpdateCommand {
         if (!ID_PATTERN.matches(input = postItId)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -102,12 +139,21 @@ class RollingPaperClientValidator {
                 detailMessage = "포스트잇 크기가 올바르지 않습니다."
             )
         }
+        return RollingPaperPostItUpdateCommand(
+            postItId = postItId,
+            content = request.content,
+            colorCode = request.colorCode,
+            displayStyle = request.displayStyle,
+            textSize = request.textSize,
+            width = request.width,
+            height = request.height
+        )
     }
 
     fun validateRollingPaperPostItLayoutUpdateRequest(
         postItId: String,
         request: RollingPaperPostItLayoutUpdateRequest
-    ) {
+    ): RollingPaperPostItLayoutUpdateCommand {
         if (!ID_PATTERN.matches(input = postItId)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -135,12 +181,18 @@ class RollingPaperClientValidator {
                 detailMessage = "포스트잇 회전 각도가 올바르지 않습니다."
             )
         }
+        return RollingPaperPostItLayoutUpdateCommand(
+            postItId = postItId,
+            positionX = positionX,
+            positionY = positionY,
+            rotation = rotation
+        )
     }
 
     fun validateRollingPaperPostItReportRequest(
         postItId: String,
         request: RollingPaperPostItReportRequest
-    ) {
+    ): RollingPaperPostItReportCommand {
         if (!ID_PATTERN.matches(input = postItId)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -154,9 +206,17 @@ class RollingPaperClientValidator {
                 detailMessage = "신고 상세 내용은 500자 이하로 입력해주세요."
             )
         }
+        return RollingPaperPostItReportCommand(
+            postItId = postItId,
+            reasonCode = request.reasonCode,
+            detail = detail
+        )
     }
 
-    fun validateRollingPaperCreateRequest(request: RollingPaperCreateRequest) {
+    fun validateRollingPaperCreateRequest(
+        userSeq: Long,
+        request: RollingPaperCreateRequest
+    ): RollingPaperCreateCommand {
         if (request.paperType != GROUP) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -173,12 +233,21 @@ class RollingPaperClientValidator {
                 detailMessage = "롤링 페이퍼 비밀번호가 올바르지 않습니다."
             )
         }
+        return RollingPaperCreateCommand(
+            userSeq = userSeq,
+            paperType = request.paperType,
+            title = request.title,
+            description = request.description,
+            backgroundColor = request.backgroundColor,
+            backgroundPattern = request.backgroundPattern,
+            password = request.password
+        )
     }
 
     fun validateRollingPaperUpdateRequest(
         rollingPaperId: String,
         request: RollingPaperUpdateRequest
-    ) {
+    ): RollingPaperUpdateCommand {
         if (!ID_PATTERN.matches(input = rollingPaperId)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -188,6 +257,29 @@ class RollingPaperClientValidator {
         validateTitleAndDescription(
             title = request.title,
             description = request.description
+        )
+        return RollingPaperUpdateCommand(
+            rollingPaperId = rollingPaperId,
+            title = request.title,
+            description = request.description,
+            backgroundColor = request.backgroundColor,
+            backgroundPattern = request.backgroundPattern
+        )
+    }
+
+    fun validateRollingPaperLinkStatusUpdateRequest(
+        rollingPaperId: String,
+        request: RollingPaperLinkStatusUpdateRequest
+    ): RollingPaperLinkStatusUpdateCommand {
+        if (!ID_PATTERN.matches(input = rollingPaperId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
+            )
+        }
+        return RollingPaperLinkStatusUpdateCommand(
+            rollingPaperId = rollingPaperId,
+            linkStatus = request.linkStatus
         )
     }
 

@@ -1,6 +1,5 @@
 package com.thanksletter.app.core.friend.presentation
 
-import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest
 import com.thanksletter.app.core.friend.presentation.response.FriendRequestCreateResponse
@@ -28,9 +27,8 @@ class FriendRequestCommandApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @RequestBody request: FriendRequestCreateRequest
     ): ApiResponse<FriendRequestCreateResponse> {
-        validator.validateFriendRequestCreateRequest(request = request)
-        val command = FriendRequestCreateCommand(
-            receiverUserSeq = request.receiverUserSeq!!,
+        val command = validator.validateFriendRequestCreateRequest(
+            request = request,
             requestedAt = Instant.now()
         )
         val result = friendFacade.createFriendRequest(

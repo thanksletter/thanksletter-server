@@ -1,6 +1,5 @@
 package com.thanksletter.app.core.user.presentation
 
-import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.facade.UserBlockFacade
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
@@ -27,9 +26,8 @@ class UserBlockCommandApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @RequestBody request: UserBlockCreateRequest
     ): ApiResponse<Unit> {
-        validator.validateUserBlockCreateRequest(request = request)
-        val command = UserBlockCreateCommand(
-            blockedUserSeq = request.blockedUserSeq!!,
+        val command = validator.validateUserBlockCreateRequest(
+            request = request,
             blockedAt = Instant.now()
         )
         userBlockFacade.blockUser(

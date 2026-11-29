@@ -1,13 +1,8 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperPostItFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
@@ -42,23 +37,9 @@ class RollingPaperPostItCommandApi(
         @PathVariable(name = "rollingPaperId") rollingPaperId: String,
         @RequestBody request: RollingPaperPostItCreateRequest
     ): ApiResponse<RollingPaperPostItCreateResponse> {
-        validator.validateRollingPaperPostItCreateRequest(
+        val command = validator.validateRollingPaperPostItCreateRequest(
             rollingPaperId = rollingPaperId,
             request = request
-        )
-        val command = RollingPaperPostItCreateCommand(
-            rollingPaperId = rollingPaperId,
-            anonymous = request.anonymous,
-            authorName = request.authorName,
-            content = request.content,
-            colorCode = request.colorCode,
-            displayStyle = request.displayStyle,
-            textSize = request.textSize,
-            positionX = request.positionX,
-            positionY = request.positionY,
-            width = request.width,
-            height = request.height,
-            rotation = request.rotation
         )
         val postItId = rollingPaperPostItFacade.createRollingPaperPostIt(
             tlUser = thanksLetterUser,
@@ -77,23 +58,9 @@ class RollingPaperPostItCommandApi(
         @PathVariable(name = "shareToken") shareToken: String,
         @RequestBody request: RollingPaperPostItCreateRequest
     ): ApiResponse<RollingPaperPostItCreateResponse> {
-        validator.validateSharedRollingPaperPostItCreateRequest(
+        val command = validator.validateSharedRollingPaperPostItCreateRequest(
             shareToken = shareToken,
             request = request
-        )
-        val command = RollingPaperSharedPostItCreateCommand(
-            shareToken = shareToken,
-            anonymous = request.anonymous,
-            authorName = request.authorName,
-            content = request.content,
-            colorCode = request.colorCode,
-            displayStyle = request.displayStyle,
-            textSize = request.textSize,
-            positionX = request.positionX,
-            positionY = request.positionY,
-            width = request.width,
-            height = request.height,
-            rotation = request.rotation
         )
         val postItId = rollingPaperPostItFacade.createSharedRollingPaperPostIt(
             tlUser = thanksLetterUser,
@@ -112,18 +79,9 @@ class RollingPaperPostItCommandApi(
         @PathVariable(name = "postItId") postItId: String,
         @RequestBody request: RollingPaperPostItUpdateRequest
     ): ApiResponse<Unit> {
-        validator.validateRollingPaperPostItUpdateRequest(
+        val command = validator.validateRollingPaperPostItUpdateRequest(
             postItId = postItId,
             request = request
-        )
-        val command = RollingPaperPostItUpdateCommand(
-            postItId = postItId,
-            content = request.content,
-            colorCode = request.colorCode,
-            displayStyle = request.displayStyle,
-            textSize = request.textSize,
-            width = request.width,
-            height = request.height
         )
         rollingPaperPostItCommandService.updateRollingPaperPostIt(
             tlUser = thanksLetterUser,
@@ -138,15 +96,9 @@ class RollingPaperPostItCommandApi(
         @PathVariable(name = "postItId") postItId: String,
         @RequestBody request: RollingPaperPostItLayoutUpdateRequest
     ): ApiResponse<Unit> {
-        validator.validateRollingPaperPostItLayoutUpdateRequest(
+        val command = validator.validateRollingPaperPostItLayoutUpdateRequest(
             postItId = postItId,
             request = request
-        )
-        val command = RollingPaperPostItLayoutUpdateCommand(
-            postItId = postItId,
-            positionX = request.positionX!!,
-            positionY = request.positionY!!,
-            rotation = request.rotation!!
         )
         rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
             tlUser = thanksLetterUser,
@@ -195,14 +147,9 @@ class RollingPaperPostItCommandApi(
         @PathVariable(name = "postItId") postItId: String,
         @RequestBody request: RollingPaperPostItReportRequest
     ): ApiResponse<Unit> {
-        validator.validateRollingPaperPostItReportRequest(
+        val command = validator.validateRollingPaperPostItReportRequest(
             postItId = postItId,
             request = request
-        )
-        val command = RollingPaperPostItReportCommand(
-            postItId = postItId,
-            reasonCode = request.reasonCode,
-            detail = request.detail
         )
         rollingPaperPostItCommandService.reportRollingPaperPostIt(
             tlUser = thanksLetterUser,

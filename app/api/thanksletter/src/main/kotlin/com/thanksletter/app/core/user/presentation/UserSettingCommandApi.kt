@@ -1,8 +1,6 @@
 package com.thanksletter.app.core.user.presentation
 
 import com.thanksletter.app.core.user.application.UserCommandUseCase
-import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
@@ -26,8 +24,7 @@ class UserSettingCommandApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @RequestBody request: UserFriendListVisibilityUpdateRequest
     ): ApiResponse<Unit> {
-        validator.validateUserFriendListVisibilityUpdateRequest(request = request)
-        val command = UserFriendListVisibilityUpdateCommand(friendListPublic = request.friendListPublic!!)
+        val command = validator.validateUserFriendListVisibilityUpdateRequest(request = request)
         userCommandService.updateFriendListVisibility(
             tlUser = thanksLetterUser,
             command = command
@@ -40,8 +37,7 @@ class UserSettingCommandApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @RequestBody request: UserInvitationAutoFriendUpdateRequest
     ): ApiResponse<Unit> {
-        validator.validateUserInvitationAutoFriendUpdateRequest(request = request)
-        val command = UserInvitationAutoFriendUpdateCommand(invitationAutoFriend = request.invitationAutoFriend!!)
+        val command = validator.validateUserInvitationAutoFriendUpdateRequest(request = request)
         userCommandService.updateInvitationAutoFriend(
             tlUser = thanksLetterUser,
             command = command

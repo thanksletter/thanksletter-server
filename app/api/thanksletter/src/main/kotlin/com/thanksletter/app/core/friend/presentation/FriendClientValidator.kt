@@ -1,14 +1,19 @@
 package com.thanksletter.app.core.friend.presentation
 
+import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
+import java.time.Instant
 import org.springframework.stereotype.Component
 
 @Component
 class FriendClientValidator {
 
-    fun validateFriendRequestCreateRequest(request: FriendRequestCreateRequest) {
+    fun validateFriendRequestCreateRequest(
+        request: FriendRequestCreateRequest,
+        requestedAt: Instant
+    ): FriendRequestCreateCommand {
         val receiverUserSeq = request.receiverUserSeq
         if (receiverUserSeq == null || receiverUserSeq <= 0) {
             throw CommonException.of(
@@ -16,6 +21,10 @@ class FriendClientValidator {
                 detailMessage = "친구 요청을 받을 사용자가 올바르지 않습니다."
             )
         }
+        return FriendRequestCreateCommand(
+            receiverUserSeq = receiverUserSeq,
+            requestedAt = requestedAt
+        )
     }
 
     fun validateFriendRequestSeq(friendRequestSeq: Long) {
