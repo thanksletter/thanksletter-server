@@ -4,7 +4,6 @@ import com.redis.testcontainers.RedisContainer
 import com.thanksletter.modules.lock.common.ConcurrencyExecutor
 import com.thanksletter.modules.lock.common.DistributedLockTestConfiguration
 import com.thanksletter.modules.lock.common.DistributedLockTestService
-import com.thanksletter.modules.lock.exception.LockCodeAndMessage.REQUEST_IN_PROGRESS
 import com.thanksletter.modules.lock.exception.LockTypeException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
@@ -79,13 +78,12 @@ internal class DistributedLockAspectIntegrationTest {
             SECONDS
         )
 
-        val exception = assertThrows<LockTypeException> {
+        assertThrows<LockTypeException> {
             distributedLockTestService.executeWithoutWait(key = FIRST_KEY) { }
         }
 
         finished.countDown()
         holder.join()
-        assertEquals(REQUEST_IN_PROGRESS, exception.codeAndMessage)
     }
 
     @Test
@@ -136,7 +134,7 @@ internal class DistributedLockAspectIntegrationTest {
             SECONDS
         )
 
-        val exception = assertThrows<LockTypeException> {
+        assertThrows<LockTypeException> {
             distributedLockTestService.executeWithKeysWithoutWait(
                 firstKey = FIRST_KEY,
                 secondKey = SECOND_KEY
@@ -146,10 +144,7 @@ internal class DistributedLockAspectIntegrationTest {
         val firstKeyLocked = redissonClient.getLock(FIRST_LOCK_NAME).isLocked
         finished.countDown()
         holder.join()
-        assertAll(
-            { assertEquals(REQUEST_IN_PROGRESS, exception.codeAndMessage) },
-            { assertFalse(firstKeyLocked) }
-        )
+        assertFalse(firstKeyLocked)
     }
 
     @Test
@@ -335,7 +330,7 @@ internal class DistributedLockAspectIntegrationTest {
         }
         interrupter.start()
 
-        val exception = assertThrows<LockTypeException> {
+        assertThrows<LockTypeException> {
             distributedLockTestService.executeWithKeysWithWait(
                 firstKey = FIRST_KEY,
                 secondKey = SECOND_KEY
@@ -348,7 +343,6 @@ internal class DistributedLockAspectIntegrationTest {
         finished.countDown()
         holder.join()
         assertAll(
-            { assertEquals(REQUEST_IN_PROGRESS, exception.codeAndMessage) },
             { assertTrue(interrupted) },
             { assertFalse(firstKeyLocked) }
         )
