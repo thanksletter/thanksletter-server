@@ -2,10 +2,10 @@ package com.thanksletter.app.test.friend.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
+import com.thanksletter.domain.friend.FriendRequestStatus.ACCEPTED
+import com.thanksletter.domain.friend.FriendRequestStatus.DECLINED
+import com.thanksletter.domain.friend.FriendRequestStatus.PENDING
 import com.thanksletter.modules.api.paging.Cursor
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.ACCEPTED
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.DECLINED
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.PENDING
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue

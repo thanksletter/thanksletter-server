@@ -8,11 +8,11 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_SENT
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.ACCEPTED
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.DECLINED
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.PENDING
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperInvitationStatus.ACCEPTED
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperInvitationStatus.DECLINED
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperInvitationStatus.PENDING
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals

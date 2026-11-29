@@ -1,4 +1,4 @@
-package com.thanksletter.storage.rdb.core.rollingpaper.entity
+package com.thanksletter.domain.rollingpaper
 
 enum class RollingPaperPostItReportStatus {
     RECEIVED,

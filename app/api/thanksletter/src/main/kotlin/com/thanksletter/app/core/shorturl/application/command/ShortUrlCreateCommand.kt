@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.shorturl.application.command
 
-import com.thanksletter.storage.rdb.core.shorturl.entity.ShortUrlTargetType
+import com.thanksletter.domain.shorturl.ShortUrlTargetType
 
 data class ShortUrlCreateCommand(
     val targetType: ShortUrlTargetType,

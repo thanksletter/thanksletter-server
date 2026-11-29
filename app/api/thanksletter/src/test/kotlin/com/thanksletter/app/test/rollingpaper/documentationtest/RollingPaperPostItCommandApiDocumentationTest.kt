@@ -20,13 +20,13 @@ import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingP
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItRestoreHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createPostItUpdateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperPostItCommandSnippet.createSharedPostItCreateHandler
+import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportReason.ABUSE
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.BLUE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.TEXT
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportReason.ABUSE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.S
 import io.mockk.every

@@ -5,8 +5,8 @@ import com.thanksletter.app.common.DatabaseTestBase.Companion.SHORT_URL_REDIRECT
 import com.thanksletter.app.core.shorturl.application.ShortUrlQueryUseCase
 import com.thanksletter.app.core.shorturl.exception.ShortUrlCodeAndMessage.SHORT_URL_NOT_FOUND
 import com.thanksletter.app.core.shorturl.exception.ShortUrlTypeException
-import com.thanksletter.storage.rdb.core.shorturl.entity.ShortUrlTargetType.FRIEND_INVITATION
-import com.thanksletter.storage.rdb.core.shorturl.entity.ShortUrlTargetType.ROLLING_PAPER_SHARE
+import com.thanksletter.domain.shorturl.ShortUrlTargetType.FRIEND_INVITATION
+import com.thanksletter.domain.shorturl.ShortUrlTargetType.ROLLING_PAPER_SHARE
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test

@@ -1,4 +1,4 @@
-package com.thanksletter.storage.rdb.core.friend.entity
+package com.thanksletter.domain.friend
 
 enum class FriendRequestStatus {
     PENDING,

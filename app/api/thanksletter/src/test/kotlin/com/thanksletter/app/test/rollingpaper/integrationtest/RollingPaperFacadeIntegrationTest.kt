@@ -3,10 +3,10 @@ package com.thanksletter.app.test.rollingpaper.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
+import com.thanksletter.domain.rollingpaper.RollingPaperType
+import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperType.GROUP
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull

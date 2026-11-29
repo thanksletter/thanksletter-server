@@ -10,9 +10,9 @@ import com.thanksletter.app.core.friend.application.dto.FriendInvitationDto
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
 import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
 import com.thanksletter.app.core.shorturl.application.command.ShortUrlCreateCommand
+import com.thanksletter.domain.shorturl.ShortUrlTargetType.FRIEND_INVITATION
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.LockExecutor
-import com.thanksletter.storage.rdb.core.shorturl.entity.ShortUrlTargetType.FRIEND_INVITATION
 import org.springframework.stereotype.Component
 
 @Component

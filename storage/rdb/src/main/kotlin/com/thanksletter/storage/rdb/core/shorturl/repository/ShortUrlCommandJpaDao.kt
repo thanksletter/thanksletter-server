@@ -1,6 +1,6 @@
 package com.thanksletter.storage.rdb.core.shorturl.repository
 
-import com.thanksletter.storage.rdb.core.shorturl.entity.ShortUrlTargetType
+import com.thanksletter.domain.shorturl.ShortUrlTargetType
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Repository
 

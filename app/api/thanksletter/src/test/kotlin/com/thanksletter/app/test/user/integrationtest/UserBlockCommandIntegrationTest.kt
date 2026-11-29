@@ -7,11 +7,11 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_BLOCK
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.domain.friend.FriendRequestStatus.ACCEPTED
+import com.thanksletter.domain.friend.FriendRequestStatus.DECLINED
+import com.thanksletter.domain.friend.FriendRequestStatus.PENDING
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.ACCEPTED
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.DECLINED
-import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestStatus.PENDING
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
