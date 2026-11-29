@@ -4,6 +4,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.modules.api.exception.BusinessException
@@ -38,6 +39,10 @@ sealed class RollingPaperTypeException(
                     cause = cause
                 )
                 ROLLING_PAPER_NOT_FOUND -> RollingPaperNotFoundException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                ROLLING_PAPER_MEMBER_NOT_FOUND -> RollingPaperMemberNotFoundException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

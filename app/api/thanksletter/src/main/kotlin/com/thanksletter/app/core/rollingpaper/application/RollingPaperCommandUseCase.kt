@@ -39,4 +39,10 @@ interface RollingPaperCommandUseCase {
         tlUser: ThanksLetterUser,
         rollingPaperId: String
     )
+
+    fun removeRollingPaperMember(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String,
+        memberUserSeq: Long
+    )
 }

@@ -54,6 +54,24 @@ class RollingPaperClientValidator {
         }
     }
 
+    fun validateRollingPaperMemberRemoveRequest(
+        rollingPaperId: String,
+        memberUserSeq: Long
+    ) {
+        if (!ID_PATTERN.matches(input = rollingPaperId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
+            )
+        }
+        if (memberUserSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "내보낼 멤버가 올바르지 않습니다."
+            )
+        }
+    }
+
     fun validateShareToken(shareToken: String) {
         if (!SHARE_TOKEN_PATTERN.matches(input = shareToken)) {
             throw CommonException.of(

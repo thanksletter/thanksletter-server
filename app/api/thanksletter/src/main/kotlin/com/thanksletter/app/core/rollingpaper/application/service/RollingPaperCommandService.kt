@@ -9,6 +9,7 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRe
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
@@ -177,6 +178,31 @@ class RollingPaperCommandService(
             codeAndMessage = FORBIDDEN,
             detailMessage = "롤링 페이퍼를 나갈 권한이 없습니다."
         )
+        member.leave()
+    }
+
+    @Transactional
+    override fun removeRollingPaperMember(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String,
+        memberUserSeq: Long
+    ) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "롤링 페이퍼 멤버를 내보낼 권한이 없습니다."
+        )
+        if (rollingPaper.isOwnedBy(userSeq = memberUserSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "롤링 페이퍼를 만든 사용자는 내보낼 수 없습니다."
+            )
+        }
+        val member = rollingPaperMemberQueryRepository.findActiveByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaper.seq!!,
+            userSeq = memberUserSeq
+        ) ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_MEMBER_NOT_FOUND)
         member.leave()
     }
 
