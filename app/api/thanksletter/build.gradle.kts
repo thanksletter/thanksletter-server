@@ -40,3 +40,23 @@ openapi3 {
     format = "json"
     outputDirectory = "${layout.buildDirectory.get()}/api-spec"
 }
+
+tasks.register<Copy>("copySubmoduleConfig") {
+    from("$rootDir/secret/thanksletter-api/main")
+    include("*.yml")
+    into("$projectDir/src/main/resources")
+}
+
+tasks.register<Copy>("copySubmoduleTestConfig") {
+    from("$rootDir/secret/thanksletter-api/test")
+    include("*.yml")
+    into("$projectDir/src/test/resources")
+}
+
+tasks.named("processResources") {
+    dependsOn("copySubmoduleConfig")
+}
+
+tasks.named("processTestResources") {
+    dependsOn("copySubmoduleTestConfig")
+}
