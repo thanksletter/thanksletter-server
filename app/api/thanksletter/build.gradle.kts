@@ -29,10 +29,12 @@ dependencies {
 
 tasks.bootJar {
     enabled = true
+    exclude("**/application-local.yml")
 }
 
 tasks.jar {
     enabled = true
+    exclude("**/application-local.yml")
 }
 
 tasks.processResources {
