@@ -41,7 +41,10 @@ object RollingPaperCommandSnippet {
     private const val RESTORE_DESCRIPTION = "삭제한 지 10초 안에 롤링 페이퍼를 복구합니다. 포스트잇과 멤버도 그대로 복구됩니다."
     private const val LEAVE_SUMMARY = "롤링 페이퍼 나가기 API"
     private const val LEAVE_DESCRIPTION = "함께 쓰기 멤버가 롤링 페이퍼에서 나갑니다. 나간 롤링 페이퍼는 내 롤링 페이퍼 목록에 표시되지 않고, 작성한 포스트잇은 그대로 유지됩니다. 롤링 페이퍼를 만든 사용자는 나갈 수 없습니다."
+    private const val MEMBER_REMOVE_SUMMARY = "롤링 페이퍼 멤버 내보내기 API"
+    private const val MEMBER_REMOVE_DESCRIPTION = "함께 쓰기를 만든 사용자가 멤버를 내보냅니다. 내보낸 멤버는 롤링 페이퍼를 조회하거나 포스트잇을 작성할 수 없고, 이미 작성한 포스트잇은 그대로 유지됩니다. 함께 쓰기를 만든 사용자는 자신을 내보낼 수 없습니다."
     private val ROLLING_PAPER_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("rollingPaperId").description("롤링 페이퍼 아이디")
+    private val MEMBER_USER_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("memberUserSeq").description("내보낼 멤버의 사용자 식별자")
     private val UPDATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("title").description("제목 (최대 20자)"),
         fieldWithPath("description").description("설명 (최대 40자)").optional(),
@@ -127,6 +130,22 @@ object RollingPaperCommandSnippet {
             identifier = identifier,
             summary = LEAVE_SUMMARY,
             description = LEAVE_DESCRIPTION
+        )
+    }
+
+    fun createRollingPaperMemberRemoveHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(MEMBER_REMOVE_SUMMARY)
+                .description(MEMBER_REMOVE_DESCRIPTION)
+                .pathParameters(
+                    ROLLING_PAPER_ID_PATH_PARAMETER,
+                    MEMBER_USER_SEQ_PATH_PARAMETER
+                ),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
         )
     }
 

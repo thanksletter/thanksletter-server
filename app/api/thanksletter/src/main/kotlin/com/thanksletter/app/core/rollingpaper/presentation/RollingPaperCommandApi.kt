@@ -163,4 +163,22 @@ class RollingPaperCommandApi(
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
+
+    @DeleteMapping(path = ["/{rollingPaperId}/members/{memberUserSeq}"])
+    fun removeRollingPaperMember(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String,
+        @PathVariable(name = "memberUserSeq") memberUserSeq: Long
+    ): ApiResponse<Unit> {
+        validator.validateRollingPaperMemberRemoveRequest(
+            rollingPaperId = rollingPaperId,
+            memberUserSeq = memberUserSeq
+        )
+        rollingPaperCommandService.removeRollingPaperMember(
+            tlUser = thanksLetterUser,
+            rollingPaperId = rollingPaperId,
+            memberUserSeq = memberUserSeq
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
 }
