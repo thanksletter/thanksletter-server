@@ -1,19 +1,49 @@
 package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.command.SocialProfileUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.user.repository.UserCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountCommandRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountQueryRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class UserCommandService(
-    private val userQueryRepository: UserQueryRepository
+    private val userCommandRepository: UserCommandRepository,
+    private val userQueryRepository: UserQueryRepository,
+    private val userSocialAccountCommandRepository: UserSocialAccountCommandRepository,
+    private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository
 ) : UserCommandUseCase {
+
+    @Transactional
+    override fun createUser(command: UserCreateCommand): Long {
+        val nickname = command.socialProfile.nickname
+        if (nickname.isNullOrBlank()) {
+            throw UserTypeException.from(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)
+        }
+        val user = userCommandRepository.save(user = command.toUserEntity(nickname = nickname))
+        val userSeq = user.seq!!
+        userSocialAccountCommandRepository.save(userSocialAccount = command.toUserSocialAccountEntity(userSeq = userSeq))
+        return userSeq
+    }
+
+    @Transactional
+    override fun updateSocialProfile(command: SocialProfileUpdateCommand) {
+        val userSocialAccount = userSocialAccountQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = command.providerCode(),
+            providerSubject = command.providerSubject()
+        ) ?: return
+        command.updateProfileOf(userSocialAccount = userSocialAccount)
+    }
 
     @Transactional
     override fun updateFriendListVisibility(

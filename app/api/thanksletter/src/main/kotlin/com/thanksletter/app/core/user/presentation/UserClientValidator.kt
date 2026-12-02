@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.user.presentation
 
+import com.thanksletter.app.core.user.application.command.LoginCommand
 import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
@@ -13,6 +14,24 @@ import org.springframework.stereotype.Component
 
 @Component
 class UserClientValidator {
+
+    fun validateLoginCallbackRequest(
+        code: String,
+        state: String,
+        stateCookie: String?
+    ): LoginCommand {
+        if (code.isBlank() || state.isBlank()) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "카카오 로그인 요청 값이 비어 있습니다."
+            )
+        }
+        return LoginCommand(
+            code = code,
+            state = state,
+            stateCookie = stateCookie
+        )
+    }
 
     fun validateUserBlockCreateRequest(
         request: UserBlockCreateRequest,
