@@ -16,6 +16,48 @@ import java.time.Instant
 class UserClientValidatorUnitTest : DescribeSpec(body = {
     val validator = UserClientValidator()
 
+    describe(name = "카카오 로그인 요청 검증") {
+        context(name = "인가 코드와 상태 값이 있으면") {
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateLoginCallbackRequest(
+                    code = "code",
+                    state = "state",
+                    stateCookie = "state"
+                )
+
+                command.shouldNotBeNull()
+            }
+        }
+
+        context(name = "인가 코드가 비어 있으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateLoginCallbackRequest(
+                        code = " ",
+                        state = "state",
+                        stateCookie = "state"
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "상태 값이 비어 있으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateLoginCallbackRequest(
+                        code = "code",
+                        state = "",
+                        stateCookie = null
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
     describe(name = "사용자 차단 요청 검증") {
         context(name = "차단할 사용자 식별자가 1 이상이면") {
             it(name = "Command를 반환한다.") {
