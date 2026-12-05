@@ -7,5 +7,7 @@ import com.thanksletter.modules.auth.user.ThanksLetterUser
 interface TokenCommandUseCase {
     fun issueToken(command: TokenIssueCommand): ThanksLetterToken
 
+    fun reissueToken(refreshToken: String?): ThanksLetterToken
+
     fun deleteLoginSession(tlUser: ThanksLetterUser)
 }
