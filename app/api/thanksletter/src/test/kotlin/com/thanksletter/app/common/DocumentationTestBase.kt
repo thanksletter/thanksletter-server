@@ -10,6 +10,7 @@ import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperInvitatio
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperPostItCommandApi
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperQueryApi
 import com.thanksletter.app.core.shorturl.presentation.ShortUrlQueryApi
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi
 import com.thanksletter.app.core.user.presentation.LoginCommandApi
 import com.thanksletter.app.core.user.presentation.UserBlockCommandApi
 import com.thanksletter.app.core.user.presentation.UserBlockQueryApi
@@ -28,6 +29,7 @@ import org.springframework.test.web.servlet.MockMvc
         FriendQueryApi::class,
         FriendRequestCommandApi::class,
         FriendRequestQueryApi::class,
+        LoginCallbackCommandApi::class,
         LoginCommandApi::class,
         RollingPaperCommandApi::class,
         RollingPaperInvitationCommandApi::class,

@@ -43,6 +43,20 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
 
+        context(name = "카카오 로그인을 취소해 인가 코드가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateLoginCallbackRequest(
+                        code = null,
+                        state = "state",
+                        stateCookie = "state"
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
         context(name = "상태 값이 비어 있으면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
