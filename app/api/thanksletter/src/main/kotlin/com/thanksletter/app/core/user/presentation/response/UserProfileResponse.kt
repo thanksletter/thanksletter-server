@@ -1,0 +1,26 @@
+package com.thanksletter.app.core.user.presentation.response
+
+import com.thanksletter.app.core.user.application.dto.UserProfileDto
+
+class UserProfileResponse(
+    val userSeq: Long,
+    val nickname: String,
+    val profileImageUrl: String?,
+    val friendListPublic: Boolean,
+    val invitationAutoFriend: Boolean,
+    val phoneVerified: Boolean
+) {
+
+    companion object {
+        fun from(userProfile: UserProfileDto): UserProfileResponse {
+            return UserProfileResponse(
+                userSeq = userProfile.userSeq,
+                nickname = userProfile.nickname,
+                profileImageUrl = userProfile.profileImageUrl,
+                friendListPublic = userProfile.friendListPublic,
+                invitationAutoFriend = userProfile.invitationAutoFriend,
+                phoneVerified = userProfile.phoneVerified
+            )
+        }
+    }
+}

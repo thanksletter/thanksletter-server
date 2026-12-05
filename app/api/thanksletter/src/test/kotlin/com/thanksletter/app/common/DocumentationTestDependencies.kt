@@ -17,6 +17,7 @@ import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.application.UserBlockQueryUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.facade.UserBlockFacade
 import com.thanksletter.app.core.user.presentation.UserClientValidator
@@ -48,7 +49,8 @@ import org.springframework.context.annotation.Import
         TokenQueryUseCase::class,
         UserBlockFacade::class,
         UserBlockQueryUseCase::class,
-        UserCommandUseCase::class
+        UserCommandUseCase::class,
+        UserQueryUseCase::class
     ]
 )
 class DocumentationTestDependencies
