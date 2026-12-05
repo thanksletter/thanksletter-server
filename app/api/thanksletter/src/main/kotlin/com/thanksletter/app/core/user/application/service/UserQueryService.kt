@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.storage.rdb.core.user.repository.UserBlockQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
 import org.springframework.stereotype.Service
@@ -15,6 +16,23 @@ class UserQueryService(
     @Transactional(readOnly = true)
     override fun existsActiveUserByUserSeq(userSeq: Long): Boolean {
         return userQueryRepository.existsActiveByUserSeq(userSeq = userSeq)
+    }
+
+    @Transactional(readOnly = true)
+    override fun findActiveUserSeqBySocialAccount(socialAccount: SocialAccount): Long? {
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = socialAccount.providerCode(),
+            providerSubject = socialAccount.subject
+        )
+        return user?.seq
+    }
+
+    @Transactional(readOnly = true)
+    override fun existsDeletedUserBySocialAccount(socialAccount: SocialAccount): Boolean {
+        return userQueryRepository.existsDeletedByProviderAndProviderSubject(
+            provider = socialAccount.providerCode(),
+            providerSubject = socialAccount.subject
+        )
     }
 
     @Transactional(readOnly = true)

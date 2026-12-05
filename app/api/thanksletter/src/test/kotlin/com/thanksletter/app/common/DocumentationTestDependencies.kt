@@ -15,6 +15,7 @@ import com.thanksletter.app.core.shorturl.application.ShortUrlQueryUseCase
 import com.thanksletter.app.core.shorturl.presentation.ShortUrlClientValidator
 import com.thanksletter.app.core.user.application.UserBlockQueryUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.facade.UserBlockFacade
 import com.thanksletter.app.core.user.presentation.UserClientValidator
 import org.springframework.boot.test.context.TestConfiguration
@@ -35,6 +36,7 @@ import org.springframework.context.annotation.Import
         FriendFacade::class,
         FriendQueryUseCase::class,
         FriendRequestQueryUseCase::class,
+        LoginFacade::class,
         RollingPaperCommandUseCase::class,
         RollingPaperFacade::class,
         RollingPaperPostItCommandUseCase::class,

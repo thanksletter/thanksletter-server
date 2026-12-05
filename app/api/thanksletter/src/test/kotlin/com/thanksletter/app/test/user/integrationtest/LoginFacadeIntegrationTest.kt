@@ -1,0 +1,286 @@
+package com.thanksletter.app.test.user.integrationtest
+
+import com.thanksletter.app.common.ConcurrencyExecutor
+import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.user.application.command.LoginCommand
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
+import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.modules.auth.token.ThanksLetterToken
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.web.util.UriComponentsBuilder
+
+@DisplayName(value = "[IntegrationTest] 카카오 로그인 통합 테스트")
+internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
+
+    companion object {
+        private const val SUBJECT = "1001"
+        private const val OTHER_SUBJECT = "1002"
+        private const val CONCURRENT_LOGIN_COUNT = 3
+    }
+
+    @Autowired
+    private lateinit var loginFacade: LoginFacade
+
+    @Test
+    @DisplayName(value = "로그인 주소를 생성하면 카카오 로그인 주소에 상태 값이 담긴다.")
+    fun authorizationUrlStateTest() {
+        val authorization = loginFacade.createAuthorization()
+
+        val state = UriComponentsBuilder.fromUriString(authorization.authorizationUrl).build().queryParams.getFirst("state")
+        assertAll(
+            { assertTrue(authorization.state.isNotBlank()) },
+            { assertEquals(authorization.state, state) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "처음 로그인하면 사용자와 카카오 계정 연결을 생성한다.")
+    fun firstLoginUserCreationTest() {
+        login(subject = SUBJECT)
+
+        assertAll(
+            { assertEquals(1L, countUsers()) },
+            { assertEquals(1L, countUserSocialAccountsByProviderSubject(providerSubject = SUBJECT)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "처음 로그인하면 카카오 프로필 정보를 저장한다.")
+    fun firstLoginSocialProfileSavingTest() {
+        login(subject = SUBJECT)
+
+        val socialProfile = findSocialProfileByProviderSubject(providerSubject = SUBJECT)
+        assertAll(
+            { assertEquals("https://image.example.com/$SUBJECT.jpg", socialProfile["profile_image_url"]) },
+            { assertEquals("$SUBJECT@example.com", socialProfile["email"]) },
+            { assertEquals(FAKE_GENDER, socialProfile["gender"]) },
+            { assertEquals(FAKE_AGE_RANGE, socialProfile["age_range"]) },
+            { assertEquals(FAKE_BIRTHDAY, socialProfile["birthday"]) },
+            { assertEquals(FAKE_BIRTHDAY_TYPE, socialProfile["birthday_type"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "처음 로그인하면 카카오 닉네임을 사용자 닉네임으로 저장한다.")
+    fun firstLoginNicknameSavingTest() {
+        login(subject = SUBJECT)
+
+        assertEquals(createFakeNickname(subject = SUBJECT), findNicknameByProviderSubject(providerSubject = SUBJECT))
+    }
+
+    @Test
+    @DisplayName(value = "다시 로그인해도 사용자 닉네임은 카카오 닉네임으로 변경하지 않는다.")
+    fun reloginNicknameKeepingTest() {
+        login(subject = SUBJECT)
+        updateNicknameByProviderSubject(
+            providerSubject = SUBJECT,
+            nickname = "변경한 닉네임"
+        )
+
+        login(subject = SUBJECT)
+
+        assertEquals("변경한 닉네임", findNicknameByProviderSubject(providerSubject = SUBJECT))
+    }
+
+    @Test
+    @DisplayName(value = "로그인하면 액세스 토큰, 리프레시 토큰과 만료 시간을 발급한다.")
+    fun loginTokenIssueTest() {
+        val token = login(subject = SUBJECT)
+
+        assertAll(
+            { assertTrue(token.accessToken.isNotBlank()) },
+            { assertTrue(token.refreshToken.isNotBlank()) },
+            { assertTrue(0 < token.accessTokenExpiresInSeconds) },
+            { assertTrue(0 < token.refreshTokenExpiresInSeconds) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 카카오 계정으로 다시 로그인하면 새 사용자를 생성하지 않는다.")
+    fun sameAccountReloginNoUserCreationTest() {
+        login(subject = SUBJECT)
+
+        login(subject = SUBJECT)
+
+        assertEquals(1L, countUsers())
+    }
+
+    @Test
+    @DisplayName(value = "다른 카카오 계정으로 로그인하면 사용자를 별도로 생성한다.")
+    fun otherAccountLoginUserCreationTest() {
+        login(subject = SUBJECT)
+
+        login(subject = OTHER_SUBJECT)
+
+        assertEquals(2L, countUsers())
+    }
+
+    @Test
+    @DisplayName(value = "같은 카카오 계정으로 동시에 처음 로그인하면 모두 로그인하고 사용자는 하나만 생성한다.")
+    fun concurrentFirstLoginSingleUserCreationTest() {
+        val states = List(CONCURRENT_LOGIN_COUNT) { loginFacade.createAuthorization().state }
+
+        val results = ConcurrencyExecutor.run(
+            tasks = states.map { state ->
+                {
+                    loginFacade.login(
+                        command = LoginCommand(
+                            code = "$VALID_CODE_PREFIX$SUBJECT",
+                            state = state,
+                            stateCookie = state
+                        )
+                    )
+                }
+            }
+        )
+
+        assertAll(
+            { assertTrue(results.all { it.isSuccess }) },
+            { assertEquals(1L, countUsers()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴한 사용자가 다시 로그인하면 탈퇴 계정 오류가 발생한다.")
+    fun withdrawnUserLoginRejectionTest() {
+        login(subject = SUBJECT)
+        jdbcTemplate.update("UPDATE user SET deleted = TRUE")
+
+        val exception = assertThrows(UserTypeException::class.java) { login(subject = SUBJECT) }
+
+        assertEquals(WITHDRAWN_USER, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 닉네임 필요 오류가 발생하고 가입하지 않는다.")
+    fun noNicknameLoginRejectionTest() {
+        val exception = assertThrows(UserTypeException::class.java) { login(subject = NO_NICKNAME_SUBJECT) }
+
+        assertAll(
+            { assertEquals(SOCIAL_NICKNAME_REQUIRED, exception.codeAndMessage) },
+            { assertEquals(0L, countUsers()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "상태 값 쿠키 없이 로그인하면 로그인 요청 오류가 발생한다.")
+    fun loginWithoutStateCookieRejectionTest() {
+        val state = loginFacade.createAuthorization().state
+
+        val exception = assertThrows(UserTypeException::class.java) {
+            loginFacade.login(
+                command = LoginCommand(
+                    code = "$VALID_CODE_PREFIX$SUBJECT",
+                    state = state,
+                    stateCookie = null
+                )
+            )
+        }
+
+        assertEquals(INVALID_LOGIN_STATE, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "다른 브라우저에서 발급한 상태 값으로 로그인하면 로그인 요청 오류가 발생한다.")
+    fun otherBrowserStateLoginRejectionTest() {
+        val otherBrowserState = loginFacade.createAuthorization().state
+        val state = loginFacade.createAuthorization().state
+
+        val exception = assertThrows(UserTypeException::class.java) {
+            loginFacade.login(
+                command = LoginCommand(
+                    code = "$VALID_CODE_PREFIX$SUBJECT",
+                    state = otherBrowserState,
+                    stateCookie = state
+                )
+            )
+        }
+
+        assertEquals(INVALID_LOGIN_STATE, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "발급하지 않은 상태 값으로 로그인하면 로그인 요청 오류가 발생한다.")
+    fun unknownStateLoginRejectionTest() {
+        val exception = assertThrows(UserTypeException::class.java) {
+            loginFacade.login(
+                command = LoginCommand(
+                    code = "$VALID_CODE_PREFIX$SUBJECT",
+                    state = "unknown-state",
+                    stateCookie = "unknown-state"
+                )
+            )
+        }
+
+        assertEquals(INVALID_LOGIN_STATE, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "이미 사용한 상태 값으로 다시 로그인하면 로그인 요청 오류가 발생한다.")
+    fun usedStateLoginRejectionTest() {
+        val state = loginFacade.createAuthorization().state
+        val command = LoginCommand(
+            code = "$VALID_CODE_PREFIX$SUBJECT",
+            state = state,
+            stateCookie = state
+        )
+        loginFacade.login(command = command)
+
+        val exception = assertThrows(UserTypeException::class.java) { loginFacade.login(command = command) }
+
+        assertEquals(INVALID_LOGIN_STATE, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "카카오가 인가 코드를 거절하면 카카오 로그인 정보 오류가 발생한다.")
+    fun kakaoRejectedCodeLoginFailureTest() {
+        val exception = assertThrows(UserTypeException::class.java) { loginWithCode(code = "invalid-code") }
+
+        assertEquals(INVALID_SOCIAL_LOGIN_CODE, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "카카오가 돌아갈 주소 불일치로 거절하면 카카오 로그인 장애 오류가 발생한다.")
+    fun kakaoRedirectUriMismatchLoginUnavailableTest() {
+        val exception = assertThrows(UserTypeException::class.java) { loginWithCode(code = REDIRECT_URI_MISMATCH_CODE) }
+
+        assertEquals(SOCIAL_LOGIN_UNAVAILABLE, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "카카오가 응답하지 않으면 카카오 로그인 장애 오류가 발생한다.")
+    fun kakaoUnavailableLoginFailureTest() {
+        val exception = assertThrows(UserTypeException::class.java) { loginWithCode(code = UNAVAILABLE_CODE) }
+
+        assertAll(
+            { assertEquals(SOCIAL_LOGIN_UNAVAILABLE, exception.codeAndMessage) },
+            { assertEquals(0L, countUsers()) }
+        )
+    }
+
+    private fun login(subject: String): ThanksLetterToken {
+        return loginWithCode(code = "$VALID_CODE_PREFIX$subject")
+    }
+
+    private fun loginWithCode(code: String): ThanksLetterToken {
+        val state = loginFacade.createAuthorization().state
+        return loginFacade.login(
+            command = LoginCommand(
+                code = code,
+                state = state,
+                stateCookie = state
+            )
+        )
+    }
+}
