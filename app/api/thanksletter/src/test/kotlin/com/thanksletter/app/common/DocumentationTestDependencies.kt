@@ -13,6 +13,7 @@ import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.shorturl.application.ShortUrlQueryUseCase
 import com.thanksletter.app.core.shorturl.presentation.ShortUrlClientValidator
+import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.application.UserBlockQueryUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.facade.LoginFacade
@@ -42,6 +43,7 @@ import org.springframework.context.annotation.Import
         RollingPaperPostItCommandUseCase::class,
         RollingPaperQueryUseCase::class,
         ShortUrlQueryUseCase::class,
+        TokenQueryUseCase::class,
         UserBlockFacade::class,
         UserBlockQueryUseCase::class,
         UserCommandUseCase::class
