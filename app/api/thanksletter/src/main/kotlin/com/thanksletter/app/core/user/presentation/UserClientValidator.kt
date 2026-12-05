@@ -16,11 +16,11 @@ import org.springframework.stereotype.Component
 class UserClientValidator {
 
     fun validateLoginCallbackRequest(
-        code: String,
-        state: String,
+        code: String?,
+        state: String?,
         stateCookie: String?
     ): LoginCommand {
-        if (code.isBlank() || state.isBlank()) {
+        if (code.isNullOrBlank() || state.isNullOrBlank()) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "카카오 로그인 요청 값이 비어 있습니다."

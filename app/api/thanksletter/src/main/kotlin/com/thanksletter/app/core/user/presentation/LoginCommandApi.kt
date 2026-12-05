@@ -1,32 +1,21 @@
 package com.thanksletter.app.core.user.presentation
 
 import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createLoginStateCookie
 import com.thanksletter.app.core.user.presentation.response.AuthorizationUrlResponse
-import com.thanksletter.app.core.user.presentation.response.TokenResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.response.ApiResponse
 import jakarta.servlet.http.HttpServletResponse
-import java.time.Duration
 import org.springframework.http.HttpHeaders.SET_COOKIE
-import org.springframework.http.ResponseCookie
-import org.springframework.web.bind.annotation.CookieValue
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping(path = ["/api/auth"])
 class LoginCommandApi(
-    private val loginFacade: LoginFacade,
-    private val validator: UserClientValidator
+    private val loginFacade: LoginFacade
 ) {
-
-    companion object {
-        const val LOGIN_STATE_COOKIE_NAME = "login_state"
-        private const val LOGIN_STATE_COOKIE_PATH = "/api/auth/login"
-        private const val LOGIN_STATE_COOKIE_SAME_SITE = "Lax"
-    }
 
     @GetMapping(path = ["/login"])
     fun createAuthorizationUrl(response: HttpServletResponse): ApiResponse<AuthorizationUrlResponse> {
@@ -43,48 +32,5 @@ class LoginCommandApi(
             codeAndMessage = OK,
             data = payload
         )
-    }
-
-    @GetMapping(path = ["/login/callback"])
-    fun login(
-        @RequestParam(name = "code") code: String,
-        @RequestParam(name = "state") state: String,
-        @CookieValue(name = LOGIN_STATE_COOKIE_NAME, required = false) stateCookie: String?,
-        response: HttpServletResponse
-    ): ApiResponse<TokenResponse> {
-        val command = validator.validateLoginCallbackRequest(
-            code = code,
-            state = state,
-            stateCookie = stateCookie
-        )
-        val token = loginFacade.login(command = command)
-        response.addHeader(
-            SET_COOKIE,
-            createLoginStateCookie(
-                state = "",
-                maxAge = Duration.ZERO
-            ).toString()
-        )
-        val payload = TokenResponse.from(thanksLetterToken = token)
-        return ApiResponse.of(
-            codeAndMessage = OK,
-            data = payload
-        )
-    }
-
-    private fun createLoginStateCookie(
-        state: String,
-        maxAge: Duration
-    ): ResponseCookie {
-        return ResponseCookie.from(
-            LOGIN_STATE_COOKIE_NAME,
-            state
-        )
-            .httpOnly(true)
-            .secure(true)
-            .sameSite(LOGIN_STATE_COOKIE_SAME_SITE)
-            .path(LOGIN_STATE_COOKIE_PATH)
-            .maxAge(maxAge)
-            .build()
     }
 }
