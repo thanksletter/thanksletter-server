@@ -7,7 +7,7 @@ import com.thanksletter.app.core.user.application.command.UserInvitationAutoFrie
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface UserCommandUseCase {
-    fun createUser(command: UserCreateCommand): Long
+    fun createUserIfAbsent(command: UserCreateCommand): Long
 
     fun updateSocialProfile(command: SocialProfileUpdateCommand)
 

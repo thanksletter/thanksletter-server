@@ -24,9 +24,20 @@ class UserCommandService(
     private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository
 ) : UserCommandUseCase {
 
-    @Transactional
-    override fun createUser(command: UserCreateCommand): Long {
-        val nickname = command.socialProfile.nickname
+    companion object {
+        private const val USER_CREATE_TIMEOUT_SECONDS = 3
+    }
+
+    @Transactional(timeout = USER_CREATE_TIMEOUT_SECONDS)
+    override fun createUserIfAbsent(command: UserCreateCommand): Long {
+        val existingUser = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = command.providerCode(),
+            providerSubject = command.providerSubject()
+        )
+        if (existingUser != null) {
+            return existingUser.seq!!
+        }
+        val nickname = command.nickname()
         if (nickname.isNullOrBlank()) {
             throw UserTypeException.from(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)
         }

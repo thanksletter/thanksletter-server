@@ -13,19 +13,12 @@ class UserQueryService(
     private val userBlockQueryRepository: UserBlockQueryRepository
 ) : UserQueryUseCase {
 
-    companion object {
-        private const val USER_LOOKUP_TIMEOUT_SECONDS = 1
-    }
-
     @Transactional(readOnly = true)
     override fun existsActiveUserByUserSeq(userSeq: Long): Boolean {
         return userQueryRepository.existsActiveByUserSeq(userSeq = userSeq)
     }
 
-    @Transactional(
-        readOnly = true,
-        timeout = USER_LOOKUP_TIMEOUT_SECONDS
-    )
+    @Transactional(readOnly = true)
     override fun findActiveUserSeqBySocialAccount(socialAccount: SocialAccount): Long? {
         val user = userQueryRepository.findActiveByProviderAndProviderSubject(
             provider = socialAccount.providerCode(),

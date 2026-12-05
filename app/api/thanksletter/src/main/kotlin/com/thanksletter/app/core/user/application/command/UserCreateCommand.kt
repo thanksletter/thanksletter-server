@@ -6,9 +6,21 @@ import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity
 import com.thanksletter.storage.rdb.core.user.entity.UserSocialAccountJpaEntity
 
 data class UserCreateCommand(
-    val socialAccount: SocialAccount,
-    val socialProfile: SocialProfile
+    private val socialAccount: SocialAccount,
+    private val socialProfile: SocialProfile
 ) {
+
+    fun providerCode(): String {
+        return socialAccount.providerCode()
+    }
+
+    fun providerSubject(): String {
+        return socialAccount.subject
+    }
+
+    fun nickname(): String? {
+        return socialProfile.nickname
+    }
 
     fun toUserEntity(nickname: String): UserJpaEntity {
         return UserJpaEntity(_nickname = nickname)

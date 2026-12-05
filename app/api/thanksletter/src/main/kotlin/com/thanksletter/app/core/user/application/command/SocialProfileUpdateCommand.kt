@@ -5,8 +5,8 @@ import com.thanksletter.modules.auth.social.SocialProfile
 import com.thanksletter.storage.rdb.core.user.entity.UserSocialAccountJpaEntity
 
 data class SocialProfileUpdateCommand(
-    val socialAccount: SocialAccount,
-    val socialProfile: SocialProfile
+    private val socialAccount: SocialAccount,
+    private val socialProfile: SocialProfile
 ) {
 
     fun providerCode(): String {

@@ -76,13 +76,12 @@ class LoginFacade(
     private fun createUserWithLock(socialUser: SocialUserDto): Long {
         val socialAccount = socialUser.socialAccount
         return lockExecutor.executeWithLock(key = createSocialAccountLockKey(socialAccount = socialAccount)) {
-            userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialAccount)
-                ?: userCommandService.createUser(
-                    command = UserCreateCommand(
-                        socialAccount = socialAccount,
-                        socialProfile = socialUser.socialProfile
-                    )
+            userCommandService.createUserIfAbsent(
+                command = UserCreateCommand(
+                    socialAccount = socialAccount,
+                    socialProfile = socialUser.socialProfile
                 )
+            )
         }
     }
 
