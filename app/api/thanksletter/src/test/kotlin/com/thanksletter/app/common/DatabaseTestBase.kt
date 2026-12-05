@@ -6,6 +6,7 @@ import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.dto.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.memory.core.user.LoginSessionKeys.createLoginSessionKey
 import io.mockk.every
 import java.security.SecureRandom
 import java.sql.Timestamp
@@ -277,6 +278,18 @@ abstract class DatabaseTestBase {
         return ThanksLetterUser.of(
             userSeq = userSeq,
             sessionId = "session-$userSeq"
+        )
+    }
+
+    protected fun deleteLoginSession(
+        userSeq: Long,
+        sessionId: String
+    ) {
+        stringRedisTemplate.delete(
+            createLoginSessionKey(
+                userSeq = userSeq,
+                sessionId = sessionId
+            )
         )
     }
 

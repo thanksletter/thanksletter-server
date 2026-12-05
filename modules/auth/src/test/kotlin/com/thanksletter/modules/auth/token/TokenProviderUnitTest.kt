@@ -5,6 +5,7 @@ import com.thanksletter.modules.auth.cipher.TokenClaimCipher
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import java.nio.charset.StandardCharsets
@@ -71,6 +72,64 @@ class TokenProviderUnitTest : DescribeSpec({
                     token.accessTokenExpiresInSeconds shouldBe 600
                     token.refreshTokenExpiresInSeconds shouldBe 3_600
                 }
+            }
+        }
+    }
+
+    describe("액세스 토큰 확인") {
+        context("발급한 액세스 토큰이면") {
+            it("사용자 식별자와 세션 ID를 응답한다.") {
+                val tokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
+                val token = tokenProvider.createToken(accessTokenClaims = accessTokenClaims)
+
+                val result = tokenProvider.findAccessTokenClaims(accessToken = token.accessToken)
+
+                result shouldBe accessTokenClaims
+            }
+        }
+
+        context("리프레시 토큰이면") {
+            it("null을 응답한다.") {
+                val tokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
+                val token = tokenProvider.createToken(accessTokenClaims = accessTokenClaims)
+
+                val result = tokenProvider.findAccessTokenClaims(accessToken = token.refreshToken)
+
+                result.shouldBeNull()
+            }
+        }
+
+        context("다른 서명 키로 발급한 토큰이면") {
+            it("null을 응답한다.") {
+                val otherTokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
+                val tokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
+                val token = otherTokenProvider.createToken(accessTokenClaims = accessTokenClaims)
+
+                val result = tokenProvider.findAccessTokenClaims(accessToken = token.accessToken)
+
+                result.shouldBeNull()
+            }
+        }
+
+        context("만료된 토큰이면") {
+            it("null을 응답한다.") {
+                val jwtProperties = createJwtProperties(secretKey = createRandomSecret()).copy(accessExpiredTime = -60)
+                val tokenProvider = createTokenProvider(jwtProperties = jwtProperties)
+                val token = tokenProvider.createToken(accessTokenClaims = accessTokenClaims)
+
+                val result = tokenProvider.findAccessTokenClaims(accessToken = token.accessToken)
+
+                result.shouldBeNull()
+            }
+        }
+
+        context("토큰 형식이 아니면") {
+            it("null을 응답한다.") {
+                val tokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
+
+                val result = tokenProvider.findAccessTokenClaims(accessToken = "not-a-token")
+
+                result.shouldBeNull()
             }
         }
     }
