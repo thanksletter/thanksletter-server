@@ -6,10 +6,12 @@ import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.dto.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.memory.core.user.LoginSessionKeys.PREVIOUS_REFRESH_TOKEN_EXPIRES_AT
 import com.thanksletter.storage.memory.core.user.LoginSessionKeys.createLoginSessionKey
 import io.mockk.every
 import java.security.SecureRandom
 import java.sql.Timestamp
+import java.time.Duration
 import java.time.LocalDateTime
 import java.util.Base64
 import java.util.UUID
@@ -286,6 +288,46 @@ abstract class DatabaseTestBase {
         sessionId: String
     ) {
         stringRedisTemplate.delete(
+            createLoginSessionKey(
+                userSeq = userSeq,
+                sessionId = sessionId
+            )
+        )
+    }
+
+    protected fun updateLoginSessionExpiration(
+        userSeq: Long,
+        sessionId: String,
+        expiration: Duration
+    ) {
+        stringRedisTemplate.expire(
+            createLoginSessionKey(
+                userSeq = userSeq,
+                sessionId = sessionId
+            ),
+            expiration
+        )
+    }
+
+    protected fun expirePreviousRefreshToken(
+        userSeq: Long,
+        sessionId: String
+    ) {
+        stringRedisTemplate.opsForHash<String, String>().put(
+            createLoginSessionKey(
+                userSeq = userSeq,
+                sessionId = sessionId
+            ),
+            PREVIOUS_REFRESH_TOKEN_EXPIRES_AT,
+            "0"
+        )
+    }
+
+    protected fun findLoginSessionExpiration(
+        userSeq: Long,
+        sessionId: String
+    ): Long {
+        return stringRedisTemplate.getExpire(
             createLoginSessionKey(
                 userSeq = userSeq,
                 sessionId = sessionId

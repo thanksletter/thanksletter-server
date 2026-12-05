@@ -6,9 +6,13 @@ import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.application.command.TokenIssueCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
+import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
@@ -17,6 +21,7 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
         private const val USER_SEQ = 1L
+        private const val SHORT_EXPIRATION_SECONDS = 60L
     }
 
     @Autowired
@@ -50,5 +55,130 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
 
         val otherUser = tokenQueryService.findLoginUserByAccessToken(accessToken = otherToken.accessToken)
         assertEquals(USER_SEQ, otherUser.userSeq)
+    }
+
+    @Test
+    @DisplayName(value = "리프레시 토큰으로 재발급하면 같은 로그인 세션의 새 토큰을 응답한다.")
+    fun tokenReissueTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+
+        val reissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
+
+        val reissuedLoginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = reissuedToken.accessToken)
+        assertAll(
+            { assertNotEquals(token.refreshToken, reissuedToken.refreshToken) },
+            { assertEquals(loginUser.userSeq, reissuedLoginUser.userSeq) },
+            { assertEquals(loginUser.sessionId, reissuedLoginUser.sessionId) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "재발급하면 로그인 세션 만료 시간이 다시 연장된다.")
+    fun loginSessionExpirationExtensionTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        updateLoginSessionExpiration(
+            userSeq = loginUser.userSeq,
+            sessionId = loginUser.sessionId,
+            expiration = Duration.ofSeconds(SHORT_EXPIRATION_SECONDS)
+        )
+
+        tokenCommandService.reissueToken(refreshToken = token.refreshToken)
+
+        val expiration = findLoginSessionExpiration(
+            userSeq = loginUser.userSeq,
+            sessionId = loginUser.sessionId
+        )
+        assertTrue(SHORT_EXPIRATION_SECONDS < expiration)
+    }
+
+    @Test
+    @DisplayName(value = "직전 리프레시 토큰으로 10초 안에 다시 재발급하면 현재 리프레시 토큰을 응답한다.")
+    fun previousRefreshTokenGraceReissueTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val reissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
+
+        val graceReissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
+
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = graceReissuedToken.accessToken)
+        assertAll(
+            { assertEquals(reissuedToken.refreshToken, graceReissuedToken.refreshToken) },
+            { assertEquals(USER_SEQ, loginUser.userSeq) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "유예 시간이 지난 직전 리프레시 토큰으로 재발급하면 LoginRequiredException이 발생하고 로그인 세션이 삭제된다.")
+    fun expiredPreviousRefreshTokenRejectionTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val reissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = reissuedToken.accessToken)
+        expirePreviousRefreshToken(
+            userSeq = loginUser.userSeq,
+            sessionId = loginUser.sessionId
+        )
+
+        val exception = assertThrows<UserTypeException> {
+            tokenCommandService.reissueToken(refreshToken = token.refreshToken)
+        }
+
+        val sessionException = assertThrows<UserTypeException> {
+            tokenQueryService.findLoginUserByAccessToken(accessToken = reissuedToken.accessToken)
+        }
+        assertAll(
+            { assertEquals(LOGIN_REQUIRED, exception.codeAndMessage) },
+            { assertEquals(LOGIN_REQUIRED, sessionException.codeAndMessage) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "두 번 전에 사용한 리프레시 토큰으로 재발급하면 LoginRequiredException이 발생한다.")
+    fun olderRefreshTokenRejectionTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val reissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
+        tokenCommandService.reissueToken(refreshToken = reissuedToken.refreshToken)
+
+        val exception = assertThrows<UserTypeException> {
+            tokenCommandService.reissueToken(refreshToken = token.refreshToken)
+        }
+
+        assertEquals(LOGIN_REQUIRED, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "리프레시 토큰이 없으면 LoginRequiredException이 발생한다.")
+    fun missingRefreshTokenRejectionTest() {
+        val exception = assertThrows<UserTypeException> {
+            tokenCommandService.reissueToken(refreshToken = null)
+        }
+
+        assertEquals(LOGIN_REQUIRED, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "액세스 토큰으로 재발급하면 LoginRequiredException이 발생한다.")
+    fun accessTokenReissueRejectionTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+
+        val exception = assertThrows<UserTypeException> {
+            tokenCommandService.reissueToken(refreshToken = token.accessToken)
+        }
+
+        assertEquals(LOGIN_REQUIRED, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "로그아웃한 로그인 세션의 리프레시 토큰으로 재발급하면 LoginRequiredException이 발생한다.")
+    fun loggedOutRefreshTokenRejectionTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        tokenCommandService.deleteLoginSession(tlUser = loginUser)
+
+        val exception = assertThrows<UserTypeException> {
+            tokenCommandService.reissueToken(refreshToken = token.refreshToken)
+        }
+
+        assertEquals(LOGIN_REQUIRED, exception.codeAndMessage)
     }
 }
