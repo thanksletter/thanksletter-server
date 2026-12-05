@@ -66,6 +66,20 @@ class RollingPaperJpaEntityUnitTest : DescribeSpec(body = {
     }
 
     describe(name = "롤링 페이퍼 복구 시간 확인") {
+        context(name = "삭제한 지 5초가 지났으면") {
+            it(name = "복구할 수 있다.") {
+                val rollingPaper = createRollingPaper(linkStatus = OPEN)
+                rollingPaper.updateDeletedStatus(
+                    deleted = true,
+                    deletedAt = deletedAt
+                )
+
+                val restorable = rollingPaper.isRestorableAt(restoredAt = deletedAt.plusSeconds(5))
+
+                restorable shouldBe true
+            }
+        }
+
         context(name = "삭제한 지 10초가 되는 시각이면") {
             it(name = "복구할 수 있다.") {
                 val rollingPaper = createRollingPaper(linkStatus = OPEN)

@@ -4,6 +4,7 @@ import com.thanksletter.storage.rdb.core.friend.entity.FriendJpaEntity.Companion
 import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
@@ -35,6 +36,17 @@ class FriendJpaEntityUnitTest : DescribeSpec(body = {
                 friend.delete(deletedAt = deletedAt)
 
                 val reRequestable = friend.isReRequestableAt(requestedAt = deletedAt.plus(RE_REQUEST_WAITING_DURATION))
+
+                reRequestable shouldBe true
+            }
+        }
+
+        context(name = "삭제한 지 1시간이 지났으면") {
+            it(name = "다시 요청할 수 있다.") {
+                val friend = createFriend()
+                friend.delete(deletedAt = deletedAt)
+
+                val reRequestable = friend.isReRequestableAt(requestedAt = deletedAt.plus(Duration.ofHours(1)))
 
                 reRequestable shouldBe true
             }
