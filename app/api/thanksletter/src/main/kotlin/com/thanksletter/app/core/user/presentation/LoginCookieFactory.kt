@@ -35,6 +35,24 @@ object LoginCookieFactory {
         )
     }
 
+    fun createExpiredAccessTokenCookie(): ResponseCookie {
+        return createCookie(
+            name = ACCESS_TOKEN_COOKIE_NAME,
+            value = "",
+            path = ACCESS_TOKEN_COOKIE_PATH,
+            maxAge = Duration.ZERO
+        )
+    }
+
+    fun createExpiredRefreshTokenCookie(): ResponseCookie {
+        return createCookie(
+            name = REFRESH_TOKEN_COOKIE_NAME,
+            value = "",
+            path = REFRESH_TOKEN_COOKIE_PATH,
+            maxAge = Duration.ZERO
+        )
+    }
+
     fun createAccessTokenCookie(thanksLetterToken: ThanksLetterToken): ResponseCookie {
         return createCookie(
             name = ACCESS_TOKEN_COOKIE_NAME,

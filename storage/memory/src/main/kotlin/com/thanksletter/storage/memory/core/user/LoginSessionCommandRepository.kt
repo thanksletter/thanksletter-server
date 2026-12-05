@@ -9,4 +9,9 @@ interface LoginSessionCommandRepository {
         refreshToken: String,
         expiration: Duration
     )
+
+    fun deleteByUserSeqAndSessionId(
+        userSeq: Long,
+        sessionId: String
+    )
 }

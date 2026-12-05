@@ -4,6 +4,7 @@ import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.command.TokenIssueCommand
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import com.thanksletter.modules.auth.token.TokenProvider
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.memory.core.user.LoginSessionCommandRepository
 import java.time.Duration
 import java.util.UUID
@@ -25,5 +26,12 @@ class TokenCommandService(
             expiration = Duration.ofSeconds(token.refreshTokenExpiresInSeconds.toLong())
         )
         return token
+    }
+
+    override fun deleteLoginSession(tlUser: ThanksLetterUser) {
+        loginSessionCommandRepository.deleteByUserSeqAndSessionId(
+            userSeq = tlUser.userSeq,
+            sessionId = tlUser.sessionId
+        )
     }
 }
