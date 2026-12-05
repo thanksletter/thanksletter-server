@@ -10,6 +10,15 @@ interface LoginSessionCommandRepository {
         expiration: Duration
     )
 
+    fun replaceRefreshToken(
+        userSeq: Long,
+        sessionId: String,
+        currentRefreshToken: String,
+        newRefreshToken: String,
+        expiration: Duration,
+        reuseGracePeriod: Duration
+    ): String?
+
     fun deleteByUserSeqAndSessionId(
         userSeq: Long,
         sessionId: String
