@@ -43,4 +43,15 @@ internal class LoginSessionCommandRedisDao(
             expiration.seconds.toString()
         )
     }
+
+    override fun deleteByUserSeqAndSessionId(
+        userSeq: Long,
+        sessionId: String
+    ) {
+        val loginSessionKey = createLoginSessionKey(
+            userSeq = userSeq,
+            sessionId = sessionId
+        )
+        stringRedisTemplate.delete(loginSessionKey)
+    }
 }
