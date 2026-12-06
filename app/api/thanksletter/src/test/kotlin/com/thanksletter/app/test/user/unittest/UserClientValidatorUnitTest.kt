@@ -1,5 +1,9 @@
 package com.thanksletter.app.test.user.unittest
 
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
+import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
 import com.thanksletter.app.core.user.presentation.UserClientValidator
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
@@ -22,7 +26,9 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
                 val command = validator.validateLoginCallbackRequest(
                     code = "code",
                     state = "state",
-                    stateCookie = "state"
+                    stateCookie = "state",
+                    error = null,
+                    errorDescription = null
                 )
 
                 command.shouldNotBeNull()
@@ -35,7 +41,9 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
                     validator.validateLoginCallbackRequest(
                         code = " ",
                         state = "state",
-                        stateCookie = "state"
+                        stateCookie = "state",
+                        error = null,
+                        errorDescription = null
                     )
                 }
 
@@ -43,17 +51,35 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
 
-        context(name = "카카오 로그인을 취소해 인가 코드가 없으면") {
+        context(name = "인가 코드가 없으면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateLoginCallbackRequest(
                         code = null,
                         state = "state",
-                        stateCookie = "state"
+                        stateCookie = "state",
+                        error = null,
+                        errorDescription = null
                     )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "카카오가 만 14세 미만 사용자의 로그인을 거절하면") {
+            it(name = "UserTypeException이 발생한다.") {
+                val exception = shouldThrow<UserTypeException> {
+                    validator.validateLoginCallbackRequest(
+                        code = null,
+                        state = "state",
+                        stateCookie = "state",
+                        error = KAKAO_ACCESS_DENIED_ERROR,
+                        errorDescription = KAKAO_UNDER_14_ERROR_DESCRIPTION
+                    )
+                }
+
+                exception.codeAndMessage shouldBe UNDER_14_USER
             }
         }
 
@@ -63,7 +89,9 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
                     validator.validateLoginCallbackRequest(
                         code = "code",
                         state = "",
-                        stateCookie = null
+                        stateCookie = null,
+                        error = null,
+                        errorDescription = null
                     )
                 }
 

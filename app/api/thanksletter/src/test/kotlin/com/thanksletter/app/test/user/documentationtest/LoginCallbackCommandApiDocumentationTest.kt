@@ -7,20 +7,28 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ERROR_PARAMETER_NAME
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_LOGIN_CANCELED_ERROR_DESCRIPTION
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.LOGIN_ERROR_PARAMETER_NAME
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.LOGIN_REDIRECT_PATH
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.LOGIN_STATE_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.REFRESH_TOKEN_COOKIE_NAME
+import com.thanksletter.app.test.user.documentationtest.snippet.LoginCallbackCommandSnippet.createLoginCancelHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.LoginCallbackCommandSnippet.createLoginFailureHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.LoginCallbackCommandSnippet.createLoginSuccessHandler
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import com.thanksletter.modules.lock.exception.LockTypeException
 import io.mockk.every
+import io.mockk.verify
 import jakarta.servlet.http.Cookie
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -70,6 +78,18 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
     }
 
     @Test
+    @DisplayName(value = "카카오 동의 화면에서 로그인을 취소하면 오류 코드 없이 첫 화면으로 이동한다.")
+    fun loginCancelRedirectDocumentationTest() {
+        performKakaoAccessDenied(errorDescription = KAKAO_LOGIN_CANCELED_ERROR_DESCRIPTION)
+            .andExpect(status().isFound)
+            .andExpect(redirectedUrl(LOGIN_REDIRECT_PATH))
+            .andExpect(cookie().maxAge(LOGIN_STATE_COOKIE_NAME, 0))
+            .andDo(createLoginCancelHandler(identifier = IDENTIFIER))
+
+        verify(exactly = 0) { loginFacade.login(command = any()) }
+    }
+
+    @Test
     @DisplayName(value = "상태 값이 올바르지 않으면 오류 코드를 담아 첫 화면으로 이동한다.")
     fun invalidStateLoginRedirectDocumentationTest() {
         documentLoginFailure(codeAndMessage = INVALID_LOGIN_STATE)
@@ -91,6 +111,17 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
     @DisplayName(value = "탈퇴한 사용자가 로그인하면 오류 코드를 담아 첫 화면으로 이동한다.")
     fun withdrawnUserLoginRedirectDocumentationTest() {
         documentLoginFailure(codeAndMessage = WITHDRAWN_USER)
+    }
+
+    @Test
+    @DisplayName(value = "카카오가 만 14세 미만 사용자의 로그인을 거절하면 오류 코드를 담아 첫 화면으로 이동한다.")
+    fun under14UserLoginRedirectDocumentationTest() {
+        performKakaoAccessDenied(errorDescription = KAKAO_UNDER_14_ERROR_DESCRIPTION)
+            .andExpect(status().isFound)
+            .andExpect(redirectedUrl(createFailureRedirectUrl(codeAndMessage = UNDER_14_USER)))
+            .andDo(createLoginFailureHandler(identifier = IDENTIFIER))
+
+        verify(exactly = 0) { loginFacade.login(command = any()) }
     }
 
     @Test
@@ -126,6 +157,16 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
         return mockMvc.perform(
             get(LOGIN_PATH)
                 .param("code", CODE)
+                .param("state", STATE)
+                .cookie(Cookie(LOGIN_STATE_COOKIE_NAME, STATE))
+        )
+    }
+
+    private fun performKakaoAccessDenied(errorDescription: String): ResultActions {
+        return mockMvc.perform(
+            get(LOGIN_PATH)
+                .param(KAKAO_ERROR_PARAMETER_NAME, KAKAO_ACCESS_DENIED_ERROR)
+                .param(KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME, errorDescription)
                 .param("state", STATE)
                 .cookie(Cookie(LOGIN_STATE_COOKIE_NAME, STATE))
         )
