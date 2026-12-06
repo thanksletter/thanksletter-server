@@ -712,6 +712,14 @@ abstract class DatabaseTestBase {
         )!!
     }
 
+    protected fun findNoteReadAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT read_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
     private fun createTablesOnce() {
         if (tablesCreated) {
             return
