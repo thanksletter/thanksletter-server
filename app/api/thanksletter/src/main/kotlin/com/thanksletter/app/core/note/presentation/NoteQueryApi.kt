@@ -3,6 +3,7 @@ package com.thanksletter.app.core.note.presentation
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedDetailResponse
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedSummaryResponse
+import com.thanksletter.app.core.note.presentation.response.NoteSentSummaryResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.api.paging.CursorPageable
@@ -38,6 +39,22 @@ class NoteQueryApi(
                 now = now
             )
         }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/sent"])
+    fun findSentNoteSummariesByCursor(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @CursorPageable cursor: Cursor
+    ): ApiResponse<List<NoteSentSummaryResponse>> {
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = thanksLetterUser,
+            cursor = cursor
+        )
+        val payload = notes.map { NoteSentSummaryResponse.from(note = it) }
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
