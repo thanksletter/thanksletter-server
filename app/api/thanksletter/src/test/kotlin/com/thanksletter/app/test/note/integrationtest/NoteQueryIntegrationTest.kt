@@ -5,6 +5,7 @@ import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.modules.api.paging.Cursor
 import java.time.Instant
@@ -94,6 +95,41 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             { assertNull(notes[0].readAt) },
             { assertEquals(SENT_AT.plusHours(1), notes[1].readAt) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "사진을 첨부한 받은 쪽지는 사진이 있다고 조회한다.")
+    fun photoNoteSummaryTest() {
+        val photoNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "사진",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "글만",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertImage(
+            imageType = NOTE.name,
+            targetSeq = photoNoteSeq,
+            fileId = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
+        )
+
+        val notes = noteQueryService.findReceivedNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(mapOf(photoNoteSeq to true), notes.filter { it.hasPhoto }.associate { it.noteSeq to it.hasPhoto })
+        assertEquals(1, notes.count { !it.hasPhoto })
     }
 
     @Test

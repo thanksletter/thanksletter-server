@@ -790,6 +790,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
                 recipientUserSeq = null,
                 content = CONTENT,
                 signature = SIGNATURE,
+                fileIds = emptyList(),
                 savedAt = SAVED_AT
             )
         )
@@ -823,6 +824,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
                 recipientUserSeq = RECIPIENT_USER_SEQ,
                 content = CONTENT,
                 signature = null,
+                fileIds = emptyList(),
                 savedAt = SAVED_AT.plus(Duration.ofMinutes(1))
             )
         )
@@ -849,6 +851,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
                         recipientUserSeq = null,
                         content = "본문 $index",
                         signature = null,
+                        fileIds = emptyList(),
                         savedAt = SAVED_AT
                     )
                 )
@@ -886,6 +889,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
             recipientUserSeq = RECIPIENT_USER_SEQ,
             content = CONTENT,
             signature = SIGNATURE,
+            fileIds = emptyList(),
             savedAt = SAVED_AT
         )
         noteCommandService.sendNote(
@@ -923,6 +927,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
             recipientUserSeq = SENDER_USER_SEQ,
             content = CONTENT,
             signature = null,
+            fileIds = emptyList(),
             savedAt = SAVED_AT
         )
         val self = assertThrows<CommonException> {
@@ -951,6 +956,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
                         recipientUserSeq = RECIPIENT_USER_SEQ,
                         content = CONTENT,
                         signature = null,
+                        fileIds = emptyList(),
                         savedAt = SAVED_AT
                     )
                 )
@@ -1265,7 +1271,8 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         return NoteSendCommand(
             recipientUserSeq = recipientUserSeq,
             content = CONTENT,
-            signature = SIGNATURE
+            signature = SIGNATURE,
+            fileIds = emptyList()
         )
     }
 

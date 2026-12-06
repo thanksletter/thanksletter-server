@@ -18,6 +18,7 @@ class NoteReceivedSummaryResponseUnitTest : DescribeSpec(body = {
             senderUserSeq = 2L,
             senderNickname = "지민",
             contentHead = contentHead,
+            hasPhoto = true,
             receivedAt = receivedAt,
             readAt = null
         )
@@ -33,6 +34,7 @@ class NoteReceivedSummaryResponseUnitTest : DescribeSpec(body = {
 
                 response.receivedAt shouldBe Instant.parse("2026-12-01T12:00:00Z")
                 response.status shouldBe NEW
+                response.hasPhoto shouldBe true
             }
         }
     }
