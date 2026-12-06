@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.note.presentation
 
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.presentation.response.NoteDraftResponse
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedDetailResponse
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedSummaryResponse
 import com.thanksletter.app.core.note.presentation.response.NoteSentSummaryResponse
@@ -73,6 +74,16 @@ class NoteQueryApi(
             now = Instant.now()
         )
         val payload = notes.map { NoteTrashSummaryResponse.from(note = it) }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/draft"])
+    fun findNoteDraft(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<NoteDraftResponse?> {
+        val draft = noteQueryService.findNoteDraft(tlUser = thanksLetterUser)
+        val payload = draft?.let { NoteDraftResponse.from(draft = it) }
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

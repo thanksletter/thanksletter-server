@@ -4,6 +4,7 @@ import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
@@ -72,5 +73,10 @@ class NoteQueryService(
             index = cursor.index,
             size = cursor.limit
         )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findNoteDraft(tlUser: ThanksLetterUser): NoteDraftDto? {
+        return noteSummaryQueryRepository.findDraftByUserSeq(userSeq = tlUser.userSeq)
     }
 }

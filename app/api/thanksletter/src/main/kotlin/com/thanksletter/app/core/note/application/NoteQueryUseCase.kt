@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.note.application
 
+import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
@@ -29,4 +30,6 @@ interface NoteQueryUseCase {
         cursor: Cursor,
         now: Instant
     ): List<NoteTrashSummaryDto>
+
+    fun findNoteDraft(tlUser: ThanksLetterUser): NoteDraftDto?
 }
