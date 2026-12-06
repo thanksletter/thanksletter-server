@@ -69,7 +69,8 @@ abstract class DatabaseTestBase {
             "rolling_paper_member",
             "rolling_paper_invitation",
             "rolling_paper_post_it",
-            "rolling_paper_post_it_report"
+            "rolling_paper_post_it_report",
+            "note"
         )
         private val secureRandom = SecureRandom()
         private val jwtSecretKey = createRandomSecret()
@@ -684,6 +685,10 @@ abstract class DatabaseTestBase {
 
     protected fun createFakeNickname(subject: String): String {
         return "카카오$subject"
+    }
+
+    protected fun findNoteRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT seq, sender_user_seq, recipient_user_seq, content, signature FROM note ORDER BY seq")
     }
 
     private fun createTablesOnce() {
