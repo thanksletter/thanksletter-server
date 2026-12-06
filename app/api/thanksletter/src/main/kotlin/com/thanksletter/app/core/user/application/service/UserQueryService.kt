@@ -34,14 +34,6 @@ class UserQueryService(
     }
 
     @Transactional(readOnly = true)
-    override fun existsDeletedUserBySocialAccount(socialAccount: SocialAccount): Boolean {
-        return userQueryRepository.existsDeletedByProviderAndProviderSubject(
-            provider = socialAccount.providerCode(),
-            providerSubject = socialAccount.subject
-        )
-    }
-
-    @Transactional(readOnly = true)
     override fun findFriendListPublicByUserSeq(userSeq: Long): Boolean? {
         val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
         return user?.friendListPublic

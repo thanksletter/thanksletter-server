@@ -23,4 +23,6 @@ interface LoginSessionCommandRepository {
         userSeq: Long,
         sessionId: String
     )
+
+    fun deleteAllByUserSeq(userSeq: Long)
 }

@@ -2,17 +2,19 @@ package com.thanksletter.app.test.user.integrationtest
 
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.application.command.LoginCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
-import com.thanksletter.app.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -31,6 +33,12 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var loginFacade: LoginFacade
+
+    @Autowired
+    private lateinit var userWithdrawalFacade: UserWithdrawalFacade
+
+    @Autowired
+    private lateinit var tokenQueryService: TokenQueryUseCase
 
     @Test
     @DisplayName(value = "로그인 주소를 생성하면 카카오 로그인 주소에 상태 값이 담긴다.")
@@ -152,14 +160,20 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "탈퇴한 사용자가 다시 로그인하면 탈퇴 계정 오류가 발생한다.")
-    fun withdrawnUserLoginRejectionTest() {
-        login(subject = SUBJECT)
-        jdbcTemplate.update("UPDATE user SET deleted = TRUE")
+    @DisplayName(value = "탈퇴한 사용자가 같은 카카오 계정으로 다시 로그인하면 새 사용자로 가입한다.")
+    fun withdrawnUserRejoinTest() {
+        val token = login(subject = SUBJECT)
+        val withdrawnUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        userWithdrawalFacade.withdrawUser(tlUser = withdrawnUser)
 
-        val exception = assertThrows(UserTypeException::class.java) { login(subject = SUBJECT) }
+        val rejoinedToken = login(subject = SUBJECT)
 
-        assertEquals(WITHDRAWN_USER, exception.codeAndMessage)
+        val rejoinedUser = tokenQueryService.findLoginUserByAccessToken(accessToken = rejoinedToken.accessToken)
+        assertAll(
+            { assertNotEquals(withdrawnUser.userSeq, rejoinedUser.userSeq) },
+            { assertEquals(2L, countUsers()) },
+            { assertEquals(1L, countUserSocialAccountsByProviderSubject(providerSubject = SUBJECT)) }
+        )
     }
 
     @Test

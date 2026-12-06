@@ -9,8 +9,6 @@ interface UserQueryUseCase {
 
     fun findActiveUserSeqBySocialAccount(socialAccount: SocialAccount): Long?
 
-    fun existsDeletedUserBySocialAccount(socialAccount: SocialAccount): Boolean
-
     fun findFriendListPublicByUserSeq(userSeq: Long): Boolean?
 
     fun existsBlockBySourceAndTarget(

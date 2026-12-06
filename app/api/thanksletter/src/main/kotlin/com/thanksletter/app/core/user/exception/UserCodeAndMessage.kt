@@ -22,10 +22,6 @@ enum class UserCodeAndMessage(
         code = 401,
         message = "로그인이 필요합니다."
     ),
-    WITHDRAWN_USER(
-        code = 403,
-        message = "탈퇴한 사용자입니다."
-    ),
     UNDER_14_USER(
         code = 403,
         message = "만 14세 미만은 이용할 수 없습니다."

@@ -12,7 +12,6 @@ import com.thanksletter.app.core.user.application.dto.AuthorizationDto
 import com.thanksletter.app.core.user.application.dto.SocialUserDto
 import com.thanksletter.app.core.user.application.service.LoginStateCommandService.Companion.LOGIN_STATE_EXPIRATION
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
-import com.thanksletter.app.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.external.oauth.KakaoOAuthManager
 import com.thanksletter.modules.auth.social.SocialAccount
@@ -62,15 +61,8 @@ class LoginFacade(
                 )
             )
         }
-        val userSeq = activeUserSeq ?: registerUser(socialUser = socialUser)
+        val userSeq = activeUserSeq ?: createUserWithLock(socialUser = socialUser)
         return tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
-    }
-
-    private fun registerUser(socialUser: SocialUserDto): Long {
-        if (userQueryService.existsDeletedUserBySocialAccount(socialAccount = socialUser.socialAccount)) {
-            throw UserTypeException.from(codeAndMessage = WITHDRAWN_USER)
-        }
-        return createUserWithLock(socialUser = socialUser)
     }
 
     private fun createUserWithLock(socialUser: SocialUserDto): Long {

@@ -9,7 +9,6 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNA
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
-import com.thanksletter.app.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.modules.api.exception.BusinessException
 
 sealed class UserTypeException(
@@ -50,10 +49,6 @@ sealed class UserTypeException(
                     cause = cause
                 )
                 LOGIN_REQUIRED -> LoginRequiredException(
-                    detailMessage = detailMessage,
-                    cause = cause
-                )
-                WITHDRAWN_USER -> WithdrawnUserException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

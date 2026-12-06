@@ -20,4 +20,6 @@ interface UserCommandUseCase {
         tlUser: ThanksLetterUser,
         command: UserInvitationAutoFriendUpdateCommand
     )
+
+    fun withdrawUser(tlUser: ThanksLetterUser)
 }

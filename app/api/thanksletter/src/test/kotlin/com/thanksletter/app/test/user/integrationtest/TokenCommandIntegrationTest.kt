@@ -57,6 +57,18 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "리프레시 토큰으로 로그아웃하면 사용자 로그인 세션 목록에서도 해당 세션이 삭제된다.")
+    fun logoutUserLoginSessionListDeletionTest() {
+        val logoutToken = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val otherToken = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val otherUser = tokenQueryService.findLoginUserByAccessToken(accessToken = otherToken.accessToken)
+
+        tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = logoutToken.refreshToken)
+
+        assertEquals(setOf(otherUser.sessionId), findUserLoginSessionIds(userSeq = USER_SEQ))
+    }
+
+    @Test
     @DisplayName(value = "리프레시 토큰 대신 액세스 토큰으로 로그아웃하면 로그인 세션은 유지된다.")
     fun accessTokenLogoutSessionKeepTest() {
         val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))

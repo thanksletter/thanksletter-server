@@ -8,6 +8,7 @@ import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.memory.core.user.LoginSessionKeys.PREVIOUS_REFRESH_TOKEN_EXPIRES_AT
 import com.thanksletter.storage.memory.core.user.LoginSessionKeys.createLoginSessionKey
+import com.thanksletter.storage.memory.core.user.LoginSessionKeys.createUserLoginSessionsKey
 import io.mockk.every
 import java.security.SecureRandom
 import java.sql.Timestamp
@@ -335,6 +336,10 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findUserLoginSessionIds(userSeq: Long): Set<String> {
+        return stringRedisTemplate.opsForSet().members(createUserLoginSessionsKey(userSeq = userSeq)) ?: emptySet()
+    }
+
     protected fun findPostItDeleted(postItId: String): Boolean {
         return jdbcTemplate.queryForObject(
             "SELECT deleted FROM rolling_paper_post_it WHERE id = ?",
@@ -622,6 +627,32 @@ abstract class DatabaseTestBase {
             "SELECT COUNT(*) FROM user_social_account WHERE provider = 'kakao' AND provider_subject = ?",
             Long::class.java,
             providerSubject
+        )
+    }
+
+    protected fun countUserSocialAccountsByUserSeq(userSeq: Long): Long? {
+        return jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM user_social_account WHERE user_seq = ?",
+            Long::class.java,
+            userSeq
+        )
+    }
+
+    protected fun findUserRow(userSeq: Long): Map<String, Any?> {
+        return jdbcTemplate.queryForMap(
+            "SELECT nickname, phone_number, deleted FROM user WHERE seq = ?",
+            userSeq
+        )
+    }
+
+    protected fun updateUserPhoneNumber(
+        userSeq: Long,
+        phoneNumber: String
+    ) {
+        jdbcTemplate.update(
+            "UPDATE user SET phone_number = ? WHERE seq = ?",
+            phoneNumber,
+            userSeq
         )
     }
 
