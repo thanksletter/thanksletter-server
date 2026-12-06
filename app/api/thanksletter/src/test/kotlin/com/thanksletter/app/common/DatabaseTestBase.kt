@@ -882,6 +882,20 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun insertImageUpload(
+        userSeq: Long,
+        fileId: String,
+        createdAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO image_upload (user_seq, file_id, object_key, content_type, file_size, created_at) VALUES (?, ?, ?, 'image/png', 10, ?)",
+            userSeq,
+            fileId,
+            "notes/$fileId.png",
+            Timestamp.valueOf(createdAt)
+        )
+    }
+
     private fun createTablesOnce() {
         if (tablesCreated) {
             return
