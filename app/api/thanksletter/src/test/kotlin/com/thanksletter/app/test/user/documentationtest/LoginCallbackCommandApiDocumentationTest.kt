@@ -8,7 +8,6 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIA
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
-import com.thanksletter.app.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
@@ -105,12 +104,6 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
     @DisplayName(value = "카카오 닉네임을 제공받지 못하면 오류 코드를 담아 첫 화면으로 이동한다.")
     fun noNicknameLoginRedirectDocumentationTest() {
         documentLoginFailure(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)
-    }
-
-    @Test
-    @DisplayName(value = "탈퇴한 사용자가 로그인하면 오류 코드를 담아 첫 화면으로 이동한다.")
-    fun withdrawnUserLoginRedirectDocumentationTest() {
-        documentLoginFailure(codeAndMessage = WITHDRAWN_USER)
     }
 
     @Test

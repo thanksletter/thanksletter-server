@@ -20,6 +20,7 @@ import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.facade.UserBlockFacade
+import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.app.core.user.presentation.UserClientValidator
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Import
@@ -50,7 +51,8 @@ import org.springframework.context.annotation.Import
         UserBlockFacade::class,
         UserBlockQueryUseCase::class,
         UserCommandUseCase::class,
-        UserQueryUseCase::class
+        UserQueryUseCase::class,
+        UserWithdrawalFacade::class
     ]
 )
 class DocumentationTestDependencies
