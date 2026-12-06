@@ -2,6 +2,7 @@ package com.thanksletter.app.core.note.persistence
 
 import com.querydsl.core.types.Projections
 import com.querydsl.jpa.impl.JPAQueryFactory
+import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
@@ -49,5 +50,40 @@ internal class NoteSummaryQueryDslDao(
             .orderBy(n.seq.desc())
             .limit(size.toLong())
             .fetch()
+    }
+
+    override fun findReceivedDetailByNoteSeqAndRecipientUserSeq(
+        noteSeq: Long,
+        recipientUserSeq: Long
+    ): NoteReceivedDetailDto? {
+        return queryFactory.select(
+            Projections.constructor(
+                NoteReceivedDetailDto::class.java,
+                n.seq,
+                n.senderUserSeq,
+                u._nickname,
+                n.content,
+                n.signature,
+                n._createdAt,
+                n._readAt
+            )
+        )
+            .from(n)
+            .leftJoin(u).on(
+                u.seq.eq(n.senderUserSeq),
+                u._deleted.isFalse
+            )
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(recipientUserSeq),
+                ub.blockedUserSeq.eq(n.senderUserSeq),
+                ub._deleted.isFalse
+            )
+            .where(
+                n.seq.eq(noteSeq),
+                n.recipientUserSeq.eq(recipientUserSeq),
+                n._deleted.isFalse,
+                ub.seq.isNull
+            )
+            .fetchOne()
     }
 }

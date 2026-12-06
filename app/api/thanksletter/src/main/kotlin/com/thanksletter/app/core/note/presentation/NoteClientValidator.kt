@@ -58,4 +58,13 @@ class NoteClientValidator {
             signature = signature
         )
     }
+
+    fun validateNoteSeq(noteSeq: Long) {
+        if (noteSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "쪽지가 올바르지 않습니다."
+            )
+        }
+    }
 }

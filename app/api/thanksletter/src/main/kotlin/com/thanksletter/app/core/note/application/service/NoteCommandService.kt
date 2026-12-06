@@ -3,18 +3,26 @@ package com.thanksletter.app.core.note.application.service
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
+import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
 import com.thanksletter.storage.rdb.core.note.repository.NoteCommandRepository
+import com.thanksletter.storage.rdb.core.note.repository.NoteQueryRepository
+import java.time.Instant
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class NoteCommandService(
     private val noteCommandRepository: NoteCommandRepository,
+    private val noteQueryRepository: NoteQueryRepository,
+    private val noteSummaryQueryRepository: NoteSummaryQueryRepository,
     private val friendQueryService: FriendQueryUseCase
 ) : NoteCommandUseCase {
 
@@ -50,5 +58,23 @@ class NoteCommandService(
             )
         )
         return note.seq!!
+    }
+
+    @Transactional
+    override fun readReceivedNote(
+        tlUser: ThanksLetterUser,
+        noteSeq: Long,
+        readAt: Instant
+    ): NoteReceivedDetailDto {
+        val note = noteQueryRepository.findBySeq(noteSeq = noteSeq)
+        if (note == null || !note.isReceivedBy(userSeq = tlUser.userSeq)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        note.read(readAt = readAt)
+        val detail = noteSummaryQueryRepository.findReceivedDetailByNoteSeqAndRecipientUserSeq(
+            noteSeq = noteSeq,
+            recipientUserSeq = tlUser.userSeq
+        )
+        return detail ?: throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
     }
 }
