@@ -1,0 +1,7 @@
+package com.thanksletter.app.core.note.application.command
+
+data class NoteSendCommand(
+    val recipientUserSeq: Long,
+    val content: String,
+    val signature: String
+)
