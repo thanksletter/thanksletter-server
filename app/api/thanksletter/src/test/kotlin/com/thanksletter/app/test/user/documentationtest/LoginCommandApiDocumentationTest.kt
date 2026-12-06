@@ -65,7 +65,9 @@ internal class LoginCommandApiDocumentationTest : DocumentationTestBase() {
                 .cookie(Cookie(ACCESS_TOKEN_COOKIE_NAME, "access-token"))
         )
             .andExpect(status().isNoContent)
+            .andExpect(cookie().path(ACCESS_TOKEN_COOKIE_NAME, "/api"))
             .andExpect(cookie().maxAge(ACCESS_TOKEN_COOKIE_NAME, 0))
+            .andExpect(cookie().path(REFRESH_TOKEN_COOKIE_NAME, "/api/auth/refresh"))
             .andExpect(cookie().maxAge(REFRESH_TOKEN_COOKIE_NAME, 0))
             .andDo(createLogoutHandler(identifier = IDENTIFIER))
 
