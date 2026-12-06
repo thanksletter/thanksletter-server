@@ -83,7 +83,8 @@ internal class NoteCommandJpaDao(
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
                 n._recipientTrashedAt.gt(trashedAfter),
-                n._recipientDeletedAt.isNull
+                n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull
             )
             .execute()
     }

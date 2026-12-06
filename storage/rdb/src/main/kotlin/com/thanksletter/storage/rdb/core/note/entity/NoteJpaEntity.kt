@@ -39,7 +39,10 @@ class NoteJpaEntity(
     private var _recipientTrashedAt: LocalDateTime? = null,
 
     @Column(name = "recipient_deleted_at")
-    private var _recipientDeletedAt: LocalDateTime? = null
+    private var _recipientDeletedAt: LocalDateTime? = null,
+
+    @Column(name = "reported_at")
+    private var _reportedAt: LocalDateTime? = null
 ) : BaseEntity() {
 
     companion object {
@@ -49,4 +52,22 @@ class NoteJpaEntity(
 
     val readAt: LocalDateTime?
         get() = _readAt
+
+    val reportedAt: LocalDateTime?
+        get() = _reportedAt
+
+    fun isReceivedBy(userSeq: Long): Boolean {
+        return !deleted
+                && _recipientDeletedAt == null
+                && _reportedAt == null
+                && recipientUserSeq == userSeq
+    }
+
+    fun isReportedBy(userSeq: Long): Boolean {
+        return recipientUserSeq == userSeq && _reportedAt != null
+    }
+
+    fun report(reportedAt: LocalDateTime) {
+        this._reportedAt = reportedAt
+    }
 }

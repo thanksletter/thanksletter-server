@@ -13,5 +13,9 @@ enum class NoteCodeAndMessage(
     NOTE_NOT_FOUND(
         code = 404,
         message = "쪽지를 찾을 수 없습니다."
+    ),
+    NOTE_ALREADY_REPORTED(
+        code = 409,
+        message = "이미 신고한 쪽지입니다."
     )
 }

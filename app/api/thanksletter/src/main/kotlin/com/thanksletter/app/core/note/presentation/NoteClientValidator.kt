@@ -3,15 +3,19 @@ package com.thanksletter.app.core.note.presentation
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.command.NoteReportCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
+import com.thanksletter.app.core.note.presentation.request.NoteReportRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.domain.note.NoteReportReason.ETC
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.CONTENT_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.SIGNATURE_MAX_LENGTH
+import com.thanksletter.storage.rdb.core.note.entity.NoteReportJpaEntity.Companion.DETAIL_MAX_LENGTH
 import java.time.Instant
 import org.springframework.stereotype.Component
 
@@ -154,6 +158,40 @@ class NoteClientValidator {
             throw CommonException.of(codeAndMessage = BAD_REQUEST, detailMessage = INVALID_DRAFT_MESSAGE)
         }
         return normalized
+    }
+
+    fun validateNoteReportRequest(
+        noteSeq: Long,
+        request: NoteReportRequest,
+        reportedAt: Instant
+    ): NoteReportCommand {
+        validateNoteSeq(noteSeq = noteSeq)
+        val reasonCode = request.reasonCode
+        if (reasonCode == null) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "신고 사유를 선택해주세요."
+            )
+        }
+        val detail = request.detail?.trim()?.ifEmpty { null }
+        if (reasonCode == ETC && detail == null) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "기타 사유는 신고 내용을 입력해주세요."
+            )
+        }
+        if (detail != null && DETAIL_MAX_LENGTH < detail.codePointCount(0, detail.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "신고 내용은 ${DETAIL_MAX_LENGTH}자까지 입력할 수 있습니다."
+            )
+        }
+        return NoteReportCommand(
+            noteSeq = noteSeq,
+            reasonCode = reasonCode,
+            detail = detail,
+            reportedAt = reportedAt
+        )
     }
 
     private fun validateNoteSeqs(noteSeqs: List<Long>?): List<Long> {
