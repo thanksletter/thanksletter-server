@@ -88,7 +88,7 @@ class TokenProviderUnitTest : DescribeSpec({
             }
         }
 
-        context("리프레시 토큰이면") {
+        context("액세스 토큰 대신 리프레시 토큰을 확인하면") {
             it("null을 응답한다.") {
                 val tokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
                 val token = tokenProvider.createToken(accessTokenClaims = accessTokenClaims)
@@ -99,10 +99,11 @@ class TokenProviderUnitTest : DescribeSpec({
             }
         }
 
-        context("다른 서명 키로 발급한 토큰이면") {
+        context("서명 키만 다른 발급기로 발급한 토큰이면") {
             it("null을 응답한다.") {
-                val otherTokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
-                val tokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
+                val jwtProperties = createJwtProperties(secretKey = createRandomSecret())
+                val otherTokenProvider = createTokenProvider(jwtProperties = jwtProperties.copy(secretKey = createRandomSecret()))
+                val tokenProvider = createTokenProvider(jwtProperties = jwtProperties)
                 val token = otherTokenProvider.createToken(accessTokenClaims = accessTokenClaims)
 
                 val result = tokenProvider.findAccessTokenClaims(accessToken = token.accessToken)
@@ -111,7 +112,7 @@ class TokenProviderUnitTest : DescribeSpec({
             }
         }
 
-        context("만료된 토큰이면") {
+        context("만료된 액세스 토큰이면") {
             it("null을 응답한다.") {
                 val jwtProperties = createJwtProperties(secretKey = createRandomSecret()).copy(accessExpiredTime = -60)
                 val tokenProvider = createTokenProvider(jwtProperties = jwtProperties)
@@ -123,7 +124,7 @@ class TokenProviderUnitTest : DescribeSpec({
             }
         }
 
-        context("토큰 형식이 아니면") {
+        context("JWT 형식이 아닌 문자열이면") {
             it("null을 응답한다.") {
                 val tokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
 

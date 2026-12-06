@@ -54,7 +54,7 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "토큰 형식이 아니면 LoginRequiredException이 발생한다.")
+    @DisplayName(value = "JWT 형식이 아닌 문자열로 요청하면 LoginRequiredException이 발생한다.")
     fun invalidAccessTokenRejectionTest() {
         val exception = assertThrows<UserTypeException> {
             tokenQueryService.findLoginUserByAccessToken(accessToken = "not-a-token")
@@ -64,7 +64,7 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "리프레시 토큰이면 LoginRequiredException이 발생한다.")
+    @DisplayName(value = "액세스 토큰 대신 리프레시 토큰으로 요청하면 LoginRequiredException이 발생한다.")
     fun refreshTokenRejectionTest() {
         val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
 
@@ -76,28 +76,30 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "만료된 액세스 토큰이면 LoginRequiredException이 발생한다.")
+    @DisplayName(value = "로그인 세션이 있어도 액세스 토큰이 만료됐으면 LoginRequiredException이 발생한다.")
     fun expiredAccessTokenRejectionTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
         val expiredTokenProvider = TokenProvider(
             jwtProperties = jwtProperties.copy(accessExpiredTime = EXPIRED_TIME),
             tokenClaimCipher = TokenClaimCipher(jwtProperties = jwtProperties)
         )
-        val token = expiredTokenProvider.createToken(
+        val expiredToken = expiredTokenProvider.createToken(
             accessTokenClaims = AccessTokenClaims(
-                userSeq = USER_SEQ,
-                sessionId = "expired-session"
+                userSeq = loginUser.userSeq,
+                sessionId = loginUser.sessionId
             )
         )
 
         val exception = assertThrows<UserTypeException> {
-            tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+            tokenQueryService.findLoginUserByAccessToken(accessToken = expiredToken.accessToken)
         }
 
         assertEquals(LOGIN_REQUIRED, exception.codeAndMessage)
     }
 
     @Test
-    @DisplayName(value = "로그인 세션이 삭제됐으면 LoginRequiredException이 발생한다.")
+    @DisplayName(value = "액세스 토큰이 유효해도 로그인 세션이 삭제됐으면 LoginRequiredException이 발생한다.")
     fun deletedLoginSessionRejectionTest() {
         val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
         val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
