@@ -4,6 +4,10 @@ import com.thanksletter.app.core.user.application.command.LoginCommand
 import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
+import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
@@ -18,8 +22,13 @@ class UserClientValidator {
     fun validateLoginCallbackRequest(
         code: String?,
         state: String?,
-        stateCookie: String?
+        stateCookie: String?,
+        error: String?,
+        errorDescription: String?
     ): LoginCommand {
+        if (error == KAKAO_ACCESS_DENIED_ERROR && errorDescription == KAKAO_UNDER_14_ERROR_DESCRIPTION) {
+            throw UserTypeException.from(codeAndMessage = UNDER_14_USER)
+        }
         if (code.isNullOrBlank() || state.isNullOrBlank()) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,

@@ -6,6 +6,7 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIA
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
@@ -53,6 +54,10 @@ sealed class UserTypeException(
                     cause = cause
                 )
                 WITHDRAWN_USER -> WithdrawnUserException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                UNDER_14_USER -> Under14UserException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

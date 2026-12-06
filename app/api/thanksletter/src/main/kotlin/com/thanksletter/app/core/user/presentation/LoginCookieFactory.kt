@@ -40,7 +40,7 @@ object LoginCookieFactory {
             name = ACCESS_TOKEN_COOKIE_NAME,
             value = thanksLetterToken.accessToken,
             path = ACCESS_TOKEN_COOKIE_PATH,
-            maxAge = Duration.ofSeconds(thanksLetterToken.accessTokenExpiresInSeconds.toLong())
+            maxAge = thanksLetterToken.accessTokenExpiresIn
         )
     }
 
@@ -49,7 +49,7 @@ object LoginCookieFactory {
             name = REFRESH_TOKEN_COOKIE_NAME,
             value = thanksLetterToken.refreshToken,
             path = REFRESH_TOKEN_COOKIE_PATH,
-            maxAge = Duration.ofSeconds(thanksLetterToken.refreshTokenExpiresInSeconds.toLong())
+            maxAge = thanksLetterToken.refreshTokenExpiresIn
         )
     }
 

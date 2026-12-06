@@ -33,6 +33,11 @@ class LoginCallbackCommandApi(
     companion object {
         const val LOGIN_REDIRECT_PATH = "/"
         const val LOGIN_ERROR_PARAMETER_NAME = "loginError"
+        const val KAKAO_ERROR_PARAMETER_NAME = "error"
+        const val KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME = "error_description"
+        const val KAKAO_ACCESS_DENIED_ERROR = "access_denied"
+        const val KAKAO_LOGIN_CANCELED_ERROR_DESCRIPTION = "User denied access"
+        const val KAKAO_UNDER_14_ERROR_DESCRIPTION = "Not allowed under age 14"
         private const val MIN_SERVER_ERROR_CODE = 500
     }
 
@@ -40,12 +45,16 @@ class LoginCallbackCommandApi(
     fun login(
         @RequestParam(name = "code", required = false) code: String?,
         @RequestParam(name = "state", required = false) state: String?,
+        @RequestParam(name = KAKAO_ERROR_PARAMETER_NAME, required = false) error: String?,
+        @RequestParam(name = KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME, required = false) errorDescription: String?,
         @CookieValue(name = LOGIN_STATE_COOKIE_NAME, required = false) stateCookie: String?
     ): ResponseEntity<Unit> {
         val command = validator.validateLoginCallbackRequest(
             code = code,
             state = state,
-            stateCookie = stateCookie
+            stateCookie = stateCookie,
+            error = error,
+            errorDescription = errorDescription
         )
         val token = loginFacade.login(command = command)
         return ResponseEntity.status(FOUND)
@@ -54,6 +63,23 @@ class LoginCallbackCommandApi(
                 SET_COOKIE,
                 createAccessTokenCookie(thanksLetterToken = token).toString(),
                 createRefreshTokenCookie(thanksLetterToken = token).toString(),
+                createExpiredLoginStateCookie().toString()
+            )
+            .build()
+    }
+
+    @GetMapping(
+        path = ["/login/callback"],
+        params = [
+            "$KAKAO_ERROR_PARAMETER_NAME=$KAKAO_ACCESS_DENIED_ERROR",
+            "$KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME=$KAKAO_LOGIN_CANCELED_ERROR_DESCRIPTION"
+        ]
+    )
+    fun cancelLogin(): ResponseEntity<Unit> {
+        return ResponseEntity.status(FOUND)
+            .location(URI.create(LOGIN_REDIRECT_PATH))
+            .header(
+                SET_COOKIE,
                 createExpiredLoginStateCookie().toString()
             )
             .build()
