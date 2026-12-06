@@ -1,0 +1,53 @@
+package com.thanksletter.app.test.user.documentationtest
+
+import com.thanksletter.app.common.DocumentationTestBase
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.app.core.user.application.dto.UserProfileDto
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
+import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet.createUserProfileHandler
+import io.mockk.every
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+@DisplayName(value = "[DocumentationTest] 내 정보 조회 문서화 테스트")
+internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
+
+    companion object {
+        private const val PROFILE_PATH = "/api/users/me"
+        private val USER_PROFILE = UserProfileDto(
+            userSeq = 1L,
+            nickname = "지민",
+            profileImageUrl = "https://k.kakaocdn.net/profile.jpg",
+            friendListPublic = true,
+            invitationAutoFriend = true,
+            phoneVerified = false
+        )
+    }
+
+    @Autowired
+    private lateinit var userQueryService: UserQueryUseCase
+
+    @Test
+    @DisplayName(value = "내 정보 조회에 성공하면 200 응답을 받는다.")
+    fun userProfileOkDocumentationTest() {
+        every { userQueryService.findUserProfile(tlUser = any()) } returns USER_PROFILE
+
+        mockMvc.perform(get(PROFILE_PATH))
+            .andExpect(status().isOk)
+            .andDo(createUserProfileHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "사용자가 없으면 404 응답을 받는다.")
+    fun userProfileNotFoundDocumentationTest() {
+        every { userQueryService.findUserProfile(tlUser = any()) } throws UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+
+        mockMvc.perform(get(PROFILE_PATH))
+            .andExpect(status().isNotFound)
+            .andDo(createUserProfileHandler(identifier = IDENTIFIER))
+    }
+}
