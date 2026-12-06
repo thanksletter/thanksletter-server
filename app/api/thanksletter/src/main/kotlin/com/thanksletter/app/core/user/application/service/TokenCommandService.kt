@@ -45,7 +45,7 @@ class TokenCommandService(
             sessionId = refreshTokenClaims.sessionId,
             currentRefreshToken = refreshToken,
             newRefreshToken = token.refreshToken,
-            expiration = Duration.ofSeconds(token.refreshTokenExpiresInSeconds.toLong()),
+            expiration = token.refreshTokenExpiresIn,
             reuseGracePeriod = REFRESH_TOKEN_REUSE_GRACE_PERIOD
         )
         if (issuedRefreshToken == null) {
