@@ -11,6 +11,7 @@ class NoteReceivedSummaryResponse(
     val senderUserSeq: Long,
     val senderNickname: String?,
     val preview: String,
+    val hasPhoto: Boolean,
     val receivedAt: Instant,
     val status: NoteReadStatus
 ) {
@@ -31,6 +32,7 @@ class NoteReceivedSummaryResponse(
                 senderUserSeq = note.senderUserSeq,
                 senderNickname = note.senderNickname,
                 preview = NotePreview.truncate(contentHead = note.contentHead),
+                hasPhoto = note.hasPhoto,
                 receivedAt = receivedAt,
                 status = status
             )

@@ -2,15 +2,19 @@ package com.thanksletter.app.core.note.presentation
 
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
+import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteReportCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
+import com.thanksletter.app.core.note.presentation.request.NotePhotoUploadsRequest
 import com.thanksletter.app.core.note.presentation.request.NoteReportRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.domain.note.NotePhotoPolicy
+import com.thanksletter.domain.note.NotePhotoPolicy.MAX_COUNT
 import com.thanksletter.domain.note.NoteReportReason.ETC
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.CONTENT_MAX_LENGTH
@@ -32,6 +36,7 @@ class NoteClientValidator {
         const val NOTE_SEQS_MAX_SIZE = 50
         const val NOTE_SEQ_INVALID_MESSAGE = "쪽지가 올바르지 않습니다."
         const val NOTE_SEQS_SIZE_MESSAGE = "쪽지는 한 번에 1개에서 ${NOTE_SEQS_MAX_SIZE}개까지 선택할 수 있습니다."
+        private val FILE_ID_PATTERN = Regex(pattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
     }
 
     fun validateNoteSendRequest(request: NoteSendRequest): NoteSendCommand {
@@ -68,11 +73,13 @@ class NoteClientValidator {
                 detailMessage = SIGNATURE_TOO_LONG_MESSAGE
             )
         }
+        val fileIds = validateFileIds(fileIds = request.fileIds)
         return NoteSendCommand(
             draftId = request.draftId?.let { validateDraftId(draftId = it) },
             recipientUserSeq = recipientUserSeq,
             content = content,
-            signature = signature
+            signature = signature,
+            fileIds = fileIds
         )
     }
 
@@ -143,11 +150,13 @@ class NoteClientValidator {
                 detailMessage = SIGNATURE_TOO_LONG_MESSAGE
             )
         }
+        val fileIds = validateFileIds(fileIds = request.fileIds)
         return NoteDraftSaveCommand(
             draftId = validateDraftId(draftId = request.draftId),
             recipientUserSeq = recipientUserSeq,
             content = content,
             signature = signature,
+            fileIds = fileIds,
             savedAt = savedAt
         )
     }
@@ -192,6 +201,47 @@ class NoteClientValidator {
             detail = detail,
             reportedAt = reportedAt
         )
+    }
+
+    fun validateNotePhotoUploadsRequest(request: NotePhotoUploadsRequest): List<NotePhotoUploadCommand> {
+        val photos = request.photos
+        if (photos.isNullOrEmpty() || MAX_COUNT < photos.size) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "사진은 한 번에 1장에서 ${MAX_COUNT}장까지 올릴 수 있습니다."
+            )
+        }
+        return photos.map {
+            val contentType = it.contentType
+            if (contentType == null || !NotePhotoPolicy.isAllowedContentType(contentType = contentType)) {
+                throw CommonException.of(
+                    codeAndMessage = BAD_REQUEST,
+                    detailMessage = "JPEG, PNG, WebP 사진만 올릴 수 있습니다."
+                )
+            }
+            val fileSize = it.fileSize
+            if (fileSize == null || !NotePhotoPolicy.isAllowedFileSize(fileSize = fileSize)) {
+                throw CommonException.of(
+                    codeAndMessage = BAD_REQUEST,
+                    detailMessage = "사진은 한 장에 10MB까지 올릴 수 있습니다."
+                )
+            }
+            NotePhotoUploadCommand(
+                contentType = contentType,
+                fileSize = fileSize
+            )
+        }
+    }
+
+    private fun validateFileIds(fileIds: List<String>?): List<String> {
+        val distinctFileIds = fileIds.orEmpty().distinct()
+        if (MAX_COUNT < distinctFileIds.size || distinctFileIds.any { !FILE_ID_PATTERN.matches(input = it) }) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "사진은 ${MAX_COUNT}장까지 첨부할 수 있습니다."
+            )
+        }
+        return distinctFileIds
     }
 
     private fun validateNoteSeqs(noteSeqs: List<Long>?): List<Long> {

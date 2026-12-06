@@ -1,10 +1,13 @@
 package com.thanksletter.app.core.note.presentation
 
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
+import com.thanksletter.app.core.note.presentation.request.NotePhotoUploadsRequest
 import com.thanksletter.app.core.note.presentation.request.NoteReportRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
+import com.thanksletter.app.core.note.presentation.response.NotePhotoUploadResponse
 import com.thanksletter.app.core.note.presentation.response.NoteSendResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
@@ -24,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping(path = ["/api/notes"])
 class NoteCommandApi(
     private val noteCommandService: NoteCommandUseCase,
+    private val noteFacade: NoteFacade,
     private val validator: NoteClientValidator
 ) {
 
@@ -33,7 +37,7 @@ class NoteCommandApi(
         @RequestBody request: NoteSendRequest
     ): ApiResponse<NoteSendResponse> {
         val command = validator.validateNoteSendRequest(request = request)
-        val noteSeq = noteCommandService.sendNote(
+        val noteSeq = noteFacade.sendNote(
             tlUser = thanksLetterUser,
             command = command
         )
@@ -56,6 +60,24 @@ class NoteCommandApi(
             readAt = Instant.now()
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PostMapping(path = ["/photos/upload-urls"])
+    fun issueNotePhotoUploads(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestBody request: NotePhotoUploadsRequest
+    ): ApiResponse<List<NotePhotoUploadResponse>> {
+        val commands = validator.validateNotePhotoUploadsRequest(request = request)
+        val uploads = noteFacade.issueNotePhotoUploads(
+            tlUser = thanksLetterUser,
+            commands = commands,
+            issuedAt = Instant.now()
+        )
+        val payload = uploads.map { NotePhotoUploadResponse.from(upload = it) }
+        return ApiResponse.of(
+            codeAndMessage = CREATED,
+            data = payload
+        )
     }
 
     @DeleteMapping(path = ["/received"])
@@ -124,7 +146,7 @@ class NoteCommandApi(
             request = request,
             savedAt = Instant.now()
         )
-        noteCommandService.saveNoteDraft(
+        noteFacade.saveNoteDraft(
             tlUser = thanksLetterUser,
             command = command
         )

@@ -1,0 +1,22 @@
+package com.thanksletter.app.core.image.application
+
+import com.thanksletter.app.core.image.application.command.ImageAttachCommand
+import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
+import com.thanksletter.domain.image.ImageType
+
+interface ImageCommandUseCase {
+    fun createImageUploads(
+        userSeq: Long,
+        commands: List<ImageUploadCreateCommand>
+    )
+
+    fun attachImages(
+        userSeq: Long,
+        command: ImageAttachCommand
+    )
+
+    fun deleteImagesByImageTypeAndTargetSeq(
+        imageType: ImageType,
+        targetSeq: Long
+    )
+}

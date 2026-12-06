@@ -1,12 +1,15 @@
 package com.thanksletter.app.core.note.persistence
 
 import com.querydsl.core.types.Projections
+import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
+import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
+import com.thanksletter.storage.rdb.core.image.entity.QImageJpaEntity.imageJpaEntity as i
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
@@ -30,6 +33,14 @@ internal class NoteSummaryQueryDslDao(
                 n.senderUserSeq,
                 u._nickname,
                 n.content.substring(0, CONTENT_HEAD_MAX_LENGTH),
+                JPAExpressions.selectOne()
+                    .from(i)
+                    .where(
+                        i.imageType.eq(NOTE),
+                        i.targetSeq.eq(n.seq),
+                        i._deleted.isFalse
+                    )
+                    .exists(),
                 n._createdAt,
                 n._readAt
             )
