@@ -3,6 +3,7 @@ package com.thanksletter.storage.rdb.core.note.repository
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.storage.rdb.core.note.entity.QNoteDraftJpaEntity.noteDraftJpaEntity as nd
 import jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
+import java.time.LocalDateTime
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -27,5 +28,17 @@ internal class NoteDraftQueryDslDao(
             .where(nd.userSeq.eq(userSeq), nd.draftId.eq(draftId))
             .setLockMode(PESSIMISTIC_WRITE)
             .fetchOne()
+    }
+
+    override fun findSeqsSavedBefore(
+        savedBefore: LocalDateTime,
+        size: Int
+    ): List<Long> {
+        return queryFactory.select(nd.seq)
+            .from(nd)
+            .where(nd.savedAt.loe(savedBefore))
+            .orderBy(nd.savedAt.asc())
+            .limit(size.toLong())
+            .fetch()
     }
 }

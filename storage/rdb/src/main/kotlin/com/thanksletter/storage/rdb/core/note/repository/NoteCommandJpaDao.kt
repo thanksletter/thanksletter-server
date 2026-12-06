@@ -116,4 +116,24 @@ internal class NoteCommandJpaDao(
             )
             .execute()
     }
+
+    override fun updateRecipientDeletedAtBySeqs(
+        noteSeqs: List<Long>,
+        deletedAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .set(n._recipientDeletedAt, deletedAt)
+            .set(n._lastModifiedAt, deletedAt)
+            .where(
+                n.seq.`in`(noteSeqs),
+                n._recipientDeletedAt.isNull
+            )
+            .execute()
+    }
+
+    override fun deleteBySeqs(noteSeqs: List<Long>): Long {
+        return queryFactory.delete(n)
+            .where(n.seq.`in`(noteSeqs))
+            .execute()
+    }
 }

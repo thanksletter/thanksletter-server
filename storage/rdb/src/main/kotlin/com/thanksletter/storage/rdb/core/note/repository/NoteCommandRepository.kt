@@ -36,4 +36,11 @@ interface NoteCommandRepository {
         trashedAfter: LocalDateTime,
         deletedAt: LocalDateTime
     ): Long
+
+    fun updateRecipientDeletedAtBySeqs(
+        noteSeqs: List<Long>,
+        deletedAt: LocalDateTime
+    ): Long
+
+    fun deleteBySeqs(noteSeqs: List<Long>): Long
 }

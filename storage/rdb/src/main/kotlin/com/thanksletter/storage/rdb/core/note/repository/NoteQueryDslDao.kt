@@ -6,6 +6,7 @@ import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
 import jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
+import java.time.LocalDateTime
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -44,5 +45,32 @@ internal class NoteQueryDslDao(
             )
             .setLockMode(PESSIMISTIC_WRITE)
             .fetchOne()
+    }
+
+    override fun findSeqsTrashedBefore(
+        trashedBefore: LocalDateTime,
+        size: Int
+    ): List<Long> {
+        return queryFactory.select(n.seq)
+            .from(n)
+            .where(
+                n._recipientTrashedAt.loe(trashedBefore),
+                n._recipientDeletedAt.isNull
+            )
+            .orderBy(n._recipientTrashedAt.asc())
+            .limit(size.toLong())
+            .fetch()
+    }
+
+    override fun findSeqsCreatedBefore(
+        createdBefore: LocalDateTime,
+        size: Int
+    ): List<Long> {
+        return queryFactory.select(n.seq)
+            .from(n)
+            .where(n._createdAt.loe(createdBefore))
+            .orderBy(n._createdAt.asc())
+            .limit(size.toLong())
+            .fetch()
     }
 }

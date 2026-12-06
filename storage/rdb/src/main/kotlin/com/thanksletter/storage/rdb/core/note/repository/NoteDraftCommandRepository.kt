@@ -16,4 +16,6 @@ interface NoteDraftCommandRepository {
         userSeq: Long,
         draftId: String
     ): Long
+
+    fun deleteBySeqs(noteDraftSeqs: List<Long>): Long
 }

@@ -4,4 +4,6 @@ import com.thanksletter.storage.rdb.core.image.entity.ImageUploadJpaEntity
 
 interface ImageUploadCommandRepository {
     fun save(imageUpload: ImageUploadJpaEntity): ImageUploadJpaEntity
+
+    fun deleteBySeqs(imageUploadSeqs: List<Long>): Long
 }

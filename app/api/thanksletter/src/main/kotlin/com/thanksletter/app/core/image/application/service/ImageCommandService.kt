@@ -88,4 +88,20 @@ class ImageCommandService(
             targetSeq = targetSeq
         )
     }
+
+    @Transactional
+    override fun deleteImagesByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    ) {
+        imageCommandRepository.deleteByImageTypeAndTargetSeqs(
+            imageType = imageType,
+            targetSeqs = targetSeqs
+        )
+    }
+
+    @Transactional
+    override fun deleteImageUploadsBySeqs(imageUploadSeqs: List<Long>) {
+        imageUploadCommandRepository.deleteBySeqs(imageUploadSeqs = imageUploadSeqs)
+    }
 }

@@ -10,4 +10,9 @@ interface ImageCommandRepository {
         imageType: ImageType,
         targetSeq: Long
     ): Long
+
+    fun deleteByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    ): Long
 }

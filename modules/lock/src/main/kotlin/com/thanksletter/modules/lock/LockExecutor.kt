@@ -55,6 +55,31 @@ class LockExecutor(
         }
     }
 
+    fun executeIfLockAcquired(
+        key: String,
+        expiration: Duration,
+        task: () -> Unit
+    ): Boolean {
+        val lockToken = UUID.randomUUID().toString()
+        val acquired = lockCommandRepository.acquire(
+            key = key,
+            lockToken = lockToken,
+            expiration = expiration
+        )
+        if (!acquired) {
+            return false
+        }
+        try {
+            task()
+        } finally {
+            release(
+                key = key,
+                lockToken = lockToken
+            )
+        }
+        return true
+    }
+
     private fun acquire(key: String): String {
         val lockToken = UUID.randomUUID().toString()
         val deadline = System.nanoTime() + LOCK_WAIT.toNanos()

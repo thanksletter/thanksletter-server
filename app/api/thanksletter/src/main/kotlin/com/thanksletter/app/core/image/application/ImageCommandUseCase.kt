@@ -19,4 +19,11 @@ interface ImageCommandUseCase {
         imageType: ImageType,
         targetSeq: Long
     )
+
+    fun deleteImagesByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    )
+
+    fun deleteImageUploadsBySeqs(imageUploadSeqs: List<Long>)
 }
