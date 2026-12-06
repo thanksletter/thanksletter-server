@@ -1,9 +1,11 @@
 package com.thanksletter.app.core.note.presentation
 
+import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -106,6 +108,39 @@ class NoteClientValidator {
         return NotePermanentDeleteCommand(
             noteSeqs = noteSeqs,
             deletedAt = deletedAt
+        )
+    }
+
+    fun validateNoteDraftSaveRequest(
+        request: NoteDraftSaveRequest,
+        savedAt: Instant
+    ): NoteDraftSaveCommand {
+        val recipientUserSeq = request.recipientUserSeq
+        if (recipientUserSeq != null && recipientUserSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "쪽지를 받을 사용자가 올바르지 않습니다."
+            )
+        }
+        val content = request.content.orEmpty()
+        if (CONTENT_MAX_LENGTH < content.codePointCount(0, content.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "쪽지 본문은 ${CONTENT_MAX_LENGTH}자까지 입력할 수 있습니다."
+            )
+        }
+        val signature = request.signature?.trim()?.ifEmpty { null }
+        if (signature != null && SIGNATURE_MAX_LENGTH < signature.codePointCount(0, signature.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "서명은 ${SIGNATURE_MAX_LENGTH}자까지 입력할 수 있습니다."
+            )
+        }
+        return NoteDraftSaveCommand(
+            recipientUserSeq = recipientUserSeq,
+            content = content,
+            signature = signature,
+            savedAt = savedAt
         )
     }
 

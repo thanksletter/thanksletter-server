@@ -2,6 +2,7 @@ package com.thanksletter.app.core.note.application.service
 
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
@@ -17,6 +18,7 @@ import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
 import com.thanksletter.storage.rdb.core.note.repository.NoteCommandRepository
+import com.thanksletter.storage.rdb.core.note.repository.NoteDraftCommandRepository
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
@@ -28,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional
 class NoteCommandService(
     private val noteCommandRepository: NoteCommandRepository,
     private val noteSummaryQueryRepository: NoteSummaryQueryRepository,
+    private val noteDraftCommandRepository: NoteDraftCommandRepository,
     private val friendQueryService: FriendQueryUseCase
 ) : NoteCommandUseCase {
 
@@ -62,6 +65,7 @@ class NoteCommandService(
                 signature = command.signature
             )
         )
+        noteDraftCommandRepository.deleteByUserSeq(userSeq = senderUserSeq)
         return note.seq!!
     }
 
@@ -157,6 +161,20 @@ class NoteCommandService(
             recipientUserSeq = tlUser.userSeq,
             trashedAfter = calculateTrashExpiredBefore(now = deletedAt),
             deletedAt = LocalDateTime.ofInstant(deletedAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    @Transactional
+    override fun saveNoteDraft(
+        tlUser: ThanksLetterUser,
+        command: NoteDraftSaveCommand
+    ) {
+        noteDraftCommandRepository.upsertByUserSeq(
+            userSeq = tlUser.userSeq,
+            recipientUserSeq = command.recipientUserSeq,
+            content = command.content,
+            signature = command.signature,
+            savedAt = LocalDateTime.ofInstant(command.savedAt.truncatedTo(SECONDS), UTC)
         )
     }
 
