@@ -4,7 +4,6 @@ import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.command.TokenIssueCommand
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import com.thanksletter.modules.auth.token.TokenProvider
-import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.memory.core.user.LoginSessionCommandRepository
 import java.util.UUID
 import org.springframework.stereotype.Service
@@ -27,10 +26,14 @@ class TokenCommandService(
         return token
     }
 
-    override fun deleteLoginSession(tlUser: ThanksLetterUser) {
+    override fun deleteLoginSessionByRefreshToken(refreshToken: String?) {
+        if (refreshToken.isNullOrBlank()) {
+            return
+        }
+        val refreshTokenClaims = tokenProvider.findRefreshTokenClaims(refreshToken = refreshToken) ?: return
         loginSessionCommandRepository.deleteByUserSeqAndSessionId(
-            userSeq = tlUser.userSeq,
-            sessionId = tlUser.sessionId
+            userSeq = refreshTokenClaims.userSeq,
+            sessionId = refreshTokenClaims.sessionId
         )
     }
 }

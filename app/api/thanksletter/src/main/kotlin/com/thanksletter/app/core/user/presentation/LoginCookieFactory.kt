@@ -11,7 +11,7 @@ object LoginCookieFactory {
     const val REFRESH_TOKEN_COOKIE_NAME = "TL_RT"
     private const val LOGIN_STATE_COOKIE_PATH = "/api/auth/login"
     private const val ACCESS_TOKEN_COOKIE_PATH = "/api"
-    private const val REFRESH_TOKEN_COOKIE_PATH = "/api/auth/refresh"
+    private const val REFRESH_TOKEN_COOKIE_PATH = "/api/auth"
     private const val COOKIE_SAME_SITE = "Lax"
 
     fun createLoginStateCookie(

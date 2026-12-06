@@ -2,6 +2,7 @@ package com.thanksletter.app.core.user.presentation
 
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.app.core.user.presentation.LoginCookieFactory.REFRESH_TOKEN_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createExpiredAccessTokenCookie
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createExpiredRefreshTokenCookie
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createLoginStateCookie
@@ -9,10 +10,9 @@ import com.thanksletter.app.core.user.presentation.response.AuthorizationUrlResp
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.response.ApiResponse
-import com.thanksletter.modules.auth.LoginOnly
-import com.thanksletter.modules.auth.user.ThanksLetterUser
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpHeaders.SET_COOKIE
+import org.springframework.web.bind.annotation.CookieValue
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -44,10 +44,10 @@ class LoginCommandApi(
 
     @PostMapping(path = ["/logout"])
     fun logout(
-        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @CookieValue(name = REFRESH_TOKEN_COOKIE_NAME, required = false) refreshToken: String?,
         response: HttpServletResponse
     ): ApiResponse<Unit> {
-        tokenCommandService.deleteLoginSession(tlUser = thanksLetterUser)
+        tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = refreshToken)
         response.addHeader(
             SET_COOKIE,
             createExpiredAccessTokenCookie().toString()
