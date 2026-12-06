@@ -56,8 +56,25 @@ class TokenProvider(
     }
 
     fun findAccessTokenClaims(accessToken: String): AccessTokenClaims? {
-        val claims = parseClaims(token = accessToken) ?: return null
-        if (claims[TOKEN_TYPE] != ACCESS.name) {
+        return findTokenClaims(
+            token = accessToken,
+            tokenType = ACCESS
+        )
+    }
+
+    fun findRefreshTokenClaims(refreshToken: String): AccessTokenClaims? {
+        return findTokenClaims(
+            token = refreshToken,
+            tokenType = REFRESH
+        )
+    }
+
+    private fun findTokenClaims(
+        token: String,
+        tokenType: TokenType
+    ): AccessTokenClaims? {
+        val claims = parseClaims(token = token) ?: return null
+        if (claims[TOKEN_TYPE] != tokenType.name) {
             return null
         }
         val encryptedUserSeq = claims[SEQ] as? String ?: return null

@@ -11,7 +11,7 @@ object LoginCookieFactory {
     const val REFRESH_TOKEN_COOKIE_NAME = "TL_RT"
     private const val LOGIN_STATE_COOKIE_PATH = "/api/auth/login"
     private const val ACCESS_TOKEN_COOKIE_PATH = "/api"
-    private const val REFRESH_TOKEN_COOKIE_PATH = "/api/auth/refresh"
+    private const val REFRESH_TOKEN_COOKIE_PATH = "/api/auth"
     private const val COOKIE_SAME_SITE = "Lax"
 
     fun createLoginStateCookie(
@@ -31,6 +31,24 @@ object LoginCookieFactory {
             name = LOGIN_STATE_COOKIE_NAME,
             value = "",
             path = LOGIN_STATE_COOKIE_PATH,
+            maxAge = Duration.ZERO
+        )
+    }
+
+    fun createExpiredAccessTokenCookie(): ResponseCookie {
+        return createCookie(
+            name = ACCESS_TOKEN_COOKIE_NAME,
+            value = "",
+            path = ACCESS_TOKEN_COOKIE_PATH,
+            maxAge = Duration.ZERO
+        )
+    }
+
+    fun createExpiredRefreshTokenCookie(): ResponseCookie {
+        return createCookie(
+            name = REFRESH_TOKEN_COOKIE_NAME,
+            value = "",
+            path = REFRESH_TOKEN_COOKIE_PATH,
             maxAge = Duration.ZERO
         )
     }
