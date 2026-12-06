@@ -18,9 +18,17 @@ enum class UserCodeAndMessage(
         code = 400,
         message = "카카오 닉네임 제공에 동의해야 가입할 수 있습니다."
     ),
+    LOGIN_REQUIRED(
+        code = 401,
+        message = "로그인이 필요합니다."
+    ),
     WITHDRAWN_USER(
         code = 403,
         message = "탈퇴한 사용자입니다."
+    ),
+    UNDER_14_USER(
+        code = 403,
+        message = "만 14세 미만은 이용할 수 없습니다."
     ),
     USER_NOT_FOUND(
         code = 404,

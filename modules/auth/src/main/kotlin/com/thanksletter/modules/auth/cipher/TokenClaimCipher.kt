@@ -50,6 +50,23 @@ class TokenClaimCipher(
         return Base64.getEncoder().encodeToString(iv + encrypted)
     }
 
+    fun decrypt(cipherText: String): String? {
+        val decoded = runCatching { Base64.getDecoder().decode(cipherText) }.getOrNull() ?: return null
+        if (decoded.size <= IV_SIZE) {
+            return null
+        }
+        try {
+            val decrypted = applyCipher(
+                operationMode = Cipher.DECRYPT_MODE,
+                iv = decoded.copyOfRange(0, IV_SIZE),
+                cipherTarget = decoded.copyOfRange(IV_SIZE, decoded.size)
+            )
+            return String(decrypted, StandardCharsets.UTF_8)
+        } catch (ex: GeneralSecurityException) {
+            return null
+        }
+    }
+
     private fun createSecretKeySpec(
         payloadSecretKey: String,
         salt: String

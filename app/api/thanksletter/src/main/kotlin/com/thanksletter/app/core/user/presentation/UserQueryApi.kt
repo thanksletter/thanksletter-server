@@ -1,0 +1,28 @@
+package com.thanksletter.app.core.user.presentation
+
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.app.core.user.presentation.response.UserProfileResponse
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
+import com.thanksletter.modules.api.response.ApiResponse
+import com.thanksletter.modules.auth.LoginOnly
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+@RequestMapping(path = ["/api/users"])
+class UserQueryApi(
+    private val userQueryService: UserQueryUseCase
+) {
+
+    @GetMapping(path = ["/me"])
+    fun findUserProfile(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<UserProfileResponse> {
+        val userProfile = userQueryService.findUserProfile(tlUser = thanksLetterUser)
+        val payload = UserProfileResponse.from(userProfile = userProfile)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+}

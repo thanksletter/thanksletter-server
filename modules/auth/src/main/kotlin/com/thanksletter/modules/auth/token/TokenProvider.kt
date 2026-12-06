@@ -5,6 +5,7 @@ import com.thanksletter.modules.auth.cipher.TokenClaimCipher
 import com.thanksletter.modules.auth.exception.TokenTypeException
 import com.thanksletter.modules.auth.token.TokenType.ACCESS
 import com.thanksletter.modules.auth.token.TokenType.REFRESH
+import io.jsonwebtoken.Claims
 import io.jsonwebtoken.JwtException
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.security.Keys
@@ -54,6 +55,37 @@ class TokenProvider(
         )
     }
 
+    fun findAccessTokenClaims(accessToken: String): AccessTokenClaims? {
+        return findTokenClaims(
+            token = accessToken,
+            tokenType = ACCESS
+        )
+    }
+
+    fun findRefreshTokenClaims(refreshToken: String): AccessTokenClaims? {
+        return findTokenClaims(
+            token = refreshToken,
+            tokenType = REFRESH
+        )
+    }
+
+    private fun findTokenClaims(
+        token: String,
+        tokenType: TokenType
+    ): AccessTokenClaims? {
+        val claims = parseClaims(token = token) ?: return null
+        if (claims[TOKEN_TYPE] != tokenType.name) {
+            return null
+        }
+        val encryptedUserSeq = claims[SEQ] as? String ?: return null
+        val sessionId = claims[SESSION_ID] as? String ?: return null
+        val userSeq = tokenClaimCipher.decrypt(cipherText = encryptedUserSeq)?.toLongOrNull() ?: return null
+        return AccessTokenClaims(
+            userSeq = userSeq,
+            sessionId = sessionId
+        )
+    }
+
     private fun createSigningKey(secretKey: String): SecretKey {
         val secretKeyBytes = runCatching { Base64.getDecoder().decode(secretKey) }.getOrNull()
         check(secretKeyBytes != null && MIN_SECRET_KEY_BYTES <= secretKeyBytes.size) {
@@ -93,6 +125,20 @@ class TokenProvider(
                 message = "로그인 토큰을 발급하지 못했습니다.",
                 cause = ex
             )
+        }
+    }
+
+    private fun parseClaims(token: String): Claims? {
+        try {
+            return Jwts.parser()
+                .verifyWith(signingKey)
+                .build()
+                .parseSignedClaims(token)
+                .payload
+        } catch (ex: JwtException) {
+            return null
+        } catch (ex: IllegalArgumentException) {
+            return null
         }
     }
 
