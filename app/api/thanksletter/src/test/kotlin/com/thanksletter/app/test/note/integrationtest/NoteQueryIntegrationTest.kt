@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 받은 쪽지, 보낸 쪽지, 휴지통 목록, 상세 조회 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 받은 쪽지, 보낸 쪽지, 휴지통 목록, 상세, 임시 저장 조회 통합 테스트")
 internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -539,6 +539,41 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals("😀".repeat(n = CONTENT_HEAD_MAX_LENGTH), notes[0].contentHead)
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장한 쪽지를 받는 사람 이름과 함께 조회한다.")
+    fun noteDraftTest() {
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "작성 중",
+            savedAt = SENT_AT
+        )
+        insertNoteDraft(
+            userSeq = OTHER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "다른 사람이 작성 중",
+            savedAt = SENT_AT
+        )
+
+        val draft = noteQueryService.findNoteDraft(tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ))
+
+        assertAll(
+            { assertEquals(RECIPIENT_USER_SEQ, draft?.recipientUserSeq) },
+            { assertEquals("민서", draft?.recipientNickname) },
+            { assertEquals("작성 중", draft?.content) },
+            { assertEquals("지민", draft?.signature) },
+            { assertEquals(SENT_AT, draft?.savedAt) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 없으면 null을 조회한다.")
+    fun missingNoteDraftTest() {
+        val draft = noteQueryService.findNoteDraft(tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ))
+
+        assertNull(draft)
     }
 
     @Test
