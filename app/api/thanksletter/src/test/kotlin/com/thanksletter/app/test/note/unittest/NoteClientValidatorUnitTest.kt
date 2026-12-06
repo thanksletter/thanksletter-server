@@ -8,6 +8,7 @@ import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.NOTE_SEQ_INVALID_MESSAGE
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.SIGNATURE_EMPTY_MESSAGE
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.SIGNATURE_TOO_LONG_MESSAGE
+import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -317,6 +318,93 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
                     validator.validateNoteRestoreRequest(
                         request = NoteSeqsRequest(noteSeqs = emptyList()),
                         restoredAt = Instant.parse("2026-12-10T00:00:00Z")
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "쪽지 임시 저장 요청 검증") {
+        val savedAt = Instant.parse("2026-12-05T12:00:00Z")
+
+        context(name = "받는 사람, 본문, 서명이 모두 없으면") {
+            it(name = "빈 본문과 서명 없이 Command를 반환한다.") {
+                val command = validator.validateNoteDraftSaveRequest(
+                    request = NoteDraftSaveRequest(
+                        recipientUserSeq = null,
+                        content = null,
+                        signature = null
+                    ),
+                    savedAt = savedAt
+                )
+
+                command.recipientUserSeq shouldBe null
+                command.content shouldBe ""
+                command.signature shouldBe null
+            }
+        }
+
+        context(name = "서명이 공백뿐이면") {
+            it(name = "서명 없이 Command를 반환한다.") {
+                val command = validator.validateNoteDraftSaveRequest(
+                    request = NoteDraftSaveRequest(
+                        recipientUserSeq = 2L,
+                        content = "고마워",
+                        signature = "   "
+                    ),
+                    savedAt = savedAt
+                )
+
+                command.signature shouldBe null
+            }
+        }
+
+        context(name = "받을 사용자 식별자가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteDraftSaveRequest(
+                        request = NoteDraftSaveRequest(
+                            recipientUserSeq = 0L,
+                            content = "고마워",
+                            signature = null
+                        ),
+                        savedAt = savedAt
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "본문이 1,001자이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteDraftSaveRequest(
+                        request = NoteDraftSaveRequest(
+                            recipientUserSeq = null,
+                            content = "가".repeat(n = CONTENT_MAX_LENGTH + 1),
+                            signature = null
+                        ),
+                        savedAt = savedAt
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "서명이 11자이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteDraftSaveRequest(
+                        request = NoteDraftSaveRequest(
+                            recipientUserSeq = null,
+                            content = "고마워",
+                            signature = "나".repeat(n = SIGNATURE_MAX_LENGTH + 1)
+                        ),
+                        savedAt = savedAt
                     )
                 }
 

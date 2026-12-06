@@ -27,6 +27,13 @@ object NoteCommandSnippet {
     private const val DELETE_DESCRIPTION = "휴지통에 있는 쪽지를 한 번에 1~50개 영구 삭제합니다. 영구 삭제한 쪽지는 복원할 수 없고 받은 사람에게 보이지 않으며, 보낸 사람의 보낸 쪽지 목록에는 계속 보입니다. 이미 영구 삭제한 쪽지가 섞여 있어도 성공으로 응답하므로 같은 요청을 다시 전송해도 됩니다. 휴지통에 없거나 휴지통으로 옮긴 지 30일이 지난 쪽지가 섞여 있으면 하나도 삭제하지 않습니다."
     private const val EMPTY_TRASH_SUMMARY = "휴지통 비우기 API"
     private const val EMPTY_TRASH_DESCRIPTION = "휴지통 목록에 보이는 쪽지를 모두 영구 삭제합니다. 내가 차단한 사람이 보낸 쪽지는 휴지통 목록에 보이지 않으므로 삭제하지 않습니다. 휴지통이 비어 있어도 성공으로 응답합니다."
+    private const val DRAFT_SAVE_SUMMARY = "쪽지 임시 저장 API"
+    private const val DRAFT_SAVE_DESCRIPTION = "작성 중인 쪽지를 임시 저장합니다. 임시 저장은 사용자마다 1개이며 다시 저장하면 덮어씁니다. 받는 사람과 본문 없이도 저장할 수 있고, 쪽지를 보내면 삭제됩니다. 마지막으로 저장한 지 90일이 지나면 삭제됩니다."
+    private val DRAFT_SAVE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("recipientUserSeq").description("받을 친구의 사용자 식별자 (고르기 전에는 null)").optional(),
+        fieldWithPath("content").description("작성 중인 본문 (최대 1,000자, 빈 값 허용)").optional(),
+        fieldWithPath("signature").description("보낸 사람 서명, \"드림\" 제외 (최대 10자, 입력 전에는 null)").optional()
+    )
     private val SEND_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("recipientUserSeq").description("쪽지를 받을 친구의 사용자 식별자"),
         fieldWithPath("content").description("쪽지 본문 (1~1,000자)"),
@@ -93,6 +100,19 @@ object NoteCommandSnippet {
                 .tag(TAG)
                 .summary(EMPTY_TRASH_SUMMARY)
                 .description(EMPTY_TRASH_DESCRIPTION),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createNoteDraftSaveHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(DRAFT_SAVE_SUMMARY)
+                .description(DRAFT_SAVE_DESCRIPTION)
+                .requestFields(DRAFT_SAVE_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

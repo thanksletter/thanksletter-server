@@ -5,9 +5,11 @@ import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createEmptyTrashHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteDraftSaveHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNotePermanentDeleteHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteRestoreHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteSendHandler
@@ -23,15 +25,22 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
+import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장 문서화 테스트")
 internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
         private const val SEND_PATH = "/api/notes"
         private const val READ_PATH = "/api/notes/{noteSeq}/read"
         private const val NOTE_SEQ = 10L
+        private const val DRAFT_PATH = "/api/notes/draft"
+        private val DRAFT_SAVE_REQUEST = NoteDraftSaveRequest(
+            recipientUserSeq = 2L,
+            content = "늘 도와줘서",
+            signature = "지민"
+        )
         private val SEND_REQUEST = NoteSendRequest(
             recipientUserSeq = 2L,
             content = "늘 도와줘서 고마워",
@@ -250,5 +259,24 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         mockMvc.perform(delete(EMPTY_TRASH_PATH))
             .andExpect(status().isNoContent)
             .andDo(createEmptyTrashHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "쪽지를 임시 저장하면 204 응답을 받는다.")
+    fun noteDraftSaveNoContentDocumentationTest() {
+        justRun {
+            noteCommandService.saveNoteDraft(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            put(DRAFT_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(DRAFT_SAVE_REQUEST))
+        )
+            .andExpect(status().isNoContent)
+            .andDo(createNoteDraftSaveHandler(identifier = IDENTIFIER))
     }
 }

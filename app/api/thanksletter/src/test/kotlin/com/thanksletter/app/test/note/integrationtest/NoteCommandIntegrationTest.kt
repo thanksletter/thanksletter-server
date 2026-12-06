@@ -1,7 +1,9 @@
 package com.thanksletter.app.test.note.integrationtest
 
+import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
@@ -25,7 +27,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장 통합 테스트")
 internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -41,6 +43,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private val STORED_TRASHED_AT: LocalDateTime = LocalDateTime.of(2026, 12, 3, 12, 0)
         private val RESTORED_AT: Instant = Instant.parse("2026-12-10T00:00:00Z")
         private val DELETED_AT: Instant = Instant.parse("2026-12-04T12:00:00Z")
+        private val SAVED_AT: Instant = Instant.parse("2026-12-05T12:00:00Z")
     }
 
     @Autowired
@@ -81,6 +84,35 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
             { assertEquals(CONTENT, notes[0]["content"]) },
             { assertEquals(SIGNATURE, notes[0]["signature"]) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "쪽지를 보내면 보낸 사람의 임시 저장만 삭제하고 받는 사람의 임시 저장은 남긴다.")
+    fun noteSendDraftDeleteTest() {
+        insertFriends(
+            source = SENDER_USER_SEQ,
+            target = RECIPIENT_USER_SEQ,
+            deleted = false
+        )
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "작성 중",
+            savedAt = SENT_AT
+        )
+        insertNoteDraft(
+            userSeq = RECIPIENT_USER_SEQ,
+            recipientUserSeq = null,
+            content = "받는 사람이 작성 중",
+            savedAt = SENT_AT
+        )
+
+        noteCommandService.sendNote(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = createSendCommand(recipientUserSeq = RECIPIENT_USER_SEQ)
+        )
+
+        assertEquals(listOf(RECIPIENT_USER_SEQ), findNoteDraftRows().map { it["user_seq"] })
     }
 
     @Test
@@ -732,6 +764,84 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         )
 
         assertNull(findNoteRecipientDeletedAt(noteSeq = noteSeq))
+    }
+
+    @DisplayName(value = "받는 사람 없이 임시 저장하면 본문과 서명, 저장 시각을 저장한다.")
+    fun noteDraftFirstSaveTest() {
+        noteCommandService.saveNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = NoteDraftSaveCommand(
+                recipientUserSeq = null,
+                content = CONTENT,
+                signature = SIGNATURE,
+                savedAt = SAVED_AT
+            )
+        )
+
+        val drafts = findNoteDraftRows()
+        assertAll(
+            { assertEquals(1, drafts.size) },
+            { assertEquals(SENDER_USER_SEQ, drafts[0]["user_seq"]) },
+            { assertEquals(null, drafts[0]["recipient_user_seq"]) },
+            { assertEquals(CONTENT, drafts[0]["content"]) },
+            { assertEquals(SIGNATURE, drafts[0]["signature"]) },
+            { assertEquals(LocalDateTime.ofInstant(SAVED_AT, UTC), drafts[0]["saved_at"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 있는 사용자가 다시 저장하면 기존 내용을 덮어쓰고 1개만 남는다.")
+    fun noteDraftOverwriteTest() {
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "이전 본문",
+            savedAt = LocalDateTime.ofInstant(SAVED_AT, UTC)
+        )
+
+        noteCommandService.saveNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = NoteDraftSaveCommand(
+                recipientUserSeq = RECIPIENT_USER_SEQ,
+                content = CONTENT,
+                signature = null,
+                savedAt = SAVED_AT.plus(Duration.ofMinutes(1))
+            )
+        )
+
+        val drafts = findNoteDraftRows()
+        assertAll(
+            { assertEquals(1, drafts.size) },
+            { assertEquals(RECIPIENT_USER_SEQ, drafts[0]["recipient_user_seq"]) },
+            { assertEquals(CONTENT, drafts[0]["content"]) },
+            { assertEquals(null, drafts[0]["signature"]) },
+            { assertEquals(LocalDateTime.ofInstant(SAVED_AT.plus(Duration.ofMinutes(1)), UTC), drafts[0]["saved_at"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 없는 사용자가 동시에 두 번 저장해도 오류 없이 1개만 남는다.")
+    fun concurrentNoteDraftFirstSaveTest() {
+        val tasks = (1..2).map { index ->
+            {
+                noteCommandService.saveNoteDraft(
+                    tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                    command = NoteDraftSaveCommand(
+                        recipientUserSeq = null,
+                        content = "본문 $index",
+                        signature = null,
+                        savedAt = SAVED_AT
+                    )
+                )
+            }
+        }
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+
+        assertAll(
+            { assertTrue(results.all { it.isSuccess }) },
+            { assertEquals(1, findNoteDraftRows().size) }
+        )
     }
 
     private fun createSendCommand(recipientUserSeq: Long): NoteSendCommand {
