@@ -13,6 +13,7 @@ import com.thanksletter.app.core.shorturl.presentation.ShortUrlQueryApi
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi
 import com.thanksletter.app.core.user.presentation.LoginCommandApi
+import com.thanksletter.app.core.user.presentation.TokenCommandApi
 import com.thanksletter.app.core.user.presentation.UserBlockCommandApi
 import com.thanksletter.app.core.user.presentation.UserBlockQueryApi
 import com.thanksletter.app.core.user.presentation.UserQueryApi
@@ -41,6 +42,7 @@ import org.springframework.test.web.servlet.MockMvc
         RollingPaperPostItCommandApi::class,
         RollingPaperQueryApi::class,
         ShortUrlQueryApi::class,
+        TokenCommandApi::class,
         UserBlockCommandApi::class,
         UserBlockQueryApi::class,
         UserQueryApi::class,
