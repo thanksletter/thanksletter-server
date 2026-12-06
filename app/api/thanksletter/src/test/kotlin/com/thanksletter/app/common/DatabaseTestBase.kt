@@ -720,6 +720,25 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findNoteRecipientTrashedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT recipient_trashed_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
+    protected fun updateNoteRecipientTrashedAt(
+        noteSeq: Long,
+        trashedAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE note SET recipient_trashed_at = ? WHERE seq = ?",
+            Timestamp.valueOf(trashedAt),
+            noteSeq
+        )
+    }
+
     private fun createTablesOnce() {
         if (tablesCreated) {
             return

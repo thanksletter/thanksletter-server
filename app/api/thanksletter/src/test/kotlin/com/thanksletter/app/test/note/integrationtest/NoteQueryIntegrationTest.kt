@@ -140,6 +140,39 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "휴지통으로 옮긴 쪽지는 받은 쪽지 목록에서 제외한다.")
+    fun trashedNoteExcludedFromReceivedNoteSummariesTest() {
+        val trashedNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "휴지통",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "받은 쪽지",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = trashedNoteSeq,
+            trashedAt = SENT_AT.plusDays(1)
+        )
+
+        val notes = noteQueryService.findReceivedNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
+    }
+
+    @Test
     @DisplayName(value = "보낸 쪽지만 최근에 보낸 순서로 받은 사람의 읽은 시각과 함께 조회한다.")
     fun sentNoteSummariesTest() {
         val readNoteSeq = insertNote(
@@ -179,6 +212,32 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             { assertNull(notes[0].readAt) },
             { assertEquals(SENT_AT.plusHours(1), notes[1].readAt) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 휴지통으로 옮긴 쪽지도 보낸 쪽지 목록에서 조회한다.")
+    fun trashedNoteIncludedInSentNoteSummariesTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "휴지통",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = SENT_AT.plusDays(1)
+        )
+
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
     }
 
     @Test
