@@ -71,7 +71,7 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
             .andExpect(cookie().maxAge(ACCESS_TOKEN_COOKIE_NAME, TOKEN.accessTokenExpiresInSeconds))
             .andExpect(cookie().value(REFRESH_TOKEN_COOKIE_NAME, TOKEN.refreshToken))
             .andExpect(cookie().httpOnly(REFRESH_TOKEN_COOKIE_NAME, true))
-            .andExpect(cookie().path(REFRESH_TOKEN_COOKIE_NAME, "/api/auth/refresh"))
+            .andExpect(cookie().path(REFRESH_TOKEN_COOKIE_NAME, "/api/auth"))
             .andExpect(cookie().maxAge(REFRESH_TOKEN_COOKIE_NAME, TOKEN.refreshTokenExpiresInSeconds))
             .andExpect(cookie().maxAge(LOGIN_STATE_COOKIE_NAME, 0))
             .andDo(createLoginSuccessHandler(identifier = IDENTIFIER))

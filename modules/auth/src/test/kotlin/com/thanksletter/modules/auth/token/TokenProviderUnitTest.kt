@@ -135,6 +135,30 @@ class TokenProviderUnitTest : DescribeSpec({
         }
     }
 
+    describe("리프레시 토큰 확인") {
+        context("발급한 리프레시 토큰이면") {
+            it("사용자 식별자와 세션 ID를 응답한다.") {
+                val tokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
+                val token = tokenProvider.createToken(accessTokenClaims = accessTokenClaims)
+
+                val result = tokenProvider.findRefreshTokenClaims(refreshToken = token.refreshToken)
+
+                result shouldBe accessTokenClaims
+            }
+        }
+
+        context("액세스 토큰이면") {
+            it("null을 응답한다.") {
+                val tokenProvider = createTokenProvider(jwtProperties = createJwtProperties(secretKey = createRandomSecret()))
+                val token = tokenProvider.createToken(accessTokenClaims = accessTokenClaims)
+
+                val result = tokenProvider.findRefreshTokenClaims(refreshToken = token.accessToken)
+
+                result.shouldBeNull()
+            }
+        }
+    }
+
     describe("토큰 발급기 생성") {
         context("서명 키가 32바이트보다 짧으면") {
             it("IllegalStateException이 발생한다.") {
