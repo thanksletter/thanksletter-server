@@ -12,10 +12,10 @@ object LoginSessionKeys {
         userSeq: Long,
         sessionId: String
     ): String {
-        return "$LOGIN_SESSION_KEY_PREFIX:$userSeq:$sessionId"
+        return "$LOGIN_SESSION_KEY_PREFIX:{$userSeq}:$sessionId"
     }
 
     fun createUserLoginSessionsKey(userSeq: Long): String {
-        return "$USER_LOGIN_SESSIONS_KEY_PREFIX:$userSeq"
+        return "$USER_LOGIN_SESSIONS_KEY_PREFIX:{$userSeq}"
     }
 }
