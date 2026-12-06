@@ -1,11 +1,14 @@
 package com.thanksletter.app.core.note.presentation
 
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.application.command.NoteTrashCommand
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
+import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.CONTENT_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.SIGNATURE_MAX_LENGTH
+import java.time.Instant
 import org.springframework.stereotype.Component
 
 @Component
@@ -16,6 +19,7 @@ class NoteClientValidator {
         const val CONTENT_TOO_LONG_MESSAGE = "쪽지 본문은 ${CONTENT_MAX_LENGTH}자까지 입력할 수 있습니다."
         const val SIGNATURE_EMPTY_MESSAGE = "서명을 입력해 주세요."
         const val SIGNATURE_TOO_LONG_MESSAGE = "서명은 ${SIGNATURE_MAX_LENGTH}자까지 입력할 수 있습니다."
+        const val NOTE_SEQS_MAX_SIZE = 50
     }
 
     fun validateNoteSendRequest(request: NoteSendRequest): NoteSendCommand {
@@ -66,5 +70,27 @@ class NoteClientValidator {
                 detailMessage = "쪽지가 올바르지 않습니다."
             )
         }
+    }
+
+    fun validateNoteTrashRequest(
+        request: NoteSeqsRequest,
+        trashedAt: Instant
+    ): NoteTrashCommand {
+        val noteSeqs = validateNoteSeqs(noteSeqs = request.noteSeqs)
+        return NoteTrashCommand(
+            noteSeqs = noteSeqs,
+            trashedAt = trashedAt
+        )
+    }
+
+    private fun validateNoteSeqs(noteSeqs: List<Long>?): List<Long> {
+        val distinctNoteSeqs = noteSeqs?.distinct()
+        if (distinctNoteSeqs.isNullOrEmpty() || NOTE_SEQS_MAX_SIZE < distinctNoteSeqs.size || distinctNoteSeqs.any { it <= 0 }) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "쪽지는 한 번에 1개에서 ${NOTE_SEQS_MAX_SIZE}개까지 선택할 수 있습니다."
+            )
+        }
+        return distinctNoteSeqs
     }
 }

@@ -7,7 +7,10 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
+import java.time.temporal.ChronoUnit.MICROS
 
 @Entity
 @Table(name = "note")
@@ -30,7 +33,10 @@ class NoteJpaEntity(
     val signature: String,
 
     @Column(name = "read_at")
-    private var _readAt: LocalDateTime? = null
+    private var _readAt: LocalDateTime? = null,
+
+    @Column(name = "recipient_trashed_at")
+    private var _recipientTrashedAt: LocalDateTime? = null
 ) : BaseEntity() {
 
     companion object {
@@ -40,4 +46,18 @@ class NoteJpaEntity(
 
     val readAt: LocalDateTime?
         get() = _readAt
+
+    val recipientTrashedAt: LocalDateTime?
+        get() = _recipientTrashedAt
+
+    fun isReceivedBy(userSeq: Long): Boolean {
+        return !deleted && recipientUserSeq == userSeq
+    }
+
+    fun moveToTrash(trashedAt: Instant) {
+        if (_recipientTrashedAt != null) {
+            return
+        }
+        this._recipientTrashedAt = LocalDateTime.ofInstant(trashedAt.truncatedTo(MICROS), UTC)
+    }
 }

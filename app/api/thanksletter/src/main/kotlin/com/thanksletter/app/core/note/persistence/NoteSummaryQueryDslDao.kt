@@ -45,6 +45,7 @@ internal class NoteSummaryQueryDslDao(
             .where(
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
+                n._recipientTrashedAt.isNull,
                 ub.seq.isNull,
                 index?.let { n.seq.lt(it) }
             )

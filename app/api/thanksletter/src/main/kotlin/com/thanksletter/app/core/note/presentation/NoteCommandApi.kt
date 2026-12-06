@@ -2,6 +2,7 @@ package com.thanksletter.app.core.note.presentation
 
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
+import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.app.core.note.presentation.response.NoteSendResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
@@ -49,6 +50,22 @@ class NoteCommandApi(
             tlUser = thanksLetterUser,
             noteSeq = noteSeq,
             readAt = Instant.now()
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PostMapping(path = ["/trash"])
+    fun moveReceivedNotesToTrash(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestBody request: NoteSeqsRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateNoteTrashRequest(
+            request = request,
+            trashedAt = Instant.now()
+        )
+        noteCommandService.moveReceivedNotesToTrash(
+            tlUser = thanksLetterUser,
+            command = command
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }

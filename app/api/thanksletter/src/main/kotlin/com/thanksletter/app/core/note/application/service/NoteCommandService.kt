@@ -3,6 +3,7 @@ package com.thanksletter.app.core.note.application.service
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.application.command.NoteTrashCommand
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
@@ -12,6 +13,7 @@ import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
 import com.thanksletter.storage.rdb.core.note.repository.NoteCommandRepository
+import com.thanksletter.storage.rdb.core.note.repository.NoteQueryRepository
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
@@ -22,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class NoteCommandService(
     private val noteCommandRepository: NoteCommandRepository,
+    private val noteQueryRepository: NoteQueryRepository,
     private val noteSummaryQueryRepository: NoteSummaryQueryRepository,
     private val friendQueryService: FriendQueryUseCase
 ) : NoteCommandUseCase {
@@ -77,5 +80,28 @@ class NoteCommandService(
             noteSeq = noteSeq,
             readAt = LocalDateTime.ofInstant(readAt.truncatedTo(SECONDS), UTC)
         )
+    }
+
+    @Transactional
+    override fun moveReceivedNotesToTrash(
+        tlUser: ThanksLetterUser,
+        command: NoteTrashCommand
+    ) {
+        val notes = findReceivedNotes(
+            tlUser = tlUser,
+            noteSeqs = command.noteSeqs
+        )
+        notes.forEach { it.moveToTrash(trashedAt = command.trashedAt) }
+    }
+
+    private fun findReceivedNotes(
+        tlUser: ThanksLetterUser,
+        noteSeqs: List<Long>
+    ): List<NoteJpaEntity> {
+        val notes = noteQueryRepository.findBySeqs(noteSeqs = noteSeqs)
+        if (notes.size != noteSeqs.size || notes.any { !it.isReceivedBy(userSeq = tlUser.userSeq) }) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        return notes
     }
 }
