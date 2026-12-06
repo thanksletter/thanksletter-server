@@ -29,6 +29,10 @@ class UserJpaEntity(
     private var _invitationAutoFriend: Boolean = true
 ) : BaseEntity() {
 
+    companion object {
+        const val WITHDRAWN_USER_NICKNAME = "탈퇴한 사용자"
+    }
+
     val nickname: String
         get() = _nickname
 
@@ -47,5 +51,11 @@ class UserJpaEntity(
 
     fun updateFriendListPublic(friendListPublic: Boolean) {
         this._friendListPublic = friendListPublic
+    }
+
+    fun withdraw() {
+        this._deleted = true
+        this._nickname = WITHDRAWN_USER_NICKNAME
+        this._phoneNumber = null
     }
 }

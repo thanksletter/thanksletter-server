@@ -9,4 +9,6 @@ interface TokenCommandUseCase {
     fun reissueToken(refreshToken: String?): ThanksLetterToken
 
     fun deleteLoginSessionByRefreshToken(refreshToken: String?)
+
+    fun deleteAllLoginSessionsByUserSeq(userSeq: Long)
 }

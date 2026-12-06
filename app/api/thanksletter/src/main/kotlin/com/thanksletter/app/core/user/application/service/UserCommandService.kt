@@ -75,4 +75,11 @@ class UserCommandService(
             ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
         user.updateInvitationAutoFriend(invitationAutoFriend = command.invitationAutoFriend)
     }
+
+    @Transactional
+    override fun withdrawUser(tlUser: ThanksLetterUser) {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
+        user.withdraw()
+        userSocialAccountCommandRepository.deleteAllByUserSeq(userSeq = tlUser.userSeq)
+    }
 }

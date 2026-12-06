@@ -68,4 +68,8 @@ class TokenCommandService(
             sessionId = refreshTokenClaims.sessionId
         )
     }
+
+    override fun deleteAllLoginSessionsByUserSeq(userSeq: Long) {
+        loginSessionCommandRepository.deleteAllByUserSeq(userSeq = userSeq)
+    }
 }
