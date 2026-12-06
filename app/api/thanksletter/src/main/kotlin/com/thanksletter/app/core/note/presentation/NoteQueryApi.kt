@@ -4,6 +4,7 @@ import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedDetailResponse
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedSummaryResponse
 import com.thanksletter.app.core.note.presentation.response.NoteSentSummaryResponse
+import com.thanksletter.app.core.note.presentation.response.NoteTrashSummaryResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.api.paging.CursorPageable
@@ -55,6 +56,22 @@ class NoteQueryApi(
             cursor = cursor
         )
         val payload = notes.map { NoteSentSummaryResponse.from(note = it) }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/trash"])
+    fun findTrashNoteSummariesByCursor(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @CursorPageable cursor: Cursor
+    ): ApiResponse<List<NoteTrashSummaryResponse>> {
+        val notes = noteQueryService.findTrashNoteSummariesByCursor(
+            tlUser = thanksLetterUser,
+            cursor = cursor
+        )
+        val payload = notes.map { NoteTrashSummaryResponse.from(note = it) }
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

@@ -3,6 +3,7 @@ package com.thanksletter.app.core.note.persistence
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 
 interface NoteSummaryQueryRepository {
     fun findReceivedByRecipientUserSeqAndCursor(
@@ -26,4 +27,10 @@ interface NoteSummaryQueryRepository {
         index: Long?,
         size: Int
     ): List<NoteSentSummaryDto>
+
+    fun findTrashByRecipientUserSeqAndCursor(
+        recipientUserSeq: Long,
+        index: Long?,
+        size: Int
+    ): List<NoteTrashSummaryDto>
 }

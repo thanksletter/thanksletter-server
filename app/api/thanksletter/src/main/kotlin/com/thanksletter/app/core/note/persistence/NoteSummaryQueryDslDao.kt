@@ -5,6 +5,7 @@ import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
@@ -138,6 +139,44 @@ internal class NoteSummaryQueryDslDao(
             .where(
                 n.senderUserSeq.eq(senderUserSeq),
                 n._deleted.isFalse,
+                ub.seq.isNull,
+                index?.let { n.seq.lt(it) }
+            )
+            .orderBy(n.seq.desc())
+            .limit(size.toLong())
+            .fetch()
+    }
+
+    override fun findTrashByRecipientUserSeqAndCursor(
+        recipientUserSeq: Long,
+        index: Long?,
+        size: Int
+    ): List<NoteTrashSummaryDto> {
+        return queryFactory.select(
+            Projections.constructor(
+                NoteTrashSummaryDto::class.java,
+                n.seq,
+                n.senderUserSeq,
+                u._nickname,
+                n.content.substring(0, CONTENT_HEAD_MAX_LENGTH),
+                n._createdAt,
+                n._recipientTrashedAt
+            )
+        )
+            .from(n)
+            .leftJoin(u).on(
+                u.seq.eq(n.senderUserSeq),
+                u._deleted.isFalse
+            )
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(recipientUserSeq),
+                ub.blockedUserSeq.eq(n.senderUserSeq),
+                ub._deleted.isFalse
+            )
+            .where(
+                n.recipientUserSeq.eq(recipientUserSeq),
+                n._deleted.isFalse,
+                n._recipientTrashedAt.isNotNull,
                 ub.seq.isNull,
                 index?.let { n.seq.lt(it) }
             )

@@ -7,6 +7,7 @@ import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.stereotype.Service
@@ -48,6 +49,18 @@ class NoteQueryService(
     ): List<NoteSentSummaryDto> {
         return noteSummaryQueryRepository.findSentBySenderUserSeqAndCursor(
             senderUserSeq = tlUser.userSeq,
+            index = cursor.index,
+            size = cursor.limit
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findTrashNoteSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor
+    ): List<NoteTrashSummaryDto> {
+        return noteSummaryQueryRepository.findTrashByRecipientUserSeqAndCursor(
+            recipientUserSeq = tlUser.userSeq,
             index = cursor.index,
             size = cursor.limit
         )
