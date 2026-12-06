@@ -6,11 +6,17 @@ import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.command.NoteReportCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.domain.note.NoteReportReason
+import com.thanksletter.domain.note.NoteReportReason.ETC
+import com.thanksletter.domain.note.NoteReportReason.HARASSMENT
+import com.thanksletter.domain.note.NoteReportStatus.RECEIVED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -28,7 +34,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장, 신고 통합 테스트")
 internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -46,6 +52,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private val RESTORED_AT: Instant = Instant.parse("2026-12-10T00:00:00Z")
         private val DELETED_AT: Instant = Instant.parse("2026-12-04T12:00:00Z")
         private val SAVED_AT: Instant = Instant.parse("2026-12-05T12:00:00Z")
+        private val REPORTED_AT: Instant = Instant.parse("2026-12-06T12:00:00Z")
     }
 
     @Autowired
@@ -958,6 +965,158 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         }
         assertEquals(1, findNoteRows().size)
         assertTrue(findNoteDraftRows().isEmpty())
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 괴롭힘으로 신고하면 신고를 접수하고 신고한 시각을 저장한다.")
+    fun receivedNoteReportTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+
+        noteCommandService.reportReceivedNote(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = createReportCommand(
+                noteSeq = noteSeq,
+                reasonCode = HARASSMENT,
+                detail = null
+            )
+        )
+
+        val reports = findNoteReportRows()
+        assertAll(
+            { assertEquals(LocalDateTime.ofInstant(REPORTED_AT, UTC), findNoteReportedAt(noteSeq = noteSeq)) },
+            { assertEquals(1, reports.size) },
+            { assertEquals(noteSeq, reports[0]["note_seq"]) },
+            { assertEquals(RECIPIENT_USER_SEQ, reports[0]["reporter_user_seq"]) },
+            { assertEquals(RECEIVED.name, reports[0]["status"]) },
+            { assertEquals(HARASSMENT.name, reports[0]["reason_code"]) },
+            { assertEquals(null, reports[0]["detail"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "휴지통에 있는 쪽지를 기타 사유로 신고하면 신고 내용과 함께 접수한다.")
+    fun trashNoteEtcReportTest() {
+        val noteSeq = insertTrashNotes(count = 1)[0]
+
+        noteCommandService.reportReceivedNote(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = createReportCommand(
+                noteSeq = noteSeq,
+                reasonCode = ETC,
+                detail = "계속 연락해요"
+            )
+        )
+
+        val reports = findNoteReportRows()
+        assertAll(
+            { assertEquals(ETC.name, reports[0]["reason_code"]) },
+            { assertEquals("계속 연락해요", reports[0]["detail"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "이미 신고한 쪽지를 다시 신고하면 NOTE_ALREADY_REPORTED 예외가 발생한다.")
+    fun reportedNoteReReportRejectionTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        updateNoteReportedAt(
+            noteSeq = noteSeq,
+            reportedAt = LocalDateTime.ofInstant(REPORTED_AT, UTC)
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.reportReceivedNote(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                command = createReportCommand(
+                    noteSeq = noteSeq,
+                    reasonCode = HARASSMENT,
+                    detail = null
+                )
+            )
+        }
+
+        assertEquals(NOTE_ALREADY_REPORTED, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 같은 쪽지를 동시에 두 번 신고하면 한 번만 접수한다.")
+    fun concurrentNoteReportTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        val tasks = (1..2).map {
+            {
+                noteCommandService.reportReceivedNote(
+                    tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                    command = createReportCommand(
+                        noteSeq = noteSeq,
+                        reasonCode = HARASSMENT,
+                        detail = null
+                    )
+                )
+            }
+        }
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+
+        val failure = results.single { it.isFailure }.exceptionOrNull()
+        assertAll(
+            { assertEquals(1, results.count { it.isSuccess }) },
+            { assertEquals(NOTE_ALREADY_REPORTED, (failure as NoteTypeException).codeAndMessage) },
+            { assertEquals(1, findNoteReportRows().size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 자신이 보낸 쪽지를 신고하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun senderNoteReportRejectionTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.reportReceivedNote(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                command = createReportCommand(
+                    noteSeq = noteSeq,
+                    reasonCode = HARASSMENT,
+                    detail = null
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
+            { assertTrue(findNoteReportRows().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "신고한 쪽지를 열람하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun reportedNoteReadRejectionTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        updateNoteReportedAt(
+            noteSeq = noteSeq,
+            reportedAt = LocalDateTime.ofInstant(REPORTED_AT, UTC)
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.readReceivedNote(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                noteSeq = noteSeq,
+                readAt = READ_AT
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    private fun createReportCommand(
+        noteSeq: Long,
+        reasonCode: NoteReportReason,
+        detail: String?
+    ): NoteReportCommand {
+        return NoteReportCommand(
+            noteSeq = noteSeq,
+            reasonCode = reasonCode,
+            detail = detail,
+            reportedAt = REPORTED_AT
+        )
     }
 
     private fun createSendCommand(recipientUserSeq: Long): NoteSendCommand {

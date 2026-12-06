@@ -176,6 +176,40 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "받은 사람이 신고한 쪽지는 받은 쪽지 목록에서 제외하고 보낸 쪽지 목록에서는 조회한다.")
+    fun reportedNoteSummariesTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "신고",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteReportedAt(
+            noteSeq = noteSeq,
+            reportedAt = SENT_AT.plusDays(1)
+        )
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+
+        val receivedNotes = noteQueryService.findReceivedNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = cursor
+        )
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = cursor
+        )
+
+        assertAll(
+            { assertEquals(emptyList<Long>(), receivedNotes.map { it.noteSeq }) },
+            { assertEquals(listOf(noteSeq), sentNotes.map { it.noteSeq }) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "보낸 쪽지만 최근에 보낸 순서로 받은 사람의 읽은 시각과 함께 조회한다.")
     fun sentNoteSummariesTest() {
         val readNoteSeq = insertNote(

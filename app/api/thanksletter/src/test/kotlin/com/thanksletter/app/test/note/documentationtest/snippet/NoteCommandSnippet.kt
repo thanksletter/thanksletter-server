@@ -35,6 +35,12 @@ object NoteCommandSnippet {
         fieldWithPath("content").description("작성 중인 본문 (최대 1,000자, 빈 값 허용)").optional(),
         fieldWithPath("signature").description("보낸 사람 서명, \"드림\" 제외 (최대 10자, 입력 전에는 null)").optional()
     )
+    private const val REPORT_SUMMARY = "받은 쪽지 신고 API"
+    private const val REPORT_DESCRIPTION = "받은 쪽지를 신고합니다. 신고한 쪽지는 받은 쪽지 목록, 휴지통, 열람에서 보이지 않습니다. 같은 쪽지는 한 번만 신고할 수 있습니다."
+    private val REPORT_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("reasonCode").description("신고 사유 (HARASSMENT: 괴롭힘, SPAM: 스팸, ETC: 기타)"),
+        fieldWithPath("detail").description("신고 내용 (최대 500자, 기타 사유는 필수)").optional()
+    )
     private val SEND_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("draftId").description("작성 중인 쪽지의 UUID. 생략하면 기존 임시 저장을 유지합니다.").optional(),
         fieldWithPath("recipientUserSeq").description("쪽지를 받을 친구의 사용자 식별자"),
@@ -115,6 +121,20 @@ object NoteCommandSnippet {
                 .summary(DRAFT_SAVE_SUMMARY)
                 .description(DRAFT_SAVE_DESCRIPTION)
                 .requestFields(DRAFT_SAVE_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createNoteReportHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(REPORT_SUMMARY)
+                .description(REPORT_DESCRIPTION)
+                .pathParameters(NOTE_SEQ_PATH_PARAMETER)
+                .requestFields(REPORT_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

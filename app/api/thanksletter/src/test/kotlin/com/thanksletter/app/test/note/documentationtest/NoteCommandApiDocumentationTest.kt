@@ -3,18 +3,22 @@ package com.thanksletter.app.test.note.documentationtest
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
+import com.thanksletter.app.core.note.presentation.request.NoteReportRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createEmptyTrashHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteDraftSaveHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNotePermanentDeleteHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteReportHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteRestoreHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteSendHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteReadHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteRemoveHandler
+import com.thanksletter.domain.note.NoteReportReason.ETC
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import io.mockk.every
@@ -28,7 +32,7 @@ import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.pos
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장, 신고 문서화 테스트")
 internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
@@ -36,6 +40,11 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         private const val READ_PATH = "/api/notes/{noteSeq}/read"
         private const val NOTE_SEQ = 10L
         private const val DRAFT_PATH = "/api/notes/draft"
+        private const val REPORT_PATH = "/api/notes/{noteSeq}/reports"
+        private val REPORT_REQUEST = NoteReportRequest(
+            reasonCode = ETC,
+            detail = "모르는 사람이 계속 보내요"
+        )
         private val DRAFT_SAVE_REQUEST = NoteDraftSaveRequest(
             draftId = "615d7027-7dc2-49b7-a952-9e341fb39337",
             recipientUserSeq = 2L,
@@ -280,5 +289,62 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isNoContent)
             .andDo(createNoteDraftSaveHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "받은 쪽지를 신고하면 201 응답을 받는다.")
+    fun noteReportCreatedDocumentationTest() {
+        justRun {
+            noteCommandService.reportReceivedNote(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            post(REPORT_PATH, NOTE_SEQ)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(REPORT_REQUEST))
+        )
+            .andExpect(status().isCreated)
+            .andDo(createNoteReportHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "내가 받지 않은 쪽지를 신고하면 404 응답을 받는다.")
+    fun notReceivedNoteReportNotFoundDocumentationTest() {
+        every {
+            noteCommandService.reportReceivedNote(
+                tlUser = any(),
+                command = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+
+        mockMvc.perform(
+            post(REPORT_PATH, NOTE_SEQ)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(REPORT_REQUEST))
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createNoteReportHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "이미 신고한 쪽지를 다시 신고하면 409 응답을 받는다.")
+    fun reportedNoteReportConflictDocumentationTest() {
+        every {
+            noteCommandService.reportReceivedNote(
+                tlUser = any(),
+                command = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_ALREADY_REPORTED)
+
+        mockMvc.perform(
+            post(REPORT_PATH, NOTE_SEQ)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(REPORT_REQUEST))
+        )
+            .andExpect(status().isConflict)
+            .andDo(createNoteReportHandler(identifier = IDENTIFIER))
     }
 }
