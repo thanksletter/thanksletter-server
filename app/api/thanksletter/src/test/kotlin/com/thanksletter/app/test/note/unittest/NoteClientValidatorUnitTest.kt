@@ -1,11 +1,16 @@
 package com.thanksletter.app.test.note.unittest
 
 import com.thanksletter.app.core.note.presentation.NoteClientValidator
+import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.CONTENT_EMPTY_MESSAGE
+import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.CONTENT_TOO_LONG_MESSAGE
+import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.SIGNATURE_EMPTY_MESSAGE
+import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.SIGNATURE_TOO_LONG_MESSAGE
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.CONTENT_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.SIGNATURE_MAX_LENGTH
+import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -81,43 +86,81 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
 
+        context(name = "본문이 없으면") {
+            it(name = "본문을 입력하라는 CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteSendRequest(request = createSendRequest(content = null))
+                }
+
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe CONTENT_EMPTY_MESSAGE
+                }
+            }
+        }
+
         context(name = "본문이 공백뿐이면") {
-            it(name = "CommonException이 발생한다.") {
+            it(name = "본문을 입력하라는 CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateNoteSendRequest(request = createSendRequest(content = "   "))
                 }
 
-                exception.codeAndMessage shouldBe BAD_REQUEST
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe CONTENT_EMPTY_MESSAGE
+                }
             }
         }
 
         context(name = "본문이 1,001자이면") {
-            it(name = "CommonException이 발생한다.") {
+            it(name = "최대 글자 수를 넘었다는 CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateNoteSendRequest(request = createSendRequest(content = "가".repeat(n = CONTENT_MAX_LENGTH + 1)))
                 }
 
-                exception.codeAndMessage shouldBe BAD_REQUEST
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe CONTENT_TOO_LONG_MESSAGE
+                }
+            }
+        }
+
+        context(name = "서명이 없으면") {
+            it(name = "서명을 입력하라는 CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteSendRequest(request = createSendRequest(signature = null))
+                }
+
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe SIGNATURE_EMPTY_MESSAGE
+                }
             }
         }
 
         context(name = "서명이 공백뿐이면") {
-            it(name = "CommonException이 발생한다.") {
+            it(name = "서명을 입력하라는 CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateNoteSendRequest(request = createSendRequest(signature = "   "))
                 }
 
-                exception.codeAndMessage shouldBe BAD_REQUEST
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe SIGNATURE_EMPTY_MESSAGE
+                }
             }
         }
 
         context(name = "서명이 11자이면") {
-            it(name = "CommonException이 발생한다.") {
+            it(name = "최대 글자 수를 넘었다는 CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateNoteSendRequest(request = createSendRequest(signature = "나".repeat(n = SIGNATURE_MAX_LENGTH + 1)))
                 }
 
-                exception.codeAndMessage shouldBe BAD_REQUEST
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe SIGNATURE_TOO_LONG_MESSAGE
+                }
             }
         }
     }
