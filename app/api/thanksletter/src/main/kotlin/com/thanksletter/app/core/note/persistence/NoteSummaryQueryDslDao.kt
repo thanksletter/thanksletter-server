@@ -4,6 +4,7 @@ import com.querydsl.core.types.Projections
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
+import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
 import org.springframework.stereotype.Repository
 
@@ -33,9 +34,15 @@ internal class NoteSummaryQueryDslDao(
                 u.seq.eq(n.senderUserSeq),
                 u._deleted.isFalse
             )
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(recipientUserSeq),
+                ub.blockedUserSeq.eq(n.senderUserSeq),
+                ub._deleted.isFalse
+            )
             .where(
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
+                ub.seq.isNull,
                 index?.let { n.seq.lt(it) }
             )
             .orderBy(n.seq.desc())
