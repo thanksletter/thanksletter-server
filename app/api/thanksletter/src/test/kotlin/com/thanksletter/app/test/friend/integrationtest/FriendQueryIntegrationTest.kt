@@ -242,25 +242,33 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "나를 차단한 사용자의 친구 목록을 조회하면 FriendTypeException이 발생한다.")
+    @DisplayName(value = "나를 차단한 사용자의 친구 목록은 공개 설정대로 조회하고 나도 친구로 포함된다.")
     fun blockedByUserFriendSummariesTest() {
+        insertFriends(
+            source = FIRST_FRIEND_USER_SEQ,
+            target = USER_SEQ,
+            deleted = false
+        )
+        insertFriends(
+            source = FIRST_FRIEND_USER_SEQ,
+            target = SECOND_FRIEND_USER_SEQ,
+            deleted = false
+        )
         insertUserBlock(
             blockerUserSeq = FIRST_FRIEND_USER_SEQ,
             blockedUserSeq = USER_SEQ
         )
 
-        val exception = assertThrows<FriendTypeException> {
-            friendQueryService.findFriendSummariesByUserSeqAndCursor(
-                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-                userSeq = FIRST_FRIEND_USER_SEQ,
-                cursor = Cursor(
-                    index = null,
-                    limit = PAGE_LIMIT
-                )
+        val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            userSeq = FIRST_FRIEND_USER_SEQ,
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
             )
-        }
+        )
 
-        assertEquals(FRIEND_USER_NOT_FOUND, exception.codeAndMessage)
+        assertEquals(listOf(SECOND_FRIEND_USER_SEQ, USER_SEQ), friendSummaries.map { it.userSeq })
     }
 
     @Test
@@ -283,5 +291,83 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(FRIEND_USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "내가 차단한 친구는 내 친구 목록에 포함되지 않는다.")
+    fun blockedFriendExclusionTest() {
+        insertFriends(
+            source = USER_SEQ,
+            target = FIRST_FRIEND_USER_SEQ,
+            deleted = false
+        )
+        insertFriends(
+            source = USER_SEQ,
+            target = SECOND_FRIEND_USER_SEQ,
+            deleted = false
+        )
+        insertUserBlock(
+            blockerUserSeq = USER_SEQ,
+            blockedUserSeq = FIRST_FRIEND_USER_SEQ
+        )
+
+        val friendSummaries = friendQueryService.findFriendSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertEquals(listOf(SECOND_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
+    }
+
+    @Test
+    @DisplayName(value = "차단을 해제한 친구는 내 친구 목록에 다시 포함된다.")
+    fun unblockedFriendInclusionTest() {
+        insertFriends(
+            source = USER_SEQ,
+            target = FIRST_FRIEND_USER_SEQ,
+            deleted = false
+        )
+        insertUserBlock(
+            blockerUserSeq = USER_SEQ,
+            blockedUserSeq = FIRST_FRIEND_USER_SEQ
+        )
+        updateUserBlockDeleted()
+
+        val friendSummaries = friendQueryService.findFriendSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertEquals(listOf(FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
+    }
+
+    @Test
+    @DisplayName(value = "나를 차단한 친구의 내 친구 목록에서는 그 친구가 그대로 포함된다.")
+    fun blockerFriendInclusionTest() {
+        insertFriends(
+            source = USER_SEQ,
+            target = FIRST_FRIEND_USER_SEQ,
+            deleted = false
+        )
+        insertUserBlock(
+            blockerUserSeq = FIRST_FRIEND_USER_SEQ,
+            blockedUserSeq = USER_SEQ
+        )
+
+        val friendSummaries = friendQueryService.findFriendSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertEquals(listOf(FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
     }
 }

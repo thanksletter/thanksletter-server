@@ -108,7 +108,7 @@ internal class FriendRequestCommandApiDocumentationTest : DocumentationTestBase(
             )
         } throws CommonException.of(
             codeAndMessage = FORBIDDEN,
-            detailMessage = "친구 요청을 할 수 없습니다."
+            detailMessage = "차단한 사람에게는 친구 요청을 보낼 수 없습니다."
         )
 
         mockMvc.perform(
