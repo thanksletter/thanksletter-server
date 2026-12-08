@@ -13,7 +13,7 @@ object NoteCommandSnippet {
 
     private const val TAG = "쪽지"
     private const val SEND_SUMMARY = "쪽지 발송 API"
-    private const val SEND_DESCRIPTION = "친구에게 쪽지를 보냅니다. 친구가 아니거나 서로 차단한 관계면 보낼 수 없습니다."
+    private const val SEND_DESCRIPTION = "친구에게 쪽지를 보냅니다. 친구가 아니면 보낼 수 없고, 차단하면 친구 관계가 삭제되어 보낼 수 없습니다."
     private val SEND_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("recipientUserSeq").description("쪽지를 받을 친구의 사용자 식별자"),
         fieldWithPath("content").description("쪽지 본문 (1~1,000자)"),

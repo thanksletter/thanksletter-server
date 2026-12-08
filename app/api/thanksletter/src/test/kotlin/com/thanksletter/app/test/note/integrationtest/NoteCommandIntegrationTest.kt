@@ -117,12 +117,12 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "받는 사람이 보낸 사람을 차단했으면 친구여도 FORBIDDEN 예외가 발생한다.")
+    @DisplayName(value = "받는 사람이 보낸 사람을 차단해 친구 관계가 삭제되었으면 FORBIDDEN 예외가 발생한다.")
     fun blockedByRecipientNoteRejectionTest() {
         insertFriends(
             source = SENDER_USER_SEQ,
             target = RECIPIENT_USER_SEQ,
-            deleted = false
+            deleted = true
         )
         insertUserBlock(
             blockerUserSeq = RECIPIENT_USER_SEQ,

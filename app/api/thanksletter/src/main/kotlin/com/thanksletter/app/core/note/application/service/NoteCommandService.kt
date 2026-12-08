@@ -3,7 +3,6 @@ package com.thanksletter.app.core.note.application.service
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
-import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -16,8 +15,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class NoteCommandService(
     private val noteCommandRepository: NoteCommandRepository,
-    private val friendQueryService: FriendQueryUseCase,
-    private val userQueryService: UserQueryUseCase
+    private val friendQueryService: FriendQueryUseCase
 ) : NoteCommandUseCase {
 
     @Transactional
@@ -37,11 +35,7 @@ class NoteCommandService(
             source = senderUserSeq,
             target = recipientUserSeq
         )
-        val blocked = userQueryService.existsBlockBySourceAndTarget(
-            source = senderUserSeq,
-            target = recipientUserSeq
-        )
-        if (!friend || blocked) {
+        if (!friend) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
                 detailMessage = "친구에게만 쪽지를 보낼 수 있습니다."
