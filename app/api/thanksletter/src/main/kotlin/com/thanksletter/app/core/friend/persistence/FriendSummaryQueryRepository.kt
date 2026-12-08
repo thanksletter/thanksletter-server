@@ -8,4 +8,10 @@ interface FriendSummaryQueryRepository {
         index: Long?,
         size: Int
     ): List<FriendSummaryDto>
+
+    fun findActiveExceptBlockedBySourceAndCursor(
+        source: Long,
+        index: Long?,
+        size: Int
+    ): List<FriendSummaryDto>
 }

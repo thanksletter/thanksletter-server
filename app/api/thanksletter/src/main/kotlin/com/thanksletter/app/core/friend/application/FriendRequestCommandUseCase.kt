@@ -15,11 +15,6 @@ interface FriendRequestCommandUseCase {
         friendRequestSeq: Long
     )
 
-    fun declinePendingFriendRequestsBySourceAndTarget(
-        source: Long,
-        target: Long
-    )
-
     fun declineFriendRequest(
         tlUser: ThanksLetterUser,
         friendRequestSeq: Long

@@ -26,7 +26,7 @@ class FriendQueryService(
         tlUser: ThanksLetterUser,
         cursor: Cursor
     ): List<FriendSummaryDto> {
-        return friendSummaryQueryRepository.findActiveBySourceAndCursor(
+        return friendSummaryQueryRepository.findActiveExceptBlockedBySourceAndCursor(
             source = tlUser.userSeq,
             index = cursor.index,
             size = cursor.limit
@@ -41,9 +41,9 @@ class FriendQueryService(
     ): List<FriendSummaryDto> {
         val friendListPublic = userQueryService.findFriendListPublicByUserSeq(userSeq = userSeq)
             ?: throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
-        val blocked = userQueryService.existsBlockBySourceAndTarget(
-            source = tlUser.userSeq,
-            target = userSeq
+        val blocked = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = tlUser.userSeq,
+            blockedUserSeq = userSeq
         )
         if (blocked) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)

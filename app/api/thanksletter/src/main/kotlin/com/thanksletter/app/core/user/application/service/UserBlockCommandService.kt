@@ -1,7 +1,5 @@
 package com.thanksletter.app.core.user.application.service
 
-import com.thanksletter.app.core.friend.application.FriendCommandUseCase
-import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
 import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_BLOCKED_USER
@@ -22,9 +20,7 @@ import org.springframework.transaction.annotation.Transactional
 class UserBlockCommandService(
     private val userQueryRepository: UserQueryRepository,
     private val userBlockQueryRepository: UserBlockQueryRepository,
-    private val userBlockCommandRepository: UserBlockCommandRepository,
-    private val friendCommandService: FriendCommandUseCase,
-    private val friendRequestCommandService: FriendRequestCommandUseCase
+    private val userBlockCommandRepository: UserBlockCommandRepository
 ) : UserBlockCommandUseCase {
 
     @Transactional
@@ -54,15 +50,6 @@ class UserBlockCommandService(
             userBlock = userBlock,
             blockerUserSeq = blockerUserSeq,
             blockedUserSeq = blockedUserSeq
-        )
-        friendCommandService.deleteFriendsBySourceAndTarget(
-            source = blockerUserSeq,
-            target = blockedUserSeq,
-            deletedAt = command.blockedAt
-        )
-        friendRequestCommandService.declinePendingFriendRequestsBySourceAndTarget(
-            source = blockerUserSeq,
-            target = blockedUserSeq
         )
     }
 
