@@ -1,7 +1,6 @@
 package com.thanksletter.app.core.note.application
 
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
-import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
 
@@ -15,5 +14,5 @@ interface NoteCommandUseCase {
         tlUser: ThanksLetterUser,
         noteSeq: Long,
         readAt: Instant
-    ): NoteReceivedDetailDto
+    )
 }

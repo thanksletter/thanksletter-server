@@ -7,10 +7,7 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
-import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneOffset.UTC
-import java.time.temporal.ChronoUnit.MICROS
 
 @Entity
 @Table(name = "note")
@@ -43,15 +40,4 @@ class NoteJpaEntity(
 
     val readAt: LocalDateTime?
         get() = _readAt
-
-    fun isReceivedBy(userSeq: Long): Boolean {
-        return !deleted && recipientUserSeq == userSeq
-    }
-
-    fun read(readAt: Instant) {
-        if (_readAt != null) {
-            return
-        }
-        this._readAt = LocalDateTime.ofInstant(readAt.truncatedTo(MICROS), UTC)
-    }
 }

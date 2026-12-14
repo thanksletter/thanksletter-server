@@ -1,6 +1,5 @@
 package com.thanksletter.app.core.note.presentation
 
-import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedDetailResponse
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedSummaryResponse
@@ -20,7 +19,6 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping(path = ["/api/notes"])
 class NoteQueryApi(
     private val noteQueryService: NoteQueryUseCase,
-    private val noteCommandService: NoteCommandUseCase,
     private val validator: NoteClientValidator
 ) {
 
@@ -47,15 +45,14 @@ class NoteQueryApi(
     }
 
     @GetMapping(path = ["/{noteSeq}"])
-    fun readReceivedNote(
+    fun findReceivedNoteDetailByNoteSeq(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @PathVariable(name = "noteSeq") noteSeq: Long
     ): ApiResponse<NoteReceivedDetailResponse> {
         validator.validateNoteSeq(noteSeq = noteSeq)
-        val note = noteCommandService.readReceivedNote(
+        val note = noteQueryService.findReceivedNoteDetailByNoteSeq(
             tlUser = thanksLetterUser,
-            noteSeq = noteSeq,
-            readAt = Instant.now()
+            noteSeq = noteSeq
         )
         val payload = NoteReceivedDetailResponse.from(note = note)
         return ApiResponse.of(
