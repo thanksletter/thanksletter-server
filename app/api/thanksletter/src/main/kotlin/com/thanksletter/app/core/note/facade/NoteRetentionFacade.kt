@@ -1,21 +1,14 @@
 package com.thanksletter.app.core.note.facade
 
-import com.thanksletter.app.core.image.application.ImageCommandUseCase
-import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
-import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.note.application.NoteRetentionCommandUseCase
 import com.thanksletter.app.core.note.application.dto.NoteRetentionResultDto
-import com.thanksletter.domain.image.ImageUploadRetention
 import com.thanksletter.domain.note.NoteRetention
 import java.time.Instant
 import org.springframework.stereotype.Component
 
 @Component
 class NoteRetentionFacade(
-    private val noteRetentionCommandService: NoteRetentionCommandUseCase,
-    private val imageCommandService: ImageCommandUseCase,
-    private val imageQueryService: ImageQueryUseCase,
-    private val imageFileStorageService: ImageFileStorageUseCase
+    private val noteRetentionCommandService: NoteRetentionCommandUseCase
 ) {
 
     companion object {
@@ -42,12 +35,10 @@ class NoteRetentionFacade(
                 size = BATCH_SIZE
             )
         }
-        val unattachedPhotoCount = repeatBatches { deleteUnattachedPhotos(now = now) }
         return NoteRetentionResultDto(
             trashNoteCount = trashNoteCount,
             noteDraftCount = noteDraftCount,
-            sentNoteCount = sentNoteCount,
-            unattachedPhotoCount = unattachedPhotoCount
+            sentNoteCount = sentNoteCount
         )
     }
 
@@ -58,18 +49,5 @@ class NoteRetentionFacade(
             totalCount += count
         } while (count == BATCH_SIZE)
         return totalCount
-    }
-
-    private fun deleteUnattachedPhotos(now: Instant): Int {
-        val uploads = imageQueryService.findUnattachedImageUploads(
-            createdBefore = ImageUploadRetention.calculateUnattachedExpiredBefore(now = now),
-            size = BATCH_SIZE
-        )
-        if (uploads.isEmpty()) {
-            return 0
-        }
-        imageFileStorageService.deleteFiles(objectKeys = uploads.map { it.objectKey })
-        imageCommandService.deleteImageUploadsBySeqs(imageUploadSeqs = uploads.map { it.imageUploadSeq })
-        return uploads.size
     }
 }

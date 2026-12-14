@@ -10,7 +10,7 @@ interface NoteDraftQueryRepository {
         draftId: String
     ): Long?
 
-    fun findSeqsSavedBefore(
+    fun findSeqsSavedBeforeForUpdate(
         savedBefore: LocalDateTime,
         size: Int
     ): List<Long>

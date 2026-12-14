@@ -14,8 +14,11 @@ interface ImageUploadQueryRepository {
         fileIds: List<String>
     ): List<ImageUploadJpaEntity>
 
-    fun findUnattachedCreatedBefore(
+    fun findBySeqsForUpdate(imageUploadSeqs: List<Long>): List<ImageUploadJpaEntity>
+
+    fun findUnattachedSeqsCreatedBefore(
+        afterSeq: Long,
         createdBefore: LocalDateTime,
         size: Int
-    ): List<ImageUploadJpaEntity>
+    ): List<Long>
 }

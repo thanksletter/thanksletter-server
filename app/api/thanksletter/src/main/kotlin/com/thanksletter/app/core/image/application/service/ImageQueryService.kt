@@ -2,7 +2,6 @@ package com.thanksletter.app.core.image.application.service
 
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.image.application.dto.ImageDto
-import com.thanksletter.app.core.image.application.dto.ImageUploadCleanupDto
 import com.thanksletter.app.core.image.application.dto.ImageUploadDto
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
@@ -59,14 +58,15 @@ class ImageQueryService(
     }
 
     @Transactional(readOnly = true)
-    override fun findUnattachedImageUploads(
+    override fun findUnattachedImageUploadSeqs(
+        afterSeq: Long,
         createdBefore: Instant,
         size: Int
-    ): List<ImageUploadCleanupDto> {
-        val uploads = imageUploadQueryRepository.findUnattachedCreatedBefore(
+    ): List<Long> {
+        return imageUploadQueryRepository.findUnattachedSeqsCreatedBefore(
+            afterSeq = afterSeq,
             createdBefore = LocalDateTime.ofInstant(createdBefore, UTC),
             size = size
         )
-        return uploads.map { ImageUploadCleanupDto.from(upload = it) }
     }
 }

@@ -14,12 +14,12 @@ interface NoteQueryRepository {
         recipientUserSeq: Long
     ): NoteJpaEntity?
 
-    fun findSeqsTrashedBefore(
+    fun findSeqsTrashedBeforeForUpdate(
         trashedBefore: LocalDateTime,
         size: Int
     ): List<Long>
 
-    fun findSeqsCreatedBefore(
+    fun findSeqsCreatedBeforeForUpdate(
         createdBefore: LocalDateTime,
         size: Int
     ): List<Long>

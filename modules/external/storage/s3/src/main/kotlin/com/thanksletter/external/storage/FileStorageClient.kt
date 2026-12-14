@@ -17,5 +17,5 @@ interface FileStorageClient {
 
     fun findObjectSize(objectKey: String): Long?
 
-    fun deleteObjects(objectKeys: List<String>)
+    fun deleteObjects(objectKeys: List<String>): Set<String>
 }

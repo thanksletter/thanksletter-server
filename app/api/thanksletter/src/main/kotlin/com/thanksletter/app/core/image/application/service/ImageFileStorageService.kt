@@ -50,8 +50,8 @@ class ImageFileStorageService(
         }
     }
 
-    override fun deleteFiles(objectKeys: List<String>) {
-        execute { fileStorageClient.deleteObjects(objectKeys = objectKeys) }
+    override fun deleteFiles(objectKeys: List<String>): Set<String> {
+        return execute { fileStorageClient.deleteObjects(objectKeys = objectKeys) }
     }
 
     private fun <T> execute(action: () -> T): T {

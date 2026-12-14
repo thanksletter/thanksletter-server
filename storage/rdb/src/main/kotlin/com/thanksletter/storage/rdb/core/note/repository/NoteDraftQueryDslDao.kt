@@ -30,14 +30,15 @@ internal class NoteDraftQueryDslDao(
             .fetchOne()
     }
 
-    override fun findSeqsSavedBefore(
+    override fun findSeqsSavedBeforeForUpdate(
         savedBefore: LocalDateTime,
         size: Int
     ): List<Long> {
         return queryFactory.select(nd.seq)
             .from(nd)
             .where(nd.savedAt.loe(savedBefore))
-            .orderBy(nd.savedAt.asc())
+            .orderBy(nd.savedAt.asc(), nd.seq.asc())
+            .setLockMode(PESSIMISTIC_WRITE)
             .limit(size.toLong())
             .fetch()
     }

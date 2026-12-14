@@ -19,7 +19,17 @@ internal class ImageUploadCommandJpaDao(
 
     override fun deleteBySeqs(imageUploadSeqs: List<Long>): Long {
         return queryFactory.delete(iu)
-            .where(iu.seq.`in`(imageUploadSeqs))
+            .where(iu.seq.`in`(imageUploadSeqs), iu._deleted.isTrue)
+            .execute()
+    }
+
+    override fun detachByFileIds(fileIds: List<String>): Long {
+        if (fileIds.isEmpty()) {
+            return 0
+        }
+        return queryFactory.update(iu)
+            .set(iu._attached, false)
+            .where(iu.fileId.`in`(fileIds))
             .execute()
     }
 }

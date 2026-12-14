@@ -13,6 +13,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
 import java.time.temporal.ChronoUnit.MICROS
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation.READ_COMMITTED
 import org.springframework.transaction.annotation.Transactional
 
 @Service
@@ -24,32 +25,32 @@ class NoteRetentionCommandService(
     private val imageCommandService: ImageCommandUseCase
 ) : NoteRetentionCommandUseCase {
 
-    @Transactional
+    @Transactional(isolation = READ_COMMITTED)
     override fun deleteExpiredTrashNotes(
         trashedBefore: Instant,
         deletedAt: Instant,
         size: Int
     ): Int {
-        val noteSeqs = noteQueryRepository.findSeqsTrashedBefore(
+        val noteSeqs = noteQueryRepository.findSeqsTrashedBeforeForUpdate(
             trashedBefore = toLocalDateTime(instant = trashedBefore),
             size = size
         )
         if (noteSeqs.isEmpty()) {
             return 0
         }
-        noteCommandRepository.updateRecipientDeletedAtBySeqs(
+        return noteCommandRepository.updateRecipientDeletedAtBySeqs(
             noteSeqs = noteSeqs,
+            trashedBefore = toLocalDateTime(instant = trashedBefore),
             deletedAt = toLocalDateTime(instant = deletedAt)
-        )
-        return noteSeqs.size
+        ).toInt()
     }
 
-    @Transactional
+    @Transactional(isolation = READ_COMMITTED)
     override fun deleteExpiredNoteDrafts(
         savedBefore: Instant,
         size: Int
     ): Int {
-        val noteDraftSeqs = noteDraftQueryRepository.findSeqsSavedBefore(
+        val noteDraftSeqs = noteDraftQueryRepository.findSeqsSavedBeforeForUpdate(
             savedBefore = toLocalDateTime(instant = savedBefore),
             size = size
         )
@@ -60,16 +61,15 @@ class NoteRetentionCommandService(
             imageType = NOTE_DRAFT,
             targetSeqs = noteDraftSeqs
         )
-        noteDraftCommandRepository.deleteBySeqs(noteDraftSeqs = noteDraftSeqs)
-        return noteDraftSeqs.size
+        return noteDraftCommandRepository.deleteBySeqs(noteDraftSeqs = noteDraftSeqs).toInt()
     }
 
-    @Transactional
+    @Transactional(isolation = READ_COMMITTED)
     override fun deleteExpiredSentNotes(
         sentBefore: Instant,
         size: Int
     ): Int {
-        val noteSeqs = noteQueryRepository.findSeqsCreatedBefore(
+        val noteSeqs = noteQueryRepository.findSeqsCreatedBeforeForUpdate(
             createdBefore = toLocalDateTime(instant = sentBefore),
             size = size
         )
@@ -80,8 +80,7 @@ class NoteRetentionCommandService(
             imageType = NOTE,
             targetSeqs = noteSeqs
         )
-        noteCommandRepository.deleteBySeqs(noteSeqs = noteSeqs)
-        return noteSeqs.size
+        return noteCommandRepository.deleteBySeqs(noteSeqs = noteSeqs).toInt()
     }
 
     private fun toLocalDateTime(instant: Instant): LocalDateTime {

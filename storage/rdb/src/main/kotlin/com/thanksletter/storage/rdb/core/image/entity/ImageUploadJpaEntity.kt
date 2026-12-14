@@ -29,5 +29,20 @@ class ImageUploadJpaEntity(
     val contentType: String,
 
     @Column(name = "file_size")
-    val fileSize: Long
-) : BaseEntity()
+    val fileSize: Long,
+
+    @Column(name = "attached")
+    private var _attached: Boolean = false
+) : BaseEntity() {
+
+    val attached: Boolean
+        get() = _attached
+
+    fun attach() {
+        _attached = true
+    }
+
+    fun markForDeletion() {
+        _deleted = true
+    }
+}

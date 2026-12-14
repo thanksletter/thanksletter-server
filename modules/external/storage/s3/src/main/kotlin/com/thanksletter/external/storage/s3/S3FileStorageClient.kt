@@ -82,7 +82,9 @@ class S3FileStorageClient(
         }
     }
 
-    override fun deleteObjects(objectKeys: List<String>) {
+    /** quiet 응답에는 실패한 객체만 포함된다. */
+    override fun deleteObjects(objectKeys: List<String>): Set<String> {
+        val failedKeys = mutableSetOf<String>()
         objectKeys.chunked(size = DELETE_BATCH_SIZE).forEach { chunk ->
             val objectIdentifiers = chunk.map { ObjectIdentifier.builder().key(it).build() }
             val delete = Delete.builder()
@@ -93,10 +95,18 @@ class S3FileStorageClient(
                 .bucket(bucket)
                 .delete(delete)
                 .build()
-            execute(message = "파일을 삭제하지 못했습니다.") {
+            val response = execute(message = "파일을 삭제하지 못했습니다.") {
                 s3Client.deleteObjects(deleteObjectsRequest)
             }
+            response.errors().forEach { error ->
+                val key = error.key()
+                if (key == null || key !in chunk) {
+                    throw S3FileStorageException(message = "삭제 실패한 파일을 식별하지 못했습니다.", cause = null)
+                }
+                failedKeys.add(key)
+            }
         }
+        return failedKeys
     }
 
     private fun findContentLength(headObjectRequest: HeadObjectRequest): Long? {

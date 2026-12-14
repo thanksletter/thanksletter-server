@@ -1,7 +1,6 @@
 package com.thanksletter.app.core.image.application
 
 import com.thanksletter.app.core.image.application.dto.ImageDto
-import com.thanksletter.app.core.image.application.dto.ImageUploadCleanupDto
 import com.thanksletter.app.core.image.application.dto.ImageUploadDto
 import com.thanksletter.domain.image.ImageType
 import java.time.Instant
@@ -18,8 +17,9 @@ interface ImageQueryUseCase {
         targetSeq: Long
     ): List<ImageDto>
 
-    fun findUnattachedImageUploads(
+    fun findUnattachedImageUploadSeqs(
+        afterSeq: Long,
         createdBefore: Instant,
         size: Int
-    ): List<ImageUploadCleanupDto>
+    ): List<Long>
 }
