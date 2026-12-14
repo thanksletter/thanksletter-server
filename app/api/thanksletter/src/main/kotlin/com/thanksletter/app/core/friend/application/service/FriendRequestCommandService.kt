@@ -52,14 +52,14 @@ class FriendRequestCommandService(
         if (!userQueryService.existsActiveUserByUserSeq(userSeq = receiverUserSeq)) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
         }
-        val blocked = userQueryService.existsBlockBySourceAndTarget(
-            source = requesterUserSeq,
-            target = receiverUserSeq
+        val blocked = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = requesterUserSeq,
+            blockedUserSeq = receiverUserSeq
         )
         if (blocked) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
-                detailMessage = "친구 요청을 할 수 없습니다."
+                detailMessage = "차단한 사람에게는 친구 요청을 보낼 수 없습니다."
             )
         }
         val friend = friendQueryRepository.findBySourceAndTarget(
@@ -116,14 +116,14 @@ class FriendRequestCommandService(
         if (!userQueryService.existsActiveUserByUserSeq(userSeq = friendRequest.requesterUserSeq)) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_USER_NOT_FOUND)
         }
-        val blocked = userQueryService.existsBlockBySourceAndTarget(
-            source = friendRequest.receiverUserSeq,
-            target = friendRequest.requesterUserSeq
+        val blocked = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = friendRequest.receiverUserSeq,
+            blockedUserSeq = friendRequest.requesterUserSeq
         )
         if (blocked) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
-                detailMessage = "친구 요청을 수락할 수 없습니다."
+                detailMessage = "차단한 사람의 친구 요청은 수락할 수 없습니다."
             )
         }
         friendRequest.accept()
@@ -131,25 +131,6 @@ class FriendRequestCommandService(
             source = friendRequest.receiverUserSeq,
             target = friendRequest.requesterUserSeq
         )
-    }
-
-    @Transactional
-    override fun declinePendingFriendRequestsBySourceAndTarget(
-        source: Long,
-        target: Long
-    ) {
-        val friendRequests = listOfNotNull(
-            friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
-                requesterUserSeq = source,
-                receiverUserSeq = target
-            ),
-            friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
-                requesterUserSeq = target,
-                receiverUserSeq = source
-            )
-        )
-        friendRequests.filter { it.isPending() }
-            .forEach { it.decline() }
     }
 
     @Transactional

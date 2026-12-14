@@ -8,8 +8,8 @@ interface UserBlockQueryRepository {
         blockedUserSeq: Long
     ): UserBlockJpaEntity?
 
-    fun existsActiveBySourceAndTarget(
-        source: Long,
-        target: Long
+    fun existsActiveByBlockerUserSeqAndBlockedUserSeq(
+        blockerUserSeq: Long,
+        blockedUserSeq: Long
     ): Boolean
 }

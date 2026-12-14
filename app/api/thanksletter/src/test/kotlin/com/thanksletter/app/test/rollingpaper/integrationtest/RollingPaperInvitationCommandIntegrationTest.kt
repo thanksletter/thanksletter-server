@@ -146,6 +146,46 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
     }
 
     @Test
+    @DisplayName(value = "초대하는 멤버가 초대받는 친구를 차단했으면 CommonException이 발생한다.")
+    fun blockedFriendInvitationCreateTest() {
+        insertUserBlock(
+            blockerUserSeq = MEMBER_USER_SEQ,
+            blockedUserSeq = FRIEND_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperInvitationCommandService.createRollingPaperInvitation(
+                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(0, countRollingPaperInvitations(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "초대받는 친구가 초대하는 멤버를 차단했으면 대기 중인 초대가 저장된다.")
+    fun blockerFriendInvitationCreateTest() {
+        insertUserBlock(
+            blockerUserSeq = FRIEND_USER_SEQ,
+            blockedUserSeq = MEMBER_USER_SEQ
+        )
+
+        val invitationSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
+        )
+
+        assertAll(
+            { assertEquals(PENDING.name, findStatus()) },
+            { assertEquals(invitationSeq, findSeq()) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "친구에서 삭제한 사용자를 초대하면 CommonException이 발생한다.")
     fun deletedFriendInvitationCreateTest() {
         insertFriends(

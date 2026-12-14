@@ -5,6 +5,7 @@ import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.friend.persistence.dto.FriendRequestSummaryDto
 import com.thanksletter.domain.friend.FriendRequestStatus.PENDING
 import com.thanksletter.storage.rdb.core.friend.entity.QFriendRequestJpaEntity.friendRequestJpaEntity as fr
+import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
 import org.springframework.stereotype.Repository
 
@@ -28,11 +29,17 @@ internal class FriendRequestSummaryQueryDslDao(
         )
             .from(fr)
             .join(u).on(u.seq.eq(fr.requesterUserSeq))
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(receiverUserSeq),
+                ub.blockedUserSeq.eq(fr.requesterUserSeq),
+                ub._deleted.isFalse
+            )
             .where(
                 fr.receiverUserSeq.eq(receiverUserSeq),
                 fr._status.eq(PENDING),
                 fr._deleted.isFalse,
                 u._deleted.isFalse,
+                ub.seq.isNull,
                 index?.let { fr.seq.lt(it) }
             )
             .orderBy(fr.seq.desc())

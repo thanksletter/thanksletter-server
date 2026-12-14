@@ -7,14 +7,10 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_BLOCK
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
-import com.thanksletter.domain.friend.FriendRequestStatus.ACCEPTED
-import com.thanksletter.domain.friend.FriendRequestStatus.DECLINED
 import com.thanksletter.domain.friend.FriendRequestStatus.PENDING
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -71,7 +67,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "친구인 사용자를 차단하면 양방향 친구 관계가 모두 삭제된다.")
+    @DisplayName(value = "친구인 사용자를 차단해도 양방향 친구 관계는 그대로 유지된다.")
     fun friendUserBlockTest() {
         insertFriends(
             source = BLOCKER_USER_SEQ,
@@ -87,15 +83,16 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
             )
         )
 
+        val friends = findFriendRows()
         assertAll(
-            { assertTrue(findFriendRows().all { it["deleted"] as Boolean }) },
-            { assertEquals(LocalDateTime.ofInstant(BLOCKED_AT, UTC), findFriendDeletedAt()) }
+            { assertEquals(2, friends.size) },
+            { assertTrue(friends.none { it["deleted"] as Boolean }) }
         )
     }
 
     @Test
-    @DisplayName(value = "차단하면 서로 대기 중인 친구 요청은 거절 상태가 되고 처리한 요청은 그대로 남는다.")
-    fun pendingFriendRequestDeclineTest() {
+    @DisplayName(value = "차단해도 서로 대기 중인 친구 요청은 대기 상태로 남는다.")
+    fun pendingFriendRequestKeepTest() {
         insertFriendRequest(
             requesterUserSeq = BLOCKED_USER_SEQ,
             receiverUserSeq = BLOCKER_USER_SEQ,
@@ -104,7 +101,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
         insertFriendRequest(
             requesterUserSeq = BLOCKER_USER_SEQ,
             receiverUserSeq = BLOCKED_USER_SEQ,
-            status = ACCEPTED.name
+            status = PENDING.name
         )
 
         userBlockCommandService.blockUser(
@@ -116,8 +113,8 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
         )
 
         assertAll(
-            { assertEquals(DECLINED.name, findFriendRequestStatus(requesterUserSeq = BLOCKED_USER_SEQ, receiverUserSeq = BLOCKER_USER_SEQ)) },
-            { assertEquals(ACCEPTED.name, findFriendRequestStatus(requesterUserSeq = BLOCKER_USER_SEQ, receiverUserSeq = BLOCKED_USER_SEQ)) }
+            { assertEquals(PENDING.name, findFriendRequestStatus(requesterUserSeq = BLOCKED_USER_SEQ, receiverUserSeq = BLOCKER_USER_SEQ)) },
+            { assertEquals(PENDING.name, findFriendRequestStatus(requesterUserSeq = BLOCKER_USER_SEQ, receiverUserSeq = BLOCKED_USER_SEQ)) }
         )
     }
 
@@ -199,7 +196,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "차단을 해제하면 차단 정보가 삭제 상태로 저장되고 친구 관계는 복구되지 않는다.")
+    @DisplayName(value = "차단을 해제하면 차단 정보가 삭제 상태로 저장되고 친구 관계는 그대로 유지된다.")
     fun userUnblockTest() {
         insertUserBlock(
             blockerUserSeq = BLOCKER_USER_SEQ,
@@ -208,7 +205,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
         insertFriends(
             source = BLOCKER_USER_SEQ,
             target = BLOCKED_USER_SEQ,
-            deleted = true
+            deleted = false
         )
 
         userBlockCommandService.unblockUserByBlockedUserSeq(
@@ -218,7 +215,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertTrue(findUserBlockRows().first()["deleted"] as Boolean) },
-            { assertTrue(findFriendRows().all { it["deleted"] as Boolean }) }
+            { assertTrue(findFriendRows().none { it["deleted"] as Boolean }) }
         )
     }
 

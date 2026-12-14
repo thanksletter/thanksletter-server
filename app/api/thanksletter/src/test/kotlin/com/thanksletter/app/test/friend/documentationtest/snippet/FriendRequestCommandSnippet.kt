@@ -15,7 +15,7 @@ object FriendRequestCommandSnippet {
 
     private const val TAG = "친구"
     private const val CREATE_SUMMARY = "친구 요청 API"
-    private const val CREATE_DESCRIPTION = "다른 가입자에게 친구 요청을 보냅니다. 상대가 이미 나에게 요청을 보낸 상태면 즉시 친구가 됩니다."
+    private const val CREATE_DESCRIPTION = "다른 가입자에게 친구 요청을 보냅니다. 상대가 이미 나에게 요청을 보낸 상태면 즉시 친구가 됩니다. 내가 차단한 사용자에게는 보낼 수 없습니다."
     private const val ACCEPT_SUMMARY = "친구 요청 수락 API"
     private const val ACCEPT_DESCRIPTION = "받은 친구 요청을 수락합니다. 수락하면 두 사용자가 친구가 됩니다."
     private const val DECLINE_SUMMARY = "친구 요청 거절 API"
