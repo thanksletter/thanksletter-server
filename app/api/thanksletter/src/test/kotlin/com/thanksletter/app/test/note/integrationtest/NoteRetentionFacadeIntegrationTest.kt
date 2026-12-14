@@ -1,6 +1,7 @@
 package com.thanksletter.app.test.note.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.image.facade.ImageRetentionFacade
 import com.thanksletter.app.core.note.facade.NoteRetentionFacade
 import com.thanksletter.app.core.note.facade.NoteRetentionFacade.Companion.BATCH_SIZE
 import com.thanksletter.domain.image.ImageType.NOTE
@@ -8,6 +9,8 @@ import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit.SECONDS
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -16,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.support.TransactionTemplate
 import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
@@ -32,6 +36,12 @@ internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var noteRetentionFacade: NoteRetentionFacade
+
+    @Autowired
+    private lateinit var imageRetentionFacade: ImageRetentionFacade
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     @BeforeEach
     fun setUp() {
@@ -180,15 +190,119 @@ internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
         )
         listOf(unattachedFileId, attachedFileId, recentFileId).forEach { putObject(fileId = it) }
 
-        val result = noteRetentionFacade.deleteExpiredNotes(now = NOW)
+        val count = imageRetentionFacade.deleteUnattachedImages(now = NOW)
 
         assertAll(
-            { assertEquals(1, result.unattachedPhotoCount) },
+            { assertEquals(1, count) },
             { assertEquals(listOf(attachedFileId, recentFileId), findImageUploadRows().map { it["file_id"] }) },
             { assertFalse(existsObject(fileId = unattachedFileId)) },
             { assertTrue(existsObject(fileId = attachedFileId)) },
             { assertTrue(existsObject(fileId = recentFileId)) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "보낸 지 3년이 지나 삭제한 쪽지의 사진은 연결이 끊겨 사진 정리에서 파일과 발급 기록까지 삭제한다.")
+    fun expiredSentNotePhotoFileDeleteTest() {
+        val fileId = "0193a1b2-c3d4-7e5f-8a6b-000000000021"
+        insertImageUpload(
+            userSeq = SENDER_USER_SEQ,
+            fileId = fileId,
+            createdAt = NOW_DATE_TIME.minusYears(3).minusDays(1)
+        )
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "3년 전 사진",
+            createdAt = NOW_DATE_TIME.minusYears(3),
+            readAt = null
+        )
+        insertImage(imageType = NOTE.name, targetSeq = noteSeq, fileId = fileId)
+        putObject(fileId = fileId)
+
+        val result = noteRetentionFacade.deleteExpiredNotes(now = NOW)
+        val photoCount = imageRetentionFacade.deleteUnattachedImages(now = NOW)
+
+        assertAll(
+            { assertEquals(1, result.sentNoteCount) },
+            { assertEquals(1, photoCount) },
+            { assertTrue(findImageUploadRows().isEmpty()) },
+            { assertFalse(existsObject(fileId = fileId)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "신고 접수 상태인 쪽지는 원문과 사진을 보존하고 처리 완료 후 정리한다.")
+    fun pendingReportTest() {
+        val noteSeq = insertTrashNote(trashedAt = NOW_DATE_TIME.minusYears(4))
+        updateNoteReportedAt(noteSeq = noteSeq, reportedAt = NOW_DATE_TIME.minusDays(1))
+        jdbcTemplate.update(
+            "INSERT INTO note_report (note_seq, reporter_user_seq, status, reason_code) VALUES (?, ?, 'RECEIVED', 'SPAM')",
+            noteSeq,
+            RECIPIENT_USER_SEQ
+        )
+        val fileId = "0193a1b2-c3d4-7e5f-8a6b-000000000010"
+        insertImageUpload(userSeq = SENDER_USER_SEQ, fileId = fileId, createdAt = NOW_DATE_TIME.minusYears(4))
+        insertImage(imageType = NOTE.name, targetSeq = noteSeq, fileId = fileId)
+        putObject(fileId = fileId)
+
+        val result = noteRetentionFacade.deleteExpiredNotes(now = NOW)
+        imageRetentionFacade.deleteUnattachedImages(now = NOW)
+
+        assertEquals(0, result.trashNoteCount)
+        assertEquals(0, result.sentNoteCount)
+        assertEquals(noteSeq, findNoteRows().single()["seq"])
+        assertEquals(fileId, findImageRows().single()["file_id"])
+        assertTrue(existsObject(fileId = fileId))
+
+        jdbcTemplate.update("UPDATE note_report SET status = 'RESOLVED' WHERE note_seq = ?", noteSeq)
+        assertEquals(1, noteRetentionFacade.deleteExpiredNotes(now = NOW).sentNoteCount)
+        assertEquals(1, imageRetentionFacade.deleteUnattachedImages(now = NOW))
+        assertTrue(findNoteRows().isEmpty())
+        assertTrue(findImageRows().isEmpty())
+        assertFalse(existsObject(fileId = fileId))
+    }
+
+    @Test
+    @DisplayName(value = "이미 삭제했거나 신고한 쪽지는 만료된 휴지통 처리에서 제외한다.")
+    fun alreadyDeletedAndReportedTrashTest() {
+        val deleted = insertTrashNote(trashedAt = NOW_DATE_TIME.minusDays(31))
+        val reported = insertTrashNote(trashedAt = NOW_DATE_TIME.minusDays(31))
+        val previous = NOW_DATE_TIME.minusDays(2)
+        updateNoteRecipientDeletedAt(noteSeq = deleted, deletedAt = previous)
+        updateNoteReportedAt(noteSeq = reported, reportedAt = previous)
+
+        assertEquals(0, noteRetentionFacade.deleteExpiredNotes(now = NOW).trashNoteCount)
+        assertEquals(previous, findNoteRecipientDeletedAt(noteSeq = deleted))
+        assertEquals(null, findNoteRecipientDeletedAt(noteSeq = reported))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장 갱신 트랜잭션과 정리가 겹치면 갱신한 임시 저장과 사진을 보존한다.")
+    fun concurrentDraftSaveTest() {
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "이전",
+            savedAt = NOW_DATE_TIME.minusDays(91)
+        )
+        val draftSeq = findNoteDraftSeq(userSeq = SENDER_USER_SEQ)
+        insertImage(imageType = NOTE_DRAFT.name, targetSeq = draftSeq, fileId = "0193a1b2-c3d4-7e5f-8a6b-000000000011")
+
+        val started = CompletableFuture<Unit>()
+        val cleanup = transactionTemplate.execute {
+            jdbcTemplate.update("UPDATE note_draft SET saved_at = ?, content = '갱신' WHERE seq = ?", NOW_DATE_TIME, draftSeq)
+            val result = CompletableFuture.supplyAsync {
+                started.complete(Unit)
+                noteRetentionFacade.deleteExpiredNotes(now = NOW)
+            }
+            started.get(5, SECONDS)
+            result
+        }!!
+
+        assertEquals(0, cleanup.get(10, SECONDS).noteDraftCount)
+        assertEquals("갱신", findNoteDraftRows().single()["content"])
+        assertEquals(draftSeq, findImageRows().single()["target_seq"])
     }
 
     private fun insertTrashNote(trashedAt: LocalDateTime): Long {
