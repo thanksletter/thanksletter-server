@@ -49,7 +49,8 @@ internal class NoteCommandJpaDao(
 
     override fun restoreFromTrashByNoteSeqsAndRecipientUserSeq(
         noteSeqs: List<Long>,
-        recipientUserSeq: Long
+        recipientUserSeq: Long,
+        trashedAfter: LocalDateTime
     ): Long {
         return queryFactory.update(n)
             .setNull(n._recipientTrashedAt)
@@ -57,7 +58,7 @@ internal class NoteCommandJpaDao(
                 n.seq.`in`(noteSeqs),
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
-                n._recipientTrashedAt.isNotNull
+                n._recipientTrashedAt.gt(trashedAfter)
             )
             .execute()
     }

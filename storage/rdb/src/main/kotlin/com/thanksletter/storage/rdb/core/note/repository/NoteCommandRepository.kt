@@ -19,6 +19,7 @@ interface NoteCommandRepository {
 
     fun restoreFromTrashByNoteSeqsAndRecipientUserSeq(
         noteSeqs: List<Long>,
-        recipientUserSeq: Long
+        recipientUserSeq: Long,
+        trashedAfter: LocalDateTime
     ): Long
 }

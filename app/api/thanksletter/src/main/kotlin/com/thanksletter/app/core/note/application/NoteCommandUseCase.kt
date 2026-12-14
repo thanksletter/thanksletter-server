@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.note.application
 
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
@@ -24,6 +25,6 @@ interface NoteCommandUseCase {
 
     fun restoreTrashNotes(
         tlUser: ThanksLetterUser,
-        noteSeqs: List<Long>
+        command: NoteRestoreCommand
     )
 }

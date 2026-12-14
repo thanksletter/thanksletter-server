@@ -3,10 +3,12 @@ package com.thanksletter.app.core.note.application.service
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.domain.note.NoteRetention
 import com.thanksletter.domain.note.NoteSeqs
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
@@ -86,9 +88,10 @@ class NoteCommandService(
         tlUser: ThanksLetterUser,
         command: NoteRemoveCommand
     ) {
-        val receivedNoteSeqs = noteSummaryQueryRepository.findReceivedSeqsByNoteSeqsAndRecipientUserSeq(
+        val receivedNoteSeqs = noteSummaryQueryRepository.findVisibleReceivedSeqsByNoteSeqsAndRecipientUserSeq(
             noteSeqs = command.noteSeqs,
-            recipientUserSeq = tlUser.userSeq
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = calculateTrashExpiredBefore(now = command.trashedAt)
         )
         if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = receivedNoteSeqs)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
@@ -103,18 +106,26 @@ class NoteCommandService(
     @Transactional
     override fun restoreTrashNotes(
         tlUser: ThanksLetterUser,
-        noteSeqs: List<Long>
+        command: NoteRestoreCommand
     ) {
-        val trashNoteSeqs = noteSummaryQueryRepository.findTrashSeqsByNoteSeqsAndRecipientUserSeq(
-            noteSeqs = noteSeqs,
-            recipientUserSeq = tlUser.userSeq
+        val trashedAfter = calculateTrashExpiredBefore(now = command.restoredAt)
+        val receivedNoteSeqs = noteSummaryQueryRepository.findVisibleReceivedSeqsByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter
         )
-        if (!NoteSeqs(values = noteSeqs).isAllIn(foundNoteSeqs = trashNoteSeqs)) {
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = receivedNoteSeqs)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
         }
         noteCommandRepository.restoreFromTrashByNoteSeqsAndRecipientUserSeq(
-            noteSeqs = noteSeqs,
-            recipientUserSeq = tlUser.userSeq
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter
         )
+    }
+
+    private fun calculateTrashExpiredBefore(now: Instant): LocalDateTime {
+        val expiredBefore = NoteRetention.calculateTrashExpiredBefore(now = now)
+        return LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
     }
 }

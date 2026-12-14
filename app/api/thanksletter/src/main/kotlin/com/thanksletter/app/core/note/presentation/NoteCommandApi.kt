@@ -75,10 +75,13 @@ class NoteCommandApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @RequestBody request: NoteSeqsRequest
     ): ApiResponse<Unit> {
-        val noteSeqs = validator.validateNoteSeqsRequest(request = request)
+        val command = validator.validateNoteRestoreRequest(
+            request = request,
+            restoredAt = Instant.now()
+        )
         noteCommandService.restoreTrashNotes(
             tlUser = thanksLetterUser,
-            noteSeqs = noteSeqs
+            command = command
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
