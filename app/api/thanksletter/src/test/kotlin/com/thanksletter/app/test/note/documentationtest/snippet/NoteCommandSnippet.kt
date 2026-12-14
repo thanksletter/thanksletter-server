@@ -22,7 +22,7 @@ object NoteCommandSnippet {
     private const val REMOVE_SUMMARY = "받은 쪽지 삭제 API"
     private const val REMOVE_DESCRIPTION = "받은 쪽지를 한 번에 1~50개 삭제합니다. 삭제한 쪽지는 휴지통으로 옮겨 30일 동안 보관합니다. 내가 받지 않은 쪽지나 내가 차단한 사람이 보낸 쪽지가 하나라도 섞여 있으면 하나도 삭제하지 않습니다."
     private const val PHOTO_UPLOAD_SUMMARY = "쪽지 사진 업로드 주소 발급 API"
-    private const val PHOTO_UPLOAD_DESCRIPTION = "쪽지에 첨부할 사진을 파일 저장소에 직접 올릴 수 있는 1회용 업로드 주소를 사진마다 발급합니다. 주소는 5분 동안 유효합니다. 브라우저는 사진의 위치정보를 지운 뒤 uploadUrl 로 PUT 요청을 보내고, 이때 Content-Type 과 파일 크기는 발급할 때 보낸 값과 같아야 합니다. 업로드한 뒤 쪽지 발송이나 임시 저장에 fileId 를 보냅니다."
+    private const val PHOTO_UPLOAD_DESCRIPTION = "쪽지에 첨부할 사진을 파일 저장소에 직접 올릴 수 있는 업로드 주소를 사진마다 발급합니다. 사용자별 첫 발급부터 1분 동안 최대 30장까지 발급하며 초과 시 429를 반환합니다. 주소는 5분 동안 유효합니다. 브라우저는 사진의 위치정보를 지운 뒤 uploadUrl 로 PUT 요청을 보내고, 덮어쓰기를 방지하기 위해 If-None-Match: * 헤더를 반드시 포함합니다. Content-Type 과 파일 크기는 발급할 때 보낸 값과 같아야 합니다. 업로드한 뒤 쪽지 발송이나 임시 저장에 fileId 를 보냅니다."
     private val PHOTO_UPLOAD_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("photos").description("올릴 사진 목록 (1~3장)"),
         fieldWithPath("photos[].contentType").description("사진 형식 (image/jpeg, image/png, image/webp)"),

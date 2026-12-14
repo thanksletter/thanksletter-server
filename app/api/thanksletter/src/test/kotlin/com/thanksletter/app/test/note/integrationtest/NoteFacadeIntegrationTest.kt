@@ -1,10 +1,14 @@
 package com.thanksletter.app.test.note.integrationtest
 
+import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
+import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_LIMIT_EXCEEDED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
+import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
@@ -12,6 +16,8 @@ import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
+import com.thanksletter.domain.note.NotePhotoPolicy.MAX_COUNT
+import com.thanksletter.domain.note.NotePhotoPolicy.UPLOAD_LIMIT
 import com.thanksletter.domain.note.NotePhotoPolicy.UPLOAD_URL_EXPIRATION
 import java.net.URI
 import java.net.http.HttpClient
@@ -19,6 +25,8 @@ import java.net.http.HttpRequest
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
 import java.time.Instant
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.TimeUnit.SECONDS
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -28,6 +36,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.support.TransactionTemplate
 
 @DisplayName(value = "[IntegrationTest] 쪽지 사진 업로드, 첨부, 열람 통합 테스트")
 internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
@@ -46,6 +55,15 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var noteFacade: NoteFacade
+
+    @Autowired
+    private lateinit var noteCommandService: NoteCommandUseCase
+
+    @Autowired
+    private lateinit var imageQueryService: ImageQueryUseCase
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     @BeforeEach
     fun setUp() {
@@ -76,6 +94,10 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             count = 2
         )
 
+        val signedHeaders = URI.create(uploads[0].uploadUrl).query
+            .substringAfter("X-Amz-SignedHeaders=")
+            .substringBefore("&")
+            .split(";")
         val uploadRows = findImageUploadRows()
         assertAll(
             { assertEquals(2, uploadRows.size) },
@@ -83,7 +105,8 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             { assertEquals(listOf(SENDER_USER_SEQ, SENDER_USER_SEQ), uploadRows.map { it["user_seq"] }) },
             { assertEquals(listOf(PHOTO_BYTES.size.toLong(), PHOTO_BYTES.size.toLong()), uploadRows.map { it["file_size"] }) },
             { assertEquals("notes/${uploads[0].fileId}.png", uploads[0].objectKey) },
-            { assertEquals(ISSUED_AT.plus(UPLOAD_URL_EXPIRATION), uploads[0].expiresAt) }
+            { assertEquals(ISSUED_AT.plus(UPLOAD_URL_EXPIRATION), uploads[0].expiresAt) },
+            { assertTrue("if-none-match" in signedHeaders) }
         )
     }
 
@@ -284,6 +307,120 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         )
     }
 
+    @Test
+    @DisplayName(value = "이미 업로드한 사진을 같은 주소로 덮어쓸 수 없다.")
+    fun uploadOverwriteRejectionTest() {
+        val upload = issueAndPutUploads(userSeq = SENDER_USER_SEQ, count = 1).single()
+
+        val status = putPhoto(uploadUrl = upload.uploadUrl, bytes = ByteArray(PHOTO_BYTES.size))
+
+        assertEquals(412, status)
+    }
+
+    @Test
+    @DisplayName(value = "삭제 예정인 업로드는 사전 조회와 첨부 시점 모두 거절한다.")
+    fun pendingDeletionRejectionTest() {
+        val upload = issueAndPutUploads(userSeq = SENDER_USER_SEQ, count = 1).single()
+        val sender = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
+        jdbcTemplate.update("UPDATE image_upload SET deleted = true WHERE file_id = ?", upload.fileId)
+
+        val validationFailure = assertThrows<ImageTypeException> {
+            noteFacade.sendNote(tlUser = sender, command = command)
+        }
+        val attachmentFailure = assertThrows<ImageTypeException> {
+            noteCommandService.sendNote(tlUser = sender, command = command)
+        }
+
+        assertEquals(IMAGE_UPLOAD_NOT_FOUND, validationFailure.codeAndMessage)
+        assertEquals(IMAGE_UPLOAD_NOT_FOUND, attachmentFailure.codeAndMessage)
+        assertTrue(findNoteRows().isEmpty())
+        assertTrue(findImageRows().isEmpty())
+    }
+
+    @Test
+    @DisplayName(value = "발급 한도에 남은 한 장을 동시에 요청하면 한 번만 발급하고 다른 사용자에게는 영향을 주지 않는다.")
+    fun concurrentUploadLimitTest() {
+        (1 until UPLOAD_LIMIT).chunked(MAX_COUNT).forEach {
+            issueUploads(userSeq = SENDER_USER_SEQ, count = it.size)
+        }
+        val rejected = assertThrows<ImageTypeException> {
+            issueUploads(userSeq = SENDER_USER_SEQ, count = 2)
+        }
+        assertEquals(IMAGE_UPLOAD_LIMIT_EXCEEDED, rejected.codeAndMessage)
+        val tasks = List(2) {
+            { issueUploads(userSeq = SENDER_USER_SEQ, count = 1) }
+        }
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+
+        val failure = results.single { it.isFailure }.exceptionOrNull()
+        assertEquals(IMAGE_UPLOAD_LIMIT_EXCEEDED, (failure as ImageTypeException).codeAndMessage)
+        assertEquals(UPLOAD_LIMIT, findImageUploadRows().size)
+        assertEquals(1, issueUploads(userSeq = OTHER_USER_SEQ, count = 1).size)
+    }
+
+    @Test
+    @DisplayName(value = "같은 사진을 두 트랜잭션이 동시에 첨부하면 먼저 저장한 한 건만 남고 나머지는 409로 거절한다.")
+    fun concurrentPhotoAttachmentTest() {
+        val upload = issueAndPutUploads(userSeq = SENDER_USER_SEQ, count = 1).single()
+        val barrier = CyclicBarrier(2)
+        val tasks = List(2) {
+            {
+                transactionTemplate.execute {
+                    // 양쪽 모두 첨부 전 스냅샷을 읽은 뒤 경쟁시킨다.
+                    assertTrue(findImageRows().isEmpty())
+                    barrier.await(5, SECONDS)
+                    noteCommandService.sendNote(
+                        tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                        command = createSendCommand(fileIds = listOf(upload.fileId))
+                    )
+                }
+            }
+        }
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+
+        val failure = results.single { it.isFailure }.exceptionOrNull()
+        assertEquals(IMAGE_ALREADY_USED, (failure as ImageTypeException).codeAndMessage)
+        assertEquals(1, findNoteRows().size)
+        assertEquals(listOf(upload.fileId), findImageRows().map { it["file_id"] })
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장은 새 사진만 확인하고 발송은 기존 사진도 다시 확인한다.")
+    fun draftPhotoValidationTest() {
+        val saved = issueAndPutUploads(userSeq = SENDER_USER_SEQ, count = 1).single()
+        noteFacade.saveNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = createDraftSaveCommand(fileIds = listOf(saved.fileId))
+        )
+        val pending = issueUploads(userSeq = SENDER_USER_SEQ, count = 1).single()
+        val fileIds = listOf(saved.fileId, pending.fileId)
+
+        val draftUploads = imageQueryService.findUploadsToValidate(
+            userSeq = SENDER_USER_SEQ,
+            fileIds = fileIds,
+            reuseDraftPhotos = true
+        )
+        val sendUploads = imageQueryService.findUploadsToValidate(
+            userSeq = SENDER_USER_SEQ,
+            fileIds = fileIds,
+            reuseDraftPhotos = false
+        )
+        val failure = assertThrows<ImageTypeException> {
+            noteFacade.saveNoteDraft(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                command = createDraftSaveCommand(fileIds = fileIds)
+            )
+        }
+
+        assertEquals(listOf(pending.fileId), draftUploads.map { it.fileId })
+        assertEquals(fileIds.toSet(), sendUploads.map { it.fileId }.toSet())
+        assertEquals(IMAGE_NOT_UPLOADED, failure.codeAndMessage)
+        assertEquals(listOf(saved.fileId), findImageRows().map { it["file_id"] })
+    }
+
     private fun issueAndPutUploads(
         userSeq: Long,
         count: Int
@@ -323,6 +460,7 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
     ): Int {
         val request = HttpRequest.newBuilder(URI.create(uploadUrl))
             .header("Content-Type", CONTENT_TYPE)
+            .header("If-None-Match", "*")
             .PUT(BodyPublishers.ofByteArray(bytes))
             .build()
         return httpClient.send(request, BodyHandlers.discarding()).statusCode()

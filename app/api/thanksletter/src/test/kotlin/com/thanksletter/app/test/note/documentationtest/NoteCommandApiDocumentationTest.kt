@@ -3,6 +3,7 @@ package com.thanksletter.app.test.note.documentationtest
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
+import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_LIMIT_EXCEEDED
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
@@ -178,6 +179,26 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
                 .content(objectMapper.writeValueAsString(PHOTO_UPLOADS_REQUEST))
         )
             .andExpect(status().isCreated)
+            .andDo(createNotePhotoUploadHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "사진 업로드 주소 발급 한도를 넘으면 429 응답을 받는다.")
+    fun notePhotoUploadLimitDocumentationTest() {
+        every {
+            noteFacade.issueNotePhotoUploads(
+                tlUser = any(),
+                commands = any(),
+                issuedAt = any()
+            )
+        } throws ImageTypeException.from(codeAndMessage = IMAGE_UPLOAD_LIMIT_EXCEEDED)
+
+        mockMvc.perform(
+            post(PHOTO_UPLOAD_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(PHOTO_UPLOADS_REQUEST))
+        )
+            .andExpect(status().isTooManyRequests)
             .andDo(createNotePhotoUploadHandler(identifier = IDENTIFIER))
     }
 

@@ -100,6 +100,7 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
+                exception.detailMessage shouldBe "사진은 3장까지 첨부할 수 있습니다."
             }
         }
 
@@ -110,6 +111,7 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
+                exception.detailMessage shouldBe "사진 파일 ID 형식이 올바르지 않습니다."
             }
         }
 
