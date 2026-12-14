@@ -87,5 +87,9 @@ jib {
     container {
         // bootJar/jar 에서 application-local.yml 을 제외한 설정을 그대로 따르도록 jar 기준으로 이미지를 만든다.
         containerizingMode = "packaged"
+        // 이미지에 넣은 설정 파일과 같은 프로필로 실행되도록 기본 프로필을 지정한다.
+        if (deployProfile != null) {
+            environment = mapOf("SPRING_PROFILES_ACTIVE" to deployProfile)
+        }
     }
 }
