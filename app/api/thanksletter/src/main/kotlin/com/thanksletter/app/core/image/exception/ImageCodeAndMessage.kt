@@ -6,6 +6,10 @@ enum class ImageCodeAndMessage(
     override val code: Int,
     override val message: String
 ) : CodeAndMessage {
+    IMAGE_UPLOAD_LIMIT_EXCEEDED(
+        code = 429,
+        message = "사진 업로드 주소 발급 한도를 초과했습니다. 잠시 후 다시 시도해 주세요."
+    ),
     IMAGE_UPLOAD_NOT_FOUND(
         code = 404,
         message = "사진을 찾을 수 없습니다."

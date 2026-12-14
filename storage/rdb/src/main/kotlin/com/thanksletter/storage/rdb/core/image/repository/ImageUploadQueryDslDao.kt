@@ -40,6 +40,7 @@ internal class ImageUploadQueryDslDao(
                 iu.fileId.`in`(fileIds),
                 iu._deleted.isFalse
             )
+            .orderBy(iu.fileId.asc())
             .setLockMode(PESSIMISTIC_WRITE)
             .fetch()
     }

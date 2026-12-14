@@ -58,7 +58,7 @@ class ImageCommandService(
         if (uploads.size != fileIds.size) {
             throw ImageTypeException.from(codeAndMessage = IMAGE_UPLOAD_NOT_FOUND)
         }
-        if (imageQueryRepository.findByFileIds(fileIds = fileIds).isNotEmpty()) {
+        if (imageQueryRepository.existsByFileIdsForUpdate(fileIds = fileIds)) {
             throw ImageTypeException.from(codeAndMessage = IMAGE_ALREADY_USED)
         }
         val uploadsByFileId = uploads.associateBy { it.fileId }

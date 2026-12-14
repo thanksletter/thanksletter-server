@@ -1,7 +1,9 @@
 package com.thanksletter.external.storage.s3
 
+import com.thanksletter.external.storage.FileStorageClient
 import com.thanksletter.external.storage.s3.exception.S3FileStorageException
 import java.time.Duration
+import software.amazon.awssdk.awscore.AwsRequestOverrideConfiguration
 import software.amazon.awssdk.core.exception.SdkException
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
@@ -17,13 +19,13 @@ class S3FileStorageClient(
     private val s3Client: S3Client,
     private val s3Presigner: S3Presigner,
     private val bucket: String
-) {
+) : FileStorageClient {
 
     companion object {
         private const val NOT_FOUND_STATUS_CODE = 404
     }
 
-    fun createUploadUrl(
+    override fun createUploadUrl(
         objectKey: String,
         contentType: String,
         contentLength: Long,
@@ -34,6 +36,11 @@ class S3FileStorageClient(
             .key(objectKey)
             .contentType(contentType)
             .contentLength(contentLength)
+            .overrideConfiguration(
+                AwsRequestOverrideConfiguration.builder()
+                    .putHeader("If-None-Match", "*")
+                    .build()
+            )
             .build()
         val presignRequest = PutObjectPresignRequest.builder()
             .signatureDuration(expiration)
@@ -44,7 +51,7 @@ class S3FileStorageClient(
         }
     }
 
-    fun createDownloadUrl(
+    override fun createDownloadUrl(
         objectKey: String,
         expiration: Duration
     ): String {
@@ -61,7 +68,7 @@ class S3FileStorageClient(
         }
     }
 
-    fun findObjectSize(objectKey: String): Long? {
+    override fun findObjectSize(objectKey: String): Long? {
         val headObjectRequest = HeadObjectRequest.builder()
             .bucket(bucket)
             .key(objectKey)

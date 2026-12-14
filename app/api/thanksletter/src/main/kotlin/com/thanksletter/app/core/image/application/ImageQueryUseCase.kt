@@ -5,9 +5,10 @@ import com.thanksletter.app.core.image.application.dto.ImageUploadDto
 import com.thanksletter.domain.image.ImageType
 
 interface ImageQueryUseCase {
-    fun findImageUploadsByUserSeqAndFileIds(
+    fun findUploadsToValidate(
         userSeq: Long,
-        fileIds: List<String>
+        fileIds: List<String>,
+        reuseDraftPhotos: Boolean
     ): List<ImageUploadDto>
 
     fun findImagesByImageTypeAndTargetSeq(

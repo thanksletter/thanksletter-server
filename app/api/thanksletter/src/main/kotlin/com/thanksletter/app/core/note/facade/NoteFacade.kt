@@ -2,10 +2,10 @@ package com.thanksletter.app.core.note.facade
 
 import com.thanksletter.app.core.image.application.FileIdGenerator
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
+import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
 import com.thanksletter.app.core.image.application.dto.ImageUploadDto
-import com.thanksletter.app.core.image.application.service.ImageFileStorageService
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
@@ -15,6 +15,7 @@ import com.thanksletter.app.core.note.application.dto.NoteDraftResultDto
 import com.thanksletter.app.core.note.application.dto.NotePhotoDto
 import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
 import com.thanksletter.app.core.note.application.dto.NoteReceivedDetailResultDto
+import com.thanksletter.app.core.note.application.service.NotePhotoUploadLimiter
 import com.thanksletter.domain.image.ImageType
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
@@ -31,7 +32,8 @@ class NoteFacade(
     private val noteQueryService: NoteQueryUseCase,
     private val imageCommandService: ImageCommandUseCase,
     private val imageQueryService: ImageQueryUseCase,
-    private val imageFileStorageService: ImageFileStorageService
+    private val notePhotoUploadLimiter: NotePhotoUploadLimiter,
+    private val imageFileStorageService: ImageFileStorageUseCase
 ) {
 
     fun issueNotePhotoUploads(
@@ -39,6 +41,10 @@ class NoteFacade(
         commands: List<NotePhotoUploadCommand>,
         issuedAt: Instant
     ): List<NotePhotoUploadDto> {
+        notePhotoUploadLimiter.checkAndConsume(
+            userSeq = tlUser.userSeq,
+            count = commands.size
+        )
         val uploads = commands.map {
             val fileId = FileIdGenerator.generate(createdAt = issuedAt)
             ImageUploadDto(
@@ -97,7 +103,8 @@ class NoteFacade(
     ) {
         validateUploaded(
             tlUser = tlUser,
-            fileIds = command.fileIds
+            fileIds = command.fileIds,
+            reuseDraftPhotos = true
         )
         noteCommandService.saveNoteDraft(
             tlUser = tlUser,
@@ -143,14 +150,16 @@ class NoteFacade(
 
     private fun validateUploaded(
         tlUser: ThanksLetterUser,
-        fileIds: List<String>
+        fileIds: List<String>,
+        reuseDraftPhotos: Boolean = false
     ) {
         if (fileIds.isEmpty()) {
             return
         }
-        val uploads = imageQueryService.findImageUploadsByUserSeqAndFileIds(
+        val uploads = imageQueryService.findUploadsToValidate(
             userSeq = tlUser.userSeq,
-            fileIds = fileIds
+            fileIds = fileIds,
+            reuseDraftPhotos = reuseDraftPhotos
         )
         imageFileStorageService.validateUploaded(uploads = uploads)
     }

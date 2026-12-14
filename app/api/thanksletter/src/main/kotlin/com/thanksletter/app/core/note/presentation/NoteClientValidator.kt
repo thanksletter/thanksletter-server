@@ -235,10 +235,16 @@ class NoteClientValidator {
 
     private fun validateFileIds(fileIds: List<String>?): List<String> {
         val distinctFileIds = fileIds.orEmpty().distinct()
-        if (MAX_COUNT < distinctFileIds.size || distinctFileIds.any { !FILE_ID_PATTERN.matches(input = it) }) {
+        if (MAX_COUNT < distinctFileIds.size) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "사진은 ${MAX_COUNT}장까지 첨부할 수 있습니다."
+            )
+        }
+        if (distinctFileIds.any { !FILE_ID_PATTERN.matches(input = it) }) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "사진 파일 ID 형식이 올바르지 않습니다."
             )
         }
         return distinctFileIds

@@ -3,6 +3,7 @@ package com.thanksletter.app.core.image.exception
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.FILE_STORAGE_UNAVAILABLE
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
+import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_LIMIT_EXCEEDED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.modules.api.exception.BusinessException
 
@@ -31,6 +32,10 @@ sealed class ImageTypeException(
             cause: Throwable?
         ): ImageTypeException {
             return when (codeAndMessage) {
+                IMAGE_UPLOAD_LIMIT_EXCEEDED -> ImageUploadLimitExceededException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
                 IMAGE_UPLOAD_NOT_FOUND -> ImageUploadNotFoundException(
                     detailMessage = detailMessage,
                     cause = cause

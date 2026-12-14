@@ -5,6 +5,8 @@ import java.time.Duration
 object NotePhotoPolicy {
 
     const val MAX_COUNT = 3
+    const val UPLOAD_LIMIT = 30
+    val UPLOAD_LIMIT_PERIOD: Duration = Duration.ofMinutes(1)
     const val MAX_FILE_SIZE = 10L * 1_024 * 1_024
     val UPLOAD_URL_EXPIRATION: Duration = Duration.ofMinutes(5)
     val VIEW_URL_EXPIRATION: Duration = Duration.ofMinutes(10)

@@ -18,9 +18,10 @@ class ImageQueryService(
 ) : ImageQueryUseCase {
 
     @Transactional(readOnly = true)
-    override fun findImageUploadsByUserSeqAndFileIds(
+    override fun findUploadsToValidate(
         userSeq: Long,
-        fileIds: List<String>
+        fileIds: List<String>,
+        reuseDraftPhotos: Boolean
     ): List<ImageUploadDto> {
         val uploads = imageUploadQueryRepository.findByUserSeqAndFileIds(
             userSeq = userSeq,
@@ -29,7 +30,16 @@ class ImageQueryService(
         if (uploads.size != fileIds.size) {
             throw ImageTypeException.from(codeAndMessage = IMAGE_UPLOAD_NOT_FOUND)
         }
-        return uploads.map { ImageUploadDto.from(upload = it) }
+        val verifiedFileIds = if (reuseDraftPhotos) {
+            imageQueryRepository.findFileIdsByImageTypeAndFileIds(
+                imageType = ImageType.NOTE_DRAFT,
+                fileIds = fileIds
+            )
+        } else {
+            emptyList()
+        }
+        return uploads.filterNot { it.fileId in verifiedFileIds }
+            .map { ImageUploadDto.from(upload = it) }
     }
 
     @Transactional(readOnly = true)
