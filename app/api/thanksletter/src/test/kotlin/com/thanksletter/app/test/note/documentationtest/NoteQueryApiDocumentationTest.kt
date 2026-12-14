@@ -134,7 +134,8 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         every {
             noteQueryService.findTrashNoteSummariesByCursor(
                 tlUser = any(),
-                cursor = any()
+                cursor = any(),
+                now = any()
             )
         } returns TRASH_NOTES
 

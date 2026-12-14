@@ -14,4 +14,14 @@ class NoteRetentionUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "휴지통 쪽지 만료 기준 시각 계산") {
+        context(name = "지금이 2026년 12월 31일 12시이면") {
+            it(name = "30일 전인 12월 1일 12시다.") {
+                val expiredBefore = NoteRetention.calculateTrashExpiredBefore(now = Instant.parse("2026-12-31T12:00:00Z"))
+
+                expiredBefore shouldBe Instant.parse("2026-12-01T12:00:00Z")
+            }
+        }
+    }
 })

@@ -6,7 +6,9 @@ import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUN
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.modules.api.paging.Cursor
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -26,6 +28,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         private const val SENDER_NICKNAME = "지민"
         private const val MISSING_NOTE_SEQ = 999L
         private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)
+        private val NOW: Instant = Instant.parse("2026-12-10T00:00:00Z")
     }
 
     @Autowired
@@ -384,7 +387,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             cursor = Cursor(
                 index = null,
                 limit = 20
-            )
+            ),
+            now = NOW
         )
 
         assertAll(
@@ -430,10 +434,50 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             cursor = Cursor(
                 index = null,
                 limit = 20
-            )
+            ),
+            now = NOW
         )
 
         assertEquals(listOf(otherNoteSeq), notes.map { it.noteSeq })
+    }
+
+    @Test
+    @DisplayName(value = "휴지통으로 옮긴 지 30일이 된 쪽지는 조회하지 않고 29일이 된 쪽지는 조회한다.")
+    fun expiredTrashNoteSummariesTest() {
+        val expiredNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "30일 된 쪽지",
+            createdAt = SENT_AT.minusDays(40),
+            readAt = null
+        )
+        val trashNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "29일 된 쪽지",
+            createdAt = SENT_AT.minusDays(40),
+            readAt = null
+        )
+        val now = LocalDateTime.ofInstant(NOW, UTC)
+        updateNoteRecipientTrashedAt(
+            noteSeq = expiredNoteSeq,
+            trashedAt = now.minusDays(30)
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = trashNoteSeq,
+            trashedAt = now.minusDays(29)
+        )
+
+        val notes = noteQueryService.findTrashNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            ),
+            now = NOW
+        )
+
+        assertEquals(listOf(trashNoteSeq), notes.map { it.noteSeq })
     }
 
     @Test
