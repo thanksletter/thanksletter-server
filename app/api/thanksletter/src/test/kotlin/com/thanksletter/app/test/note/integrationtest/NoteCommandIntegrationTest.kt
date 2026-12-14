@@ -3,6 +3,7 @@ package com.thanksletter.app.test.note.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
@@ -36,6 +37,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private val STORED_READ_AT: LocalDateTime = LocalDateTime.of(2026, 12, 2, 12, 0)
         private val TRASHED_AT: Instant = Instant.parse("2026-12-03T12:00:00.600Z")
         private val STORED_TRASHED_AT: LocalDateTime = LocalDateTime.of(2026, 12, 3, 12, 0)
+        private val RESTORED_AT: Instant = Instant.parse("2026-12-10T00:00:00Z")
     }
 
     @Autowired
@@ -447,28 +449,76 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
         noteCommandService.restoreTrashNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            noteSeqs = noteSeqs
+            command = NoteRestoreCommand(
+                noteSeqs = noteSeqs,
+                restoredAt = RESTORED_AT
+            )
         )
 
         assertEquals(listOf(null, null), noteSeqs.map { findNoteRecipientTrashedAt(noteSeq = it) })
     }
 
     @Test
-    @DisplayName(value = "휴지통에 없는 받은 쪽지가 섞여 있으면 NOTE_NOT_FOUND 예외가 발생하고 휴지통 쪽지도 복원하지 않는다.")
-    fun notTrashedNoteMixedRestoreRejectionTest() {
+    @DisplayName(value = "이미 복원한 받은 쪽지가 섞여 있어도 예외 없이 휴지통 쪽지를 복원한다.")
+    fun restoredNoteMixedRestoreTest() {
         val trashNoteSeq = insertTrashNotes(count = 1)[0]
-        val receivedNoteSeq = insertReceivedNotes(count = 1)[0]
+        val restoredNoteSeq = insertReceivedNotes(count = 1)[0]
+
+        noteCommandService.restoreTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = NoteRestoreCommand(
+                noteSeqs = listOf(trashNoteSeq, restoredNoteSeq),
+                restoredAt = RESTORED_AT
+            )
+        )
+
+        assertEquals(listOf(null, null), listOf(trashNoteSeq, restoredNoteSeq).map { findNoteRecipientTrashedAt(noteSeq = it) })
+    }
+
+    @Test
+    @DisplayName(value = "같은 복원 요청을 두 번 전송해도 예외 없이 복원한 상태를 유지한다.")
+    fun repeatedRestoreTest() {
+        val noteSeqs = insertTrashNotes(count = 2)
+        val command = NoteRestoreCommand(
+            noteSeqs = noteSeqs,
+            restoredAt = RESTORED_AT
+        )
+        noteCommandService.restoreTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = command
+        )
+
+        noteCommandService.restoreTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = command
+        )
+
+        assertEquals(listOf(null, null), noteSeqs.map { findNoteRecipientTrashedAt(noteSeq = it) })
+    }
+
+    @Test
+    @DisplayName(value = "휴지통으로 옮긴 지 30일이 된 쪽지를 복원하면 NOTE_NOT_FOUND 예외가 발생하고 복원하지 않는다.")
+    fun expiredTrashNoteRestoreRejectionTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        val expiredTrashedAt = LocalDateTime.of(2026, 11, 10, 0, 0)
+        updateNoteRecipientTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = expiredTrashedAt
+        )
 
         val exception = assertThrows<NoteTypeException> {
             noteCommandService.restoreTrashNotes(
                 tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-                noteSeqs = listOf(trashNoteSeq, receivedNoteSeq)
+                command = NoteRestoreCommand(
+                    noteSeqs = listOf(noteSeq),
+                    restoredAt = RESTORED_AT
+                )
             )
         }
 
         assertAll(
             { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(STORED_TRASHED_AT, findNoteRecipientTrashedAt(noteSeq = trashNoteSeq)) }
+            { assertEquals(expiredTrashedAt, findNoteRecipientTrashedAt(noteSeq = noteSeq)) }
         )
     }
 
@@ -480,7 +530,10 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<NoteTypeException> {
             noteCommandService.restoreTrashNotes(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                noteSeqs = listOf(trashNoteSeq)
+                command = NoteRestoreCommand(
+                    noteSeqs = listOf(trashNoteSeq),
+                    restoredAt = RESTORED_AT
+                )
             )
         }
 

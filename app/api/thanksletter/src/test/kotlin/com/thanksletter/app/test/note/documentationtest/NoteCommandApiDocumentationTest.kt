@@ -162,7 +162,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         justRun {
             noteCommandService.restoreTrashNotes(
                 tlUser = any(),
-                noteSeqs = any()
+                command = any()
             )
         }
 
@@ -176,12 +176,12 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     }
 
     @Test
-    @DisplayName(value = "휴지통에 없는 쪽지를 복원하면 404 응답을 받는다.")
-    fun notTrashedNoteRestoreNotFoundDocumentationTest() {
+    @DisplayName(value = "내가 받지 않은 쪽지를 복원하면 404 응답을 받는다.")
+    fun notReceivedNoteRestoreNotFoundDocumentationTest() {
         every {
             noteCommandService.restoreTrashNotes(
                 tlUser = any(),
-                noteSeqs = any()
+                command = any()
             )
         } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
 
