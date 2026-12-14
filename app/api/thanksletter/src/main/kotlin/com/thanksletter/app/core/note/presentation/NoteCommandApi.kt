@@ -85,4 +85,20 @@ class NoteCommandApi(
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
+
+    @PostMapping(path = ["/trash/delete"])
+    fun deleteTrashNotes(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestBody request: NoteSeqsRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateNotePermanentDeleteRequest(
+            request = request,
+            deletedAt = Instant.now()
+        )
+        noteCommandService.deleteTrashNotes(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
 }

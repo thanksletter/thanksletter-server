@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.note.application
 
+import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
@@ -26,5 +27,10 @@ interface NoteCommandUseCase {
     fun restoreTrashNotes(
         tlUser: ThanksLetterUser,
         command: NoteRestoreCommand
+    )
+
+    fun deleteTrashNotes(
+        tlUser: ThanksLetterUser,
+        command: NotePermanentDeleteCommand
     )
 }

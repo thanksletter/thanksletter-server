@@ -22,4 +22,11 @@ interface NoteCommandRepository {
         recipientUserSeq: Long,
         trashedAfter: LocalDateTime
     ): Long
+
+    fun deleteTrashByNoteSeqsAndRecipientUserSeq(
+        noteSeqs: List<Long>,
+        recipientUserSeq: Long,
+        trashedAfter: LocalDateTime,
+        deletedAt: LocalDateTime
+    ): Long
 }

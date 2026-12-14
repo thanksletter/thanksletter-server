@@ -48,6 +48,7 @@ internal class NoteSummaryQueryDslDao(
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
                 n._recipientTrashedAt.isNull,
+                n._recipientDeletedAt.isNull,
                 ub.seq.isNull,
                 index?.let { n.seq.lt(it) }
             )
@@ -86,6 +87,7 @@ internal class NoteSummaryQueryDslDao(
                 n.seq.eq(noteSeq),
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
+                n._recipientDeletedAt.isNull,
                 ub.seq.isNull
             )
             .fetchOne()
@@ -108,6 +110,30 @@ internal class NoteSummaryQueryDslDao(
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
                 n._recipientTrashedAt.isNull.or(n._recipientTrashedAt.gt(trashedAfter)),
+                n._recipientDeletedAt.isNull,
+                ub.seq.isNull
+            )
+            .fetch()
+    }
+
+    override fun findTrashSeqsByNoteSeqsAndRecipientUserSeq(
+        noteSeqs: List<Long>,
+        recipientUserSeq: Long,
+        trashedAfter: LocalDateTime
+    ): List<Long> {
+        return queryFactory.select(n.seq)
+            .from(n)
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(recipientUserSeq),
+                ub.blockedUserSeq.eq(n.senderUserSeq),
+                ub._deleted.isFalse
+            )
+            .where(
+                n.seq.`in`(noteSeqs),
+                n.recipientUserSeq.eq(recipientUserSeq),
+                n._deleted.isFalse,
+                n._recipientTrashedAt.gt(trashedAfter),
+                n._recipientDeletedAt.isNull,
                 ub.seq.isNull
             )
             .fetch()
@@ -181,6 +207,7 @@ internal class NoteSummaryQueryDslDao(
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
                 n._recipientTrashedAt.gt(trashedAfter),
+                n._recipientDeletedAt.isNull,
                 ub.seq.isNull,
                 index?.let { n.seq.lt(it) }
             )
