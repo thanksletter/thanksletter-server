@@ -8,5 +8,8 @@ interface NoteQueryRepository {
         draftId: String
     ): Boolean
 
-    fun findBySeqForUpdate(noteSeq: Long): NoteJpaEntity?
+    fun findReportTargetForUpdate(
+        noteSeq: Long,
+        recipientUserSeq: Long
+    ): NoteJpaEntity?
 }

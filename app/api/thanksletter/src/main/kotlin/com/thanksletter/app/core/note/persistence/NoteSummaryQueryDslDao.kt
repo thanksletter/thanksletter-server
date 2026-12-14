@@ -113,6 +113,7 @@ internal class NoteSummaryQueryDslDao(
                 n._deleted.isFalse,
                 n._recipientTrashedAt.isNull.or(n._recipientTrashedAt.gt(trashedAfter)),
                 n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull,
                 ub.seq.isNull
             )
             .fetch()
@@ -136,6 +137,7 @@ internal class NoteSummaryQueryDslDao(
                 n._deleted.isFalse,
                 n._recipientTrashedAt.gt(trashedAfter).and(n._recipientDeletedAt.isNull)
                     .or(n._recipientDeletedAt.isNotNull),
+                n._reportedAt.isNull,
                 ub.seq.isNull
             )
             .fetch()

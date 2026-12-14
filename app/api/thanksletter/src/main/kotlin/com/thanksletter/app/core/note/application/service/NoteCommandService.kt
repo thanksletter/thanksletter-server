@@ -31,6 +31,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
 import java.time.temporal.ChronoUnit.SECONDS
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation.READ_COMMITTED
 import org.springframework.transaction.annotation.Transactional
 
 @Service
@@ -221,17 +222,18 @@ class NoteCommandService(
         }
     }
 
-    @Transactional
+    // 없는 쪽지 번호에 대한 잠금 조회가 새 쪽지 삽입을 막지 않도록 한다.
+    @Transactional(isolation = READ_COMMITTED)
     override fun reportReceivedNote(
         tlUser: ThanksLetterUser,
         command: NoteReportCommand
     ) {
-        val note = noteQueryRepository.findBySeqForUpdate(noteSeq = command.noteSeq)
-        if (note != null && note.isReportedBy(userSeq = tlUser.userSeq)) {
+        val note = noteQueryRepository.findReportTargetForUpdate(
+            noteSeq = command.noteSeq,
+            recipientUserSeq = tlUser.userSeq
+        ) ?: throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        if (note.isReportedBy(userSeq = tlUser.userSeq)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_ALREADY_REPORTED)
-        }
-        if (note == null || !note.isReceivedBy(userSeq = tlUser.userSeq)) {
-            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
         }
         note.report(reportedAt = LocalDateTime.ofInstant(command.reportedAt.truncatedTo(SECONDS), UTC))
         noteReportCommandRepository.save(

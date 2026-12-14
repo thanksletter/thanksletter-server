@@ -8,8 +8,10 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.time.LocalDateTime
+import org.hibernate.annotations.DynamicUpdate
 
 @Entity
+@DynamicUpdate
 @Table(name = "note")
 class NoteJpaEntity(
     @Id
@@ -55,13 +57,6 @@ class NoteJpaEntity(
 
     val reportedAt: LocalDateTime?
         get() = _reportedAt
-
-    fun isReceivedBy(userSeq: Long): Boolean {
-        return !deleted
-                && _recipientDeletedAt == null
-                && _reportedAt == null
-                && recipientUserSeq == userSeq
-    }
 
     fun isReportedBy(userSeq: Long): Boolean {
         return recipientUserSeq == userSeq && _reportedAt != null
