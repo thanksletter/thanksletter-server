@@ -1,10 +1,13 @@
 package com.thanksletter.app.test.note.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
-import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.dto.NoteDraftResultDto
+import com.thanksletter.app.core.note.application.dto.NotePhotoDto
+import com.thanksletter.app.core.note.application.dto.NoteReceivedDetailResultDto
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
@@ -31,7 +34,14 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         private const val SENT_PATH = "/api/notes/sent"
         private const val DETAIL_PATH = "/api/notes/{noteSeq}"
         private const val DRAFT_PATH = "/api/notes/draft"
+        private val PHOTOS = listOf(
+            NotePhotoDto(
+                fileId = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b",
+                url = "https://bucket.s3.ap-northeast-2.amazonaws.com/notes/0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b.jpg?X-Amz-Signature=signature"
+            )
+        )
         private val NOTE_DRAFT = NoteDraftDto(
+            noteDraftSeq = 3L,
             draftId = "615d7027-7dc2-49b7-a952-9e341fb39337",
             recipientUserSeq = 2L,
             recipientNickname = "민서",
@@ -73,6 +83,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
                 senderUserSeq = 2L,
                 senderNickname = "민서",
                 contentHead = "늘 도와줘서 고마워",
+                hasPhoto = true,
                 receivedAt = LocalDateTime.of(2026, 12, 5, 9, 0),
                 readAt = null
             ),
@@ -81,6 +92,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
                 senderUserSeq = 3L,
                 senderNickname = null,
                 contentHead = "생일 축하해",
+                hasPhoto = false,
                 receivedAt = LocalDateTime.of(2026, 11, 20, 9, 0),
                 readAt = LocalDateTime.of(2026, 11, 20, 10, 0)
             )
@@ -100,6 +112,9 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
 
     @Autowired
     private lateinit var noteQueryService: NoteQueryUseCase
+
+    @Autowired
+    private lateinit var noteFacade: NoteFacade
 
     @Test
     @DisplayName(value = "받은 쪽지 목록 조회에 성공하면 200 응답을 받는다.")
@@ -162,7 +177,10 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "임시 저장한 쪽지 조회에 성공하면 200 응답을 받는다.")
     fun noteDraftOkDocumentationTest() {
-        every { noteQueryService.findNoteDraft(tlUser = any(), now = any()) } returns NOTE_DRAFT
+        every { noteFacade.findNoteDraft(tlUser = any(), now = any()) } returns NoteDraftResultDto(
+            draft = NOTE_DRAFT,
+            photos = PHOTOS
+        )
 
         mockMvc.perform(get(DRAFT_PATH))
             .andExpect(status().isOk)
@@ -172,7 +190,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "임시 저장이 없으면 data 없이 200 응답을 받는다.")
     fun missingNoteDraftOkDocumentationTest() {
-        every { noteQueryService.findNoteDraft(tlUser = any(), now = any()) } returns null
+        every { noteFacade.findNoteDraft(tlUser = any(), now = any()) } returns null
 
         mockMvc.perform(get(DRAFT_PATH))
             .andExpect(status().isOk)
@@ -183,11 +201,14 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "받은 쪽지 상세 조회에 성공하면 200 응답을 받는다.")
     fun receivedNoteDetailOkDocumentationTest() {
         every {
-            noteQueryService.findReceivedNoteDetailByNoteSeq(
+            noteFacade.findReceivedNoteDetail(
                 tlUser = any(),
                 noteSeq = any()
             )
-        } returns RECEIVED_DETAIL
+        } returns NoteReceivedDetailResultDto(
+            note = RECEIVED_DETAIL,
+            photos = PHOTOS
+        )
 
         mockMvc.perform(get(DETAIL_PATH, NOTE_SEQ))
             .andExpect(status().isOk)
@@ -198,7 +219,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "받은 사람이 아닌 사용자가 쪽지를 상세 조회하면 404 응답을 받는다.")
     fun notRecipientNoteDetailNotFoundDocumentationTest() {
         every {
-            noteQueryService.findReceivedNoteDetailByNoteSeq(
+            noteFacade.findReceivedNoteDetail(
                 tlUser = any(),
                 noteSeq = any()
             )

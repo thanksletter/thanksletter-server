@@ -1,0 +1,7 @@
+package com.thanksletter.storage.rdb.core.image.repository
+
+import com.thanksletter.storage.rdb.core.image.entity.ImageUploadJpaEntity
+
+interface ImageUploadCommandRepository {
+    fun save(imageUpload: ImageUploadJpaEntity): ImageUploadJpaEntity
+}

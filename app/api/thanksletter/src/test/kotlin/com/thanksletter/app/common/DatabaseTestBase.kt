@@ -28,7 +28,14 @@ import org.springframework.security.crypto.keygen.KeyGenerators
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.testcontainers.containers.localstack.LocalStackContainer
+import org.testcontainers.containers.localstack.LocalStackContainer.Service.S3
 import org.testcontainers.utility.DockerImageName
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
+import software.amazon.awssdk.regions.Region
+import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.CreateBucketRequest
 
 @SpringBootTest
 @ActiveProfiles(profiles = ["test"])
@@ -41,6 +48,8 @@ abstract class DatabaseTestBase {
         private const val SHARE_TOKEN_LENGTH = 32
         private const val ANONYMOUS_KEY_HASH_LENGTH = 64
         private const val REDIS_IMAGE = "redis:7.2-bookworm"
+        private const val LOCALSTACK_IMAGE = "localstack/localstack:3.8"
+        const val FILE_STORAGE_BUCKET = "thanksletter-test"
         const val VALID_CODE_PREFIX = "valid:"
         const val UNAVAILABLE_CODE = "unavailable"
         const val REDIRECT_URI_MISMATCH_CODE = "redirect-uri-mismatch"
@@ -72,7 +81,9 @@ abstract class DatabaseTestBase {
             "rolling_paper_post_it_report",
             "note",
             "note_draft",
-            "note_report"
+            "note_report",
+            "image",
+            "image_upload"
         )
         private val secureRandom = SecureRandom()
         private val jwtSecretKey = createRandomSecret()
@@ -80,6 +91,11 @@ abstract class DatabaseTestBase {
         private val jwtSalt = createRandomSecret()
 
         private val redisContainer: RedisContainer = RedisContainer(DockerImageName.parse(REDIS_IMAGE)).apply { start() }
+
+        private val localStackContainer: LocalStackContainer = LocalStackContainer(DockerImageName.parse(LOCALSTACK_IMAGE))
+            .withServices(S3)
+            .apply { start() }
+            .also { createBucket(container = it) }
 
         private var tablesCreated = false
 
@@ -107,6 +123,37 @@ abstract class DatabaseTestBase {
             registry.add("oauth.kakao.connect-timeout") { "1s" }
             registry.add("oauth.kakao.read-timeout") { "1s" }
             registry.add("oauth.kakao.max-response-size") { "64KB" }
+            registry.add("file-storage.s3.bucket") { FILE_STORAGE_BUCKET }
+            registry.add("file-storage.s3.region") { localStackContainer.region }
+            registry.add("file-storage.s3.endpoint") { localStackContainer.getEndpointOverride(S3).toString() }
+            registry.add("file-storage.s3.path-style-access") { true }
+            registry.add("file-storage.s3.access-key") { localStackContainer.accessKey }
+            registry.add("file-storage.s3.secret-key") { localStackContainer.secretKey }
+            registry.add("file-storage.s3.api-call-timeout") { "5s" }
+            registry.add("file-storage.s3.api-call-attempt-timeout") { "2s" }
+        }
+
+        fun createTestS3Client(): S3Client {
+            return createS3Client(container = localStackContainer)
+        }
+
+        private fun createBucket(container: LocalStackContainer) {
+            createS3Client(container = container).use {
+                it.createBucket(CreateBucketRequest.builder().bucket(FILE_STORAGE_BUCKET).build())
+            }
+        }
+
+        private fun createS3Client(container: LocalStackContainer): S3Client {
+            val credentials = AwsBasicCredentials.create(
+                container.accessKey,
+                container.secretKey
+            )
+            return S3Client.builder()
+                .region(Region.of(container.region))
+                .endpointOverride(container.getEndpointOverride(S3))
+                .forcePathStyle(true)
+                .credentialsProvider(StaticCredentialsProvider.create(credentials))
+                .build()
         }
 
         private fun createRandomSecret(): String {
@@ -810,6 +857,28 @@ abstract class DatabaseTestBase {
             "UPDATE note SET reported_at = ? WHERE seq = ?",
             Timestamp.valueOf(reportedAt),
             noteSeq
+        )
+    }
+
+    protected fun findImageRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT image_type, target_seq, sort_order, object_key, file_id, content_type, file_size FROM image ORDER BY image_type, target_seq, sort_order")
+    }
+
+    protected fun findImageUploadRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT user_seq, file_id, object_key, content_type, file_size FROM image_upload ORDER BY seq")
+    }
+
+    protected fun insertImage(
+        imageType: String,
+        targetSeq: Long,
+        fileId: String
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO image (image_type, target_seq, sort_order, object_key, file_id, content_type, file_size) VALUES (?, ?, 1, ?, ?, 'image/png', 10)",
+            imageType,
+            targetSeq,
+            "notes/$fileId.png",
+            fileId
         )
     }
 

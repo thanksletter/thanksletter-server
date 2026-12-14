@@ -1,6 +1,8 @@
 package com.thanksletter.app.core.note.application.service
 
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.image.application.ImageCommandUseCase
+import com.thanksletter.app.core.image.application.command.ImageAttachCommand
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
@@ -13,6 +15,8 @@ import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.domain.image.ImageType.NOTE
+import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
 import com.thanksletter.domain.note.NoteRetention
 import com.thanksletter.domain.note.NoteSeqs
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -23,6 +27,7 @@ import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
 import com.thanksletter.storage.rdb.core.note.entity.NoteReportJpaEntity
 import com.thanksletter.storage.rdb.core.note.repository.NoteCommandRepository
 import com.thanksletter.storage.rdb.core.note.repository.NoteDraftCommandRepository
+import com.thanksletter.storage.rdb.core.note.repository.NoteDraftQueryRepository
 import com.thanksletter.storage.rdb.core.note.repository.NoteQueryRepository
 import com.thanksletter.storage.rdb.core.note.repository.NoteReportCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
@@ -41,8 +46,10 @@ class NoteCommandService(
     private val noteQueryRepository: NoteQueryRepository,
     private val noteDraftCommandRepository: NoteDraftCommandRepository,
     private val userQueryRepository: UserQueryRepository,
+    private val noteDraftQueryRepository: NoteDraftQueryRepository,
     private val noteReportCommandRepository: NoteReportCommandRepository,
-    private val friendQueryService: FriendQueryUseCase
+    private val friendQueryService: FriendQueryUseCase,
+    private val imageCommandService: ImageCommandUseCase
 ) : NoteCommandUseCase {
 
     @Transactional
@@ -63,10 +70,28 @@ class NoteCommandService(
                 signature = command.signature
             )
         )
+        val noteSeq = note.seq!!
+        // 같은 작성 건의 임시 저장 사진을 먼저 떼어 내야 발송한 쪽지에 다시 연결할 수 있다.
+        command.draftId?.let {
+            noteDraftQueryRepository.findSeqByUserSeqAndDraftIdForUpdate(userSeq = senderUserSeq, draftId = it)
+        }?.let {
+            imageCommandService.deleteImagesByImageTypeAndTargetSeq(
+                imageType = NOTE_DRAFT,
+                targetSeq = it
+            )
+        }
+        imageCommandService.attachImages(
+            userSeq = senderUserSeq,
+            command = ImageAttachCommand(
+                imageType = NOTE,
+                targetSeq = noteSeq,
+                fileIds = command.fileIds
+            )
+        )
         command.draftId?.let {
             noteDraftCommandRepository.deleteByUserSeqAndDraftId(userSeq = senderUserSeq, draftId = it)
         }
-        return note.seq!!
+        return noteSeq
     }
 
     @Transactional
@@ -180,6 +205,19 @@ class NoteCommandService(
             content = command.content,
             signature = command.signature,
             savedAt = LocalDateTime.ofInstant(command.savedAt.truncatedTo(SECONDS), UTC)
+        )
+        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqForUpdate(userSeq = tlUser.userSeq)!!
+        imageCommandService.deleteImagesByImageTypeAndTargetSeq(
+            imageType = NOTE_DRAFT,
+            targetSeq = noteDraftSeq
+        )
+        imageCommandService.attachImages(
+            userSeq = tlUser.userSeq,
+            command = ImageAttachCommand(
+                imageType = NOTE_DRAFT,
+                targetSeq = noteDraftSeq,
+                fileIds = command.fileIds
+            )
         )
     }
 

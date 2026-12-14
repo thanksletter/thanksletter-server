@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":modules:api"))
     implementation(project(":modules:auth"))
     implementation(project(":modules:external:oauth:kakao"))
+    implementation(project(":modules:external:storage:s3"))
     implementation(project(":modules:lock"))
     implementation(project(":modules:security"))
     implementation(project(":storage:rdb"))
@@ -18,7 +19,6 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.apache.commons:commons-lang3")
-    implementation("software.amazon.awssdk:s3:${property("awsSdkVersion")}")
 
     testImplementation("org.testcontainers:mysql")
     testImplementation("org.testcontainers:junit-jupiter")

@@ -6,6 +6,7 @@ data class NoteDraftSaveCommand(
     val recipientUserSeq: Long?,
     val content: String,
     val signature: String?,
+    val fileIds: List<String>,
     val savedAt: Instant,
     val draftId: String
 )

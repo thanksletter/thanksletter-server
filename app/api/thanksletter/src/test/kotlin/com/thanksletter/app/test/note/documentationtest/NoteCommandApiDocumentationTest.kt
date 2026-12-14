@@ -2,17 +2,25 @@ package com.thanksletter.app.test.note.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
+import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
+import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_LIMIT_EXCEEDED
+import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
+import com.thanksletter.app.core.note.presentation.request.NotePhotoUploadRequest
+import com.thanksletter.app.core.note.presentation.request.NotePhotoUploadsRequest
 import com.thanksletter.app.core.note.presentation.request.NoteReportRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createEmptyTrashHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteDraftSaveHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNotePermanentDeleteHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNotePhotoUploadHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteReportHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteRestoreHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteSendHandler
@@ -23,6 +31,7 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDE
 import com.thanksletter.modules.api.exception.CommonException
 import io.mockk.every
 import io.mockk.justRun
+import java.time.Instant
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -32,12 +41,30 @@ import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.pos
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장, 신고 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 쪽지 발송, 사진 업로드 주소 발급, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장, 신고 문서화 테스트")
 internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
         private const val SEND_PATH = "/api/notes"
         private const val READ_PATH = "/api/notes/{noteSeq}/read"
+        private const val PHOTO_UPLOAD_PATH = "/api/notes/photos/upload-urls"
+        private const val FILE_ID = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
+        private val PHOTO_UPLOADS_REQUEST = NotePhotoUploadsRequest(
+            photos = listOf(
+                NotePhotoUploadRequest(
+                    contentType = "image/jpeg",
+                    fileSize = 2_048_000L
+                )
+            )
+        )
+        private val PHOTO_UPLOADS = listOf(
+            NotePhotoUploadDto(
+                fileId = FILE_ID,
+                objectKey = "notes/$FILE_ID.jpg",
+                uploadUrl = "https://bucket.s3.ap-northeast-2.amazonaws.com/notes/$FILE_ID.jpg?X-Amz-Signature=signature",
+                expiresAt = Instant.parse("2026-12-06T12:05:00Z")
+            )
+        )
         private const val NOTE_SEQ = 10L
         private const val DRAFT_PATH = "/api/notes/draft"
         private const val REPORT_PATH = "/api/notes/{noteSeq}/reports"
@@ -49,13 +76,15 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
             draftId = "615d7027-7dc2-49b7-a952-9e341fb39337",
             recipientUserSeq = 2L,
             content = "늘 도와줘서",
-            signature = "지민"
+            signature = "지민",
+            fileIds = listOf(FILE_ID)
         )
         private val SEND_REQUEST = NoteSendRequest(
             draftId = "615d7027-7dc2-49b7-a952-9e341fb39337",
             recipientUserSeq = 2L,
             content = "늘 도와줘서 고마워",
-            signature = "지민"
+            signature = "지민",
+            fileIds = listOf(FILE_ID)
         )
         private const val REMOVE_PATH = "/api/notes/received"
         private val NOTE_SEQS_REQUEST = NoteSeqsRequest(noteSeqs = listOf(10L, 11L))
@@ -70,11 +99,14 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @Autowired
     private lateinit var noteCommandService: NoteCommandUseCase
 
+    @Autowired
+    private lateinit var noteFacade: NoteFacade
+
     @Test
     @DisplayName(value = "쪽지 발송에 성공하면 201 응답을 받는다.")
     fun noteSendCreatedDocumentationTest() {
         every {
-            noteCommandService.sendNote(
+            noteFacade.sendNote(
                 tlUser = any(),
                 command = any()
             )
@@ -93,7 +125,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "친구가 아닌 사용자에게 쪽지를 보내면 403 응답을 받는다.")
     fun notFriendNoteSendForbiddenDocumentationTest() {
         every {
-            noteCommandService.sendNote(
+            noteFacade.sendNote(
                 tlUser = any(),
                 command = any()
             )
@@ -109,6 +141,65 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isForbidden)
             .andDo(createNoteSendHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "업로드가 완료되지 않은 사진을 첨부해 쪽지를 보내면 409 응답을 받는다.")
+    fun notUploadedPhotoNoteSendConflictDocumentationTest() {
+        every {
+            noteFacade.sendNote(
+                tlUser = any(),
+                command = any()
+            )
+        } throws ImageTypeException.from(codeAndMessage = IMAGE_NOT_UPLOADED)
+
+        mockMvc.perform(
+            post(SEND_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(SEND_REQUEST))
+        )
+            .andExpect(status().isConflict)
+            .andDo(createNoteSendHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "쪽지 사진 업로드 주소 발급에 성공하면 201 응답을 받는다.")
+    fun notePhotoUploadCreatedDocumentationTest() {
+        every {
+            noteFacade.issueNotePhotoUploads(
+                tlUser = any(),
+                commands = any(),
+                issuedAt = any()
+            )
+        } returns PHOTO_UPLOADS
+
+        mockMvc.perform(
+            post(PHOTO_UPLOAD_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(PHOTO_UPLOADS_REQUEST))
+        )
+            .andExpect(status().isCreated)
+            .andDo(createNotePhotoUploadHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "사진 업로드 주소 발급 한도를 넘으면 429 응답을 받는다.")
+    fun notePhotoUploadLimitDocumentationTest() {
+        every {
+            noteFacade.issueNotePhotoUploads(
+                tlUser = any(),
+                commands = any(),
+                issuedAt = any()
+            )
+        } throws ImageTypeException.from(codeAndMessage = IMAGE_UPLOAD_LIMIT_EXCEEDED)
+
+        mockMvc.perform(
+            post(PHOTO_UPLOAD_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(PHOTO_UPLOADS_REQUEST))
+        )
+            .andExpect(status().isTooManyRequests)
+            .andDo(createNotePhotoUploadHandler(identifier = IDENTIFIER))
     }
 
     @Test
@@ -276,7 +367,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "쪽지를 임시 저장하면 204 응답을 받는다.")
     fun noteDraftSaveNoContentDocumentationTest() {
         justRun {
-            noteCommandService.saveNoteDraft(
+            noteFacade.saveNoteDraft(
                 tlUser = any(),
                 command = any()
             )

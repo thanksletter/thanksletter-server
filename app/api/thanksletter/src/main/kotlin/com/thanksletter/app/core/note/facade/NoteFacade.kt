@@ -1,0 +1,186 @@
+package com.thanksletter.app.core.note.facade
+
+import com.thanksletter.app.core.image.application.FileIdGenerator
+import com.thanksletter.app.core.image.application.ImageCommandUseCase
+import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
+import com.thanksletter.app.core.image.application.ImageQueryUseCase
+import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
+import com.thanksletter.app.core.image.application.dto.ImageUploadDto
+import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
+import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.application.dto.NoteDraftResultDto
+import com.thanksletter.app.core.note.application.dto.NotePhotoDto
+import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
+import com.thanksletter.app.core.note.application.dto.NoteReceivedDetailResultDto
+import com.thanksletter.app.core.note.application.service.NotePhotoUploadLimiter
+import com.thanksletter.domain.image.ImageType
+import com.thanksletter.domain.image.ImageType.NOTE
+import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
+import com.thanksletter.domain.note.NotePhotoPolicy
+import com.thanksletter.domain.note.NotePhotoPolicy.UPLOAD_URL_EXPIRATION
+import com.thanksletter.domain.note.NotePhotoPolicy.VIEW_URL_EXPIRATION
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
+import org.springframework.stereotype.Component
+
+@Component
+class NoteFacade(
+    private val noteCommandService: NoteCommandUseCase,
+    private val noteQueryService: NoteQueryUseCase,
+    private val imageCommandService: ImageCommandUseCase,
+    private val imageQueryService: ImageQueryUseCase,
+    private val notePhotoUploadLimiter: NotePhotoUploadLimiter,
+    private val imageFileStorageService: ImageFileStorageUseCase
+) {
+
+    fun issueNotePhotoUploads(
+        tlUser: ThanksLetterUser,
+        commands: List<NotePhotoUploadCommand>,
+        issuedAt: Instant
+    ): List<NotePhotoUploadDto> {
+        notePhotoUploadLimiter.checkAndConsume(
+            userSeq = tlUser.userSeq,
+            count = commands.size
+        )
+        val uploads = commands.map {
+            val fileId = FileIdGenerator.generate(createdAt = issuedAt)
+            ImageUploadDto(
+                fileId = fileId,
+                objectKey = NotePhotoPolicy.createObjectKey(
+                    fileId = fileId,
+                    contentType = it.contentType
+                ),
+                contentType = it.contentType,
+                fileSize = it.fileSize
+            )
+        }
+        imageCommandService.createImageUploads(
+            userSeq = tlUser.userSeq,
+            commands = uploads.map {
+                ImageUploadCreateCommand(
+                    fileId = it.fileId,
+                    objectKey = it.objectKey,
+                    contentType = it.contentType,
+                    fileSize = it.fileSize
+                )
+            }
+        )
+        val expiresAt = issuedAt.plus(UPLOAD_URL_EXPIRATION)
+        return uploads.map {
+            val uploadUrl = imageFileStorageService.createUploadUrl(
+                upload = it,
+                expiration = UPLOAD_URL_EXPIRATION
+            )
+            NotePhotoUploadDto(
+                fileId = it.fileId,
+                objectKey = it.objectKey,
+                uploadUrl = uploadUrl,
+                expiresAt = expiresAt
+            )
+        }
+    }
+
+    fun sendNote(
+        tlUser: ThanksLetterUser,
+        command: NoteSendCommand
+    ): Long {
+        validateUploaded(
+            tlUser = tlUser,
+            fileIds = command.fileIds
+        )
+        return noteCommandService.sendNote(
+            tlUser = tlUser,
+            command = command
+        )
+    }
+
+    fun saveNoteDraft(
+        tlUser: ThanksLetterUser,
+        command: NoteDraftSaveCommand
+    ) {
+        validateUploaded(
+            tlUser = tlUser,
+            fileIds = command.fileIds,
+            reuseDraftPhotos = true
+        )
+        noteCommandService.saveNoteDraft(
+            tlUser = tlUser,
+            command = command
+        )
+    }
+
+    fun findReceivedNoteDetail(
+        tlUser: ThanksLetterUser,
+        noteSeq: Long
+    ): NoteReceivedDetailResultDto {
+        val note = noteQueryService.findReceivedNoteDetailByNoteSeq(
+            tlUser = tlUser,
+            noteSeq = noteSeq
+        )
+        val photos = findPhotos(
+            imageType = NOTE,
+            targetSeq = noteSeq
+        )
+        return NoteReceivedDetailResultDto(
+            note = note,
+            photos = photos
+        )
+    }
+
+    fun findNoteDraft(
+        tlUser: ThanksLetterUser,
+        now: Instant
+    ): NoteDraftResultDto? {
+        val draft = noteQueryService.findNoteDraft(
+            tlUser = tlUser,
+            now = now
+        ) ?: return null
+        val photos = findPhotos(
+            imageType = NOTE_DRAFT,
+            targetSeq = draft.noteDraftSeq
+        )
+        return NoteDraftResultDto(
+            draft = draft,
+            photos = photos
+        )
+    }
+
+    private fun validateUploaded(
+        tlUser: ThanksLetterUser,
+        fileIds: List<String>,
+        reuseDraftPhotos: Boolean = false
+    ) {
+        if (fileIds.isEmpty()) {
+            return
+        }
+        val uploads = imageQueryService.findUploadsToValidate(
+            userSeq = tlUser.userSeq,
+            fileIds = fileIds,
+            reuseDraftPhotos = reuseDraftPhotos
+        )
+        imageFileStorageService.validateUploaded(uploads = uploads)
+    }
+
+    private fun findPhotos(
+        imageType: ImageType,
+        targetSeq: Long
+    ): List<NotePhotoDto> {
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = imageType,
+            targetSeq = targetSeq
+        )
+        return images.map {
+            val url = imageFileStorageService.createViewUrl(
+                objectKey = it.objectKey,
+                expiration = VIEW_URL_EXPIRATION
+            )
+            NotePhotoDto(
+                fileId = it.fileId,
+                url = url
+            )
+        }
+    }
+}

@@ -34,6 +34,7 @@ include(
     "modules:api",
     "modules:auth",
     "modules:external:oauth:kakao",
+    "modules:external:storage:s3",
     "modules:lock",
     "modules:security",
     "storage:memory",

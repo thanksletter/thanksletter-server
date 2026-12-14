@@ -7,6 +7,7 @@ data class NoteReceivedSummaryDto(
     val senderUserSeq: Long,
     val senderNickname: String?,
     val contentHead: String,
+    val hasPhoto: Boolean,
     val receivedAt: LocalDateTime,
     val readAt: LocalDateTime?
 )

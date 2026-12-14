@@ -22,6 +22,7 @@ internal class NoteDraftDetailQueryDslDao(
         return queryFactory.select(
             Projections.constructor(
                 NoteDraftDto::class.java,
+                nd.seq,
                 nd.draftId,
                 u.seq,
                 u._nickname,
