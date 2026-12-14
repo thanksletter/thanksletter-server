@@ -4,9 +4,12 @@ import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.response.NoteSendResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -34,5 +37,19 @@ class NoteCommandApi(
             codeAndMessage = CREATED,
             data = payload
         )
+    }
+
+    @PostMapping(path = ["/{noteSeq}/read"])
+    fun readReceivedNote(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "noteSeq") noteSeq: Long
+    ): ApiResponse<Unit> {
+        validator.validateNoteSeq(noteSeq = noteSeq)
+        noteCommandService.readReceivedNote(
+            tlUser = thanksLetterUser,
+            noteSeq = noteSeq,
+            readAt = Instant.now()
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 }

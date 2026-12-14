@@ -11,9 +11,9 @@ interface UserQueryUseCase {
 
     fun findFriendListPublicByUserSeq(userSeq: Long): Boolean?
 
-    fun existsBlockBySourceAndTarget(
-        source: Long,
-        target: Long
+    fun existsBlockByBlockerAndBlocked(
+        blockerUserSeq: Long,
+        blockedUserSeq: Long
     ): Boolean
 
     fun findNicknameByUserSeq(userSeq: Long): String?

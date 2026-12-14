@@ -8,6 +8,7 @@ import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaper
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ALREADY_ROLLING_PAPER_MEMBER
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_SENT
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional
 class RollingPaperInvitationCommandService(
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val friendQueryService: FriendQueryUseCase,
+    private val userQueryService: UserQueryUseCase,
     private val rollingPaperInvitationCommandRepository: RollingPaperInvitationCommandRepository,
     private val rollingPaperInvitationQueryRepository: RollingPaperInvitationQueryRepository,
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
@@ -46,6 +48,16 @@ class RollingPaperInvitationCommandService(
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
                 detailMessage = "친구만 초대할 수 있습니다."
+            )
+        }
+        val blocked = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = tlUser.userSeq,
+            blockedUserSeq = command.inviteeUserSeq
+        )
+        if (blocked) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "차단한 사람은 초대할 수 없습니다."
             )
         }
         val rollingPaperSeq = rollingPaper.seq!!

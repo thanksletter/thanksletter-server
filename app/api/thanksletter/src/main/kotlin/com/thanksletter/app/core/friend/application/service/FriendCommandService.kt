@@ -8,7 +8,6 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQU
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.friend.repository.FriendQueryRepository
-import java.time.Instant
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -16,26 +15,6 @@ import org.springframework.transaction.annotation.Transactional
 class FriendCommandService(
     private val friendQueryRepository: FriendQueryRepository
 ) : FriendCommandUseCase {
-
-    @Transactional
-    override fun deleteFriendsBySourceAndTarget(
-        source: Long,
-        target: Long,
-        deletedAt: Instant
-    ) {
-        val friends = listOfNotNull(
-            friendQueryRepository.findBySourceAndTarget(
-                source = source,
-                target = target
-            ),
-            friendQueryRepository.findBySourceAndTarget(
-                source = target,
-                target = source
-            )
-        )
-        friends.filter { !it.deleted }
-            .forEach { it.delete(deletedAt = deletedAt) }
-    }
 
     @Transactional
     override fun deleteFriend(

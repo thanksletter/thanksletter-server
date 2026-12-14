@@ -152,6 +152,57 @@ internal class FriendRequestQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "내가 차단한 사용자의 요청은 받은 요청 목록에 포함되지 않는다.")
+    fun blockedRequesterFriendRequestExclusionTest() {
+        listOf(FIRST_REQUESTER_USER_SEQ, SECOND_REQUESTER_USER_SEQ).forEach {
+            insertFriendRequest(
+                requesterUserSeq = it,
+                receiverUserSeq = RECEIVER_USER_SEQ,
+                status = PENDING.name
+            )
+        }
+        insertUserBlock(
+            blockerUserSeq = RECEIVER_USER_SEQ,
+            blockedUserSeq = FIRST_REQUESTER_USER_SEQ
+        )
+
+        val friendRequests = friendRequestQueryService.findReceivedFriendRequestSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertEquals(listOf(SECOND_REQUESTER_USER_SEQ), friendRequests.map { it.userSeq })
+    }
+
+    @Test
+    @DisplayName(value = "차단을 해제한 사용자의 요청은 받은 요청 목록에 다시 포함된다.")
+    fun unblockedRequesterFriendRequestInclusionTest() {
+        insertFriendRequest(
+            requesterUserSeq = FIRST_REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        insertUserBlock(
+            blockerUserSeq = RECEIVER_USER_SEQ,
+            blockedUserSeq = FIRST_REQUESTER_USER_SEQ
+        )
+        updateUserBlockDeleted()
+
+        val friendRequests = friendRequestQueryService.findReceivedFriendRequestSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertEquals(listOf(FIRST_REQUESTER_USER_SEQ), friendRequests.map { it.userSeq })
+    }
+
+    @Test
     @DisplayName(value = "보낸 친구 요청 목록을 조회하면 최근에 보낸 대기 중인 요청을 받은 사용자의 닉네임과 함께 응답한다.")
     fun sentFriendRequestSummariesTest() {
         listOf(FIRST_REQUESTER_USER_SEQ, SECOND_REQUESTER_USER_SEQ).forEach {

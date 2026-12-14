@@ -691,6 +691,35 @@ abstract class DatabaseTestBase {
         return jdbcTemplate.queryForList("SELECT seq, sender_user_seq, recipient_user_seq, content, signature FROM note ORDER BY seq")
     }
 
+    protected fun insertNote(
+        senderUserSeq: Long,
+        recipientUserSeq: Long,
+        content: String,
+        createdAt: LocalDateTime,
+        readAt: LocalDateTime?
+    ): Long {
+        jdbcTemplate.update(
+            "INSERT INTO note (sender_user_seq, recipient_user_seq, content, signature, created_at, read_at) VALUES (?, ?, ?, '지민', ?, ?)",
+            senderUserSeq,
+            recipientUserSeq,
+            content,
+            Timestamp.valueOf(createdAt),
+            readAt?.let { Timestamp.valueOf(it) }
+        )
+        return jdbcTemplate.queryForObject(
+            "SELECT MAX(seq) FROM note",
+            Long::class.java
+        )!!
+    }
+
+    protected fun findNoteReadAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT read_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
     private fun createTablesOnce() {
         if (tablesCreated) {
             return

@@ -188,24 +188,22 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "요청받을 사용자가 나를 차단했으면 CommonException이 발생한다.")
+    @DisplayName(value = "요청받을 사용자가 나를 차단했어도 친구 요청은 대기 상태로 저장된다.")
     fun blockedByReceiverFriendRequestTest() {
         insertUserBlock(
             blockerUserSeq = RECEIVER_USER_SEQ,
             blockedUserSeq = REQUESTER_USER_SEQ
         )
 
-        val exception = assertThrows<CommonException> {
-            friendRequestCommandService.createFriendRequest(
-                tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
-                command = FriendRequestCreateCommand(
-                    receiverUserSeq = RECEIVER_USER_SEQ,
-                    requestedAt = REQUESTED_AT
-                )
+        friendRequestCommandService.createFriendRequest(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            command = FriendRequestCreateCommand(
+                receiverUserSeq = RECEIVER_USER_SEQ,
+                requestedAt = REQUESTED_AT
             )
-        }
+        )
 
-        assertEquals(FORBIDDEN, exception.codeAndMessage)
+        assertEquals(PENDING.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ))
     }
 
     @Test
@@ -423,6 +421,34 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
             { assertEquals(PENDING.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
             { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "나를 차단한 사용자가 보낸 요청을 수락하면 친구 관계가 생성된다.")
+    fun blockerFriendRequestAcceptTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+        insertUserBlock(
+            blockerUserSeq = REQUESTER_USER_SEQ,
+            blockedUserSeq = RECEIVER_USER_SEQ
+        )
+
+        friendRequestCommandService.acceptFriendRequest(
+            tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            friendRequestSeq = friendRequestSeq
+        )
+
+        assertAll(
+            { assertEquals(ACCEPTED.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
+            { assertEquals(2, findFriendRows().size) }
         )
     }
 

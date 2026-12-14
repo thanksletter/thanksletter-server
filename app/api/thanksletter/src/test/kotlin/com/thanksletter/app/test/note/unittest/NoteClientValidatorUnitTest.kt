@@ -11,6 +11,7 @@ import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.CONTENT_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.SIGNATURE_MAX_LENGTH
 import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -161,6 +162,26 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
                     exception.codeAndMessage shouldBe BAD_REQUEST
                     exception.detailMessage shouldBe SIGNATURE_TOO_LONG_MESSAGE
                 }
+            }
+        }
+    }
+
+    describe(name = "쪽지 식별자 검증") {
+        context(name = "1이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateNoteSeq(noteSeq = 1L)
+                }
+            }
+        }
+
+        context(name = "0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteSeq(noteSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
             }
         }
     }

@@ -40,13 +40,13 @@ class UserQueryService(
     }
 
     @Transactional(readOnly = true)
-    override fun existsBlockBySourceAndTarget(
-        source: Long,
-        target: Long
+    override fun existsBlockByBlockerAndBlocked(
+        blockerUserSeq: Long,
+        blockedUserSeq: Long
     ): Boolean {
-        return userBlockQueryRepository.existsActiveBySourceAndTarget(
-            source = source,
-            target = target
+        return userBlockQueryRepository.existsActiveByBlockerUserSeqAndBlockedUserSeq(
+            blockerUserSeq = blockerUserSeq,
+            blockedUserSeq = blockedUserSeq
         )
     }
 
