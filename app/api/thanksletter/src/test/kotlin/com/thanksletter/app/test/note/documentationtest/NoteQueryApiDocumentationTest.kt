@@ -6,8 +6,10 @@ import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUN
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteDetailHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteSummariesHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteSummariesHandler
 import io.mockk.every
 import java.time.LocalDateTime
 import org.junit.jupiter.api.DisplayName
@@ -21,7 +23,26 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
         private const val RECEIVED_PATH = "/api/notes/received"
+        private const val SENT_PATH = "/api/notes/sent"
         private const val DETAIL_PATH = "/api/notes/{noteSeq}"
+        private val SENT_NOTES = listOf(
+            NoteSentSummaryDto(
+                noteSeq = 15L,
+                recipientUserSeq = 2L,
+                recipientNickname = "민서",
+                contentHead = "늘 도와줘서 고마워",
+                sentAt = LocalDateTime.of(2026, 12, 5, 9, 0),
+                readAt = null
+            ),
+            NoteSentSummaryDto(
+                noteSeq = 14L,
+                recipientUserSeq = 3L,
+                recipientNickname = "서준",
+                contentHead = "생일 축하해",
+                sentAt = LocalDateTime.of(2026, 11, 20, 9, 0),
+                readAt = LocalDateTime.of(2026, 11, 20, 10, 0)
+            )
+        )
         private const val NOTE_SEQ = 12L
         private val RECEIVED_DETAIL = NoteReceivedDetailDto(
             noteSeq = NOTE_SEQ,
@@ -72,6 +93,25 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isOk)
             .andDo(createReceivedNoteSummariesHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "보낸 쪽지 목록 조회에 성공하면 200 응답을 받는다.")
+    fun sentNoteSummariesOkDocumentationTest() {
+        every {
+            noteQueryService.findSentNoteSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+        } returns SENT_NOTES
+
+        mockMvc.perform(
+            get(SENT_PATH)
+                .param("index", "20")
+                .param("limit", "2")
+        )
+            .andExpect(status().isOk)
+            .andDo(createSentNoteSummariesHandler(identifier = IDENTIFIER))
     }
 
     @Test

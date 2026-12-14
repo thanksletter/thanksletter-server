@@ -6,6 +6,7 @@ import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.stereotype.Service
@@ -38,5 +39,17 @@ class NoteQueryService(
             recipientUserSeq = tlUser.userSeq
         )
         return detail ?: throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+    }
+
+    @Transactional(readOnly = true)
+    override fun findSentNoteSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor
+    ): List<NoteSentSummaryDto> {
+        return noteSummaryQueryRepository.findSentBySenderUserSeqAndCursor(
+            senderUserSeq = tlUser.userSeq,
+            index = cursor.index,
+            size = cursor.limit
+        )
     }
 }

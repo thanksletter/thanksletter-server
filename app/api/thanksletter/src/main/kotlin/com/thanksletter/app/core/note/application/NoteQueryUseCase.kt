@@ -2,6 +2,7 @@ package com.thanksletter.app.core.note.application
 
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 
@@ -15,4 +16,9 @@ interface NoteQueryUseCase {
         tlUser: ThanksLetterUser,
         noteSeq: Long
     ): NoteReceivedDetailDto
+
+    fun findSentNoteSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor
+    ): List<NoteSentSummaryDto>
 }

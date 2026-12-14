@@ -30,7 +30,7 @@ class NoteReceivedSummaryResponse(
                 noteSeq = note.noteSeq,
                 senderUserSeq = note.senderUserSeq,
                 senderNickname = note.senderNickname,
-                preview = NotePreview.from(contentHead = note.contentHead),
+                preview = NotePreview.truncate(contentHead = note.contentHead),
                 receivedAt = receivedAt,
                 status = status
             )
