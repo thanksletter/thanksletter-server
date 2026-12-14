@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 받은 쪽지, 보낸 쪽지, 휴지통 목록, 상세 조회 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 받은 쪽지, 보낸 쪽지, 휴지통 목록, 상세, 임시 저장 조회 통합 테스트")
 internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -539,6 +539,108 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals("😀".repeat(n = CONTENT_HEAD_MAX_LENGTH), notes[0].contentHead)
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장한 쪽지를 받는 사람 이름과 함께 조회한다.")
+    fun noteDraftTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "작성 중",
+            savedAt = SENT_AT
+        )
+        insertNoteDraft(
+            userSeq = OTHER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "다른 사람이 작성 중",
+            savedAt = SENT_AT
+        )
+
+        val draft = noteQueryService.findNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertAll(
+            { assertEquals("615d7027-7dc2-49b7-a952-9e341fb39337", draft?.draftId) },
+            { assertEquals(RECIPIENT_USER_SEQ, draft?.recipientUserSeq) },
+            { assertEquals("민서", draft?.recipientNickname) },
+            { assertEquals("작성 중", draft?.content) },
+            { assertEquals("지민", draft?.signature) },
+            { assertEquals(SENT_AT, draft?.savedAt) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "친구 관계가 끝나면 받는 사람의 번호와 이름 없이 본문만 이어 쓸 수 있다.")
+    fun formerFriendDraftTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = true)
+        assertHiddenDraftRecipient()
+    }
+
+    @Test
+    @DisplayName(value = "친구가 아닌 사용자 번호가 저장되어 있어도 닉네임이 노출되지 않는다.")
+    fun strangerDraftTest() {
+        assertHiddenDraftRecipient()
+    }
+
+    @Test
+    @DisplayName(value = "내가 차단한 친구는 임시 저장한 쪽지의 받는 사람에서 제외한다.")
+    fun blockedDraftRecipientTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertUserBlock(blockerUserSeq = SENDER_USER_SEQ, blockedUserSeq = RECIPIENT_USER_SEQ)
+        assertHiddenDraftRecipient()
+    }
+
+    private fun assertHiddenDraftRecipient() {
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "작성 중",
+            savedAt = SENT_AT
+        )
+
+        val draft = noteQueryService.findNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertEquals("작성 중", draft?.content)
+        assertNull(draft?.recipientUserSeq)
+        assertNull(draft?.recipientNickname)
+    }
+
+    @Test
+    @DisplayName(value = "나를 차단한 친구는 받는 사람으로 유지하고 저장한 지 90일이 되면 쪽지를 숨긴다.")
+    fun draftExpirationTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertUserBlock(blockerUserSeq = RECIPIENT_USER_SEQ, blockedUserSeq = SENDER_USER_SEQ)
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "작성 중",
+            savedAt = SENT_AT
+        )
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val expiresAt = SENT_AT.plusDays(90).toInstant(UTC)
+
+        val draft = noteQueryService.findNoteDraft(tlUser = user, now = expiresAt.minusSeconds(1))
+
+        assertEquals(RECIPIENT_USER_SEQ, draft?.recipientUserSeq)
+        assertNull(noteQueryService.findNoteDraft(tlUser = user, now = expiresAt))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 없으면 null을 조회한다.")
+    fun missingNoteDraftTest() {
+        val draft = noteQueryService.findNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertNull(draft)
     }
 
     @Test

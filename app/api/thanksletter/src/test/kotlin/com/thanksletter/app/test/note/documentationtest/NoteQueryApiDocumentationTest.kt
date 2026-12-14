@@ -5,10 +5,12 @@ import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createNoteDraftHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteDetailHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteSummariesHandler
@@ -28,6 +30,15 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         private const val RECEIVED_PATH = "/api/notes/received"
         private const val SENT_PATH = "/api/notes/sent"
         private const val DETAIL_PATH = "/api/notes/{noteSeq}"
+        private const val DRAFT_PATH = "/api/notes/draft"
+        private val NOTE_DRAFT = NoteDraftDto(
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337",
+            recipientUserSeq = 2L,
+            recipientNickname = "민서",
+            content = "늘 도와줘서",
+            signature = "지민",
+            savedAt = LocalDateTime.of(2026, 12, 5, 9, 0)
+        )
         private val SENT_NOTES = listOf(
             NoteSentSummaryDto(
                 noteSeq = 15L,
@@ -146,6 +157,26 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isOk)
             .andDo(createTrashNoteSummariesHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장한 쪽지 조회에 성공하면 200 응답을 받는다.")
+    fun noteDraftOkDocumentationTest() {
+        every { noteQueryService.findNoteDraft(tlUser = any(), now = any()) } returns NOTE_DRAFT
+
+        mockMvc.perform(get(DRAFT_PATH))
+            .andExpect(status().isOk)
+            .andDo(createNoteDraftHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 없으면 data 없이 200 응답을 받는다.")
+    fun missingNoteDraftOkDocumentationTest() {
+        every { noteQueryService.findNoteDraft(tlUser = any(), now = any()) } returns null
+
+        mockMvc.perform(get(DRAFT_PATH))
+            .andExpect(status().isOk)
+            .andDo(createNoteDraftHandler(identifier = IDENTIFIER))
     }
 
     @Test
