@@ -100,7 +100,11 @@ jobs:
             --services "$ECS_SERVICE" \
             --query 'services[0].taskDefinition' \
             --output text)
-          aws ecs describe-task-definition --task-definition "$current" --query taskDefinition > task-definition.json
+          family=$(aws ecs describe-task-definition \
+            --task-definition "$current" \
+            --query taskDefinition.family \
+            --output text)
+          aws ecs describe-task-definition --task-definition "$family" --query taskDefinition > task-definition.json
           jq --arg image "$IMAGE" --arg name "$ECS_CONTAINER" '
             if any(.containerDefinitions[]; .name == $name) then . else error("\($name) 컨테이너가 작업 정의에 없습니다.") end
             | .containerDefinitions |= map(if .name == $name then .image = $image else . end)

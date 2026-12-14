@@ -9,8 +9,8 @@ data class S3Properties(
     val region: String,
     val endpoint: String?,
     val pathStyleAccess: Boolean,
-    val accessKey: String,
-    val secretKey: String,
+    val accessKey: String?,
+    val secretKey: String?,
     val apiCallTimeout: Duration,
     val apiCallAttemptTimeout: Duration
 )
