@@ -32,6 +32,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         private const val DETAIL_PATH = "/api/notes/{noteSeq}"
         private const val DRAFT_PATH = "/api/notes/draft"
         private val NOTE_DRAFT = NoteDraftDto(
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337",
             recipientUserSeq = 2L,
             recipientNickname = "민서",
             content = "늘 도와줘서",
@@ -161,7 +162,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "임시 저장한 쪽지 조회에 성공하면 200 응답을 받는다.")
     fun noteDraftOkDocumentationTest() {
-        every { noteQueryService.findNoteDraft(tlUser = any()) } returns NOTE_DRAFT
+        every { noteQueryService.findNoteDraft(tlUser = any(), now = any()) } returns NOTE_DRAFT
 
         mockMvc.perform(get(DRAFT_PATH))
             .andExpect(status().isOk)
@@ -171,7 +172,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "임시 저장이 없으면 data 없이 200 응답을 받는다.")
     fun missingNoteDraftOkDocumentationTest() {
-        every { noteQueryService.findNoteDraft(tlUser = any()) } returns null
+        every { noteQueryService.findNoteDraft(tlUser = any(), now = any()) } returns null
 
         mockMvc.perform(get(DRAFT_PATH))
             .andExpect(status().isOk)

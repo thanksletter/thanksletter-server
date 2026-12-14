@@ -21,7 +21,7 @@ object NoteQuerySnippet {
     private const val DETAIL_SUMMARY = "받은 쪽지 상세 조회 API"
     private const val DETAIL_DESCRIPTION = "받은 쪽지 하나를 조회합니다. 조회만 하고 읽음으로 처리하지 않으며, 읽음 처리는 받은 쪽지 읽음 처리 API로 요청합니다. 받은 사람이 아니거나 내가 차단한 사람이 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."
     private const val DRAFT_SUMMARY = "임시 저장한 쪽지 조회 API"
-    private const val DRAFT_DESCRIPTION = "쪽지 작성 화면에서 이어서 작성할 수 있도록 임시 저장한 쪽지를 조회합니다. 임시 저장이 없으면 data 가 null 입니다. 받는 사람이 탈퇴했으면 recipientNickname 은 null 입니다."
+    private const val DRAFT_DESCRIPTION = "쪽지 작성 화면에서 이어서 작성할 수 있도록 임시 저장한 쪽지를 조회합니다. 이어서 저장하거나 발송할 때 응답의 draftId를 사용합니다. 저장한 지 90일이 지났거나 임시 저장이 없으면 data는 null입니다. 현재 친구가 아니거나 내가 차단한 친구라면 받는 사람 번호와 이름은 null입니다."
     private val NOTE_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("noteSeq").description("쪽지 식별자")
     private val CURSOR_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
         parameterWithName("index").description("이전 응답 목록의 마지막 noteSeq (첫 페이지는 생략)").optional(),
