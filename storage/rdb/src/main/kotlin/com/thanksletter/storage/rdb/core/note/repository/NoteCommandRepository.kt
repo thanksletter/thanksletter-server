@@ -10,4 +10,10 @@ interface NoteCommandRepository {
         noteSeq: Long,
         readAt: LocalDateTime
     ): Long
+
+    fun moveToTrashByNoteSeqsAndRecipientUserSeq(
+        noteSeqs: List<Long>,
+        recipientUserSeq: Long,
+        trashedAt: LocalDateTime
+    ): Long
 }

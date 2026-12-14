@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.note.application
 
+import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
-import com.thanksletter.app.core.note.application.command.NoteTrashCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
 
@@ -17,8 +17,8 @@ interface NoteCommandUseCase {
         readAt: Instant
     )
 
-    fun moveReceivedNotesToTrash(
+    fun removeReceivedNotes(
         tlUser: ThanksLetterUser,
-        command: NoteTrashCommand
+        command: NoteRemoveCommand
     )
 }

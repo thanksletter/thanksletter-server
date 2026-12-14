@@ -30,4 +30,20 @@ internal class NoteCommandJpaDao(
             )
             .execute()
     }
+
+    override fun moveToTrashByNoteSeqsAndRecipientUserSeq(
+        noteSeqs: List<Long>,
+        recipientUserSeq: Long,
+        trashedAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .set(n._recipientTrashedAt, trashedAt)
+            .where(
+                n.seq.`in`(noteSeqs),
+                n.recipientUserSeq.eq(recipientUserSeq),
+                n._deleted.isFalse,
+                n._recipientTrashedAt.isNull
+            )
+            .execute()
+    }
 }

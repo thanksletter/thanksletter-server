@@ -89,6 +89,26 @@ internal class NoteSummaryQueryDslDao(
             .fetchOne()
     }
 
+    override fun findReceivedSeqsByNoteSeqsAndRecipientUserSeq(
+        noteSeqs: List<Long>,
+        recipientUserSeq: Long
+    ): List<Long> {
+        return queryFactory.select(n.seq)
+            .from(n)
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(recipientUserSeq),
+                ub.blockedUserSeq.eq(n.senderUserSeq),
+                ub._deleted.isFalse
+            )
+            .where(
+                n.seq.`in`(noteSeqs),
+                n.recipientUserSeq.eq(recipientUserSeq),
+                n._deleted.isFalse,
+                ub.seq.isNull
+            )
+            .fetch()
+    }
+
     override fun findSentBySenderUserSeqAndCursor(
         senderUserSeq: Long,
         index: Long?,

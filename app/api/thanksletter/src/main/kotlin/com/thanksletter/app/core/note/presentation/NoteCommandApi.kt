@@ -54,16 +54,16 @@ class NoteCommandApi(
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
-    @PostMapping(path = ["/trash"])
-    fun moveReceivedNotesToTrash(
+    @PostMapping(path = ["/received/remove"])
+    fun removeReceivedNotes(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @RequestBody request: NoteSeqsRequest
     ): ApiResponse<Unit> {
-        val command = validator.validateNoteTrashRequest(
+        val command = validator.validateNoteRemoveRequest(
             request = request,
             trashedAt = Instant.now()
         )
-        noteCommandService.moveReceivedNotesToTrash(
+        noteCommandService.removeReceivedNotes(
             tlUser = thanksLetterUser,
             command = command
         )

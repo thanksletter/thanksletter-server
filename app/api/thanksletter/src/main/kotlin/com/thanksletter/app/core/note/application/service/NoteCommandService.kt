@@ -2,18 +2,18 @@ package com.thanksletter.app.core.note.application.service
 
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
-import com.thanksletter.app.core.note.application.command.NoteTrashCommand
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.domain.note.NoteSeqs
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
 import com.thanksletter.storage.rdb.core.note.repository.NoteCommandRepository
-import com.thanksletter.storage.rdb.core.note.repository.NoteQueryRepository
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
@@ -24,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class NoteCommandService(
     private val noteCommandRepository: NoteCommandRepository,
-    private val noteQueryRepository: NoteQueryRepository,
     private val noteSummaryQueryRepository: NoteSummaryQueryRepository,
     private val friendQueryService: FriendQueryUseCase
 ) : NoteCommandUseCase {
@@ -83,25 +82,21 @@ class NoteCommandService(
     }
 
     @Transactional
-    override fun moveReceivedNotesToTrash(
+    override fun removeReceivedNotes(
         tlUser: ThanksLetterUser,
-        command: NoteTrashCommand
+        command: NoteRemoveCommand
     ) {
-        val notes = findReceivedNotes(
-            tlUser = tlUser,
-            noteSeqs = command.noteSeqs
+        val receivedNoteSeqs = noteSummaryQueryRepository.findReceivedSeqsByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq
         )
-        notes.forEach { it.moveToTrash(trashedAt = command.trashedAt) }
-    }
-
-    private fun findReceivedNotes(
-        tlUser: ThanksLetterUser,
-        noteSeqs: List<Long>
-    ): List<NoteJpaEntity> {
-        val notes = noteQueryRepository.findBySeqs(noteSeqs = noteSeqs)
-        if (notes.size != noteSeqs.size || notes.any { !it.isReceivedBy(userSeq = tlUser.userSeq) }) {
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = receivedNoteSeqs)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
         }
-        return notes
+        noteCommandRepository.moveToTrashByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAt = LocalDateTime.ofInstant(command.trashedAt.truncatedTo(SECONDS), UTC)
+        )
     }
 }

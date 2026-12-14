@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.note.presentation
 
+import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
-import com.thanksletter.app.core.note.application.command.NoteTrashCommand
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -20,6 +20,8 @@ class NoteClientValidator {
         const val SIGNATURE_EMPTY_MESSAGE = "서명을 입력해 주세요."
         const val SIGNATURE_TOO_LONG_MESSAGE = "서명은 ${SIGNATURE_MAX_LENGTH}자까지 입력할 수 있습니다."
         const val NOTE_SEQS_MAX_SIZE = 50
+        const val NOTE_SEQ_INVALID_MESSAGE = "쪽지가 올바르지 않습니다."
+        const val NOTE_SEQS_SIZE_MESSAGE = "쪽지는 한 번에 1개에서 ${NOTE_SEQS_MAX_SIZE}개까지 선택할 수 있습니다."
     }
 
     fun validateNoteSendRequest(request: NoteSendRequest): NoteSendCommand {
@@ -67,17 +69,17 @@ class NoteClientValidator {
         if (noteSeq <= 0) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
-                detailMessage = "쪽지가 올바르지 않습니다."
+                detailMessage = NOTE_SEQ_INVALID_MESSAGE
             )
         }
     }
 
-    fun validateNoteTrashRequest(
+    fun validateNoteRemoveRequest(
         request: NoteSeqsRequest,
         trashedAt: Instant
-    ): NoteTrashCommand {
+    ): NoteRemoveCommand {
         val noteSeqs = validateNoteSeqs(noteSeqs = request.noteSeqs)
-        return NoteTrashCommand(
+        return NoteRemoveCommand(
             noteSeqs = noteSeqs,
             trashedAt = trashedAt
         )
@@ -85,10 +87,16 @@ class NoteClientValidator {
 
     private fun validateNoteSeqs(noteSeqs: List<Long>?): List<Long> {
         val distinctNoteSeqs = noteSeqs?.distinct()
-        if (distinctNoteSeqs.isNullOrEmpty() || NOTE_SEQS_MAX_SIZE < distinctNoteSeqs.size || distinctNoteSeqs.any { it <= 0 }) {
+        if (distinctNoteSeqs.isNullOrEmpty() || NOTE_SEQS_MAX_SIZE < distinctNoteSeqs.size) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
-                detailMessage = "쪽지는 한 번에 1개에서 ${NOTE_SEQS_MAX_SIZE}개까지 선택할 수 있습니다."
+                detailMessage = NOTE_SEQS_SIZE_MESSAGE
+            )
+        }
+        if (distinctNoteSeqs.any { it <= 0 }) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = NOTE_SEQ_INVALID_MESSAGE
             )
         }
         return distinctNoteSeqs
