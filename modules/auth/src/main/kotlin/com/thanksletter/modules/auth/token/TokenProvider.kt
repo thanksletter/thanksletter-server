@@ -5,6 +5,7 @@ import com.thanksletter.modules.auth.cipher.TokenClaimCipher
 import com.thanksletter.modules.auth.exception.TokenTypeException
 import com.thanksletter.modules.auth.token.TokenType.ACCESS
 import com.thanksletter.modules.auth.token.TokenType.REFRESH
+import io.jsonwebtoken.Claims
 import io.jsonwebtoken.JwtException
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.security.Keys
@@ -46,13 +47,43 @@ class TokenProvider(
                 expiredTime = jwtProperties.refreshExpiredTime
             )
         )
-        val token = ThanksLetterToken(
+        return ThanksLetterToken(
             accessToken = accessToken,
             refreshToken = refreshToken,
             accessTokenExpiresInSeconds = jwtProperties.accessExpiredTime,
             refreshTokenExpiresInSeconds = jwtProperties.refreshExpiredTime
         )
-        return token
+    }
+
+    fun findAccessTokenClaims(accessToken: String): AccessTokenClaims? {
+        return findTokenClaims(
+            token = accessToken,
+            tokenType = ACCESS
+        )
+    }
+
+    fun findRefreshTokenClaims(refreshToken: String): AccessTokenClaims? {
+        return findTokenClaims(
+            token = refreshToken,
+            tokenType = REFRESH
+        )
+    }
+
+    private fun findTokenClaims(
+        token: String,
+        tokenType: TokenType
+    ): AccessTokenClaims? {
+        val claims = parseClaims(token = token) ?: return null
+        if (claims[TOKEN_TYPE] != tokenType.name) {
+            return null
+        }
+        val encryptedUserSeq = claims[SEQ] as? String ?: return null
+        val sessionId = claims[SESSION_ID] as? String ?: return null
+        val userSeq = tokenClaimCipher.decrypt(cipherText = encryptedUserSeq)?.toLongOrNull() ?: return null
+        return AccessTokenClaims(
+            userSeq = userSeq,
+            sessionId = sessionId
+        )
     }
 
     private fun createSigningKey(secretKey: String): SecretKey {
@@ -97,11 +128,24 @@ class TokenProvider(
         }
     }
 
+    private fun parseClaims(token: String): Claims? {
+        try {
+            return Jwts.parser()
+                .verifyWith(signingKey)
+                .build()
+                .parseSignedClaims(token)
+                .payload
+        } catch (ex: JwtException) {
+            return null
+        } catch (ex: IllegalArgumentException) {
+            return null
+        }
+    }
+
     private fun getExpiry(
         now: Date,
         expiredTime: Int
     ): Date {
-        val expiry = Date(now.time + Duration.ofSeconds(expiredTime.toLong()).toMillis())
-        return expiry
+        return Date(now.time + Duration.ofSeconds(expiredTime.toLong()).toMillis())
     }
 }

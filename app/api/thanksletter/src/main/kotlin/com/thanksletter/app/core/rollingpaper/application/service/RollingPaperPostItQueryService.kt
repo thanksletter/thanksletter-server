@@ -18,9 +18,14 @@ class RollingPaperPostItQueryService(
 
     @Transactional(readOnly = true)
     override fun findPostItEntityByPostItId(postItId: String): RollingPaperPostItJpaEntity {
-        val postItEntity = rollingPaperPostItQueryRepository.findByPostItId(postItId = postItId)
+        return rollingPaperPostItQueryRepository.findByPostItId(postItId = postItId)
             ?: throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
-        return postItEntity
+    }
+
+    @Transactional
+    override fun findPostItEntityByPostItIdForUpdate(postItId: String): RollingPaperPostItJpaEntity {
+        return rollingPaperPostItQueryRepository.findByPostItIdForUpdate(postItId = postItId)
+            ?: throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
     }
 
     @Transactional(readOnly = true)

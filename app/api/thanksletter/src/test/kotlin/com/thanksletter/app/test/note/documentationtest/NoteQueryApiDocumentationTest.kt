@@ -1,0 +1,232 @@
+package com.thanksletter.app.test.note.documentationtest
+
+import com.thanksletter.app.common.DocumentationTestBase
+import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.dto.NoteDraftResultDto
+import com.thanksletter.app.core.note.application.dto.NotePhotoDto
+import com.thanksletter.app.core.note.application.dto.NoteReceivedDetailResultDto
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
+import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.app.core.note.facade.NoteFacade
+import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
+import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
+import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createNoteDraftHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteDetailHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteSummariesHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteSummariesHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createTrashNoteSummariesHandler
+import io.mockk.every
+import java.time.LocalDateTime
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+@DisplayName(value = "[DocumentationTest] 쪽지 조회 문서화 테스트")
+internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
+
+    companion object {
+        private const val RECEIVED_PATH = "/api/notes/received"
+        private const val SENT_PATH = "/api/notes/sent"
+        private const val DETAIL_PATH = "/api/notes/{noteSeq}"
+        private const val DRAFT_PATH = "/api/notes/draft"
+        private val PHOTOS = listOf(
+            NotePhotoDto(
+                fileId = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b",
+                url = "https://bucket.s3.ap-northeast-2.amazonaws.com/notes/0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b.jpg?X-Amz-Signature=signature"
+            )
+        )
+        private val NOTE_DRAFT = NoteDraftDto(
+            noteDraftSeq = 3L,
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337",
+            recipientUserSeq = 2L,
+            recipientNickname = "민서",
+            content = "늘 도와줘서",
+            signature = "지민",
+            savedAt = LocalDateTime.of(2026, 12, 5, 9, 0)
+        )
+        private val SENT_NOTES = listOf(
+            NoteSentSummaryDto(
+                noteSeq = 15L,
+                recipientUserSeq = 2L,
+                recipientNickname = "민서",
+                contentHead = "늘 도와줘서 고마워",
+                sentAt = LocalDateTime.of(2026, 12, 5, 9, 0),
+                readAt = null
+            ),
+            NoteSentSummaryDto(
+                noteSeq = 14L,
+                recipientUserSeq = 3L,
+                recipientNickname = "서준",
+                contentHead = "생일 축하해",
+                sentAt = LocalDateTime.of(2026, 11, 20, 9, 0),
+                readAt = LocalDateTime.of(2026, 11, 20, 10, 0)
+            )
+        )
+        private const val NOTE_SEQ = 12L
+        private val RECEIVED_DETAIL = NoteReceivedDetailDto(
+            noteSeq = NOTE_SEQ,
+            senderUserSeq = 2L,
+            senderNickname = "민서",
+            content = "늘 도와줘서 고마워",
+            signature = "민서",
+            receivedAt = LocalDateTime.of(2026, 12, 5, 9, 0),
+            readAt = LocalDateTime.of(2026, 12, 5, 9, 30)
+        )
+        private val RECEIVED_NOTES = listOf(
+            NoteReceivedSummaryDto(
+                noteSeq = 12L,
+                senderUserSeq = 2L,
+                senderNickname = "민서",
+                contentHead = "늘 도와줘서 고마워",
+                hasPhoto = true,
+                receivedAt = LocalDateTime.of(2026, 12, 5, 9, 0),
+                readAt = null
+            ),
+            NoteReceivedSummaryDto(
+                noteSeq = 11L,
+                senderUserSeq = 3L,
+                senderNickname = null,
+                contentHead = "생일 축하해",
+                hasPhoto = false,
+                receivedAt = LocalDateTime.of(2026, 11, 20, 9, 0),
+                readAt = LocalDateTime.of(2026, 11, 20, 10, 0)
+            )
+        )
+        private const val TRASH_PATH = "/api/notes/trash"
+        private val TRASH_NOTES = listOf(
+            NoteTrashSummaryDto(
+                noteSeq = 9L,
+                senderUserSeq = 2L,
+                senderNickname = "민서",
+                contentHead = "늘 도와줘서 고마워",
+                receivedAt = LocalDateTime.of(2026, 11, 5, 9, 0),
+                trashedAt = LocalDateTime.of(2026, 12, 1, 9, 0)
+            )
+        )
+    }
+
+    @Autowired
+    private lateinit var noteQueryService: NoteQueryUseCase
+
+    @Autowired
+    private lateinit var noteFacade: NoteFacade
+
+    @Test
+    @DisplayName(value = "받은 쪽지 목록 조회에 성공하면 200 응답을 받는다.")
+    fun receivedNoteSummariesOkDocumentationTest() {
+        every {
+            noteQueryService.findReceivedNoteSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+        } returns RECEIVED_NOTES
+
+        mockMvc.perform(
+            get(RECEIVED_PATH)
+                .param("index", "20")
+                .param("limit", "2")
+        )
+            .andExpect(status().isOk)
+            .andDo(createReceivedNoteSummariesHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "보낸 쪽지 목록 조회에 성공하면 200 응답을 받는다.")
+    fun sentNoteSummariesOkDocumentationTest() {
+        every {
+            noteQueryService.findSentNoteSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+        } returns SENT_NOTES
+
+        mockMvc.perform(
+            get(SENT_PATH)
+                .param("index", "20")
+                .param("limit", "2")
+        )
+            .andExpect(status().isOk)
+            .andDo(createSentNoteSummariesHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "휴지통 쪽지 목록 조회에 성공하면 200 응답을 받는다.")
+    fun trashNoteSummariesOkDocumentationTest() {
+        every {
+            noteQueryService.findTrashNoteSummariesByCursor(
+                tlUser = any(),
+                cursor = any(),
+                now = any()
+            )
+        } returns TRASH_NOTES
+
+        mockMvc.perform(
+            get(TRASH_PATH)
+                .param("index", "20")
+                .param("limit", "1")
+        )
+            .andExpect(status().isOk)
+            .andDo(createTrashNoteSummariesHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장한 쪽지 조회에 성공하면 200 응답을 받는다.")
+    fun noteDraftOkDocumentationTest() {
+        every { noteFacade.findNoteDraft(tlUser = any(), now = any()) } returns NoteDraftResultDto(
+            draft = NOTE_DRAFT,
+            photos = PHOTOS
+        )
+
+        mockMvc.perform(get(DRAFT_PATH))
+            .andExpect(status().isOk)
+            .andDo(createNoteDraftHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 없으면 data 없이 200 응답을 받는다.")
+    fun missingNoteDraftOkDocumentationTest() {
+        every { noteFacade.findNoteDraft(tlUser = any(), now = any()) } returns null
+
+        mockMvc.perform(get(DRAFT_PATH))
+            .andExpect(status().isOk)
+            .andDo(createNoteDraftHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "받은 쪽지 상세 조회에 성공하면 200 응답을 받는다.")
+    fun receivedNoteDetailOkDocumentationTest() {
+        every {
+            noteFacade.findReceivedNoteDetail(
+                tlUser = any(),
+                noteSeq = any()
+            )
+        } returns NoteReceivedDetailResultDto(
+            note = RECEIVED_DETAIL,
+            photos = PHOTOS
+        )
+
+        mockMvc.perform(get(DETAIL_PATH, NOTE_SEQ))
+            .andExpect(status().isOk)
+            .andDo(createReceivedNoteDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 아닌 사용자가 쪽지를 상세 조회하면 404 응답을 받는다.")
+    fun notRecipientNoteDetailNotFoundDocumentationTest() {
+        every {
+            noteFacade.findReceivedNoteDetail(
+                tlUser = any(),
+                noteSeq = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+
+        mockMvc.perform(get(DETAIL_PATH, NOTE_SEQ))
+            .andExpect(status().isNotFound)
+            .andDo(createReceivedNoteDetailHandler(identifier = IDENTIFIER))
+    }
+}

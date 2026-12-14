@@ -1,0 +1,43 @@
+package com.thanksletter.app.core.rollingpaper.presentation
+
+import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperInvitationCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperInvitationCreateResponse
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
+import com.thanksletter.modules.api.response.ApiResponse
+import com.thanksletter.modules.auth.LoginOnly
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+@RequestMapping(path = ["/api/rolling-papers"])
+class RollingPaperInvitationCommandApi(
+    private val rollingPaperFacade: RollingPaperFacade,
+    private val validator: RollingPaperClientValidator
+) {
+
+    @PostMapping(path = ["/{rollingPaperId}/invitations"])
+    fun createRollingPaperInvitation(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String,
+        @RequestBody request: RollingPaperInvitationCreateRequest
+    ): ApiResponse<RollingPaperInvitationCreateResponse> {
+        val command = validator.validateRollingPaperInvitationCreateRequest(
+            rollingPaperId = rollingPaperId,
+            request = request
+        )
+        val invitationSeq = rollingPaperFacade.createRollingPaperInvitation(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        val payload = RollingPaperInvitationCreateResponse.from(invitationSeq = invitationSeq)
+        return ApiResponse.of(
+            codeAndMessage = CREATED,
+            data = payload
+        )
+    }
+}

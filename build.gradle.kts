@@ -14,6 +14,7 @@ plugins {
     kotlin("plugin.noarg") apply false
     id("io.spring.dependency-management") apply false
     id("org.springframework.boot") apply false
+    id("com.google.cloud.tools.jib") apply false
 }
 
 allprojects {

@@ -1,9 +1,8 @@
 package com.thanksletter.modules.lock
 
-import com.thanksletter.modules.api.log.ExceptionSummary.summarize
-import com.thanksletter.modules.lock.exception.LockCodeAndMessage.REQUEST_IN_PROGRESS
 import com.thanksletter.modules.lock.exception.LockTypeException
 import com.thanksletter.storage.memory.core.lock.LockCommandRepository
+import com.thanksletter.support.log.ExceptionSummary.summarize
 import java.time.Duration
 import java.util.UUID
 import org.springframework.dao.DataAccessException
@@ -41,9 +40,8 @@ class LockExecutor(
     ): T {
         val lockToken = UUID.randomUUID().toString()
         if (!tryAcquire(key = key, lockToken = lockToken)) {
-            throw LockTypeException.of(
-                codeAndMessage = REQUEST_IN_PROGRESS,
-                detailMessage = "같은 요청을 이미 처리하고 있습니다.",
+            throw LockTypeException(
+                message = "같은 요청을 이미 처리하고 있습니다.",
                 cause = null
             )
         }
@@ -57,14 +55,38 @@ class LockExecutor(
         }
     }
 
+    fun executeIfLockAcquired(
+        key: String,
+        expiration: Duration,
+        task: () -> Unit
+    ): Boolean {
+        val lockToken = UUID.randomUUID().toString()
+        val acquired = lockCommandRepository.acquire(
+            key = key,
+            lockToken = lockToken,
+            expiration = expiration
+        )
+        if (!acquired) {
+            return false
+        }
+        try {
+            task()
+        } finally {
+            release(
+                key = key,
+                lockToken = lockToken
+            )
+        }
+        return true
+    }
+
     private fun acquire(key: String): String {
         val lockToken = UUID.randomUUID().toString()
         val deadline = System.nanoTime() + LOCK_WAIT.toNanos()
         while (!tryAcquire(key = key, lockToken = lockToken)) {
             if (deadline <= System.nanoTime()) {
-                throw LockTypeException.of(
-                    codeAndMessage = REQUEST_IN_PROGRESS,
-                    detailMessage = "같은 요청의 처리 대기 시간이 초과되었습니다.",
+                throw LockTypeException(
+                    message = "같은 요청의 처리 대기 시간이 초과되었습니다.",
                     cause = null
                 )
             }
@@ -77,12 +99,11 @@ class LockExecutor(
         key: String,
         lockToken: String
     ): Boolean {
-        val acquired = lockCommandRepository.acquire(
+        return lockCommandRepository.acquire(
             key = key,
             lockToken = lockToken,
             expiration = LOCK_EXPIRATION
         )
-        return acquired
     }
 
     private fun release(

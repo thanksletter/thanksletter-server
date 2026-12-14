@@ -1,0 +1,92 @@
+package com.thanksletter.app.core.user.presentation
+
+import com.thanksletter.app.core.user.application.command.LoginCommand
+import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
+import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
+import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
+import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.modules.api.exception.CommonException
+import java.time.Instant
+import org.springframework.stereotype.Component
+
+@Component
+class UserClientValidator {
+
+    fun validateLoginCallbackRequest(
+        code: String?,
+        state: String?,
+        stateCookie: String?,
+        error: String?,
+        errorDescription: String?
+    ): LoginCommand {
+        if (error == KAKAO_ACCESS_DENIED_ERROR && errorDescription == KAKAO_UNDER_14_ERROR_DESCRIPTION) {
+            throw UserTypeException.from(codeAndMessage = UNDER_14_USER)
+        }
+        if (code.isNullOrBlank() || state.isNullOrBlank()) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "카카오 로그인 요청 값이 비어 있습니다."
+            )
+        }
+        return LoginCommand(
+            code = code,
+            state = state,
+            stateCookie = stateCookie
+        )
+    }
+
+    fun validateUserBlockCreateRequest(
+        request: UserBlockCreateRequest,
+        blockedAt: Instant
+    ): UserBlockCreateCommand {
+        val blockedUserSeq = request.blockedUserSeq
+        if (blockedUserSeq == null || blockedUserSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "차단할 사용자가 올바르지 않습니다."
+            )
+        }
+        return UserBlockCreateCommand(
+            blockedUserSeq = blockedUserSeq,
+            blockedAt = blockedAt
+        )
+    }
+
+    fun validateBlockedUserSeq(blockedUserSeq: Long) {
+        if (blockedUserSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "차단을 해제할 사용자가 올바르지 않습니다."
+            )
+        }
+    }
+
+    fun validateUserFriendListVisibilityUpdateRequest(request: UserFriendListVisibilityUpdateRequest): UserFriendListVisibilityUpdateCommand {
+        val friendListPublic = request.friendListPublic
+        if (friendListPublic == null) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "친구 목록 공개 여부를 입력해주세요."
+            )
+        }
+        return UserFriendListVisibilityUpdateCommand(friendListPublic = friendListPublic)
+    }
+
+    fun validateUserInvitationAutoFriendUpdateRequest(request: UserInvitationAutoFriendUpdateRequest): UserInvitationAutoFriendUpdateCommand {
+        val invitationAutoFriend = request.invitationAutoFriend
+        if (invitationAutoFriend == null) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "초대 링크 자동 친구 여부를 입력해주세요."
+            )
+        }
+        return UserInvitationAutoFriendUpdateCommand(invitationAutoFriend = invitationAutoFriend)
+    }
+}

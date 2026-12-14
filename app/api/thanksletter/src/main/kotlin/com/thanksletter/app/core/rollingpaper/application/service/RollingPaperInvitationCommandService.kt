@@ -1,0 +1,96 @@
+package com.thanksletter.app.core.rollingpaper.application.service
+
+import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ALREADY_ROLLING_PAPER_MEMBER
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_SENT
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationQueryRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+class RollingPaperInvitationCommandService(
+    private val rollingPaperQueryService: RollingPaperQueryUseCase,
+    private val friendQueryService: FriendQueryUseCase,
+    private val userQueryService: UserQueryUseCase,
+    private val rollingPaperInvitationCommandRepository: RollingPaperInvitationCommandRepository,
+    private val rollingPaperInvitationQueryRepository: RollingPaperInvitationQueryRepository,
+    private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
+    private val validator: RollingPaperValidator
+) : RollingPaperInvitationCommandUseCase {
+
+    @Transactional
+    override fun createRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperInvitationCreateCommand
+    ): Long {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        validator.validateMember(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "롤링 페이퍼에 친구를 초대할 권한이 없습니다."
+        )
+        val friend = friendQueryService.existsActiveFriendBySourceAndTarget(
+            source = tlUser.userSeq,
+            target = command.inviteeUserSeq
+        )
+        if (!friend) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "친구만 초대할 수 있습니다."
+            )
+        }
+        val blocked = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = tlUser.userSeq,
+            blockedUserSeq = command.inviteeUserSeq
+        )
+        if (blocked) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "차단한 사람은 초대할 수 없습니다."
+            )
+        }
+        val rollingPaperSeq = rollingPaper.seq!!
+        val member = rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = command.inviteeUserSeq
+        )
+        if (member) {
+            throw RollingPaperTypeException.from(codeAndMessage = ALREADY_ROLLING_PAPER_MEMBER)
+        }
+        val invitation = rollingPaperInvitationQueryRepository.findByRollingPaperSeqAndInviteeUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            inviteeUserSeq = command.inviteeUserSeq
+        )
+        if (invitation == null) {
+            val inserted = rollingPaperInvitationCommandRepository.insertIgnoringDuplicate(
+                rollingPaperSeq = rollingPaperSeq,
+                inviterUserSeq = tlUser.userSeq,
+                inviteeUserSeq = command.inviteeUserSeq
+            )
+            if (!inserted) {
+                throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_INVITATION_ALREADY_SENT)
+            }
+            val savedInvitation = rollingPaperInvitationQueryRepository.findByRollingPaperSeqAndInviteeUserSeq(
+                rollingPaperSeq = rollingPaperSeq,
+                inviteeUserSeq = command.inviteeUserSeq
+            )
+            return savedInvitation!!.seq!!
+        }
+        if (invitation.isPending()) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_INVITATION_ALREADY_SENT)
+        }
+        invitation.reinvite(inviterUserSeq = tlUser.userSeq)
+        return invitation.seq!!
+    }
+}

@@ -1,0 +1,210 @@
+name: 서버 배포
+
+on:
+  push:
+    branches:
+      - thsltr-*
+      - dev
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ (startsWith(github.ref_name, 'thsltr-') || github.ref_name == 'dev') && 'dev' || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ github.ref_name == 'dev' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: secret 커밋 확인
+        id: secret
+        run: echo "sha=$(git rev-parse HEAD:secret)" >> "$GITHUB_OUTPUT"
+
+      - name: secret 받기
+        uses: actions/checkout@v4
+        with:
+          repository: thanksletter/secret
+          ref: ${{ steps.secret.outputs.sha }}
+          path: secret
+          ssh-key: ${{ secrets.SECRET_REPO_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: JDK 설치
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Gradle 설정
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 빌드와 테스트
+        run: ./gradlew build
+
+  deploy-dev:
+    if: ${{ startsWith(github.ref_name, 'thsltr-') || github.ref_name == 'dev' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DEPLOY_PROFILE: dev
+      DEPLOY_ROLE_ARN: ${{ secrets.DEV_DEPLOY_ROLE_ARN }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.DEV_ECS_SERVICE }}
+      ECS_CONTAINER: api
+    steps: &deploy-steps
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: secret 커밋 확인
+        id: secret
+        run: echo "sha=$(git rev-parse HEAD:secret)" >> "$GITHUB_OUTPUT"
+
+      - name: secret 받기
+        uses: actions/checkout@v4
+        with:
+          repository: thanksletter/secret
+          ref: ${{ steps.secret.outputs.sha }}
+          path: secret
+          ssh-key: ${{ secrets.SECRET_REPO_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: JDK 설치
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Gradle 설정
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: AWS 권한 받기
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
+          aws-region: ap-northeast-2
+          role-duration-seconds: 3600
+          mask-aws-account-id: true
+
+      - name: ECR 로그인
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: 같은 태그 이미지 확인
+        id: tag
+        env:
+          IMAGE_TAG: ${{ env.DEPLOY_PROFILE }}-${{ github.sha }}
+        run: |
+          count=$(aws ecr batch-get-image \
+            --repository-name thanksletter-api \
+            --image-ids imageTag="$IMAGE_TAG" \
+            --query 'length(images)' \
+            --output text)
+          if [ "$count" != "0" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$IMAGE_TAG 이미지가 이미 있어 푸시를 건너뜁니다."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 이미지 빌드 후 ECR에 push
+        if: ${{ steps.tag.outputs.exists == 'false' }}
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/thanksletter-api:${{ env.DEPLOY_PROFILE }}-${{ github.sha }}
+        run: ./gradlew :app:api:thanksletter:jib -PdeployProfile="$DEPLOY_PROFILE" -Djib.to.image="$IMAGE"
+
+      - name: 새 이미지로 작업 정의 등록
+        id: task
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/thanksletter-api:${{ env.DEPLOY_PROFILE }}-${{ github.sha }}
+        run: |
+          current=$(aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --query 'services[0].taskDefinition' \
+            --output text)
+          family=$(aws ecs describe-task-definition \
+            --task-definition "$current" \
+            --query taskDefinition.family \
+            --output text)
+          aws ecs describe-task-definition --task-definition "$family" --query taskDefinition > task-definition.json
+          jq --arg image "$IMAGE" --arg name "$ECS_CONTAINER" '
+            if any(.containerDefinitions[]; .name == $name) then . else error("\($name) 컨테이너가 작업 정의에 없습니다.") end
+            | .containerDefinitions |= map(if .name == $name then .image = $image else . end)
+            | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities,
+                  .registeredAt, .registeredBy, .deregisteredAt)' task-definition.json > register.json
+          arn=$(aws ecs register-task-definition \
+            --cli-input-json file://register.json \
+            --query taskDefinition.taskDefinitionArn \
+            --output text)
+          echo "arn=$arn" >> "$GITHUB_OUTPUT"
+
+      - name: ECS 서비스 배포
+        env:
+          TASK_DEFINITION: ${{ steps.task.outputs.arn }}
+        run: aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$TASK_DEFINITION" > /dev/null
+
+      - name: 배포 완료 대기
+        env:
+          TASK_DEFINITION: ${{ steps.task.outputs.arn }}
+        run: |
+          deadline=$((SECONDS + 1800))
+          visible_after=$((SECONDS + 60))
+          while (( SECONDS < deadline )); do
+            result=$(aws ecs describe-services \
+              --cluster "$ECS_CLUSTER" \
+              --services "$ECS_SERVICE" \
+              --query "services[0].deployments[?taskDefinition=='$TASK_DEFINITION'] | [0].[rolloutState, rolloutStateReason]" \
+              --output text)
+            state=${result%%$'\t'*}
+            case "$state" in
+              COMPLETED)
+                echo "배포가 완료되었습니다."
+                exit 0
+                ;;
+              FAILED)
+                echo "::error::배포에 실패했습니다. ${result#*$'\t'}"
+                exit 1
+                ;;
+              None | "")
+                if (( SECONDS >= visible_after )); then
+                  echo "::error::새 배포가 취소되어 이전 버전으로 되돌아갔습니다."
+                  exit 1
+                fi
+                ;;
+            esac
+            echo "배포 진행 중입니다. ($state)"
+            sleep 15
+          done
+          echo "::error::배포가 제한 시간 안에 끝나지 않았습니다."
+          exit 1
+
+  deploy-prod:
+    if: ${{ github.ref_name == 'main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: prod
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DEPLOY_PROFILE: prod
+      DEPLOY_ROLE_ARN: ${{ secrets.PROD_DEPLOY_ROLE_ARN }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.PROD_ECS_SERVICE }}
+      ECS_CONTAINER: api
+    steps: *deploy-steps

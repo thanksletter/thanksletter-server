@@ -1,10 +1,47 @@
 package com.thanksletter.app.core.rollingpaper.application
 
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface RollingPaperPostItCommandUseCase {
-    fun deleteRollingPaperPostIt(command: RollingPaperPostItDeleteCommand)
+    fun createRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItCreateCommand
+    ): String
 
-    fun restoreRollingPaperPostIt(command: RollingPaperPostItRestoreCommand)
+    fun createSharedRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperSharedPostItCreateCommand
+    ): String
+
+    fun updateRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItUpdateCommand
+    )
+
+    fun updateRollingPaperPostItLayout(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItLayoutUpdateCommand
+    )
+
+    fun deleteRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItDeleteCommand
+    )
+
+    fun restoreRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItRestoreCommand
+    )
+
+    fun reportRollingPaperPostIt(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperPostItReportCommand
+    )
 }

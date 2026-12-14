@@ -38,12 +38,11 @@ class UserFacade(
     fun createAuthorization(): AuthorizationDto {
         val state = UUID.randomUUID().toString()
         loginStateCommandService.saveLoginState(state = state)
-        val authorization = AuthorizationDto(
+        return AuthorizationDto(
             authorizationUrl = kakaoOAuthManager.createAuthorizationUrl(state = state),
             state = state,
             stateExpiration = LOGIN_STATE_EXPIRATION
         )
-        return authorization
     }
 
     fun login(command: LoginCommand): ThanksLetterToken {
@@ -64,21 +63,19 @@ class UserFacade(
             )
         }
         val userSeq = activeUserSeq ?: registerUser(socialUser = socialUser)
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
-        return token
+        return tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
     }
 
     private fun registerUser(socialUser: SocialUserDto): Long {
         if (userQueryService.existsDeletedUserBySocialAccount(socialAccount = socialUser.socialAccount)) {
             throw UserTypeException.from(codeAndMessage = WITHDRAWN_USER)
         }
-        val userSeq = createUserWithLock(socialUser = socialUser)
-        return userSeq
+        return createUserWithLock(socialUser = socialUser)
     }
 
     private fun createUserWithLock(socialUser: SocialUserDto): Long {
         val socialAccount = socialUser.socialAccount
-        val userSeq = lockExecutor.executeWithLock(key = createSocialAccountLockKey(socialAccount = socialAccount)) {
+        return lockExecutor.executeWithLock(key = createSocialAccountLockKey(socialAccount = socialAccount)) {
             userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialAccount)
                 ?: userCommandService.createUser(
                     command = UserCreateCommand(
@@ -87,7 +84,6 @@ class UserFacade(
                     )
                 )
         }
-        return userSeq
     }
 
     private fun createSocialAccountLockKey(socialAccount: SocialAccount): String {

@@ -12,4 +12,10 @@ internal class UserSocialAccountCommandJpaDao(
     override fun save(userSocialAccount: UserSocialAccountJpaEntity) {
         entityManager.persist(userSocialAccount)
     }
+
+    override fun deleteAllByUserSeq(userSeq: Long) {
+        entityManager.createQuery("DELETE FROM UserSocialAccountJpaEntity usa WHERE usa.userSeq = :userSeq")
+            .setParameter("userSeq", userSeq)
+            .executeUpdate()
+    }
 }

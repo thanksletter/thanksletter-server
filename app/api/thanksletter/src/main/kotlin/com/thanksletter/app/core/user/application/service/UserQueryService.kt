@@ -1,0 +1,69 @@
+package com.thanksletter.app.core.user.application.service
+
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.app.core.user.application.dto.UserProfileDto
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
+import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.modules.auth.social.SocialAccount
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.user.repository.UserBlockQueryRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountQueryRepository
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+class UserQueryService(
+    private val userQueryRepository: UserQueryRepository,
+    private val userBlockQueryRepository: UserBlockQueryRepository,
+    private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository
+) : UserQueryUseCase {
+
+    @Transactional(readOnly = true)
+    override fun existsActiveUserByUserSeq(userSeq: Long): Boolean {
+        return userQueryRepository.existsActiveByUserSeq(userSeq = userSeq)
+    }
+
+    @Transactional(readOnly = true)
+    override fun findActiveUserSeqBySocialAccount(socialAccount: SocialAccount): Long? {
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = socialAccount.providerCode(),
+            providerSubject = socialAccount.subject
+        )
+        return user?.seq
+    }
+
+    @Transactional(readOnly = true)
+    override fun findFriendListPublicByUserSeq(userSeq: Long): Boolean? {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
+        return user?.friendListPublic
+    }
+
+    @Transactional(readOnly = true)
+    override fun existsBlockByBlockerAndBlocked(
+        blockerUserSeq: Long,
+        blockedUserSeq: Long
+    ): Boolean {
+        return userBlockQueryRepository.existsActiveByBlockerUserSeqAndBlockedUserSeq(
+            blockerUserSeq = blockerUserSeq,
+            blockedUserSeq = blockedUserSeq
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findNicknameByUserSeq(userSeq: Long): String? {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
+        return user?.nickname
+    }
+
+    @Transactional(readOnly = true)
+    override fun findUserProfile(tlUser: ThanksLetterUser): UserProfileDto {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
+            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        val userSocialAccount = userSocialAccountQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
+        return UserProfileDto.of(
+            user = user,
+            userSocialAccount = userSocialAccount
+        )
+    }
+}

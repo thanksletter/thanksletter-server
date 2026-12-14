@@ -3,23 +3,109 @@ package com.thanksletter.app.core.rollingpaper.presentation
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
+import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperPostItCreateResponse
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import java.time.Instant
 
 @RestController
 @RequestMapping(path = ["/api/rolling-papers"])
 class RollingPaperPostItCommandApi(
     private val rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase,
+    private val rollingPaperFacade: RollingPaperFacade,
     private val validator: RollingPaperClientValidator
 ) {
+
+    @PostMapping(path = ["/{rollingPaperId}/post-its"])
+    fun createRollingPaperPostIt(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String,
+        @RequestBody request: RollingPaperPostItCreateRequest
+    ): ApiResponse<RollingPaperPostItCreateResponse> {
+        val command = validator.validateRollingPaperPostItCreateRequest(
+            rollingPaperId = rollingPaperId,
+            request = request
+        )
+        val postItId = rollingPaperFacade.createRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        val payload = RollingPaperPostItCreateResponse.from(postItId = postItId)
+        return ApiResponse.of(
+            codeAndMessage = CREATED,
+            data = payload
+        )
+    }
+
+    @PostMapping(path = ["/shared/{shareToken}/post-its"])
+    fun createSharedRollingPaperPostIt(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "shareToken") shareToken: String,
+        @RequestBody request: RollingPaperPostItCreateRequest
+    ): ApiResponse<RollingPaperPostItCreateResponse> {
+        val command = validator.validateSharedRollingPaperPostItCreateRequest(
+            shareToken = shareToken,
+            request = request
+        )
+        val postItId = rollingPaperFacade.createSharedRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        val payload = RollingPaperPostItCreateResponse.from(postItId = postItId)
+        return ApiResponse.of(
+            codeAndMessage = CREATED,
+            data = payload
+        )
+    }
+
+    @PutMapping(path = ["/post-its/{postItId}"])
+    fun updateRollingPaperPostIt(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "postItId") postItId: String,
+        @RequestBody request: RollingPaperPostItUpdateRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateRollingPaperPostItUpdateRequest(
+            postItId = postItId,
+            request = request
+        )
+        rollingPaperPostItCommandService.updateRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PutMapping(path = ["/post-its/{postItId}/layout"])
+    fun updateRollingPaperPostItLayout(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "postItId") postItId: String,
+        @RequestBody request: RollingPaperPostItLayoutUpdateRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateRollingPaperPostItLayoutUpdateRequest(
+            postItId = postItId,
+            request = request
+        )
+        rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
 
     @DeleteMapping(path = ["/post-its/{postItId}"])
     fun deleteRollingPaperPostIt(
@@ -28,11 +114,13 @@ class RollingPaperPostItCommandApi(
     ): ApiResponse<Unit> {
         validator.validatePostItId(postItId = postItId)
         val command = RollingPaperPostItDeleteCommand(
-            userSeq = thanksLetterUser.userSeq,
             postItId = postItId,
             deletedAt = Instant.now()
         )
-        rollingPaperPostItCommandService.deleteRollingPaperPostIt(command = command)
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
@@ -43,11 +131,30 @@ class RollingPaperPostItCommandApi(
     ): ApiResponse<Unit> {
         validator.validatePostItId(postItId = postItId)
         val command = RollingPaperPostItRestoreCommand(
-            userSeq = thanksLetterUser.userSeq,
             postItId = postItId,
             restoredAt = Instant.now()
         )
-        rollingPaperPostItCommandService.restoreRollingPaperPostIt(command = command)
+        rollingPaperPostItCommandService.restoreRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PostMapping(path = ["/post-its/{postItId}/reports"])
+    fun reportRollingPaperPostIt(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "postItId") postItId: String,
+        @RequestBody request: RollingPaperPostItReportRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateRollingPaperPostItReportRequest(
+            postItId = postItId,
+            request = request
+        )
+        rollingPaperPostItCommandService.reportRollingPaperPostIt(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = CREATED)
     }
 }

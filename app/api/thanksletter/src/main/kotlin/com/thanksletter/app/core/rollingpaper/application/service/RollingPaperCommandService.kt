@@ -1,12 +1,27 @@
 package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.SHARE_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import java.security.SecureRandom
 import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -15,9 +30,12 @@ import org.springframework.transaction.annotation.Transactional
 
 @Service
 class RollingPaperCommandService(
+    private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val rollingPaperCommandRepository: RollingPaperCommandRepository,
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
-    private val passwordEncoder: PasswordEncoder
+    private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
+    private val passwordEncoder: PasswordEncoder,
+    private val validator: RollingPaperValidator
 ) : RollingPaperCommandUseCase {
 
     companion object {
@@ -27,7 +45,7 @@ class RollingPaperCommandService(
     @Transactional
     override fun createRollingPaper(command: RollingPaperCreateCommand): String {
         val newRollingPaper = command.toEntity(
-            id = generateAlphanumeric(length = ID_LENGTH),
+            rollingPaperId = generateAlphanumeric(length = ID_LENGTH),
             shareToken = generateAlphanumeric(length = SHARE_TOKEN_LENGTH),
             passwordHash = command.password?.let { passwordEncoder.encode(it) }
         )
@@ -40,7 +58,152 @@ class RollingPaperCommandService(
                 )
             )
         }
-        return rollingPaper.id
+        return rollingPaper.rollingPaperId
+    }
+
+    @Transactional
+    override fun updateRollingPaper(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperUpdateCommand
+    ) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "롤링 페이퍼를 수정할 권한이 없습니다."
+        )
+        rollingPaper.update(
+            title = command.title,
+            description = command.description,
+            backgroundColor = command.backgroundColor,
+            backgroundPattern = command.backgroundPattern
+        )
+    }
+
+    @Transactional
+    override fun updateRollingPaperLinkStatus(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperLinkStatusUpdateCommand
+    ) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "공유 링크 공개 상태를 변경할 권한이 없습니다."
+        )
+        rollingPaper.updateLinkStatus(linkStatus = command.linkStatus)
+    }
+
+    @Transactional
+    override fun reissueRollingPaperShareToken(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String
+    ): String {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = rollingPaperId)
+        if (rollingPaper.deleted) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "공유 링크를 재발급할 권한이 없습니다."
+        )
+        val shareToken = generateAlphanumeric(length = SHARE_TOKEN_LENGTH)
+        rollingPaper.updateShareToken(shareToken = shareToken)
+        return shareToken
+    }
+
+    @Transactional
+    override fun deleteRollingPaper(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperDeleteCommand
+    ) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = command.rollingPaperId)
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "롤링 페이퍼를 삭제할 권한이 없습니다."
+        )
+        if (!rollingPaper.isGroup()) {
+            throw RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_UNDELETABLE)
+        }
+        if (rollingPaper.deleted) {
+            return
+        }
+        rollingPaper.updateDeletedStatus(
+            deleted = true,
+            deletedAt = command.deletedAt
+        )
+    }
+
+    @Transactional
+    override fun restoreRollingPaper(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperRestoreCommand
+    ) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = command.rollingPaperId)
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "롤링 페이퍼를 복구할 권한이 없습니다."
+        )
+        if (!rollingPaper.deleted) {
+            return
+        }
+        if (!rollingPaper.isRestorableAt(restoredAt = command.restoredAt)) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_RESTORE_EXPIRED)
+        }
+        rollingPaper.updateDeletedStatus(
+            deleted = false,
+            deletedAt = null
+        )
+    }
+
+    @Transactional
+    override fun leaveRollingPaper(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String
+    ) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "롤링 페이퍼를 만든 사용자는 나갈 수 없습니다."
+            )
+        }
+        val member = rollingPaperMemberQueryRepository.findActiveByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaper.seq!!,
+            userSeq = tlUser.userSeq
+        ) ?: throw CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼를 나갈 권한이 없습니다."
+        )
+        member.leave()
+    }
+
+    @Transactional
+    override fun removeRollingPaperMember(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String,
+        memberUserSeq: Long
+    ) {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        validator.validateOwner(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "롤링 페이퍼 멤버를 내보낼 권한이 없습니다."
+        )
+        if (rollingPaper.isOwnedBy(userSeq = memberUserSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "롤링 페이퍼를 만든 사용자는 내보낼 수 없습니다."
+            )
+        }
+        val member = rollingPaperMemberQueryRepository.findActiveByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaper.seq!!,
+            userSeq = memberUserSeq
+        ) ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_MEMBER_NOT_FOUND)
+        member.leave()
     }
 
     private fun generateAlphanumeric(length: Int): String {

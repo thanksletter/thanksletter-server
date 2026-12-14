@@ -1,0 +1,66 @@
+package com.thanksletter.app.common
+
+import com.ninjasquad.springmockk.MockkBean
+import com.thanksletter.app.common.configuration.web.SecurityConfiguration
+import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
+import com.thanksletter.app.core.friend.facade.FriendFacade
+import com.thanksletter.app.core.friend.presentation.FriendClientValidator
+import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.facade.NoteFacade
+import com.thanksletter.app.core.note.presentation.NoteClientValidator
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
+import com.thanksletter.app.core.shorturl.application.ShortUrlQueryUseCase
+import com.thanksletter.app.core.shorturl.presentation.ShortUrlClientValidator
+import com.thanksletter.app.core.user.application.TokenCommandUseCase
+import com.thanksletter.app.core.user.application.TokenQueryUseCase
+import com.thanksletter.app.core.user.application.UserBlockQueryUseCase
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.app.core.user.facade.UserBlockFacade
+import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
+import com.thanksletter.app.core.user.presentation.UserClientValidator
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Import
+
+@TestConfiguration
+@Import(
+    value = [
+        FriendClientValidator::class,
+        NoteClientValidator::class,
+        RollingPaperClientValidator::class,
+        SecurityConfiguration::class,
+        ShortUrlClientValidator::class,
+        UserClientValidator::class
+    ]
+)
+@MockkBean(
+    classes = [
+        FriendFacade::class,
+        FriendQueryUseCase::class,
+        FriendRequestQueryUseCase::class,
+        LoginFacade::class,
+        NoteCommandUseCase::class,
+        NoteFacade::class,
+        NoteQueryUseCase::class,
+        RollingPaperCommandUseCase::class,
+        RollingPaperFacade::class,
+        RollingPaperPostItCommandUseCase::class,
+        RollingPaperQueryUseCase::class,
+        ShortUrlQueryUseCase::class,
+        TokenCommandUseCase::class,
+        TokenQueryUseCase::class,
+        UserBlockFacade::class,
+        UserBlockQueryUseCase::class,
+        UserCommandUseCase::class,
+        UserQueryUseCase::class,
+        UserWithdrawalFacade::class
+    ]
+)
+class DocumentationTestDependencies

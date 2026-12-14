@@ -1,0 +1,200 @@
+package com.thanksletter.app.test.rollingpaper.documentationtest
+
+import com.thanksletter.app.common.DocumentationTestBase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperPostItDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperDetailHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperSummariesHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createSharedRollingPaperDetailHandler
+import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
+import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.MINT
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.GRID
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.YELLOW
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.M
+import io.mockk.every
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 조회 문서화 테스트")
+internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
+
+    companion object {
+        private const val SUMMARIES_PATH = "/api/rolling-papers"
+        private val ROLLING_PAPER_SUMMARIES = listOf(
+            RollingPaperSummaryDto(
+                rollingPaperSeq = 3L,
+                rollingPaperId = "psAbc12345",
+                paperType = PERSONAL,
+                title = "생일",
+                backgroundColor = CREAM,
+                backgroundPattern = DOTS
+            ),
+            RollingPaperSummaryDto(
+                rollingPaperSeq = 2L,
+                rollingPaperId = "rpAbc12345",
+                paperType = GROUP,
+                title = "개발팀 송년회",
+                backgroundColor = MINT,
+                backgroundPattern = GRID
+            )
+        )
+        private const val DETAIL_PATH = "/api/rolling-papers/{rollingPaperId}"
+        private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val SHARED_DETAIL_PATH = "/api/rolling-papers/shared/{shareToken}"
+        private const val SHARE_TOKEN = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
+        private val ROLLING_PAPER_DETAIL = RollingPaperDetailDto(
+            rollingPaperId = ROLLING_PAPER_ID,
+            paperType = GROUP,
+            title = "개발팀 송년회",
+            description = "한 해 고마웠어요",
+            backgroundColor = MINT,
+            backgroundPattern = GRID,
+            shareToken = SHARE_TOKEN,
+            postIts = listOf(
+                RollingPaperPostItDto(
+                    postItId = "aB3xK9pQ2m",
+                    authorName = "지민",
+                    content = "올해도 고마웠어",
+                    colorCode = YELLOW,
+                    displayStyle = NOTE,
+                    textSize = M,
+                    positionX = 100,
+                    positionY = 120,
+                    width = 220,
+                    height = 140,
+                    rotation = -3
+                )
+            )
+        )
+    }
+
+    @Autowired
+    private lateinit var rollingPaperQueryService: RollingPaperQueryUseCase
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼 조회에 성공하면 200 응답을 받는다.")
+    fun rollingPaperDetailOkDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+                rollingPaperId = any(),
+                tlUser = any()
+            )
+        } returns ROLLING_PAPER_DETAIL
+
+        mockMvc.perform(get(DETAIL_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isOk)
+            .andDo(createRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "주인도 함께 쓰기 멤버도 아닌 사용자가 아이디로 조회하면 403 응답을 받는다.")
+    fun forbiddenRollingPaperDetailDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+                rollingPaperId = any(),
+                tlUser = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
+        )
+
+        mockMvc.perform(get(DETAIL_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isForbidden)
+            .andDo(createRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않거나 삭제된 롤링 페이퍼를 조회하면 404 응답을 받는다.")
+    fun missingRollingPaperDetailNotFoundDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+                rollingPaperId = any(),
+                tlUser = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(get(DETAIL_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크로 롤링 페이퍼 조회에 성공하면 200 응답을 받는다.")
+    fun sharedRollingPaperDetailOkDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = any(),
+                tlUser = any()
+            )
+        } returns ROLLING_PAPER_DETAIL
+
+        mockMvc.perform(get(SHARED_DETAIL_PATH, SHARE_TOKEN))
+            .andExpect(status().isOk)
+            .andDo(createSharedRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 공유 링크로 조회하면 403 응답을 받는다.")
+    fun forbiddenSharedRollingPaperDetailDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = any(),
+                tlUser = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
+        )
+
+        mockMvc.perform(get(SHARED_DETAIL_PATH, SHARE_TOKEN))
+            .andExpect(status().isForbidden)
+            .andDo(createSharedRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "재발급 전의 공유 링크로 조회하거나 공개를 중지한 나에게 받기를 주인이 아닌 사용자가 조회하면 404 응답을 받는다.")
+    fun missingSharedRollingPaperDetailNotFoundDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = any(),
+                tlUser = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(get(SHARED_DETAIL_PATH, SHARE_TOKEN))
+            .andExpect(status().isNotFound)
+            .andDo(createSharedRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "내 롤링 페이퍼 목록 조회에 성공하면 200 응답을 받는다.")
+    fun rollingPaperSummariesOkDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+        } returns ROLLING_PAPER_SUMMARIES
+
+        mockMvc.perform(
+            get(SUMMARIES_PATH)
+                .param("limit", "20")
+        )
+            .andExpect(status().isOk)
+            .andDo(createRollingPaperSummariesHandler(identifier = IDENTIFIER))
+    }
+}

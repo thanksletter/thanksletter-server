@@ -1,0 +1,286 @@
+package com.thanksletter.app.core.note.application.service
+
+import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.image.application.ImageCommandUseCase
+import com.thanksletter.app.core.image.application.command.ImageAttachCommand
+import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
+import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.command.NoteReportCommand
+import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
+import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
+import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.domain.image.ImageType.NOTE
+import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
+import com.thanksletter.domain.note.NoteRetention
+import com.thanksletter.domain.note.NoteSeqs
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
+import com.thanksletter.storage.rdb.core.note.entity.NoteReportJpaEntity
+import com.thanksletter.storage.rdb.core.note.repository.NoteCommandRepository
+import com.thanksletter.storage.rdb.core.note.repository.NoteDraftCommandRepository
+import com.thanksletter.storage.rdb.core.note.repository.NoteDraftQueryRepository
+import com.thanksletter.storage.rdb.core.note.repository.NoteQueryRepository
+import com.thanksletter.storage.rdb.core.note.repository.NoteReportCommandRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
+import java.time.temporal.ChronoUnit.SECONDS
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation.READ_COMMITTED
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+class NoteCommandService(
+    private val noteCommandRepository: NoteCommandRepository,
+    private val noteSummaryQueryRepository: NoteSummaryQueryRepository,
+    private val noteQueryRepository: NoteQueryRepository,
+    private val noteDraftCommandRepository: NoteDraftCommandRepository,
+    private val userQueryRepository: UserQueryRepository,
+    private val noteDraftQueryRepository: NoteDraftQueryRepository,
+    private val noteReportCommandRepository: NoteReportCommandRepository,
+    private val friendQueryService: FriendQueryUseCase,
+    private val imageCommandService: ImageCommandUseCase
+) : NoteCommandUseCase {
+
+    @Transactional
+    override fun sendNote(
+        tlUser: ThanksLetterUser,
+        command: NoteSendCommand
+    ): Long {
+        val senderUserSeq = tlUser.userSeq
+        val recipientUserSeq = command.recipientUserSeq
+        command.draftId?.let { lockUnsentDraft(userSeq = senderUserSeq, draftId = it) }
+        validateRecipient(senderUserSeq = senderUserSeq, recipientUserSeq = recipientUserSeq)
+        val note = noteCommandRepository.save(
+            note = NoteJpaEntity(
+                senderUserSeq = senderUserSeq,
+                recipientUserSeq = recipientUserSeq,
+                content = command.content,
+                draftId = command.draftId,
+                signature = command.signature
+            )
+        )
+        val noteSeq = note.seq!!
+        // 같은 작성 건의 임시 저장 사진을 먼저 떼어 내야 발송한 쪽지에 다시 연결할 수 있다.
+        command.draftId?.let {
+            noteDraftQueryRepository.findSeqByUserSeqAndDraftIdForUpdate(userSeq = senderUserSeq, draftId = it)
+        }?.let {
+            imageCommandService.deleteImagesByImageTypeAndTargetSeq(
+                imageType = NOTE_DRAFT,
+                targetSeq = it
+            )
+        }
+        imageCommandService.attachImages(
+            userSeq = senderUserSeq,
+            command = ImageAttachCommand(
+                imageType = NOTE,
+                targetSeq = noteSeq,
+                fileIds = command.fileIds
+            )
+        )
+        command.draftId?.let {
+            noteDraftCommandRepository.deleteByUserSeqAndDraftId(userSeq = senderUserSeq, draftId = it)
+        }
+        return noteSeq
+    }
+
+    @Transactional
+    override fun readReceivedNote(
+        tlUser: ThanksLetterUser,
+        noteSeq: Long,
+        readAt: Instant
+    ) {
+        val detail = noteSummaryQueryRepository.findReceivedDetailByNoteSeqAndRecipientUserSeq(
+            noteSeq = noteSeq,
+            recipientUserSeq = tlUser.userSeq
+        )
+        if (detail == null) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        noteCommandRepository.markReadByNoteSeq(
+            noteSeq = noteSeq,
+            readAt = LocalDateTime.ofInstant(readAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    @Transactional
+    override fun removeReceivedNotes(
+        tlUser: ThanksLetterUser,
+        command: NoteRemoveCommand
+    ) {
+        val receivedNoteSeqs = noteSummaryQueryRepository.findVisibleReceivedSeqsByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = calculateTrashExpiredBefore(now = command.trashedAt)
+        )
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = receivedNoteSeqs)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        noteCommandRepository.moveToTrashByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAt = LocalDateTime.ofInstant(command.trashedAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    @Transactional
+    override fun restoreTrashNotes(
+        tlUser: ThanksLetterUser,
+        command: NoteRestoreCommand
+    ) {
+        val trashedAfter = calculateTrashExpiredBefore(now = command.restoredAt)
+        val receivedNoteSeqs = noteSummaryQueryRepository.findVisibleReceivedSeqsByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter
+        )
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = receivedNoteSeqs)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        noteCommandRepository.restoreFromTrashByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter,
+            restoredAt = LocalDateTime.ofInstant(command.restoredAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    @Transactional
+    override fun deleteTrashNotes(
+        tlUser: ThanksLetterUser,
+        command: NotePermanentDeleteCommand
+    ) {
+        val trashedAfter = calculateTrashExpiredBefore(now = command.deletedAt)
+        val deletableNoteSeqs = noteSummaryQueryRepository.findTrashOrDeletedSeqsByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter
+        )
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = deletableNoteSeqs)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        noteCommandRepository.deleteTrashByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter,
+            deletedAt = LocalDateTime.ofInstant(command.deletedAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    @Transactional
+    override fun emptyTrash(
+        tlUser: ThanksLetterUser,
+        deletedAt: Instant
+    ) {
+        noteCommandRepository.deleteTrashByRecipientUserSeq(
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = calculateTrashExpiredBefore(now = deletedAt),
+            deletedAt = LocalDateTime.ofInstant(deletedAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    @Transactional
+    override fun saveNoteDraft(
+        tlUser: ThanksLetterUser,
+        command: NoteDraftSaveCommand
+    ) {
+        lockUnsentDraft(userSeq = tlUser.userSeq, draftId = command.draftId)
+        command.recipientUserSeq?.let {
+            validateRecipient(senderUserSeq = tlUser.userSeq, recipientUserSeq = it)
+        }
+        noteDraftCommandRepository.upsertByUserSeq(
+            draftId = command.draftId,
+            userSeq = tlUser.userSeq,
+            recipientUserSeq = command.recipientUserSeq,
+            content = command.content,
+            signature = command.signature,
+            savedAt = LocalDateTime.ofInstant(command.savedAt.truncatedTo(SECONDS), UTC)
+        )
+        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqForUpdate(userSeq = tlUser.userSeq)!!
+        imageCommandService.deleteImagesByImageTypeAndTargetSeq(
+            imageType = NOTE_DRAFT,
+            targetSeq = noteDraftSeq
+        )
+        imageCommandService.attachImages(
+            userSeq = tlUser.userSeq,
+            command = ImageAttachCommand(
+                imageType = NOTE_DRAFT,
+                targetSeq = noteDraftSeq,
+                fileIds = command.fileIds
+            )
+        )
+    }
+
+    private fun calculateTrashExpiredBefore(now: Instant): LocalDateTime {
+        val expiredBefore = NoteRetention.calculateTrashExpiredBefore(now = now)
+        return LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
+    }
+
+    private fun lockUnsentDraft(
+        userSeq: Long,
+        draftId: String
+    ) {
+        // 첫 저장 전에도 잠글 수 있는 작성자 행을 먼저 잠근 뒤 발송 여부를 확인한다.
+        userQueryRepository.findActiveByUserSeqForUpdate(userSeq = userSeq)
+            ?: throw CommonException.of(codeAndMessage = FORBIDDEN, detailMessage = "쪽지를 작성할 수 없습니다.")
+        if (noteQueryRepository.existsBySenderUserSeqAndDraftId(senderUserSeq = userSeq, draftId = draftId)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_ALREADY_SENT)
+        }
+    }
+
+    private fun validateRecipient(
+        senderUserSeq: Long,
+        recipientUserSeq: Long
+    ) {
+        if (senderUserSeq == recipientUserSeq) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "자기 자신에게 쪽지를 보낼 수 없습니다."
+            )
+        }
+        val friend = friendQueryService.existsActiveFriendBySourceAndTarget(
+            source = senderUserSeq,
+            target = recipientUserSeq
+        )
+        if (!friend) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "친구에게만 쪽지를 보낼 수 있습니다."
+            )
+        }
+    }
+
+    // 없는 쪽지 번호에 대한 잠금 조회가 새 쪽지 삽입을 막지 않도록 한다.
+    @Transactional(isolation = READ_COMMITTED)
+    override fun reportReceivedNote(
+        tlUser: ThanksLetterUser,
+        command: NoteReportCommand
+    ) {
+        val note = noteQueryRepository.findReportTargetForUpdate(
+            noteSeq = command.noteSeq,
+            recipientUserSeq = tlUser.userSeq
+        ) ?: throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        if (note.isReportedBy(userSeq = tlUser.userSeq)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_ALREADY_REPORTED)
+        }
+        note.report(reportedAt = LocalDateTime.ofInstant(command.reportedAt.truncatedTo(SECONDS), UTC))
+        noteReportCommandRepository.save(
+            noteReport = NoteReportJpaEntity(
+                noteSeq = command.noteSeq,
+                reporterUserSeq = tlUser.userSeq,
+                reasonCode = command.reasonCode,
+                detail = command.detail
+            )
+        )
+    }
+}

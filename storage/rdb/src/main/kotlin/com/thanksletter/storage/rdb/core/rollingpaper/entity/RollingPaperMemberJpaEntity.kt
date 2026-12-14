@@ -21,4 +21,9 @@ class RollingPaperMemberJpaEntity(
 
     @Column(name = "user_seq")
     val userSeq: Long
-) : BaseEntity()
+) : BaseEntity() {
+
+    fun leave() {
+        this._deleted = true
+    }
+}

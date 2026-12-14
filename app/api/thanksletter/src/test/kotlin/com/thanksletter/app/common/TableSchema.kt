@@ -6,18 +6,18 @@ import java.nio.file.Path
 object TableSchema {
 
     private const val SCHEMA_FILE_NAME = "schema.sql"
+    private const val SECRET_SCHEMA_FILE_PATH = "secret/server/schema.sql"
     private const val SETTINGS_FILE_NAME = "settings.gradle.kts"
     private const val STATEMENT_END = ";"
 
     fun readCreateTableStatements(tableNames: List<String>): List<String> {
         val schema = Files.readString(findSchemaPath())
-        val statements = tableNames.map {
+        return tableNames.map {
             findCreateTableStatement(
                 schema = schema,
                 tableName = it
             )
         }
-        return statements
     }
 
     private fun findSchemaPath(): Path {
@@ -31,11 +31,15 @@ object TableSchema {
                 )
             }
         checkNotNull(value = rootPath) { "프로젝트 최상위 폴더를 찾지 못했습니다." }
-        val schemaPath = Path.of(
-            rootPath.toString(),
-            SCHEMA_FILE_NAME
-        )
-        check(value = Files.exists(schemaPath)) { "프로젝트 최상위 폴더에 테이블 정의 파일이 없어 테스트 테이블을 생성할 수 없습니다." }
+        val schemaPath = listOf(SCHEMA_FILE_NAME, SECRET_SCHEMA_FILE_PATH)
+            .map {
+                Path.of(
+                    rootPath.toString(),
+                    it
+                )
+            }
+            .firstOrNull { Files.exists(it) }
+        checkNotNull(value = schemaPath) { "테이블 정의 파일이 없어 테스트 테이블을 생성할 수 없습니다." }
         return schemaPath
     }
 

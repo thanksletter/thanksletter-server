@@ -1,0 +1,73 @@
+package com.thanksletter.app.core.rollingpaper.presentation
+
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperDetailResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSummaryResponse
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
+import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.modules.api.paging.CursorPageable
+import com.thanksletter.modules.api.response.ApiResponse
+import com.thanksletter.modules.auth.LoginOnly
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+@RequestMapping(path = ["/api/rolling-papers"])
+class RollingPaperQueryApi(
+    private val rollingPaperQueryService: RollingPaperQueryUseCase,
+    private val validator: RollingPaperClientValidator
+) {
+
+    @GetMapping
+    fun findRollingPaperSummariesByCursor(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @CursorPageable cursor: Cursor
+    ): ApiResponse<List<RollingPaperSummaryResponse>> {
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = thanksLetterUser,
+            cursor = cursor
+        )
+        val payload = rollingPaperSummaries.map { RollingPaperSummaryResponse.from(rollingPaperSummary = it) }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/{rollingPaperId}"])
+    fun findRollingPaperDetailByRollingPaperId(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String
+    ): ApiResponse<RollingPaperDetailResponse> {
+        validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = rollingPaperId,
+            tlUser = thanksLetterUser
+        )
+        val payload = RollingPaperDetailResponse.from(rollingPaperDetail = rollingPaperDetail)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/shared/{shareToken}"])
+    fun findRollingPaperDetailByShareToken(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "shareToken") shareToken: String
+    ): ApiResponse<RollingPaperDetailResponse> {
+        validator.validateShareToken(shareToken = shareToken)
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+            shareToken = shareToken,
+            tlUser = thanksLetterUser
+        )
+        val payload = RollingPaperDetailResponse.from(rollingPaperDetail = rollingPaperDetail)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+}

@@ -1,0 +1,91 @@
+package com.thanksletter.app.core.note.application.service
+
+import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
+import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.app.core.note.persistence.NoteDraftDetailQueryRepository
+import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
+import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
+import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
+import com.thanksletter.domain.note.NoteRetention
+import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
+import java.time.temporal.ChronoUnit.SECONDS
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+class NoteQueryService(
+    private val noteDraftDetailQueryRepository: NoteDraftDetailQueryRepository,
+    private val noteSummaryQueryRepository: NoteSummaryQueryRepository
+) : NoteQueryUseCase {
+
+    @Transactional(readOnly = true)
+    override fun findReceivedNoteSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor
+    ): List<NoteReceivedSummaryDto> {
+        return noteSummaryQueryRepository.findReceivedByRecipientUserSeqAndCursor(
+            recipientUserSeq = tlUser.userSeq,
+            index = cursor.index,
+            size = cursor.limit
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findReceivedNoteDetailByNoteSeq(
+        tlUser: ThanksLetterUser,
+        noteSeq: Long
+    ): NoteReceivedDetailDto {
+        val detail = noteSummaryQueryRepository.findReceivedDetailByNoteSeqAndRecipientUserSeq(
+            noteSeq = noteSeq,
+            recipientUserSeq = tlUser.userSeq
+        )
+        return detail ?: throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+    }
+
+    @Transactional(readOnly = true)
+    override fun findSentNoteSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor
+    ): List<NoteSentSummaryDto> {
+        return noteSummaryQueryRepository.findSentBySenderUserSeqAndCursor(
+            senderUserSeq = tlUser.userSeq,
+            index = cursor.index,
+            size = cursor.limit
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findTrashNoteSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor,
+        now: Instant
+    ): List<NoteTrashSummaryDto> {
+        val expiredBefore = NoteRetention.calculateTrashExpiredBefore(now = now)
+        return noteSummaryQueryRepository.findTrashByRecipientUserSeqAndTrashedAfterAndCursor(
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC),
+            index = cursor.index,
+            size = cursor.limit
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findNoteDraft(
+        tlUser: ThanksLetterUser,
+        now: Instant
+    ): NoteDraftDto? {
+        val expiredBefore = NoteRetention.calculateDraftExpiredBefore(now = now)
+        return noteDraftDetailQueryRepository.findByUserSeqAndSavedAfter(
+            userSeq = tlUser.userSeq,
+            savedAfter = LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
+        )
+    }
+}

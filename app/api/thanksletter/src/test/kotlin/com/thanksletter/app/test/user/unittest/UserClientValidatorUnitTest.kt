@@ -1,0 +1,193 @@
+package com.thanksletter.app.test.user.unittest
+
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
+import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
+import com.thanksletter.app.core.user.presentation.UserClientValidator
+import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
+import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.modules.api.exception.CommonException
+import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import java.time.Instant
+
+class UserClientValidatorUnitTest : DescribeSpec(body = {
+    val validator = UserClientValidator()
+
+    describe(name = "카카오 로그인 요청 검증") {
+        context(name = "인가 코드와 상태 값이 있으면") {
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateLoginCallbackRequest(
+                    code = "code",
+                    state = "state",
+                    stateCookie = "state",
+                    error = null,
+                    errorDescription = null
+                )
+
+                command.shouldNotBeNull()
+            }
+        }
+
+        context(name = "인가 코드가 비어 있으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateLoginCallbackRequest(
+                        code = " ",
+                        state = "state",
+                        stateCookie = "state",
+                        error = null,
+                        errorDescription = null
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "인가 코드가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateLoginCallbackRequest(
+                        code = null,
+                        state = "state",
+                        stateCookie = "state",
+                        error = null,
+                        errorDescription = null
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "카카오가 만 14세 미만 사용자의 로그인을 거절하면") {
+            it(name = "UserTypeException이 발생한다.") {
+                val exception = shouldThrow<UserTypeException> {
+                    validator.validateLoginCallbackRequest(
+                        code = null,
+                        state = "state",
+                        stateCookie = "state",
+                        error = KAKAO_ACCESS_DENIED_ERROR,
+                        errorDescription = KAKAO_UNDER_14_ERROR_DESCRIPTION
+                    )
+                }
+
+                exception.codeAndMessage shouldBe UNDER_14_USER
+            }
+        }
+
+        context(name = "상태 값이 비어 있으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateLoginCallbackRequest(
+                        code = "code",
+                        state = "",
+                        stateCookie = null,
+                        error = null,
+                        errorDescription = null
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "사용자 차단 요청 검증") {
+        context(name = "차단할 사용자 식별자가 1 이상이면") {
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateUserBlockCreateRequest(
+                    request = UserBlockCreateRequest(blockedUserSeq = 1L),
+                    blockedAt = Instant.now()
+                )
+
+                command.shouldNotBeNull()
+            }
+        }
+
+        context(name = "차단할 사용자 식별자가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserBlockCreateRequest(
+                        request = UserBlockCreateRequest(blockedUserSeq = null),
+                        blockedAt = Instant.now()
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "차단할 사용자 식별자가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserBlockCreateRequest(
+                        request = UserBlockCreateRequest(blockedUserSeq = 0L),
+                        blockedAt = Instant.now()
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "차단 해제 사용자 식별자 검증") {
+        context(name = "1 이상이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateBlockedUserSeq(blockedUserSeq = 1L)
+                }
+            }
+        }
+
+        context(name = "0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateBlockedUserSeq(blockedUserSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "친구 목록 공개 설정 요청 검증") {
+        context(name = "공개 여부가 있으면") {
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateUserFriendListVisibilityUpdateRequest(request = UserFriendListVisibilityUpdateRequest(friendListPublic = false))
+
+                command.shouldNotBeNull()
+            }
+        }
+
+        context(name = "공개 여부가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserFriendListVisibilityUpdateRequest(request = UserFriendListVisibilityUpdateRequest(friendListPublic = null))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "초대 링크 자동 친구 설정 요청 검증") {
+        context(name = "자동 친구 여부가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserInvitationAutoFriendUpdateRequest(request = UserInvitationAutoFriendUpdateRequest(invitationAutoFriend = null))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+})

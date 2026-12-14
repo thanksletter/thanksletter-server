@@ -19,6 +19,7 @@ pluginManagement {
                 "org.springframework.boot" -> useVersion(extra["springBootVersion"] as String)
                 "io.spring.dependency-management" -> useVersion(extra["springDependencyManagementVersion"] as String)
                 "com.epages.restdocs-api-spec" -> useVersion(extra["restdocsApiSpecVersion"] as String)
+                "com.google.cloud.tools.jib" -> useVersion(extra["jibVersion"] as String)
             }
         }
     }
@@ -33,7 +34,9 @@ include(
     "modules:api",
     "modules:auth",
     "modules:external:oauth:kakao",
+    "modules:external:storage:s3",
     "modules:lock",
+    "modules:security",
     "storage:memory",
     "storage:rdb",
     "support"

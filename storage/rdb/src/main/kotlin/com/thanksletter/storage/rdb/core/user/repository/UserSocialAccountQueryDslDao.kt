@@ -14,13 +14,22 @@ internal class UserSocialAccountQueryDslDao(
         provider: String,
         providerSubject: String
     ): UserSocialAccountJpaEntity? {
-        val userSocialAccount = queryFactory.selectFrom(usa)
+        return queryFactory.selectFrom(usa)
             .where(
                 usa.provider.eq(provider),
                 usa.providerSubject.eq(providerSubject),
                 usa._deleted.isFalse
             )
             .fetchOne()
-        return userSocialAccount
+    }
+
+    override fun findActiveByUserSeq(userSeq: Long): UserSocialAccountJpaEntity? {
+        return queryFactory.selectFrom(usa)
+            .where(
+                usa.userSeq.eq(userSeq),
+                usa._deleted.isFalse
+            )
+            .orderBy(usa.seq.asc())
+            .fetchFirst()
     }
 }
