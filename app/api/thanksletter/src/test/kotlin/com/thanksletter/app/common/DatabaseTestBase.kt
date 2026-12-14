@@ -789,6 +789,7 @@ abstract class DatabaseTestBase {
         )
     }
 
+    // TODO: 신고 조회 헬퍼를 QueryDsl로 작성해 보기 (#75 리뷰 학습 포인트)
     protected fun findNoteReportRows(): List<Map<String, Any?>> {
         return jdbcTemplate.queryForList("SELECT note_seq, reporter_user_seq, status, reason_code, detail FROM note_report ORDER BY seq")
     }
