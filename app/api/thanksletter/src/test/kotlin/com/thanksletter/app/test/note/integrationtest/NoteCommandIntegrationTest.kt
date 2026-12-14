@@ -2,6 +2,7 @@ package com.thanksletter.app.test.note.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
@@ -13,6 +14,7 @@ import com.thanksletter.modules.api.exception.CommonException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -23,7 +25,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제 통합 테스트")
 internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -38,6 +40,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private val TRASHED_AT: Instant = Instant.parse("2026-12-03T12:00:00.600Z")
         private val STORED_TRASHED_AT: LocalDateTime = LocalDateTime.of(2026, 12, 3, 12, 0)
         private val RESTORED_AT: Instant = Instant.parse("2026-12-10T00:00:00Z")
+        private val DELETED_AT: Instant = Instant.parse("2026-12-04T12:00:00Z")
     }
 
     @Autowired
@@ -534,6 +537,89 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
                     noteSeqs = listOf(trashNoteSeq),
                     restoredAt = RESTORED_AT
                 )
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "휴지통 쪽지 두 개를 영구 삭제하면 받은 사람의 삭제 시각만 저장하고 쪽지 행은 남긴다.")
+    fun trashNotesPermanentDeleteTest() {
+        val noteSeqs = insertTrashNotes(count = 2)
+
+        noteCommandService.deleteTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = NotePermanentDeleteCommand(
+                noteSeqs = noteSeqs,
+                deletedAt = DELETED_AT
+            )
+        )
+
+        val deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        assertAll(
+            { assertEquals(listOf(deletedAt, deletedAt), noteSeqs.map { findNoteRecipientDeletedAt(noteSeq = it) }) },
+            { assertEquals(2, findNoteRows().size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "휴지통에 없는 받은 쪽지를 영구 삭제하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun notTrashedNotePermanentDeleteRejectionTest() {
+        val receivedNoteSeq = insertReceivedNotes(count = 1)[0]
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.deleteTrashNotes(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                command = NotePermanentDeleteCommand(
+                    noteSeqs = listOf(receivedNoteSeq),
+                    deletedAt = DELETED_AT
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(null, findNoteRecipientDeletedAt(noteSeq = receivedNoteSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "이미 영구 삭제한 쪽지를 다시 영구 삭제하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun deletedNotePermanentDeleteRejectionTest() {
+        val noteSeq = insertTrashNotes(count = 1)[0]
+        updateNoteRecipientDeletedAt(
+            noteSeq = noteSeq,
+            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.deleteTrashNotes(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                command = NotePermanentDeleteCommand(
+                    noteSeqs = listOf(noteSeq),
+                    deletedAt = DELETED_AT
+                )
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "영구 삭제한 쪽지를 열람하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun deletedNoteReadRejectionTest() {
+        val noteSeq = insertTrashNotes(count = 1)[0]
+        updateNoteRecipientDeletedAt(
+            noteSeq = noteSeq,
+            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.readReceivedNote(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                noteSeq = noteSeq,
+                readAt = READ_AT
             )
         }
 
