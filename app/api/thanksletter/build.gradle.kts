@@ -39,12 +39,27 @@ tasks.jar {
     exclude("**/application-local.yml")
 }
 
+// 배포 빌드는 -PdeployProfile=dev 처럼 환경을 지정해, 그 환경의 설정만 이미지에 넣는다.
+// 지정하지 않으면 로컬 개발용 설정만 복사한다.
+val deployProfile = findProperty("deployProfile")?.toString()
+require(deployProfile == null || deployProfile in setOf("dev", "prod")) {
+    "deployProfile 은 dev 또는 prod 만 사용할 수 있습니다: $deployProfile"
+}
+val secretConfigDir = rootProject.file("secret/server/thanksletter")
+val serverConfigName = "application-${deployProfile ?: "local"}.yml"
+val deployConfigFile = deployProfile?.let { secretConfigDir.resolve(serverConfigName) }
+
 tasks.processResources {
-    from(rootProject.file("secret/server/thanksletter")) {
-        include("application-*.yml")
-        exclude("application-test.yml")
+    inputs.property("deployProfile", deployProfile ?: "local")
+    from(secretConfigDir) {
+        include(serverConfigName)
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    doFirst {
+        if (deployConfigFile != null) {
+            check(deployConfigFile.isFile) { "배포 설정 파일이 없습니다: $deployConfigFile" }
+        }
+    }
 }
 
 tasks.processTestResources {
