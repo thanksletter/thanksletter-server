@@ -3,8 +3,10 @@ package com.thanksletter.app.core.note.application
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
 
 interface NoteQueryUseCase {
     fun findReceivedNoteSummariesByCursor(
@@ -21,4 +23,10 @@ interface NoteQueryUseCase {
         tlUser: ThanksLetterUser,
         cursor: Cursor
     ): List<NoteSentSummaryDto>
+
+    fun findTrashNoteSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor,
+        now: Instant
+    ): List<NoteTrashSummaryDto>
 }

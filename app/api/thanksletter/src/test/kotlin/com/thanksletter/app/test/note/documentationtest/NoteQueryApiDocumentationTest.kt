@@ -1,15 +1,18 @@
 package com.thanksletter.app.test.note.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
+import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteDetailHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteSummariesHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createTrashNoteSummariesHandler
 import io.mockk.every
 import java.time.LocalDateTime
 import org.junit.jupiter.api.DisplayName
@@ -71,6 +74,17 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
                 readAt = LocalDateTime.of(2026, 11, 20, 10, 0)
             )
         )
+        private const val TRASH_PATH = "/api/notes/trash"
+        private val TRASH_NOTES = listOf(
+            NoteTrashSummaryDto(
+                noteSeq = 9L,
+                senderUserSeq = 2L,
+                senderNickname = "민서",
+                contentHead = "늘 도와줘서 고마워",
+                receivedAt = LocalDateTime.of(2026, 11, 5, 9, 0),
+                trashedAt = LocalDateTime.of(2026, 12, 1, 9, 0)
+            )
+        )
     }
 
     @Autowired
@@ -112,6 +126,26 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isOk)
             .andDo(createSentNoteSummariesHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "휴지통 쪽지 목록 조회에 성공하면 200 응답을 받는다.")
+    fun trashNoteSummariesOkDocumentationTest() {
+        every {
+            noteQueryService.findTrashNoteSummariesByCursor(
+                tlUser = any(),
+                cursor = any(),
+                now = any()
+            )
+        } returns TRASH_NOTES
+
+        mockMvc.perform(
+            get(TRASH_PATH)
+                .param("index", "20")
+                .param("limit", "1")
+        )
+            .andExpect(status().isOk)
+            .andDo(createTrashNoteSummariesHandler(identifier = IDENTIFIER))
     }
 
     @Test

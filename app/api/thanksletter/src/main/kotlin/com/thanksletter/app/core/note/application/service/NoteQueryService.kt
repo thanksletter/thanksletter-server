@@ -7,8 +7,14 @@ import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
+import com.thanksletter.domain.note.NoteRetention
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
+import java.time.temporal.ChronoUnit.SECONDS
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -48,6 +54,21 @@ class NoteQueryService(
     ): List<NoteSentSummaryDto> {
         return noteSummaryQueryRepository.findSentBySenderUserSeqAndCursor(
             senderUserSeq = tlUser.userSeq,
+            index = cursor.index,
+            size = cursor.limit
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findTrashNoteSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor,
+        now: Instant
+    ): List<NoteTrashSummaryDto> {
+        val expiredBefore = NoteRetention.calculateTrashExpiredBefore(now = now)
+        return noteSummaryQueryRepository.findTrashByRecipientUserSeqAndTrashedAfterAndCursor(
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC),
             index = cursor.index,
             size = cursor.limit
         )
