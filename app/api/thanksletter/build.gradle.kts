@@ -1,5 +1,6 @@
 plugins {
     id("com.epages.restdocs-api-spec")
+    id("com.google.cloud.tools.jib")
 }
 
 dependencies {
@@ -58,4 +59,18 @@ openapi3 {
     version = project.version.toString()
     format = "json"
     outputDirectory = "${layout.buildDirectory.get()}/api-spec"
+}
+
+jib {
+    from {
+        image = "eclipse-temurin:${property("javaVersion")}-jre"
+    }
+    to {
+        // 로컬 빌드용 기본 이름. CI에서는 -Djib.to.image 로 ECR 주소와 태그를 넘긴다.
+        image = "thanksletter-api"
+    }
+    container {
+        // bootJar/jar 에서 application-local.yml 을 제외한 설정을 그대로 따르도록 jar 기준으로 이미지를 만든다.
+        containerizingMode = "packaged"
+    }
 }
