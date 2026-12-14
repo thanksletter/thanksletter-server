@@ -20,6 +20,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType.APPLICATION_JSON
+import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -35,10 +36,10 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
             content = "늘 도와줘서 고마워",
             signature = "지민"
         )
-        private const val REMOVE_PATH = "/api/notes/received/remove"
+        private const val REMOVE_PATH = "/api/notes/received"
         private val NOTE_SEQS_REQUEST = NoteSeqsRequest(noteSeqs = listOf(10L, 11L))
         private const val RESTORE_PATH = "/api/notes/trash/restore"
-        private const val DELETE_PATH = "/api/notes/trash/delete"
+        private const val DELETE_PATH = "/api/notes/trash"
     }
 
     @Autowired
@@ -131,7 +132,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         }
 
         mockMvc.perform(
-            post(REMOVE_PATH)
+            delete(REMOVE_PATH)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
         )
@@ -150,7 +151,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
 
         mockMvc.perform(
-            post(REMOVE_PATH)
+            delete(REMOVE_PATH)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
         )
@@ -207,7 +208,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         }
 
         mockMvc.perform(
-            post(DELETE_PATH)
+            delete(DELETE_PATH)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
         )
@@ -226,7 +227,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
 
         mockMvc.perform(
-            post(DELETE_PATH)
+            delete(DELETE_PATH)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
         )
