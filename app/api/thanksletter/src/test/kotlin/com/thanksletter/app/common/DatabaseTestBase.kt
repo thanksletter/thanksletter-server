@@ -747,6 +747,14 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findNoteLastModifiedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT last_modified_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
     protected fun updateNoteRecipientDeletedAt(
         noteSeq: Long,
         deletedAt: LocalDateTime

@@ -26,7 +26,7 @@ object NoteCommandSnippet {
     private const val DELETE_SUMMARY = "휴지통 쪽지 영구 삭제 API"
     private const val DELETE_DESCRIPTION = "휴지통에 있는 쪽지를 한 번에 1~50개 영구 삭제합니다. 영구 삭제한 쪽지는 복원할 수 없고 받은 사람에게 보이지 않으며, 보낸 사람의 보낸 쪽지 목록에는 계속 보입니다. 이미 영구 삭제한 쪽지가 섞여 있어도 성공으로 응답하므로 같은 요청을 다시 전송해도 됩니다. 휴지통에 없거나 휴지통으로 옮긴 지 30일이 지난 쪽지가 섞여 있으면 하나도 삭제하지 않습니다."
     private const val EMPTY_TRASH_SUMMARY = "휴지통 비우기 API"
-    private const val EMPTY_TRASH_DESCRIPTION = "내 휴지통에 있는 쪽지를 모두 영구 삭제합니다. 휴지통이 비어 있어도 성공으로 응답합니다."
+    private const val EMPTY_TRASH_DESCRIPTION = "휴지통 목록에 보이는 쪽지를 모두 영구 삭제합니다. 내가 차단한 사람이 보낸 쪽지는 휴지통 목록에 보이지 않으므로 삭제하지 않습니다. 휴지통이 비어 있어도 성공으로 응답합니다."
     private val SEND_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("recipientUserSeq").description("쪽지를 받을 친구의 사용자 식별자"),
         fieldWithPath("content").description("쪽지 본문 (1~1,000자)"),

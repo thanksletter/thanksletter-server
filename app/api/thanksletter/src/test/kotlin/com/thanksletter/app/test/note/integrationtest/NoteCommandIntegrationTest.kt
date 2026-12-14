@@ -673,6 +673,67 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         assertEquals(firstDeletedAt, findNoteRecipientDeletedAt(noteSeq = noteSeq))
     }
 
+    @Test
+    @DisplayName(value = "받은 사람이 처음 읽음 처리하면 마지막 수정 시각을 읽은 시각과 같은 UTC 시각으로 저장한다.")
+    fun receivedNoteReadLastModifiedAtTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+
+        noteCommandService.readReceivedNote(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            noteSeq = noteSeq,
+            readAt = READ_AT
+        )
+
+        assertEquals(STORED_READ_AT, findNoteLastModifiedAt(noteSeq = noteSeq))
+    }
+
+    @Test
+    @DisplayName(value = "휴지통을 비우면 마지막 수정 시각을 삭제 시각과 같은 UTC 시각으로 저장한다.")
+    fun trashEmptyLastModifiedAtTest() {
+        val noteSeq = insertTrashNotes(count = 1)[0]
+
+        noteCommandService.emptyTrash(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            deletedAt = DELETED_AT
+        )
+
+        assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), findNoteLastModifiedAt(noteSeq = noteSeq))
+    }
+
+    @Test
+    @DisplayName(value = "받는 사람이 보낸 사람을 차단했으면 그 사람이 보낸 휴지통 쪽지는 휴지통을 비워도 삭제하지 않는다.")
+    fun blockedSenderTrashEmptyTest() {
+        val noteSeq = insertTrashNotes(count = 1)[0]
+        insertUserBlock(
+            blockerUserSeq = RECIPIENT_USER_SEQ,
+            blockedUserSeq = SENDER_USER_SEQ
+        )
+
+        noteCommandService.emptyTrash(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            deletedAt = DELETED_AT
+        )
+
+        assertNull(findNoteRecipientDeletedAt(noteSeq = noteSeq))
+    }
+
+    @Test
+    @DisplayName(value = "휴지통으로 옮긴 지 30일이 된 쪽지는 휴지통을 비워도 삭제 시각을 저장하지 않는다.")
+    fun expiredTrashNoteEmptyTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        updateNoteRecipientTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = LocalDateTime.ofInstant(DELETED_AT, UTC).minusDays(30)
+        )
+
+        noteCommandService.emptyTrash(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            deletedAt = DELETED_AT
+        )
+
+        assertNull(findNoteRecipientDeletedAt(noteSeq = noteSeq))
+    }
+
     private fun createSendCommand(recipientUserSeq: Long): NoteSendCommand {
         return NoteSendCommand(
             recipientUserSeq = recipientUserSeq,
