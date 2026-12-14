@@ -16,6 +16,11 @@ interface NoteSummaryQueryRepository {
         recipientUserSeq: Long
     ): NoteReceivedDetailDto?
 
+    fun findReceivedSeqsByNoteSeqsAndRecipientUserSeq(
+        noteSeqs: List<Long>,
+        recipientUserSeq: Long
+    ): List<Long>
+
     fun findSentBySenderUserSeqAndCursor(
         senderUserSeq: Long,
         index: Long?,

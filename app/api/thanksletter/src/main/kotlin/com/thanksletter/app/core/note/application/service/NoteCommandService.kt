@@ -2,10 +2,12 @@ package com.thanksletter.app.core.note.application.service
 
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.domain.note.NoteSeqs
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -76,6 +78,25 @@ class NoteCommandService(
         noteCommandRepository.markReadByNoteSeq(
             noteSeq = noteSeq,
             readAt = LocalDateTime.ofInstant(readAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    @Transactional
+    override fun removeReceivedNotes(
+        tlUser: ThanksLetterUser,
+        command: NoteRemoveCommand
+    ) {
+        val receivedNoteSeqs = noteSummaryQueryRepository.findReceivedSeqsByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq
+        )
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = receivedNoteSeqs)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        noteCommandRepository.moveToTrashByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAt = LocalDateTime.ofInstant(command.trashedAt.truncatedTo(SECONDS), UTC)
         )
     }
 }

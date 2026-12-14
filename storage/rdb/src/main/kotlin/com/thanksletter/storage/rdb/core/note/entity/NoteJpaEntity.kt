@@ -30,7 +30,10 @@ class NoteJpaEntity(
     val signature: String,
 
     @Column(name = "read_at")
-    private var _readAt: LocalDateTime? = null
+    private var _readAt: LocalDateTime? = null,
+
+    @Column(name = "recipient_trashed_at")
+    private var _recipientTrashedAt: LocalDateTime? = null
 ) : BaseEntity() {
 
     companion object {

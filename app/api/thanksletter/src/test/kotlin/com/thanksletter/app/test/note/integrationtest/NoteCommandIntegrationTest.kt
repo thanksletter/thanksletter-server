@@ -2,6 +2,7 @@ package com.thanksletter.app.test.note.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
@@ -21,7 +22,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 휴지통 통합 테스트")
 internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -33,6 +34,8 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)
         private val READ_AT: Instant = Instant.parse("2026-12-02T12:00:00.600Z")
         private val STORED_READ_AT: LocalDateTime = LocalDateTime.of(2026, 12, 2, 12, 0)
+        private val TRASHED_AT: Instant = Instant.parse("2026-12-03T12:00:00.600Z")
+        private val STORED_TRASHED_AT: LocalDateTime = LocalDateTime.of(2026, 12, 3, 12, 0)
     }
 
     @Autowired
@@ -305,11 +308,155 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
     }
 
+    @Test
+    @DisplayName(value = "받은 쪽지 두 개를 12시 0분 0.6초에 삭제하면 두 쪽지 모두 휴지통으로 옮긴 시각을 12시 0분 0초로 저장한다.")
+    fun receivedNotesTrashTest() {
+        val noteSeqs = insertReceivedNotes(count = 2)
+
+        noteCommandService.removeReceivedNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = NoteRemoveCommand(
+                noteSeqs = noteSeqs,
+                trashedAt = TRASHED_AT
+            )
+        )
+
+        assertEquals(listOf(STORED_TRASHED_AT, STORED_TRASHED_AT), noteSeqs.map { findNoteRecipientTrashedAt(noteSeq = it) })
+    }
+
+    @Test
+    @DisplayName(value = "이미 휴지통에 있는 쪽지를 하루 뒤 다시 삭제하면 처음 옮긴 시각을 유지한다.")
+    fun trashedNoteReTrashTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        updateNoteRecipientTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = STORED_TRASHED_AT
+        )
+
+        noteCommandService.removeReceivedNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = NoteRemoveCommand(
+                noteSeqs = listOf(noteSeq),
+                trashedAt = TRASHED_AT.plus(Duration.ofDays(1))
+            )
+        )
+
+        assertEquals(STORED_TRASHED_AT, findNoteRecipientTrashedAt(noteSeq = noteSeq))
+    }
+
+    @Test
+    @DisplayName(value = "내가 보낸 쪽지가 섞여 있으면 NOTE_NOT_FOUND 예외가 발생하고 받은 쪽지도 휴지통으로 옮기지 않는다.")
+    fun sentNoteMixedTrashRejectionTest() {
+        val receivedNoteSeq = insertReceivedNotes(count = 1)[0]
+        val sentNoteSeq = insertNote(
+            senderUserSeq = RECIPIENT_USER_SEQ,
+            recipientUserSeq = SENDER_USER_SEQ,
+            content = CONTENT,
+            createdAt = SENT_AT,
+            readAt = null
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.removeReceivedNotes(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                command = NoteRemoveCommand(
+                    noteSeqs = listOf(receivedNoteSeq, sentNoteSeq),
+                    trashedAt = TRASHED_AT
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
+            { assertNull(findNoteRecipientTrashedAt(noteSeq = receivedNoteSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "없는 쪽지가 섞여 있으면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun missingNoteMixedTrashRejectionTest() {
+        val receivedNoteSeq = insertReceivedNotes(count = 1)[0]
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.removeReceivedNotes(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                command = NoteRemoveCommand(
+                    noteSeqs = listOf(receivedNoteSeq, MISSING_NOTE_SEQ),
+                    trashedAt = TRASHED_AT
+                )
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "읽은 쪽지를 삭제하면 휴지통으로 옮긴 시각만 저장하고 읽은 시각은 유지한다.")
+    fun readNoteRemoveTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = CONTENT,
+            createdAt = SENT_AT,
+            readAt = STORED_READ_AT
+        )
+
+        noteCommandService.removeReceivedNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = NoteRemoveCommand(
+                noteSeqs = listOf(noteSeq),
+                trashedAt = TRASHED_AT
+            )
+        )
+
+        assertAll(
+            { assertEquals(STORED_TRASHED_AT, findNoteRecipientTrashedAt(noteSeq = noteSeq)) },
+            { assertEquals(STORED_READ_AT, findNoteReadAt(noteSeq = noteSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "받는 사람이 보낸 사람을 차단했으면 그 사람이 보낸 쪽지를 삭제할 때 NOTE_NOT_FOUND 예외가 발생하고 휴지통으로 옮기지 않는다.")
+    fun blockedSenderNoteRemoveRejectionTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        insertUserBlock(
+            blockerUserSeq = RECIPIENT_USER_SEQ,
+            blockedUserSeq = SENDER_USER_SEQ
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.removeReceivedNotes(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                command = NoteRemoveCommand(
+                    noteSeqs = listOf(noteSeq),
+                    trashedAt = TRASHED_AT
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
+            { assertNull(findNoteRecipientTrashedAt(noteSeq = noteSeq)) }
+        )
+    }
+
     private fun createSendCommand(recipientUserSeq: Long): NoteSendCommand {
         return NoteSendCommand(
             recipientUserSeq = recipientUserSeq,
             content = CONTENT,
             signature = SIGNATURE
         )
+    }
+
+    private fun insertReceivedNotes(count: Int): List<Long> {
+        return (1..count).map {
+            insertNote(
+                senderUserSeq = SENDER_USER_SEQ,
+                recipientUserSeq = RECIPIENT_USER_SEQ,
+                content = CONTENT,
+                createdAt = SENT_AT,
+                readAt = null
+            )
+        }
     }
 }
