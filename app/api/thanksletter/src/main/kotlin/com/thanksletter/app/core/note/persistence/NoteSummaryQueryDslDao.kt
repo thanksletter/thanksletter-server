@@ -109,9 +109,15 @@ internal class NoteSummaryQueryDslDao(
                 u.seq.eq(n.recipientUserSeq),
                 u._deleted.isFalse
             )
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(senderUserSeq),
+                ub.blockedUserSeq.eq(n.recipientUserSeq),
+                ub._deleted.isFalse
+            )
             .where(
                 n.senderUserSeq.eq(senderUserSeq),
                 n._deleted.isFalse,
+                ub.seq.isNull,
                 index?.let { n.seq.lt(it) }
             )
             .orderBy(n.seq.desc())

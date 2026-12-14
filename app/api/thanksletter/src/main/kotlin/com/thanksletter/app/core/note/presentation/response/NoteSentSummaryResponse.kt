@@ -20,7 +20,7 @@ class NoteSentSummaryResponse(
                 noteSeq = note.noteSeq,
                 recipientUserSeq = note.recipientUserSeq,
                 recipientNickname = note.recipientNickname,
-                preview = NotePreview.from(contentHead = note.contentHead),
+                preview = NotePreview.truncate(contentHead = note.contentHead),
                 sentAt = note.sentAt.toInstant(UTC),
                 readAt = note.readAt?.toInstant(UTC)
             )
