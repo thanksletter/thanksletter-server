@@ -2,6 +2,7 @@ package com.thanksletter.app.test.note.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.modules.api.paging.Cursor
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertAll
@@ -132,6 +133,28 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             { assertEquals(1, notes.size) },
             { assertNull(notes[0].senderNickname) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "본문이 이모지 201자이면 본문 앞 200자만 조회한다.")
+    fun receivedNoteContentHeadTest() {
+        insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "😀".repeat(n = CONTENT_HEAD_MAX_LENGTH + 1),
+            createdAt = SENT_AT,
+            readAt = null
+        )
+
+        val notes = noteQueryService.findReceivedNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals("😀".repeat(n = CONTENT_HEAD_MAX_LENGTH), notes[0].contentHead)
     }
 
     @Test

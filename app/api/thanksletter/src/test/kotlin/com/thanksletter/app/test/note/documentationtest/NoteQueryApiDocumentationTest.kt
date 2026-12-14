@@ -22,7 +22,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
                 noteSeq = 12L,
                 senderUserSeq = 2L,
                 senderNickname = "민서",
-                content = "늘 도와줘서 고마워",
+                contentHead = "늘 도와줘서 고마워",
                 receivedAt = LocalDateTime.of(2026, 12, 5, 9, 0),
                 readAt = null
             ),
@@ -30,7 +30,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
                 noteSeq = 11L,
                 senderUserSeq = 3L,
                 senderNickname = null,
-                content = "생일 축하해",
+                contentHead = "생일 축하해",
                 receivedAt = LocalDateTime.of(2026, 11, 20, 9, 0),
                 readAt = LocalDateTime.of(2026, 11, 20, 10, 0)
             )
