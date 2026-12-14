@@ -1,5 +1,7 @@
 package com.thanksletter.app.core.note.exception
 
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.modules.api.exception.BusinessException
 
@@ -28,7 +30,15 @@ sealed class NoteTypeException(
             cause: Throwable?
         ): NoteTypeException {
             return when (codeAndMessage) {
+                NOTE_ALREADY_SENT -> NoteAlreadySentException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
                 NOTE_NOT_FOUND -> NoteNotFoundException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                NOTE_ALREADY_REPORTED -> NoteAlreadyReportedException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

@@ -6,7 +6,7 @@ object NotePreview {
     const val CONTENT_HEAD_MAX_LENGTH = 200
     private val GRAPHEME = Regex(pattern = "\\X")
 
-    fun from(contentHead: String): String {
+    fun truncate(contentHead: String): String {
         val graphemes = GRAPHEME.findAll(input = contentHead).toList()
         val completeGraphemes = if (isCut(contentHead = contentHead)) graphemes.dropLast(n = 1) else graphemes
         val previewGraphemes = completeGraphemes.take(n = MAX_LENGTH)

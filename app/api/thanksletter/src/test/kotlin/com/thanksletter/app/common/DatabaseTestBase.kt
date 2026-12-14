@@ -28,7 +28,14 @@ import org.springframework.security.crypto.keygen.KeyGenerators
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.testcontainers.containers.localstack.LocalStackContainer
+import org.testcontainers.containers.localstack.LocalStackContainer.Service.S3
 import org.testcontainers.utility.DockerImageName
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
+import software.amazon.awssdk.regions.Region
+import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.CreateBucketRequest
 
 @SpringBootTest
 @ActiveProfiles(profiles = ["test"])
@@ -41,6 +48,8 @@ abstract class DatabaseTestBase {
         private const val SHARE_TOKEN_LENGTH = 32
         private const val ANONYMOUS_KEY_HASH_LENGTH = 64
         private const val REDIS_IMAGE = "redis:7.2-bookworm"
+        private const val LOCALSTACK_IMAGE = "localstack/localstack:3.8"
+        const val FILE_STORAGE_BUCKET = "thanksletter-test"
         const val VALID_CODE_PREFIX = "valid:"
         const val UNAVAILABLE_CODE = "unavailable"
         const val REDIRECT_URI_MISMATCH_CODE = "redirect-uri-mismatch"
@@ -70,7 +79,11 @@ abstract class DatabaseTestBase {
             "rolling_paper_invitation",
             "rolling_paper_post_it",
             "rolling_paper_post_it_report",
-            "note"
+            "note",
+            "note_draft",
+            "note_report",
+            "image",
+            "image_upload"
         )
         private val secureRandom = SecureRandom()
         private val jwtSecretKey = createRandomSecret()
@@ -78,6 +91,11 @@ abstract class DatabaseTestBase {
         private val jwtSalt = createRandomSecret()
 
         private val redisContainer: RedisContainer = RedisContainer(DockerImageName.parse(REDIS_IMAGE)).apply { start() }
+
+        private val localStackContainer: LocalStackContainer = LocalStackContainer(DockerImageName.parse(LOCALSTACK_IMAGE))
+            .withServices(S3)
+            .apply { start() }
+            .also { createBucket(container = it) }
 
         private var tablesCreated = false
 
@@ -105,6 +123,37 @@ abstract class DatabaseTestBase {
             registry.add("oauth.kakao.connect-timeout") { "1s" }
             registry.add("oauth.kakao.read-timeout") { "1s" }
             registry.add("oauth.kakao.max-response-size") { "64KB" }
+            registry.add("file-storage.s3.bucket") { FILE_STORAGE_BUCKET }
+            registry.add("file-storage.s3.region") { localStackContainer.region }
+            registry.add("file-storage.s3.endpoint") { localStackContainer.getEndpointOverride(S3).toString() }
+            registry.add("file-storage.s3.path-style-access") { true }
+            registry.add("file-storage.s3.access-key") { localStackContainer.accessKey }
+            registry.add("file-storage.s3.secret-key") { localStackContainer.secretKey }
+            registry.add("file-storage.s3.api-call-timeout") { "5s" }
+            registry.add("file-storage.s3.api-call-attempt-timeout") { "2s" }
+        }
+
+        fun createTestS3Client(): S3Client {
+            return createS3Client(container = localStackContainer)
+        }
+
+        private fun createBucket(container: LocalStackContainer) {
+            createS3Client(container = container).use {
+                it.createBucket(CreateBucketRequest.builder().bucket(FILE_STORAGE_BUCKET).build())
+            }
+        }
+
+        private fun createS3Client(container: LocalStackContainer): S3Client {
+            val credentials = AwsBasicCredentials.create(
+                container.accessKey,
+                container.secretKey
+            )
+            return S3Client.builder()
+                .region(Region.of(container.region))
+                .endpointOverride(container.getEndpointOverride(S3))
+                .forcePathStyle(true)
+                .credentialsProvider(StaticCredentialsProvider.create(credentials))
+                .build()
         }
 
         private fun createRandomSecret(): String {
@@ -717,6 +766,135 @@ abstract class DatabaseTestBase {
             "SELECT read_at FROM note WHERE seq = ?",
             LocalDateTime::class.java,
             noteSeq
+        )
+    }
+
+    protected fun findNoteRecipientTrashedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT recipient_trashed_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
+    protected fun updateNoteRecipientTrashedAt(
+        noteSeq: Long,
+        trashedAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE note SET recipient_trashed_at = ? WHERE seq = ?",
+            Timestamp.valueOf(trashedAt),
+            noteSeq
+        )
+    }
+
+    protected fun findNoteRecipientDeletedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT recipient_deleted_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
+    protected fun findNoteLastModifiedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT last_modified_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
+    protected fun updateNoteRecipientDeletedAt(
+        noteSeq: Long,
+        deletedAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE note SET recipient_deleted_at = ? WHERE seq = ?",
+            Timestamp.valueOf(deletedAt),
+            noteSeq
+        )
+    }
+
+    protected fun findNoteDraftRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT user_seq, recipient_user_seq, content, signature, saved_at FROM note_draft ORDER BY seq")
+    }
+
+    protected fun insertNoteDraft(
+        userSeq: Long,
+        recipientUserSeq: Long?,
+        content: String,
+        savedAt: LocalDateTime,
+        draftId: String = "615d7027-7dc2-49b7-a952-9e341fb39337"
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO note_draft (user_seq, draft_id, recipient_user_seq, content, signature, saved_at) VALUES (?, ?, ?, ?, '지민', ?)",
+            userSeq,
+            draftId,
+            recipientUserSeq,
+            content,
+            Timestamp.valueOf(savedAt)
+        )
+    }
+
+    // TODO: 신고 조회 헬퍼를 QueryDsl로 작성해 보기 (#75 리뷰 학습 포인트)
+    protected fun findNoteReportRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT note_seq, reporter_user_seq, status, reason_code, detail FROM note_report ORDER BY seq")
+    }
+
+    protected fun findNoteReportedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT reported_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
+    protected fun updateNoteReportedAt(
+        noteSeq: Long,
+        reportedAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE note SET reported_at = ? WHERE seq = ?",
+            Timestamp.valueOf(reportedAt),
+            noteSeq
+        )
+    }
+
+    protected fun findImageRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT image_type, target_seq, sort_order, object_key, file_id, content_type, file_size FROM image ORDER BY image_type, target_seq, sort_order")
+    }
+
+    protected fun findImageUploadRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT user_seq, file_id, object_key, content_type, file_size, attached FROM image_upload ORDER BY seq")
+    }
+
+    protected fun insertImage(
+        imageType: String,
+        targetSeq: Long,
+        fileId: String
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO image (image_type, target_seq, sort_order, object_key, file_id, content_type, file_size) VALUES (?, ?, 1, ?, ?, 'image/png', 10)",
+            imageType,
+            targetSeq,
+            "notes/$fileId.png",
+            fileId
+        )
+        // 실제 첨부처럼 같은 파일의 업로드 기록을 연결 상태로 바꾼다.
+        jdbcTemplate.update("UPDATE image_upload SET attached = TRUE WHERE file_id = ?", fileId)
+    }
+
+    protected fun insertImageUpload(
+        userSeq: Long,
+        fileId: String,
+        createdAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO image_upload (user_seq, file_id, object_key, content_type, file_size, created_at) VALUES (?, ?, ?, 'image/png', 10, ?)",
+            userSeq,
+            fileId,
+            "notes/$fileId.png",
+            Timestamp.valueOf(createdAt)
         )
     }
 

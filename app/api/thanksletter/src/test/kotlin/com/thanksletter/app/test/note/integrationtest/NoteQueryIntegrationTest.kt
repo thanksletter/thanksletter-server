@@ -4,9 +4,13 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.modules.api.paging.Cursor
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -16,7 +20,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 받은 쪽지 목록, 상세 조회 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 받은 쪽지, 보낸 쪽지, 휴지통 목록, 상세, 임시 저장 조회 통합 테스트")
 internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -26,10 +30,14 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         private const val SENDER_NICKNAME = "지민"
         private const val MISSING_NOTE_SEQ = 999L
         private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)
+        private val NOW: Instant = Instant.parse("2026-12-10T00:00:00Z")
     }
 
     @Autowired
     private lateinit var noteQueryService: NoteQueryUseCase
+
+    @Autowired
+    private lateinit var noteSummaryQueryRepository: NoteSummaryQueryRepository
 
     @BeforeEach
     fun setUp() {
@@ -90,6 +98,41 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "사진을 첨부한 받은 쪽지는 사진이 있다고 조회한다.")
+    fun photoNoteSummaryTest() {
+        val photoNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "사진",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "글만",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertImage(
+            imageType = NOTE.name,
+            targetSeq = photoNoteSeq,
+            fileId = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
+        )
+
+        val notes = noteQueryService.findReceivedNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(mapOf(photoNoteSeq to true), notes.filter { it.hasPhoto }.associate { it.noteSeq to it.hasPhoto })
+        assertEquals(1, notes.count { !it.hasPhoto })
+    }
+
+    @Test
     @DisplayName(value = "이전 응답의 마지막 쪽지 식별자를 index로 주면 그보다 먼저 받은 쪽지를 limit 개수만큼 조회한다.")
     fun receivedNoteSummariesNextPageTest() {
         val noteSeqs = (1..3).map {
@@ -140,6 +183,442 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "휴지통으로 옮긴 쪽지는 받은 쪽지 목록에서 제외한다.")
+    fun trashedNoteExcludedFromReceivedNoteSummariesTest() {
+        val trashedNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "휴지통",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "받은 쪽지",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = trashedNoteSeq,
+            trashedAt = SENT_AT.plusDays(1)
+        )
+
+        val notes = noteQueryService.findReceivedNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
+    }
+
+    @Test
+    @DisplayName(value = "상세 조회 쿼리는 신고한 쪽지를 반환하지 않는다.")
+    fun reportedNoteDetailQueryTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "신고 대상",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+
+        fun findDetail() = noteSummaryQueryRepository.findReceivedDetailByNoteSeqAndRecipientUserSeq(
+            noteSeq = noteSeq,
+            recipientUserSeq = RECIPIENT_USER_SEQ
+        )
+
+        assertEquals(noteSeq, findDetail()?.noteSeq)
+        updateNoteReportedAt(
+            noteSeq = noteSeq,
+            reportedAt = SENT_AT.plusDays(1)
+        )
+
+        assertNull(findDetail())
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 신고한 쪽지는 받은 쪽지 목록에서 제외하고 보낸 쪽지 목록에서는 조회한다.")
+    fun reportedNoteSummariesTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "신고",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteReportedAt(
+            noteSeq = noteSeq,
+            reportedAt = SENT_AT.plusDays(1)
+        )
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+
+        val receivedNotes = noteQueryService.findReceivedNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = cursor
+        )
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = cursor
+        )
+
+        assertAll(
+            { assertEquals(emptyList<Long>(), receivedNotes.map { it.noteSeq }) },
+            { assertEquals(listOf(noteSeq), sentNotes.map { it.noteSeq }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "보낸 쪽지만 최근에 보낸 순서로 받은 사람의 읽은 시각과 함께 조회한다.")
+    fun sentNoteSummariesTest() {
+        val readNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "읽은 쪽지",
+            createdAt = SENT_AT,
+            readAt = SENT_AT.plusHours(1)
+        )
+        insertNote(
+            senderUserSeq = OTHER_USER_SEQ,
+            recipientUserSeq = SENDER_USER_SEQ,
+            content = "내가 받은 쪽지",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        val unreadNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = OTHER_USER_SEQ,
+            content = "읽지 않은 쪽지",
+            createdAt = SENT_AT.plusDays(1),
+            readAt = null
+        )
+
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(unreadNoteSeq, readNoteSeq), notes.map { it.noteSeq }) },
+            { assertEquals("서준", notes[0].recipientNickname) },
+            { assertEquals(SENT_AT.plusDays(1), notes[0].sentAt) },
+            { assertNull(notes[0].readAt) },
+            { assertEquals(SENT_AT.plusHours(1), notes[1].readAt) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 휴지통으로 옮긴 쪽지도 보낸 쪽지 목록에서 조회한다.")
+    fun trashedNoteIncludedInSentNoteSummariesTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "휴지통",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = SENT_AT.plusDays(1)
+        )
+
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 탈퇴했으면 받은 사람 이름 없이 보낸 쪽지를 조회한다.")
+    fun withdrawnRecipientSentNoteSummaryTest() {
+        insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateUserDeleted(userSeq = RECIPIENT_USER_SEQ)
+
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertAll(
+            { assertEquals(1, notes.size) },
+            { assertNull(notes[0].recipientNickname) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 받은 사람을 차단했으면 그 사람에게 보낸 쪽지는 보낸 쪽지 목록에서 조회하지 않는다.")
+    fun blockedRecipientSentNoteSummariesTest() {
+        insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertUserBlock(
+            blockerUserSeq = SENDER_USER_SEQ,
+            blockedUserSeq = RECIPIENT_USER_SEQ
+        )
+
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(emptyList<Long>(), notes.map { it.noteSeq })
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 받은 사람의 차단을 해제했으면 그 사람에게 보낸 쪽지를 보낸 쪽지 목록에서 다시 조회한다.")
+    fun unblockedRecipientSentNoteSummariesTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertUserBlock(
+            blockerUserSeq = SENDER_USER_SEQ,
+            blockedUserSeq = RECIPIENT_USER_SEQ
+        )
+        updateUserBlockDeleted()
+
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 보낸 사람을 차단했으면 보낸 사람은 보낸 쪽지를 그대로 조회한다.")
+    fun recipientBlockedSenderSentNoteSummariesTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertUserBlock(
+            blockerUserSeq = RECIPIENT_USER_SEQ,
+            blockedUserSeq = SENDER_USER_SEQ
+        )
+
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
+    }
+
+    @Test
+    @DisplayName(value = "휴지통 목록은 내가 받아서 휴지통으로 옮긴 쪽지만 옮긴 시각과 함께 조회한다.")
+    fun trashNoteSummariesTest() {
+        val trashedAt = SENT_AT.plusDays(1)
+        val trashedNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "휴지통",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "받은 쪽지",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        val otherTrashedNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = OTHER_USER_SEQ,
+            content = "다른 사람 휴지통",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = trashedNoteSeq,
+            trashedAt = trashedAt
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = otherTrashedNoteSeq,
+            trashedAt = trashedAt
+        )
+
+        val notes = noteQueryService.findTrashNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            ),
+            now = NOW
+        )
+
+        assertAll(
+            { assertEquals(listOf(trashedNoteSeq), notes.map { it.noteSeq }) },
+            { assertEquals(trashedAt, notes[0].trashedAt) },
+            { assertEquals(SENDER_NICKNAME, notes[0].senderNickname) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "받는 사람이 보낸 사람을 차단했으면 그 사람이 보낸 쪽지는 휴지통 목록에서도 조회하지 않는다.")
+    fun blockedSenderTrashNoteSummariesTest() {
+        val trashedAt = SENT_AT.plusDays(1)
+        val blockedNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "차단한 사람이 보낸 쪽지",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        val otherNoteSeq = insertNote(
+            senderUserSeq = OTHER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "다른 친구가 보낸 쪽지",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = blockedNoteSeq,
+            trashedAt = trashedAt
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = otherNoteSeq,
+            trashedAt = trashedAt
+        )
+        insertUserBlock(
+            blockerUserSeq = RECIPIENT_USER_SEQ,
+            blockedUserSeq = SENDER_USER_SEQ
+        )
+
+        val notes = noteQueryService.findTrashNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            ),
+            now = NOW
+        )
+
+        assertEquals(listOf(otherNoteSeq), notes.map { it.noteSeq })
+    }
+
+    @Test
+    @DisplayName(value = "휴지통으로 옮긴 지 30일이 된 쪽지는 조회하지 않고 29일이 된 쪽지는 조회한다.")
+    fun expiredTrashNoteSummariesTest() {
+        val expiredNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "30일 된 쪽지",
+            createdAt = SENT_AT.minusDays(40),
+            readAt = null
+        )
+        val trashNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "29일 된 쪽지",
+            createdAt = SENT_AT.minusDays(40),
+            readAt = null
+        )
+        val now = LocalDateTime.ofInstant(NOW, UTC)
+        updateNoteRecipientTrashedAt(
+            noteSeq = expiredNoteSeq,
+            trashedAt = now.minusDays(30)
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = trashNoteSeq,
+            trashedAt = now.minusDays(29)
+        )
+
+        val notes = noteQueryService.findTrashNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            ),
+            now = NOW
+        )
+
+        assertEquals(listOf(trashNoteSeq), notes.map { it.noteSeq })
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 영구 삭제한 쪽지는 휴지통 목록에서 제외하고 보낸 쪽지 목록에서는 조회한다.")
+    fun deletedNoteSummariesTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "영구 삭제",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = SENT_AT.plusDays(1)
+        )
+        updateNoteRecipientDeletedAt(
+            noteSeq = noteSeq,
+            deletedAt = SENT_AT.plusDays(2)
+        )
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+
+        val trashNotes = noteQueryService.findTrashNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = cursor,
+            now = NOW
+        )
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = cursor
+        )
+
+        assertAll(
+            { assertEquals(emptyList<Long>(), trashNotes.map { it.noteSeq }) },
+            { assertEquals(listOf(noteSeq), sentNotes.map { it.noteSeq }) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "본문이 이모지 201자이면 본문 앞 200자만 조회한다.")
     fun receivedNoteContentHeadTest() {
         insertNote(
@@ -159,6 +638,108 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals("😀".repeat(n = CONTENT_HEAD_MAX_LENGTH), notes[0].contentHead)
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장한 쪽지를 받는 사람 이름과 함께 조회한다.")
+    fun noteDraftTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "작성 중",
+            savedAt = SENT_AT
+        )
+        insertNoteDraft(
+            userSeq = OTHER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "다른 사람이 작성 중",
+            savedAt = SENT_AT
+        )
+
+        val draft = noteQueryService.findNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertAll(
+            { assertEquals("615d7027-7dc2-49b7-a952-9e341fb39337", draft?.draftId) },
+            { assertEquals(RECIPIENT_USER_SEQ, draft?.recipientUserSeq) },
+            { assertEquals("민서", draft?.recipientNickname) },
+            { assertEquals("작성 중", draft?.content) },
+            { assertEquals("지민", draft?.signature) },
+            { assertEquals(SENT_AT, draft?.savedAt) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "친구 관계가 끝나면 받는 사람의 번호와 이름 없이 본문만 이어 쓸 수 있다.")
+    fun formerFriendDraftTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = true)
+        assertHiddenDraftRecipient()
+    }
+
+    @Test
+    @DisplayName(value = "친구가 아닌 사용자 번호가 저장되어 있어도 닉네임이 노출되지 않는다.")
+    fun strangerDraftTest() {
+        assertHiddenDraftRecipient()
+    }
+
+    @Test
+    @DisplayName(value = "내가 차단한 친구는 임시 저장한 쪽지의 받는 사람에서 제외한다.")
+    fun blockedDraftRecipientTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertUserBlock(blockerUserSeq = SENDER_USER_SEQ, blockedUserSeq = RECIPIENT_USER_SEQ)
+        assertHiddenDraftRecipient()
+    }
+
+    private fun assertHiddenDraftRecipient() {
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "작성 중",
+            savedAt = SENT_AT
+        )
+
+        val draft = noteQueryService.findNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertEquals("작성 중", draft?.content)
+        assertNull(draft?.recipientUserSeq)
+        assertNull(draft?.recipientNickname)
+    }
+
+    @Test
+    @DisplayName(value = "나를 차단한 친구는 받는 사람으로 유지하고 저장한 지 90일이 되면 쪽지를 숨긴다.")
+    fun draftExpirationTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertUserBlock(blockerUserSeq = RECIPIENT_USER_SEQ, blockedUserSeq = SENDER_USER_SEQ)
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "작성 중",
+            savedAt = SENT_AT
+        )
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val expiresAt = SENT_AT.plusDays(90).toInstant(UTC)
+
+        val draft = noteQueryService.findNoteDraft(tlUser = user, now = expiresAt.minusSeconds(1))
+
+        assertEquals(RECIPIENT_USER_SEQ, draft?.recipientUserSeq)
+        assertNull(noteQueryService.findNoteDraft(tlUser = user, now = expiresAt))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 없으면 null을 조회한다.")
+    fun missingNoteDraftTest() {
+        val draft = noteQueryService.findNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertNull(draft)
     }
 
     @Test
