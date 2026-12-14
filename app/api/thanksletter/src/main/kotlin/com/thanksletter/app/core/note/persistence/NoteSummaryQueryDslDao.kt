@@ -2,13 +2,11 @@ package com.thanksletter.app.core.note.persistence
 
 import com.querydsl.core.types.Projections
 import com.querydsl.jpa.impl.JPAQueryFactory
-import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
-import com.thanksletter.storage.rdb.core.note.entity.QNoteDraftJpaEntity.noteDraftJpaEntity as nd
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
@@ -216,28 +214,5 @@ internal class NoteSummaryQueryDslDao(
             .orderBy(n.seq.desc())
             .limit(size.toLong())
             .fetch()
-    }
-
-    override fun findDraftByUserSeq(userSeq: Long): NoteDraftDto? {
-        return queryFactory.select(
-            Projections.constructor(
-                NoteDraftDto::class.java,
-                nd.recipientUserSeq,
-                u._nickname,
-                nd.content,
-                nd.signature,
-                nd.savedAt
-            )
-        )
-            .from(nd)
-            .leftJoin(u).on(
-                u.seq.eq(nd.recipientUserSeq),
-                u._deleted.isFalse
-            )
-            .where(
-                nd.userSeq.eq(userSeq),
-                nd._deleted.isFalse
-            )
-            .fetchOne()
     }
 }

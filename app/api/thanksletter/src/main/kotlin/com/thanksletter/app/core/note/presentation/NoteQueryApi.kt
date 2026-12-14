@@ -82,7 +82,7 @@ class NoteQueryApi(
 
     @GetMapping(path = ["/draft"])
     fun findNoteDraft(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<NoteDraftResponse?> {
-        val draft = noteQueryService.findNoteDraft(tlUser = thanksLetterUser)
+        val draft = noteQueryService.findNoteDraft(tlUser = thanksLetterUser, now = Instant.now())
         val payload = draft?.let { NoteDraftResponse.from(draft = it) }
         return ApiResponse.of(
             codeAndMessage = OK,

@@ -1,6 +1,5 @@
 package com.thanksletter.app.core.note.persistence
 
-import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
@@ -43,6 +42,4 @@ interface NoteSummaryQueryRepository {
         index: Long?,
         size: Int
     ): List<NoteTrashSummaryDto>
-
-    fun findDraftByUserSeq(userSeq: Long): NoteDraftDto?
 }
