@@ -1,5 +1,6 @@
 plugins {
     id("com.epages.restdocs-api-spec")
+    id("com.google.cloud.tools.jib")
 }
 
 dependencies {
@@ -38,12 +39,27 @@ tasks.jar {
     exclude("**/application-local.yml")
 }
 
+// 배포 빌드는 -PdeployProfile=dev 처럼 환경을 지정해, 그 환경의 설정만 이미지에 넣는다.
+// 지정하지 않으면 로컬 개발용 설정만 복사한다.
+val deployProfile = findProperty("deployProfile")?.toString()
+require(deployProfile == null || deployProfile in setOf("dev", "prod")) {
+    "deployProfile 은 dev 또는 prod 만 사용할 수 있습니다: $deployProfile"
+}
+val secretConfigDir = rootProject.file("secret/server/thanksletter")
+val serverConfigName = "application-${deployProfile ?: "local"}.yml"
+val deployConfigFile = deployProfile?.let { secretConfigDir.resolve(serverConfigName) }
+
 tasks.processResources {
-    from(rootProject.file("secret/server/thanksletter")) {
-        include("application-*.yml")
-        exclude("application-test.yml")
+    inputs.property("deployProfile", deployProfile ?: "local")
+    from(secretConfigDir) {
+        include(serverConfigName)
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    doFirst {
+        if (deployConfigFile != null) {
+            check(deployConfigFile.isFile) { "배포 설정 파일이 없습니다: $deployConfigFile" }
+        }
+    }
 }
 
 tasks.processTestResources {
@@ -58,4 +74,22 @@ openapi3 {
     version = project.version.toString()
     format = "json"
     outputDirectory = "${layout.buildDirectory.get()}/api-spec"
+}
+
+jib {
+    from {
+        image = "eclipse-temurin:${property("javaVersion")}-jre"
+    }
+    to {
+        // 로컬 빌드용 기본 이름. CI에서는 -Djib.to.image 로 ECR 주소와 태그를 넘긴다.
+        image = "thanksletter-api"
+    }
+    container {
+        // bootJar/jar 에서 application-local.yml 을 제외한 설정을 그대로 따르도록 jar 기준으로 이미지를 만든다.
+        containerizingMode = "packaged"
+        // 이미지에 넣은 설정 파일과 같은 프로필로 실행되도록 기본 프로필을 지정한다.
+        if (deployProfile != null) {
+            environment = mapOf("SPRING_PROFILES_ACTIVE" to deployProfile)
+        }
+    }
 }
