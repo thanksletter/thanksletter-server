@@ -2,6 +2,7 @@ package com.thanksletter.app.core.note.application.service
 
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
@@ -121,6 +122,28 @@ class NoteCommandService(
             noteSeqs = command.noteSeqs,
             recipientUserSeq = tlUser.userSeq,
             trashedAfter = trashedAfter
+        )
+    }
+
+    @Transactional
+    override fun deleteTrashNotes(
+        tlUser: ThanksLetterUser,
+        command: NotePermanentDeleteCommand
+    ) {
+        val trashedAfter = calculateTrashExpiredBefore(now = command.deletedAt)
+        val deletableNoteSeqs = noteSummaryQueryRepository.findTrashOrDeletedSeqsByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter
+        )
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = deletableNoteSeqs)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        noteCommandRepository.deleteTrashByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = command.noteSeqs,
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter,
+            deletedAt = LocalDateTime.ofInstant(command.deletedAt.truncatedTo(SECONDS), UTC)
         )
     }
 

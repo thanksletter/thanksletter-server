@@ -481,6 +481,45 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "받은 사람이 영구 삭제한 쪽지는 휴지통 목록에서 제외하고 보낸 쪽지 목록에서는 조회한다.")
+    fun deletedNoteSummariesTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "영구 삭제",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = SENT_AT.plusDays(1)
+        )
+        updateNoteRecipientDeletedAt(
+            noteSeq = noteSeq,
+            deletedAt = SENT_AT.plusDays(2)
+        )
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+
+        val trashNotes = noteQueryService.findTrashNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = cursor,
+            now = NOW
+        )
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = cursor
+        )
+
+        assertAll(
+            { assertEquals(emptyList<Long>(), trashNotes.map { it.noteSeq }) },
+            { assertEquals(listOf(noteSeq), sentNotes.map { it.noteSeq }) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "본문이 이모지 201자이면 본문 앞 200자만 조회한다.")
     fun receivedNoteContentHeadTest() {
         insertNote(

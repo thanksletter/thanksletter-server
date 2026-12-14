@@ -33,7 +33,10 @@ class NoteJpaEntity(
     private var _readAt: LocalDateTime? = null,
 
     @Column(name = "recipient_trashed_at")
-    private var _recipientTrashedAt: LocalDateTime? = null
+    private var _recipientTrashedAt: LocalDateTime? = null,
+
+    @Column(name = "recipient_deleted_at")
+    private var _recipientDeletedAt: LocalDateTime? = null
 ) : BaseEntity() {
 
     companion object {

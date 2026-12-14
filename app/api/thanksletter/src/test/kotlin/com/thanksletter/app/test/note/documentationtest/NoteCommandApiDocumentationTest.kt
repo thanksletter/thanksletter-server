@@ -7,6 +7,7 @@ import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUN
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNotePermanentDeleteHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteRestoreHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteSendHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteReadHandler
@@ -19,10 +20,11 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType.APPLICATION_JSON
+import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 삭제, 복원 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제 문서화 테스트")
 internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
@@ -34,9 +36,10 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
             content = "늘 도와줘서 고마워",
             signature = "지민"
         )
-        private const val REMOVE_PATH = "/api/notes/received/remove"
+        private const val REMOVE_PATH = "/api/notes/received"
         private val NOTE_SEQS_REQUEST = NoteSeqsRequest(noteSeqs = listOf(10L, 11L))
         private const val RESTORE_PATH = "/api/notes/trash/restore"
+        private const val DELETE_PATH = "/api/notes/trash"
     }
 
     @Autowired
@@ -129,7 +132,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         }
 
         mockMvc.perform(
-            post(REMOVE_PATH)
+            delete(REMOVE_PATH)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
         )
@@ -148,7 +151,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
 
         mockMvc.perform(
-            post(REMOVE_PATH)
+            delete(REMOVE_PATH)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
         )
@@ -192,5 +195,43 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isNotFound)
             .andDo(createNoteRestoreHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "휴지통 쪽지를 영구 삭제하면 204 응답을 받는다.")
+    fun notePermanentDeleteNoContentDocumentationTest() {
+        justRun {
+            noteCommandService.deleteTrashNotes(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            delete(DELETE_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
+        )
+            .andExpect(status().isNoContent)
+            .andDo(createNotePermanentDeleteHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "휴지통에 없는 쪽지를 영구 삭제하면 404 응답을 받는다.")
+    fun notTrashedNotePermanentDeleteNotFoundDocumentationTest() {
+        every {
+            noteCommandService.deleteTrashNotes(
+                tlUser = any(),
+                command = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+
+        mockMvc.perform(
+            delete(DELETE_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createNotePermanentDeleteHandler(identifier = IDENTIFIER))
     }
 }

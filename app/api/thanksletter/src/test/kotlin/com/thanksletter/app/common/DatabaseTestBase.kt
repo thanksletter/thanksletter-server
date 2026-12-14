@@ -739,6 +739,25 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findNoteRecipientDeletedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT recipient_deleted_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
+    protected fun updateNoteRecipientDeletedAt(
+        noteSeq: Long,
+        deletedAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE note SET recipient_deleted_at = ? WHERE seq = ?",
+            Timestamp.valueOf(deletedAt),
+            noteSeq
+        )
+    }
+
     private fun createTablesOnce() {
         if (tablesCreated) {
             return
