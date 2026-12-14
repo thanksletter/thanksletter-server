@@ -80,4 +80,19 @@ internal class NoteCommandJpaDao(
             )
             .execute()
     }
+
+    override fun deleteTrashByRecipientUserSeq(
+        recipientUserSeq: Long,
+        deletedAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .set(n._recipientDeletedAt, deletedAt)
+            .where(
+                n.recipientUserSeq.eq(recipientUserSeq),
+                n._deleted.isFalse,
+                n._recipientTrashedAt.isNotNull,
+                n._recipientDeletedAt.isNull
+            )
+            .execute()
+    }
 }

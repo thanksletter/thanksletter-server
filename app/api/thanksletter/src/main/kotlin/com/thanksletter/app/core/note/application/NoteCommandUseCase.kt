@@ -33,4 +33,9 @@ interface NoteCommandUseCase {
         tlUser: ThanksLetterUser,
         command: NotePermanentDeleteCommand
     )
+
+    fun emptyTrash(
+        tlUser: ThanksLetterUser,
+        deletedAt: Instant
+    )
 }

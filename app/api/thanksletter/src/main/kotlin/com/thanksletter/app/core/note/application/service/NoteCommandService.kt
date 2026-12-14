@@ -147,6 +147,17 @@ class NoteCommandService(
         )
     }
 
+    @Transactional
+    override fun emptyTrash(
+        tlUser: ThanksLetterUser,
+        deletedAt: Instant
+    ) {
+        noteCommandRepository.deleteTrashByRecipientUserSeq(
+            recipientUserSeq = tlUser.userSeq,
+            deletedAt = LocalDateTime.ofInstant(deletedAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
     private fun calculateTrashExpiredBefore(now: Instant): LocalDateTime {
         val expiredBefore = NoteRetention.calculateTrashExpiredBefore(now = now)
         return LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
