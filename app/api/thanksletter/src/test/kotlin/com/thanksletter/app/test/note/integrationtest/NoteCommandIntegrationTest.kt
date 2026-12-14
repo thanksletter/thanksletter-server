@@ -585,25 +585,24 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "이미 영구 삭제한 쪽지를 다시 영구 삭제하면 NOTE_NOT_FOUND 예외가 발생한다.")
-    fun deletedNotePermanentDeleteRejectionTest() {
+    @DisplayName(value = "이미 영구 삭제한 쪽지를 하루 뒤 다시 영구 삭제해도 예외 없이 처음 삭제한 시각을 유지한다.")
+    fun deletedNotePermanentDeleteTest() {
         val noteSeq = insertTrashNotes(count = 1)[0]
+        val firstDeletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
         updateNoteRecipientDeletedAt(
             noteSeq = noteSeq,
-            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+            deletedAt = firstDeletedAt
         )
 
-        val exception = assertThrows<NoteTypeException> {
-            noteCommandService.deleteTrashNotes(
-                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-                command = NotePermanentDeleteCommand(
-                    noteSeqs = listOf(noteSeq),
-                    deletedAt = DELETED_AT
-                )
+        noteCommandService.deleteTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = NotePermanentDeleteCommand(
+                noteSeqs = listOf(noteSeq),
+                deletedAt = DELETED_AT.plus(Duration.ofDays(1))
             )
-        }
+        )
 
-        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+        assertEquals(firstDeletedAt, findNoteRecipientDeletedAt(noteSeq = noteSeq))
     }
 
     @Test
