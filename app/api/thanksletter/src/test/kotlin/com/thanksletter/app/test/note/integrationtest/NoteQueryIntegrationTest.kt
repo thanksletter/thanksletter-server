@@ -2,6 +2,8 @@ package com.thanksletter.app.test.note.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
+import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.modules.api.paging.Cursor
 import java.time.LocalDateTime
@@ -11,9 +13,10 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 받은 쪽지 목록 조회 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 받은 쪽지 목록, 상세 조회 통합 테스트")
 internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -21,6 +24,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         private const val RECIPIENT_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
         private const val SENDER_NICKNAME = "지민"
+        private const val MISSING_NOTE_SEQ = 999L
         private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)
     }
 
@@ -241,5 +245,91 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 받은 쪽지를 상세 조회하면 본문과 서명을 응답하고 읽은 시각은 저장하지 않는다.")
+    fun receivedNoteDetailTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "늘 도와줘서 고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+
+        val note = noteQueryService.findReceivedNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            noteSeq = noteSeq
+        )
+
+        assertAll(
+            { assertEquals(noteSeq, note.noteSeq) },
+            { assertEquals(SENDER_NICKNAME, note.senderNickname) },
+            { assertEquals("늘 도와줘서 고마워", note.content) },
+            { assertEquals("지민", note.signature) },
+            { assertEquals(SENT_AT, note.receivedAt) },
+            { assertNull(note.readAt) },
+            { assertNull(findNoteReadAt(noteSeq = noteSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 받은 쪽지 상세 조회를 하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun senderReceivedNoteDetailRejectionTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findReceivedNoteDetailByNoteSeq(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                noteSeq = noteSeq
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "받는 사람이 보낸 사람을 차단했으면 그 사람이 보낸 쪽지를 상세 조회할 때 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun blockedSenderNoteDetailRejectionTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertUserBlock(
+            blockerUserSeq = RECIPIENT_USER_SEQ,
+            blockedUserSeq = SENDER_USER_SEQ
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findReceivedNoteDetailByNoteSeq(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                noteSeq = noteSeq
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "없는 쪽지를 상세 조회하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun missingNoteDetailRejectionTest() {
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findReceivedNoteDetailByNoteSeq(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                noteSeq = MISSING_NOTE_SEQ
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
     }
 }

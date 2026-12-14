@@ -11,9 +11,9 @@ import com.thanksletter.modules.api.exception.CommonException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 쪽지 발송, 열람 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리 통합 테스트")
 internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -31,7 +31,8 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private const val SIGNATURE = "지민"
         private const val MISSING_NOTE_SEQ = 999L
         private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)
-        private val READ_AT: Instant = Instant.parse("2026-12-02T12:00:00Z")
+        private val READ_AT: Instant = Instant.parse("2026-12-02T12:00:00.600Z")
+        private val STORED_READ_AT: LocalDateTime = LocalDateTime.of(2026, 12, 2, 12, 0)
     }
 
     @Autowired
@@ -172,7 +173,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "받은 사람이 처음 열람하면 열람 시각을 저장하고 본문과 서명을 응답한다.")
+    @DisplayName(value = "받은 사람이 12시 0분 0.6초에 처음 읽음 처리하면 읽은 시각을 12시 0분 0초로 저장한다.")
     fun receivedNoteFirstReadTest() {
         val noteSeq = insertNote(
             senderUserSeq = SENDER_USER_SEQ,
@@ -182,34 +183,24 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
             readAt = null
         )
 
-        val note = noteCommandService.readReceivedNote(
+        noteCommandService.readReceivedNote(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             noteSeq = noteSeq,
             readAt = READ_AT
         )
 
-        val readAt = LocalDateTime.ofInstant(READ_AT, UTC)
-        assertAll(
-            { assertEquals(readAt, findNoteReadAt(noteSeq = noteSeq)) },
-            { assertEquals(noteSeq, note.noteSeq) },
-            { assertEquals("지민", note.senderNickname) },
-            { assertEquals(CONTENT, note.content) },
-            { assertEquals(SIGNATURE, note.signature) },
-            { assertEquals(SENT_AT, note.receivedAt) },
-            { assertEquals(readAt, note.readAt) }
-        )
+        assertEquals(STORED_READ_AT, findNoteReadAt(noteSeq = noteSeq))
     }
 
     @Test
-    @DisplayName(value = "이미 열람한 쪽지를 1시간 뒤 다시 열람하면 처음 열람한 시각을 유지한다.")
+    @DisplayName(value = "이미 읽은 쪽지를 1시간 뒤 다시 읽음 처리하면 처음 읽은 시각을 유지한다.")
     fun receivedNoteReReadTest() {
-        val firstReadAt = LocalDateTime.ofInstant(READ_AT, UTC)
         val noteSeq = insertNote(
             senderUserSeq = SENDER_USER_SEQ,
             recipientUserSeq = RECIPIENT_USER_SEQ,
             content = CONTENT,
             createdAt = SENT_AT,
-            readAt = firstReadAt
+            readAt = STORED_READ_AT
         )
 
         noteCommandService.readReceivedNote(
@@ -218,11 +209,11 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
             readAt = READ_AT.plus(Duration.ofHours(1))
         )
 
-        assertEquals(firstReadAt, findNoteReadAt(noteSeq = noteSeq))
+        assertEquals(STORED_READ_AT, findNoteReadAt(noteSeq = noteSeq))
     }
 
     @Test
-    @DisplayName(value = "보낸 사람이 받은 쪽지 열람으로 조회하면 NOTE_NOT_FOUND 예외가 발생하고 열람 시각을 저장하지 않는다.")
+    @DisplayName(value = "보낸 사람이 읽음 처리하면 NOTE_NOT_FOUND 예외가 발생하고 읽은 시각을 저장하지 않는다.")
     fun senderReceivedNoteReadRejectionTest() {
         val noteSeq = insertNote(
             senderUserSeq = SENDER_USER_SEQ,
@@ -242,12 +233,12 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(null, findNoteReadAt(noteSeq = noteSeq)) }
+            { assertNull(findNoteReadAt(noteSeq = noteSeq)) }
         )
     }
 
     @Test
-    @DisplayName(value = "받는 사람이 보낸 사람을 차단했으면 그 사람이 보낸 쪽지를 열람할 때 NOTE_NOT_FOUND 예외가 발생하고 열람 시각을 저장하지 않는다.")
+    @DisplayName(value = "받는 사람이 보낸 사람을 차단했으면 그 사람이 보낸 쪽지를 읽음 처리할 때 NOTE_NOT_FOUND 예외가 발생하고 읽은 시각을 저장하지 않는다.")
     fun blockedSenderNoteReadRejectionTest() {
         val noteSeq = insertNote(
             senderUserSeq = SENDER_USER_SEQ,
@@ -271,12 +262,12 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(null, findNoteReadAt(noteSeq = noteSeq)) }
+            { assertNull(findNoteReadAt(noteSeq = noteSeq)) }
         )
     }
 
     @Test
-    @DisplayName(value = "받는 사람이 보낸 사람의 차단을 해제했으면 그 사람이 보낸 쪽지를 다시 열람할 수 있다.")
+    @DisplayName(value = "받는 사람이 보낸 사람의 차단을 해제했으면 그 사람이 보낸 쪽지를 다시 읽음 처리할 수 있다.")
     fun unblockedSenderNoteReadTest() {
         val noteSeq = insertNote(
             senderUserSeq = SENDER_USER_SEQ,
@@ -291,20 +282,17 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         )
         updateUserBlockDeleted()
 
-        val note = noteCommandService.readReceivedNote(
+        noteCommandService.readReceivedNote(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             noteSeq = noteSeq,
             readAt = READ_AT
         )
 
-        assertAll(
-            { assertEquals(noteSeq, note.noteSeq) },
-            { assertEquals(LocalDateTime.ofInstant(READ_AT, UTC), findNoteReadAt(noteSeq = noteSeq)) }
-        )
+        assertEquals(STORED_READ_AT, findNoteReadAt(noteSeq = noteSeq))
     }
 
     @Test
-    @DisplayName(value = "없는 쪽지를 열람하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    @DisplayName(value = "없는 쪽지를 읽음 처리하면 NOTE_NOT_FOUND 예외가 발생한다.")
     fun missingNoteReadRejectionTest() {
         val exception = assertThrows<NoteTypeException> {
             noteCommandService.readReceivedNote(

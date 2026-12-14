@@ -14,8 +14,8 @@ object NoteQuerySnippet {
     private const val TAG = "쪽지"
     private const val RECEIVED_SUMMARY = "받은 쪽지 목록 조회 API"
     private const val RECEIVED_DESCRIPTION = "내가 받은 쪽지를 최근에 받은 순서로 조회합니다. status 는 NEW(읽지 않았고 받은 지 7일 이내), UNREAD(읽지 않았고 7일 지남), READ(읽음) 중 하나입니다. 보낸 사람이 탈퇴했으면 senderNickname 은 null 입니다. 내가 차단한 사람이 보낸 쪽지는 차단을 해제할 때까지 조회하지 않습니다."
-    private const val READ_SUMMARY = "받은 쪽지 열람 API"
-    private const val READ_DESCRIPTION = "받은 쪽지 하나를 열람합니다. 처음 열람하면 읽음으로 처리합니다. 받은 사람이 아니거나 내가 차단한 사람이 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."
+    private const val DETAIL_SUMMARY = "받은 쪽지 상세 조회 API"
+    private const val DETAIL_DESCRIPTION = "받은 쪽지 하나를 조회합니다. 조회만 하고 읽음으로 처리하지 않으며, 읽음 처리는 받은 쪽지 읽음 처리 API로 요청합니다. 받은 사람이 아니거나 내가 차단한 사람이 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."
     private val NOTE_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("noteSeq").description("쪽지 식별자")
     private val CURSOR_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
         parameterWithName("index").description("이전 응답 목록의 마지막 noteSeq (첫 페이지는 생략)").optional(),
@@ -30,13 +30,13 @@ object NoteQuerySnippet {
         )
     }
 
-    fun createReceivedNoteReadHandler(identifier: String): RestDocumentationResultHandler {
+    fun createReceivedNoteDetailHandler(identifier: String): RestDocumentationResultHandler {
         return document(
             identifier,
             ResourceSnippetParameters.builder()
                 .tag(TAG)
-                .summary(READ_SUMMARY)
-                .description(READ_DESCRIPTION)
+                .summary(DETAIL_SUMMARY)
+                .description(DETAIL_DESCRIPTION)
                 .pathParameters(NOTE_SEQ_PATH_PARAMETER),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())

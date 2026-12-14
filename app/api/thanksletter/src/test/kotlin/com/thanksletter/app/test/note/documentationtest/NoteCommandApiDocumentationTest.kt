@@ -3,11 +3,15 @@ package com.thanksletter.app.test.note.documentationtest
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
+import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteSendHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteReadHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import io.mockk.every
+import io.mockk.justRun
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -15,11 +19,12 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@DisplayName(value = "[DocumentationTest] 쪽지 발송 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리 문서화 테스트")
 internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
         private const val SEND_PATH = "/api/notes"
+        private const val READ_PATH = "/api/notes/{noteSeq}/read"
         private const val NOTE_SEQ = 10L
         private val SEND_REQUEST = NoteSendRequest(
             recipientUserSeq = 2L,
@@ -73,5 +78,37 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isForbidden)
             .andDo(createNoteSendHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "받은 쪽지 읽음 처리에 성공하면 204 응답을 받는다.")
+    fun receivedNoteReadNoContentDocumentationTest() {
+        justRun {
+            noteCommandService.readReceivedNote(
+                tlUser = any(),
+                noteSeq = any(),
+                readAt = any()
+            )
+        }
+
+        mockMvc.perform(post(READ_PATH, NOTE_SEQ))
+            .andExpect(status().isNoContent)
+            .andDo(createReceivedNoteReadHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 아닌 사용자가 쪽지를 읽음 처리하면 404 응답을 받는다.")
+    fun notRecipientNoteReadNotFoundDocumentationTest() {
+        every {
+            noteCommandService.readReceivedNote(
+                tlUser = any(),
+                noteSeq = any(),
+                readAt = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+
+        mockMvc.perform(post(READ_PATH, NOTE_SEQ))
+            .andExpect(status().isNotFound)
+            .andDo(createReceivedNoteReadHandler(identifier = IDENTIFIER))
     }
 }

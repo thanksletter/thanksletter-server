@@ -1,13 +1,12 @@
 package com.thanksletter.app.test.note.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
-import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
-import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteReadHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteDetailHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteSummariesHandler
 import io.mockk.every
 import java.time.LocalDateTime
@@ -22,7 +21,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
         private const val RECEIVED_PATH = "/api/notes/received"
-        private const val READ_PATH = "/api/notes/{noteSeq}"
+        private const val DETAIL_PATH = "/api/notes/{noteSeq}"
         private const val NOTE_SEQ = 12L
         private val RECEIVED_DETAIL = NoteReceivedDetailDto(
             noteSeq = NOTE_SEQ,
@@ -56,9 +55,6 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     @Autowired
     private lateinit var noteQueryService: NoteQueryUseCase
 
-    @Autowired
-    private lateinit var noteCommandService: NoteCommandUseCase
-
     @Test
     @DisplayName(value = "받은 쪽지 목록 조회에 성공하면 200 응답을 받는다.")
     fun receivedNoteSummariesOkDocumentationTest() {
@@ -79,34 +75,32 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     }
 
     @Test
-    @DisplayName(value = "받은 쪽지 열람에 성공하면 200 응답을 받는다.")
-    fun receivedNoteReadOkDocumentationTest() {
+    @DisplayName(value = "받은 쪽지 상세 조회에 성공하면 200 응답을 받는다.")
+    fun receivedNoteDetailOkDocumentationTest() {
         every {
-            noteCommandService.readReceivedNote(
+            noteQueryService.findReceivedNoteDetailByNoteSeq(
                 tlUser = any(),
-                noteSeq = any(),
-                readAt = any()
+                noteSeq = any()
             )
         } returns RECEIVED_DETAIL
 
-        mockMvc.perform(get(READ_PATH, NOTE_SEQ))
+        mockMvc.perform(get(DETAIL_PATH, NOTE_SEQ))
             .andExpect(status().isOk)
-            .andDo(createReceivedNoteReadHandler(identifier = IDENTIFIER))
+            .andDo(createReceivedNoteDetailHandler(identifier = IDENTIFIER))
     }
 
     @Test
-    @DisplayName(value = "받은 사람이 아닌 사용자가 쪽지를 열람하면 404 응답을 받는다.")
-    fun notRecipientNoteReadNotFoundDocumentationTest() {
+    @DisplayName(value = "받은 사람이 아닌 사용자가 쪽지를 상세 조회하면 404 응답을 받는다.")
+    fun notRecipientNoteDetailNotFoundDocumentationTest() {
         every {
-            noteCommandService.readReceivedNote(
+            noteQueryService.findReceivedNoteDetailByNoteSeq(
                 tlUser = any(),
-                noteSeq = any(),
-                readAt = any()
+                noteSeq = any()
             )
         } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
 
-        mockMvc.perform(get(READ_PATH, NOTE_SEQ))
+        mockMvc.perform(get(DETAIL_PATH, NOTE_SEQ))
             .andExpect(status().isNotFound)
-            .andDo(createReceivedNoteReadHandler(identifier = IDENTIFIER))
+            .andDo(createReceivedNoteDetailHandler(identifier = IDENTIFIER))
     }
 }
