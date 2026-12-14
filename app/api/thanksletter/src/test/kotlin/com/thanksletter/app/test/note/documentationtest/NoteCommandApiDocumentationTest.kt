@@ -8,7 +8,7 @@ import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteSendHandler
-import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteTrashHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteRemoveHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteReadHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -21,7 +21,7 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 휴지통 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 삭제 문서화 테스트")
 internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
@@ -33,7 +33,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
             content = "늘 도와줘서 고마워",
             signature = "지민"
         )
-        private const val TRASH_PATH = "/api/notes/trash"
+        private const val REMOVE_PATH = "/api/notes/received/remove"
         private val NOTE_SEQS_REQUEST = NoteSeqsRequest(noteSeqs = listOf(10L, 11L))
     }
 
@@ -117,40 +117,40 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     }
 
     @Test
-    @DisplayName(value = "받은 쪽지를 휴지통으로 옮기면 204 응답을 받는다.")
-    fun noteTrashNoContentDocumentationTest() {
+    @DisplayName(value = "받은 쪽지를 삭제하면 204 응답을 받는다.")
+    fun receivedNoteRemoveNoContentDocumentationTest() {
         justRun {
-            noteCommandService.moveReceivedNotesToTrash(
+            noteCommandService.removeReceivedNotes(
                 tlUser = any(),
                 command = any()
             )
         }
 
         mockMvc.perform(
-            post(TRASH_PATH)
+            post(REMOVE_PATH)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
         )
             .andExpect(status().isNoContent)
-            .andDo(createNoteTrashHandler(identifier = IDENTIFIER))
+            .andDo(createReceivedNoteRemoveHandler(identifier = IDENTIFIER))
     }
 
     @Test
-    @DisplayName(value = "내가 받지 않은 쪽지를 휴지통으로 옮기면 404 응답을 받는다.")
-    fun notReceivedNoteTrashNotFoundDocumentationTest() {
+    @DisplayName(value = "내가 받지 않은 쪽지를 삭제하면 404 응답을 받는다.")
+    fun notReceivedNoteRemoveNotFoundDocumentationTest() {
         every {
-            noteCommandService.moveReceivedNotesToTrash(
+            noteCommandService.removeReceivedNotes(
                 tlUser = any(),
                 command = any()
             )
         } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
 
         mockMvc.perform(
-            post(TRASH_PATH)
+            post(REMOVE_PATH)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
         )
             .andExpect(status().isNotFound)
-            .andDo(createNoteTrashHandler(identifier = IDENTIFIER))
+            .andDo(createReceivedNoteRemoveHandler(identifier = IDENTIFIER))
     }
 }

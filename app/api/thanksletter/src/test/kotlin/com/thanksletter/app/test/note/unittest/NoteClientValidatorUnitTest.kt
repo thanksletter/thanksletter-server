@@ -4,6 +4,8 @@ import com.thanksletter.app.core.note.presentation.NoteClientValidator
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.CONTENT_EMPTY_MESSAGE
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.CONTENT_TOO_LONG_MESSAGE
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.NOTE_SEQS_MAX_SIZE
+import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.NOTE_SEQS_SIZE_MESSAGE
+import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.NOTE_SEQ_INVALID_MESSAGE
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.SIGNATURE_EMPTY_MESSAGE
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.SIGNATURE_TOO_LONG_MESSAGE
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
@@ -189,12 +191,12 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         }
     }
 
-    describe(name = "쪽지 휴지통 이동 요청 검증") {
+    describe(name = "받은 쪽지 삭제 요청 검증") {
         val trashedAt = Instant.parse("2026-12-03T12:00:00Z")
 
         context(name = "같은 쪽지 식별자가 두 번 들어 있으면") {
             it(name = "하나로 합친 식별자로 Command를 반환한다.") {
-                val command = validator.validateNoteTrashRequest(
+                val command = validator.validateNoteRemoveRequest(
                     request = NoteSeqsRequest(noteSeqs = listOf(1L, 2L, 1L)),
                     trashedAt = trashedAt
                 )
@@ -207,7 +209,7 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "50개 식별자로 Command를 반환한다.") {
                 val noteSeqs = (1L..NOTE_SEQS_MAX_SIZE).toList()
 
-                val command = validator.validateNoteTrashRequest(
+                val command = validator.validateNoteRemoveRequest(
                     request = NoteSeqsRequest(noteSeqs = noteSeqs),
                     trashedAt = trashedAt
                 )
@@ -219,52 +221,80 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "쪽지 식별자 목록이 없으면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateNoteTrashRequest(
+                    validator.validateNoteRemoveRequest(
                         request = NoteSeqsRequest(noteSeqs = null),
                         trashedAt = trashedAt
                     )
                 }
 
-                exception.codeAndMessage shouldBe BAD_REQUEST
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe NOTE_SEQS_SIZE_MESSAGE
+                }
             }
         }
 
         context(name = "쪽지 식별자 목록이 비어 있으면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateNoteTrashRequest(
+                    validator.validateNoteRemoveRequest(
                         request = NoteSeqsRequest(noteSeqs = emptyList()),
                         trashedAt = trashedAt
                     )
                 }
 
-                exception.codeAndMessage shouldBe BAD_REQUEST
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe NOTE_SEQS_SIZE_MESSAGE
+                }
             }
         }
 
         context(name = "서로 다른 쪽지 식별자가 51개이면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateNoteTrashRequest(
+                    validator.validateNoteRemoveRequest(
                         request = NoteSeqsRequest(noteSeqs = (1L..NOTE_SEQS_MAX_SIZE + 1).toList()),
                         trashedAt = trashedAt
                     )
                 }
 
-                exception.codeAndMessage shouldBe BAD_REQUEST
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe NOTE_SEQS_SIZE_MESSAGE
+                }
             }
         }
 
         context(name = "쪽지 식별자 중 0이 있으면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateNoteTrashRequest(
+                    validator.validateNoteRemoveRequest(
                         request = NoteSeqsRequest(noteSeqs = listOf(1L, 0L)),
                         trashedAt = trashedAt
                     )
                 }
 
-                exception.codeAndMessage shouldBe BAD_REQUEST
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe NOTE_SEQ_INVALID_MESSAGE
+                }
+            }
+        }
+
+        context(name = "서로 다른 쪽지 식별자 2개 중 하나가 음수이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteRemoveRequest(
+                        request = NoteSeqsRequest(noteSeqs = listOf(1L, -1L)),
+                        trashedAt = trashedAt
+                    )
+                }
+
+                assertSoftly {
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe NOTE_SEQ_INVALID_MESSAGE
+                }
             }
         }
     }

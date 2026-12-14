@@ -19,8 +19,8 @@ object NoteCommandSnippet {
     private const val READ_SUMMARY = "받은 쪽지 읽음 처리 API"
     private const val READ_DESCRIPTION = "받은 쪽지를 화면에 보여 준 뒤 읽음으로 처리합니다. 처음 읽은 시각만 초 단위로 저장하고, 이미 읽은 쪽지는 처음 읽은 시각을 유지합니다. 받은 사람이 아니거나 내가 차단한 사람이 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."
     private val NOTE_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("noteSeq").description("쪽지 식별자")
-    private const val TRASH_SUMMARY = "받은 쪽지 휴지통 이동 API"
-    private const val TRASH_DESCRIPTION = "받은 쪽지를 한 번에 1~50개 휴지통으로 옮깁니다. 휴지통의 쪽지는 30일 동안 보관합니다. 내가 받지 않은 쪽지가 하나라도 섞여 있으면 하나도 옮기지 않습니다."
+    private const val REMOVE_SUMMARY = "받은 쪽지 삭제 API"
+    private const val REMOVE_DESCRIPTION = "받은 쪽지를 한 번에 1~50개 삭제합니다. 삭제한 쪽지는 휴지통으로 옮겨 30일 동안 보관합니다. 내가 받지 않은 쪽지나 내가 차단한 사람이 보낸 쪽지가 하나라도 섞여 있으면 하나도 삭제하지 않습니다."
     private val SEND_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("recipientUserSeq").description("쪽지를 받을 친구의 사용자 식별자"),
         fieldWithPath("content").description("쪽지 본문 (1~1,000자)"),
@@ -56,11 +56,11 @@ object NoteCommandSnippet {
         )
     }
 
-    fun createNoteTrashHandler(identifier: String): RestDocumentationResultHandler {
+    fun createReceivedNoteRemoveHandler(identifier: String): RestDocumentationResultHandler {
         return createNoteSeqsHandler(
             identifier = identifier,
-            summary = TRASH_SUMMARY,
-            description = TRASH_DESCRIPTION
+            summary = REMOVE_SUMMARY,
+            description = REMOVE_DESCRIPTION
         )
     }
 
