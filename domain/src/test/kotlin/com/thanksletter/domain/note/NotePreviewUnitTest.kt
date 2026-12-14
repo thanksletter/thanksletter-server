@@ -13,7 +13,7 @@ class NotePreviewUnitTest : DescribeSpec(body = {
             it(name = "본문 전체를 미리 보기로 만든다.") {
                 val content = "가".repeat(n = MAX_LENGTH)
 
-                val preview = NotePreview.from(contentHead = content)
+                val preview = NotePreview.truncate(contentHead = content)
 
                 preview shouldBe content
             }
@@ -23,7 +23,7 @@ class NotePreviewUnitTest : DescribeSpec(body = {
             it(name = "앞의 이모지 40개를 미리 보기로 만든다.") {
                 val content = "😀".repeat(n = MAX_LENGTH + 1)
 
-                val preview = NotePreview.from(contentHead = content)
+                val preview = NotePreview.truncate(contentHead = content)
 
                 preview shouldBe "😀".repeat(n = MAX_LENGTH)
             }
@@ -33,7 +33,7 @@ class NotePreviewUnitTest : DescribeSpec(body = {
             it(name = "가족 이모지를 나누지 않고 40번째 글자로 포함한다.") {
                 val content = "${textBeforeLastLetter}👨‍👩‍👧나"
 
-                val preview = NotePreview.from(contentHead = content)
+                val preview = NotePreview.truncate(contentHead = content)
 
                 preview shouldBe "${textBeforeLastLetter}👨‍👩‍👧"
             }
@@ -43,7 +43,7 @@ class NotePreviewUnitTest : DescribeSpec(body = {
             it(name = "국기 이모지를 나누지 않고 40번째 글자로 포함한다.") {
                 val content = "${textBeforeLastLetter}🇰🇷나"
 
-                val preview = NotePreview.from(contentHead = content)
+                val preview = NotePreview.truncate(contentHead = content)
 
                 preview shouldBe "${textBeforeLastLetter}🇰🇷"
             }
@@ -53,7 +53,7 @@ class NotePreviewUnitTest : DescribeSpec(body = {
             it(name = "피부색을 바꾼 이모지를 나누지 않고 40번째 글자로 포함한다.") {
                 val content = "${textBeforeLastLetter}👍🏽나"
 
-                val preview = NotePreview.from(contentHead = content)
+                val preview = NotePreview.truncate(contentHead = content)
 
                 preview shouldBe "${textBeforeLastLetter}👍🏽"
             }
@@ -68,7 +68,7 @@ class NotePreviewUnitTest : DescribeSpec(body = {
                     endIndex = content.offsetByCodePoints(0, CONTENT_HEAD_MAX_LENGTH)
                 )
 
-                val preview = NotePreview.from(contentHead = contentHead)
+                val preview = NotePreview.truncate(contentHead = contentHead)
 
                 preview shouldBe family.repeat(n = 28)
             }
