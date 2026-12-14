@@ -5,6 +5,8 @@ import java.net.URI
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration
 import software.amazon.awssdk.regions.Region
@@ -53,10 +55,15 @@ class S3Configuration {
         )
     }
 
-    private fun createCredentialsProvider(s3Properties: S3Properties): StaticCredentialsProvider {
+    private fun createCredentialsProvider(s3Properties: S3Properties): AwsCredentialsProvider {
+        val accessKey = s3Properties.accessKey
+        val secretKey = s3Properties.secretKey
+        if (accessKey == null || secretKey == null) {
+            return DefaultCredentialsProvider.create()
+        }
         val credentials = AwsBasicCredentials.create(
-            s3Properties.accessKey,
-            s3Properties.secretKey
+            accessKey,
+            secretKey
         )
         return StaticCredentialsProvider.create(credentials)
     }
