@@ -23,6 +23,11 @@ interface NoteSummaryQueryRepository {
         recipientUserSeq: Long
     ): List<Long>
 
+    fun findTrashSeqsByNoteSeqsAndRecipientUserSeq(
+        noteSeqs: List<Long>,
+        recipientUserSeq: Long
+    ): List<Long>
+
     fun findSentBySenderUserSeqAndCursor(
         senderUserSeq: Long,
         index: Long?,

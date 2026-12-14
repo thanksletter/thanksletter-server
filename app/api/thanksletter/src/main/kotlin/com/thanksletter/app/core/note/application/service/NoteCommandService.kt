@@ -99,4 +99,22 @@ class NoteCommandService(
             trashedAt = LocalDateTime.ofInstant(command.trashedAt.truncatedTo(SECONDS), UTC)
         )
     }
+
+    @Transactional
+    override fun restoreTrashNotes(
+        tlUser: ThanksLetterUser,
+        noteSeqs: List<Long>
+    ) {
+        val trashNoteSeqs = noteSummaryQueryRepository.findTrashSeqsByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = noteSeqs,
+            recipientUserSeq = tlUser.userSeq
+        )
+        if (!NoteSeqs(values = noteSeqs).isAllIn(foundNoteSeqs = trashNoteSeqs)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        noteCommandRepository.restoreFromTrashByNoteSeqsAndRecipientUserSeq(
+            noteSeqs = noteSeqs,
+            recipientUserSeq = tlUser.userSeq
+        )
+    }
 }

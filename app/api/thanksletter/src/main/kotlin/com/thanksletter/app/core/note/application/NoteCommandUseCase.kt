@@ -21,4 +21,9 @@ interface NoteCommandUseCase {
         tlUser: ThanksLetterUser,
         command: NoteRemoveCommand
     )
+
+    fun restoreTrashNotes(
+        tlUser: ThanksLetterUser,
+        noteSeqs: List<Long>
+    )
 }

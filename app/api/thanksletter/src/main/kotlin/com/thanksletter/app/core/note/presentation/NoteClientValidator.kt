@@ -85,6 +85,10 @@ class NoteClientValidator {
         )
     }
 
+    fun validateNoteSeqsRequest(request: NoteSeqsRequest): List<Long> {
+        return validateNoteSeqs(noteSeqs = request.noteSeqs)
+    }
+
     private fun validateNoteSeqs(noteSeqs: List<Long>?): List<Long> {
         val distinctNoteSeqs = noteSeqs?.distinct()
         if (distinctNoteSeqs.isNullOrEmpty() || NOTE_SEQS_MAX_SIZE < distinctNoteSeqs.size) {
