@@ -22,9 +22,27 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      # 브랜치가 환경을 정하고, 환경이 이미지 태그와 이미지에 넣을 설정 파일을 정한다.
+      DEPLOY_PROFILE: dev
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
+
+      - name: secret 커밋 확인
+        id: secret
+        # 서버 레포가 가리키는 secret 서브모듈 커밋을 그대로 사용한다.
+        run: echo "sha=$(git rev-parse HEAD:secret)" >> "$GITHUB_OUTPUT"
+
+      - name: secret 받기
+        uses: actions/checkout@v4
+        with:
+          repository: thanksletter/secret
+          ref: ${{ steps.secret.outputs.sha }}
+          path: secret
+          # secret 레포에만 읽기 권한이 있는 배포 키
+          ssh-key: ${{ secrets.SECRET_REPO_DEPLOY_KEY }}
           persist-credentials: false
 
       - name: JDK 설치
@@ -50,5 +68,5 @@ jobs:
 
       - name: 이미지 빌드 후 ECR에 push
         env:
-          IMAGE: ${{ steps.ecr.outputs.registry }}/thanksletter-api:dev-${{ github.sha }}
-        run: ./gradlew :app:api:thanksletter:jib -Djib.to.image="$IMAGE"
+          IMAGE: ${{ steps.ecr.outputs.registry }}/thanksletter-api:${{ env.DEPLOY_PROFILE }}-${{ github.sha }}
+        run: ./gradlew :app:api:thanksletter:jib -PdeployProfile="$DEPLOY_PROFILE" -Djib.to.image="$IMAGE"
