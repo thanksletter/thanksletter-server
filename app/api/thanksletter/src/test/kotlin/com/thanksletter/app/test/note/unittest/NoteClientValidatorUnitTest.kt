@@ -328,11 +328,30 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
 
     describe(name = "쪽지 임시 저장 요청 검증") {
         val savedAt = Instant.parse("2026-12-05T12:00:00Z")
+        val draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
+
+        it(name = "작성 중인 쪽지 식별자가 없거나 잘못되면 저장할 수 없다.") {
+            listOf(null, "invalid").forEach { invalid ->
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteDraftSaveRequest(
+                        request = NoteDraftSaveRequest(
+                            draftId = invalid,
+                            recipientUserSeq = null,
+                            content = null,
+                            signature = null
+                        ),
+                        savedAt = savedAt
+                    )
+                }
+                exception.detailMessage shouldBe NoteClientValidator.INVALID_DRAFT_MESSAGE
+            }
+        }
 
         context(name = "받는 사람, 본문, 서명이 모두 없으면") {
             it(name = "빈 본문과 서명 없이 Command를 반환한다.") {
                 val command = validator.validateNoteDraftSaveRequest(
                     request = NoteDraftSaveRequest(
+                        draftId = draftId,
                         recipientUserSeq = null,
                         content = null,
                         signature = null
@@ -350,6 +369,7 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "서명 없이 Command를 반환한다.") {
                 val command = validator.validateNoteDraftSaveRequest(
                     request = NoteDraftSaveRequest(
+                        draftId = draftId,
                         recipientUserSeq = 2L,
                         content = "고마워",
                         signature = "   "
@@ -366,6 +386,7 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
                 val exception = shouldThrow<CommonException> {
                     validator.validateNoteDraftSaveRequest(
                         request = NoteDraftSaveRequest(
+                            draftId = draftId,
                             recipientUserSeq = 0L,
                             content = "고마워",
                             signature = null
@@ -383,6 +404,7 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
                 val exception = shouldThrow<CommonException> {
                     validator.validateNoteDraftSaveRequest(
                         request = NoteDraftSaveRequest(
+                            draftId = draftId,
                             recipientUserSeq = null,
                             content = "가".repeat(n = CONTENT_MAX_LENGTH + 1),
                             signature = null
@@ -392,6 +414,7 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
+                exception.detailMessage shouldBe CONTENT_TOO_LONG_MESSAGE
             }
         }
 
@@ -400,6 +423,7 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
                 val exception = shouldThrow<CommonException> {
                     validator.validateNoteDraftSaveRequest(
                         request = NoteDraftSaveRequest(
+                            draftId = draftId,
                             recipientUserSeq = null,
                             content = "고마워",
                             signature = "나".repeat(n = SIGNATURE_MAX_LENGTH + 1)
@@ -409,6 +433,7 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
+                exception.detailMessage shouldBe SIGNATURE_TOO_LONG_MESSAGE
             }
         }
     }

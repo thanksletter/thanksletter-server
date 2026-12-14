@@ -8,6 +8,7 @@ import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCom
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -31,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired
 internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
+        private const val DRAFT_ID = "615d7027-7dc2-49b7-a952-9e341fb39337"
         private const val SENDER_USER_SEQ = 1L
         private const val RECIPIENT_USER_SEQ = 2L
         private const val CONTENT = "늘 도와줘서 고마워"
@@ -109,7 +111,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
         noteCommandService.sendNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createSendCommand(recipientUserSeq = RECIPIENT_USER_SEQ)
+            command = createSendCommand(recipientUserSeq = RECIPIENT_USER_SEQ).copy(draftId = DRAFT_ID)
         )
 
         assertEquals(listOf(RECIPIENT_USER_SEQ), findNoteDraftRows().map { it["user_seq"] })
@@ -771,6 +773,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         noteCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = NoteDraftSaveCommand(
+                draftId = DRAFT_ID,
                 recipientUserSeq = null,
                 content = CONTENT,
                 signature = SIGNATURE,
@@ -792,6 +795,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "임시 저장이 있는 사용자가 다시 저장하면 기존 내용을 덮어쓰고 1개만 남는다.")
     fun noteDraftOverwriteTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
         insertNoteDraft(
             userSeq = SENDER_USER_SEQ,
             recipientUserSeq = null,
@@ -802,6 +806,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         noteCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = NoteDraftSaveCommand(
+                draftId = DRAFT_ID,
                 recipientUserSeq = RECIPIENT_USER_SEQ,
                 content = CONTENT,
                 signature = null,
@@ -827,6 +832,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
                 noteCommandService.saveNoteDraft(
                     tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
                     command = NoteDraftSaveCommand(
+                        draftId = DRAFT_ID,
                         recipientUserSeq = null,
                         content = "본문 $index",
                         signature = null,
@@ -842,6 +848,116 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
             { assertTrue(results.all { it.isSuccess }) },
             { assertEquals(1, findNoteDraftRows().size) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "다른 친구에게 보낸 쪽지는 기존 임시 저장을 지우지 않는다.")
+    fun unrelatedDraftSurvivesSendTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertNoteDraft(userSeq = SENDER_USER_SEQ, recipientUserSeq = 3L, content = CONTENT, savedAt = SENT_AT)
+        noteCommandService.sendNote(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = createSendCommand(recipientUserSeq = RECIPIENT_USER_SEQ)
+        )
+
+        assertEquals(3L, findNoteDraftRows().single()["recipient_user_seq"])
+    }
+
+    @Test
+    @DisplayName(value = "발송이 먼저 끝나면 뒤늦게 도착한 임시 저장으로 쪽지가 다시 생기지 않는다.")
+    fun lateDraftAfterSendTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val delayedSave = NoteDraftSaveCommand(
+            draftId = DRAFT_ID,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = CONTENT,
+            signature = SIGNATURE,
+            savedAt = SAVED_AT
+        )
+        noteCommandService.sendNote(
+            tlUser = user,
+            command = createSendCommand(recipientUserSeq = RECIPIENT_USER_SEQ).copy(draftId = DRAFT_ID)
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.saveNoteDraft(tlUser = user, command = delayedSave)
+        }
+        assertEquals(NOTE_ALREADY_SENT, exception.codeAndMessage)
+        assertTrue(findNoteDraftRows().isEmpty())
+    }
+
+    @Test
+    @DisplayName(value = "같은 친구에게 보내도 작성 중인 쪽지가 다르면 기존 임시 저장을 유지한다.")
+    fun differentDraftForSameFriendTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertNoteDraft(userSeq = SENDER_USER_SEQ, recipientUserSeq = RECIPIENT_USER_SEQ, content = CONTENT, savedAt = SENT_AT)
+        noteCommandService.sendNote(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = createSendCommand(recipientUserSeq = RECIPIENT_USER_SEQ)
+                .copy(draftId = "7cd31c1b-787d-4691-9d24-7764b9a39015")
+        )
+
+        assertEquals(CONTENT, findNoteDraftRows().single()["content"])
+    }
+
+    @Test
+    @DisplayName(value = "자기 자신이나 친구가 아닌 사람을 받는 사람으로 임시 저장할 수 없다.")
+    fun invalidDraftRecipientTest() {
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val command = NoteDraftSaveCommand(
+            draftId = DRAFT_ID,
+            recipientUserSeq = SENDER_USER_SEQ,
+            content = CONTENT,
+            signature = null,
+            savedAt = SAVED_AT
+        )
+        val self = assertThrows<CommonException> {
+            noteCommandService.saveNoteDraft(tlUser = user, command = command)
+        }
+        val stranger = assertThrows<CommonException> {
+            noteCommandService.saveNoteDraft(tlUser = user, command = command.copy(recipientUserSeq = RECIPIENT_USER_SEQ))
+        }
+
+        assertEquals(BAD_REQUEST, self.codeAndMessage)
+        assertEquals(FORBIDDEN, stranger.codeAndMessage)
+        assertTrue(findNoteDraftRows().isEmpty())
+    }
+
+    @Test
+    @DisplayName(value = "같은 쪽지를 동시에 처음 저장하고 발송하면 발송한 쪽지만 남는다.")
+    fun concurrentDraftSendTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val tasks: List<() -> Unit> = listOf(
+            {
+                noteCommandService.saveNoteDraft(
+                    tlUser = user,
+                    command = NoteDraftSaveCommand(
+                        draftId = DRAFT_ID,
+                        recipientUserSeq = RECIPIENT_USER_SEQ,
+                        content = CONTENT,
+                        signature = null,
+                        savedAt = SAVED_AT
+                    )
+                )
+            },
+            {
+                noteCommandService.sendNote(
+                    tlUser = user,
+                    command = createSendCommand(recipientUserSeq = RECIPIENT_USER_SEQ).copy(draftId = DRAFT_ID)
+                )
+                Unit
+            }
+        )
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+
+        results.mapNotNull { it.exceptionOrNull() }.forEach {
+            assertEquals(NOTE_ALREADY_SENT, (it as NoteTypeException).codeAndMessage)
+        }
+        assertEquals(1, findNoteRows().size)
+        assertTrue(findNoteDraftRows().isEmpty())
     }
 
     private fun createSendCommand(recipientUserSeq: Long): NoteSendCommand {

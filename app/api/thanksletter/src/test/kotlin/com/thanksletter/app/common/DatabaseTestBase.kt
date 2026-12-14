@@ -775,11 +775,13 @@ abstract class DatabaseTestBase {
         userSeq: Long,
         recipientUserSeq: Long?,
         content: String,
-        savedAt: LocalDateTime
+        savedAt: LocalDateTime,
+        draftId: String = "615d7027-7dc2-49b7-a952-9e341fb39337"
     ) {
         jdbcTemplate.update(
-            "INSERT INTO note_draft (user_seq, recipient_user_seq, content, signature, saved_at) VALUES (?, ?, ?, '지민', ?)",
+            "INSERT INTO note_draft (user_seq, draft_id, recipient_user_seq, content, signature, saved_at) VALUES (?, ?, ?, ?, '지민', ?)",
             userSeq,
+            draftId,
             recipientUserSeq,
             content,
             Timestamp.valueOf(savedAt)

@@ -37,11 +37,13 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         private const val NOTE_SEQ = 10L
         private const val DRAFT_PATH = "/api/notes/draft"
         private val DRAFT_SAVE_REQUEST = NoteDraftSaveRequest(
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337",
             recipientUserSeq = 2L,
             content = "늘 도와줘서",
             signature = "지민"
         )
         private val SEND_REQUEST = NoteSendRequest(
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337",
             recipientUserSeq = 2L,
             content = "늘 도와줘서 고마워",
             signature = "지민"
