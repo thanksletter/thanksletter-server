@@ -10,6 +10,7 @@ import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -54,7 +55,7 @@ class NoteCommandApi(
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
-    @PostMapping(path = ["/received/remove"])
+    @DeleteMapping(path = ["/received"])
     fun removeReceivedNotes(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @RequestBody request: NoteSeqsRequest
@@ -86,7 +87,7 @@ class NoteCommandApi(
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
-    @PostMapping(path = ["/trash/delete"])
+    @DeleteMapping(path = ["/trash"])
     fun deleteTrashNotes(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @RequestBody request: NoteSeqsRequest
