@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기 통합 테스트")
 internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -623,6 +623,54 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "휴지통을 비우면 내 휴지통 쪽지만 영구 삭제하고 받은 쪽지와 다른 사용자의 휴지통 쪽지는 그대로 둔다.")
+    fun trashEmptyTest() {
+        val trashNoteSeqs = insertTrashNotes(count = 2)
+        val receivedNoteSeq = insertReceivedNotes(count = 1)[0]
+        val otherTrashNoteSeq = insertNote(
+            senderUserSeq = RECIPIENT_USER_SEQ,
+            recipientUserSeq = SENDER_USER_SEQ,
+            content = CONTENT,
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = otherTrashNoteSeq,
+            trashedAt = LocalDateTime.ofInstant(TRASHED_AT, UTC)
+        )
+
+        noteCommandService.emptyTrash(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            deletedAt = DELETED_AT
+        )
+
+        val deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        assertAll(
+            { assertEquals(listOf(deletedAt, deletedAt), trashNoteSeqs.map { findNoteRecipientDeletedAt(noteSeq = it) }) },
+            { assertEquals(null, findNoteRecipientDeletedAt(noteSeq = receivedNoteSeq)) },
+            { assertEquals(null, findNoteRecipientDeletedAt(noteSeq = otherTrashNoteSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "이미 영구 삭제한 휴지통 쪽지는 휴지통을 비워도 처음 삭제한 시각을 유지한다.")
+    fun deletedNoteTrashEmptyTest() {
+        val noteSeq = insertTrashNotes(count = 1)[0]
+        val firstDeletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        updateNoteRecipientDeletedAt(
+            noteSeq = noteSeq,
+            deletedAt = firstDeletedAt
+        )
+
+        noteCommandService.emptyTrash(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            deletedAt = DELETED_AT.plus(Duration.ofDays(1))
+        )
+
+        assertEquals(firstDeletedAt, findNoteRecipientDeletedAt(noteSeq = noteSeq))
     }
 
     private fun createSendCommand(recipientUserSeq: Long): NoteSendCommand {
