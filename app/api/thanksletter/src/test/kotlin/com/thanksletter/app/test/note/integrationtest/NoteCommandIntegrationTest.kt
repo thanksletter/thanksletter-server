@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 휴지통 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원 통합 테스트")
 internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -440,6 +440,53 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         )
     }
 
+    @Test
+    @DisplayName(value = "휴지통 쪽지 두 개를 복원하면 두 쪽지 모두 휴지통으로 옮긴 시각을 비운다.")
+    fun trashNotesRestoreTest() {
+        val noteSeqs = insertTrashNotes(count = 2)
+
+        noteCommandService.restoreTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            noteSeqs = noteSeqs
+        )
+
+        assertEquals(listOf(null, null), noteSeqs.map { findNoteRecipientTrashedAt(noteSeq = it) })
+    }
+
+    @Test
+    @DisplayName(value = "휴지통에 없는 받은 쪽지가 섞여 있으면 NOTE_NOT_FOUND 예외가 발생하고 휴지통 쪽지도 복원하지 않는다.")
+    fun notTrashedNoteMixedRestoreRejectionTest() {
+        val trashNoteSeq = insertTrashNotes(count = 1)[0]
+        val receivedNoteSeq = insertReceivedNotes(count = 1)[0]
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.restoreTrashNotes(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                noteSeqs = listOf(trashNoteSeq, receivedNoteSeq)
+            )
+        }
+
+        assertAll(
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(STORED_TRASHED_AT, findNoteRecipientTrashedAt(noteSeq = trashNoteSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "다른 사용자의 휴지통 쪽지를 복원하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun otherUserTrashNoteRestoreRejectionTest() {
+        val trashNoteSeq = insertTrashNotes(count = 1)[0]
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.restoreTrashNotes(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                noteSeqs = listOf(trashNoteSeq)
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
     private fun createSendCommand(recipientUserSeq: Long): NoteSendCommand {
         return NoteSendCommand(
             recipientUserSeq = recipientUserSeq,
@@ -458,5 +505,16 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
                 readAt = null
             )
         }
+    }
+
+    private fun insertTrashNotes(count: Int): List<Long> {
+        val noteSeqs = insertReceivedNotes(count = count)
+        noteSeqs.forEach {
+            updateNoteRecipientTrashedAt(
+                noteSeq = it,
+                trashedAt = STORED_TRASHED_AT
+            )
+        }
+        return noteSeqs
     }
 }

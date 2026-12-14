@@ -298,4 +298,24 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "쪽지 식별자 목록 요청 검증") {
+        context(name = "같은 쪽지 식별자가 두 번 들어 있으면") {
+            it(name = "하나로 합친 식별자 목록을 반환한다.") {
+                val noteSeqs = validator.validateNoteSeqsRequest(request = NoteSeqsRequest(noteSeqs = listOf(3L, 3L)))
+
+                noteSeqs shouldBe listOf(3L)
+            }
+        }
+
+        context(name = "쪽지 식별자 목록이 비어 있으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteSeqsRequest(request = NoteSeqsRequest(noteSeqs = emptyList()))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
 })
