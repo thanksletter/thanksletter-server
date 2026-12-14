@@ -10,6 +10,7 @@ import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
+import java.time.LocalDateTime
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -147,8 +148,9 @@ internal class NoteSummaryQueryDslDao(
             .fetch()
     }
 
-    override fun findTrashByRecipientUserSeqAndCursor(
+    override fun findTrashByRecipientUserSeqAndTrashedAfterAndCursor(
         recipientUserSeq: Long,
+        trashedAfter: LocalDateTime,
         index: Long?,
         size: Int
     ): List<NoteTrashSummaryDto> {
@@ -176,7 +178,7 @@ internal class NoteSummaryQueryDslDao(
             .where(
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
-                n._recipientTrashedAt.isNotNull,
+                n._recipientTrashedAt.gt(trashedAfter),
                 ub.seq.isNull,
                 index?.let { n.seq.lt(it) }
             )

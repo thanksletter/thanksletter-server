@@ -10,4 +10,8 @@ object NoteRetention {
     fun calculateTrashExpiresAt(trashedAt: Instant): Instant {
         return trashedAt.plus(TRASH_PERIOD)
     }
+
+    fun calculateTrashExpiredBefore(now: Instant): Instant {
+        return now.minus(TRASH_PERIOD)
+    }
 }

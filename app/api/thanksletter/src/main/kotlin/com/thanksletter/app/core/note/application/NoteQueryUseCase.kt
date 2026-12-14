@@ -6,6 +6,7 @@ import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
 
 interface NoteQueryUseCase {
     fun findReceivedNoteSummariesByCursor(
@@ -25,6 +26,7 @@ interface NoteQueryUseCase {
 
     fun findTrashNoteSummariesByCursor(
         tlUser: ThanksLetterUser,
-        cursor: Cursor
+        cursor: Cursor,
+        now: Instant
     ): List<NoteTrashSummaryDto>
 }

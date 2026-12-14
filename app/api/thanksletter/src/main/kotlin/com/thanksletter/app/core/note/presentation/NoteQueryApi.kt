@@ -69,7 +69,8 @@ class NoteQueryApi(
     ): ApiResponse<List<NoteTrashSummaryResponse>> {
         val notes = noteQueryService.findTrashNoteSummariesByCursor(
             tlUser = thanksLetterUser,
-            cursor = cursor
+            cursor = cursor,
+            now = Instant.now()
         )
         val payload = notes.map { NoteTrashSummaryResponse.from(note = it) }
         return ApiResponse.of(
