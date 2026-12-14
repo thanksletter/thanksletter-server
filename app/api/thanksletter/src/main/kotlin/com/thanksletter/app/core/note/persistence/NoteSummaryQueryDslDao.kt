@@ -3,6 +3,7 @@ package com.thanksletter.app.core.note.persistence
 import com.querydsl.core.types.Projections
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
@@ -24,7 +25,7 @@ internal class NoteSummaryQueryDslDao(
                 n.seq,
                 n.senderUserSeq,
                 u._nickname,
-                n.content,
+                n.content.substring(0, CONTENT_HEAD_MAX_LENGTH),
                 n._createdAt,
                 n._readAt
             )

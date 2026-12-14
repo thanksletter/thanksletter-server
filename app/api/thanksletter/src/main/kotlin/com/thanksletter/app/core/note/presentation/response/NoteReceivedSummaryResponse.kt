@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.note.presentation.response
 
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.domain.note.NotePreview
 import com.thanksletter.domain.note.NoteReadStatus
 import java.time.Instant
 import java.time.ZoneOffset.UTC
@@ -15,8 +16,6 @@ class NoteReceivedSummaryResponse(
 ) {
 
     companion object {
-        private const val PREVIEW_MAX_LENGTH = 40
-
         fun of(
             note: NoteReceivedSummaryDto,
             now: Instant
@@ -31,19 +30,10 @@ class NoteReceivedSummaryResponse(
                 noteSeq = note.noteSeq,
                 senderUserSeq = note.senderUserSeq,
                 senderNickname = note.senderNickname,
-                preview = createPreview(content = note.content),
+                preview = NotePreview.from(contentHead = note.contentHead),
                 receivedAt = receivedAt,
                 status = status
             )
-        }
-
-        private fun createPreview(content: String): String {
-            val codePointCount = content.codePointCount(0, content.length)
-            if (codePointCount <= PREVIEW_MAX_LENGTH) {
-                return content
-            }
-            val endIndex = content.offsetByCodePoints(0, PREVIEW_MAX_LENGTH)
-            return content.substring(0, endIndex)
         }
     }
 }

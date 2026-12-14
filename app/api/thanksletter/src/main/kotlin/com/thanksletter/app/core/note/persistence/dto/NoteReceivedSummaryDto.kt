@@ -6,7 +6,7 @@ data class NoteReceivedSummaryDto(
     val noteSeq: Long,
     val senderUserSeq: Long,
     val senderNickname: String?,
-    val content: String,
+    val contentHead: String,
     val receivedAt: LocalDateTime,
     val readAt: LocalDateTime?
 )
