@@ -69,4 +69,20 @@ class NoteCommandApi(
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
+
+    @PostMapping(path = ["/trash/restore"])
+    fun restoreTrashNotes(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestBody request: NoteSeqsRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateNoteRestoreRequest(
+            request = request,
+            restoredAt = Instant.now()
+        )
+        noteCommandService.restoreTrashNotes(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
 }

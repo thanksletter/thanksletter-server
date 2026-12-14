@@ -3,6 +3,7 @@ package com.thanksletter.app.test.note.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
@@ -22,7 +23,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 휴지통 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원 통합 테스트")
 internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -36,6 +37,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private val STORED_READ_AT: LocalDateTime = LocalDateTime.of(2026, 12, 2, 12, 0)
         private val TRASHED_AT: Instant = Instant.parse("2026-12-03T12:00:00.600Z")
         private val STORED_TRASHED_AT: LocalDateTime = LocalDateTime.of(2026, 12, 3, 12, 0)
+        private val RESTORED_AT: Instant = Instant.parse("2026-12-10T00:00:00Z")
     }
 
     @Autowired
@@ -440,6 +442,104 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         )
     }
 
+    @Test
+    @DisplayName(value = "휴지통 쪽지 두 개를 복원하면 두 쪽지 모두 휴지통으로 옮긴 시각을 비운다.")
+    fun trashNotesRestoreTest() {
+        val noteSeqs = insertTrashNotes(count = 2)
+
+        noteCommandService.restoreTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = NoteRestoreCommand(
+                noteSeqs = noteSeqs,
+                restoredAt = RESTORED_AT
+            )
+        )
+
+        assertEquals(listOf(null, null), noteSeqs.map { findNoteRecipientTrashedAt(noteSeq = it) })
+    }
+
+    @Test
+    @DisplayName(value = "이미 복원한 받은 쪽지가 섞여 있어도 예외 없이 휴지통 쪽지를 복원한다.")
+    fun restoredNoteMixedRestoreTest() {
+        val trashNoteSeq = insertTrashNotes(count = 1)[0]
+        val restoredNoteSeq = insertReceivedNotes(count = 1)[0]
+
+        noteCommandService.restoreTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = NoteRestoreCommand(
+                noteSeqs = listOf(trashNoteSeq, restoredNoteSeq),
+                restoredAt = RESTORED_AT
+            )
+        )
+
+        assertEquals(listOf(null, null), listOf(trashNoteSeq, restoredNoteSeq).map { findNoteRecipientTrashedAt(noteSeq = it) })
+    }
+
+    @Test
+    @DisplayName(value = "같은 복원 요청을 두 번 전송해도 예외 없이 복원한 상태를 유지한다.")
+    fun repeatedRestoreTest() {
+        val noteSeqs = insertTrashNotes(count = 2)
+        val command = NoteRestoreCommand(
+            noteSeqs = noteSeqs,
+            restoredAt = RESTORED_AT
+        )
+        noteCommandService.restoreTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = command
+        )
+
+        noteCommandService.restoreTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = command
+        )
+
+        assertEquals(listOf(null, null), noteSeqs.map { findNoteRecipientTrashedAt(noteSeq = it) })
+    }
+
+    @Test
+    @DisplayName(value = "휴지통으로 옮긴 지 30일이 된 쪽지를 복원하면 NOTE_NOT_FOUND 예외가 발생하고 복원하지 않는다.")
+    fun expiredTrashNoteRestoreRejectionTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        val expiredTrashedAt = LocalDateTime.of(2026, 11, 10, 0, 0)
+        updateNoteRecipientTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = expiredTrashedAt
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.restoreTrashNotes(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                command = NoteRestoreCommand(
+                    noteSeqs = listOf(noteSeq),
+                    restoredAt = RESTORED_AT
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(expiredTrashedAt, findNoteRecipientTrashedAt(noteSeq = noteSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "다른 사용자의 휴지통 쪽지를 복원하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun otherUserTrashNoteRestoreRejectionTest() {
+        val trashNoteSeq = insertTrashNotes(count = 1)[0]
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.restoreTrashNotes(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                command = NoteRestoreCommand(
+                    noteSeqs = listOf(trashNoteSeq),
+                    restoredAt = RESTORED_AT
+                )
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
     private fun createSendCommand(recipientUserSeq: Long): NoteSendCommand {
         return NoteSendCommand(
             recipientUserSeq = recipientUserSeq,
@@ -458,5 +558,16 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
                 readAt = null
             )
         }
+    }
+
+    private fun insertTrashNotes(count: Int): List<Long> {
+        val noteSeqs = insertReceivedNotes(count = count)
+        noteSeqs.forEach {
+            updateNoteRecipientTrashedAt(
+                noteSeq = it,
+                trashedAt = STORED_TRASHED_AT
+            )
+        }
+        return noteSeqs
     }
 }

@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.note.presentation
 
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
@@ -82,6 +83,17 @@ class NoteClientValidator {
         return NoteRemoveCommand(
             noteSeqs = noteSeqs,
             trashedAt = trashedAt
+        )
+    }
+
+    fun validateNoteRestoreRequest(
+        request: NoteSeqsRequest,
+        restoredAt: Instant
+    ): NoteRestoreCommand {
+        val noteSeqs = validateNoteSeqs(noteSeqs = request.noteSeqs)
+        return NoteRestoreCommand(
+            noteSeqs = noteSeqs,
+            restoredAt = restoredAt
         )
     }
 

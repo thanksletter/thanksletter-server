@@ -21,6 +21,8 @@ object NoteCommandSnippet {
     private val NOTE_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("noteSeq").description("쪽지 식별자")
     private const val REMOVE_SUMMARY = "받은 쪽지 삭제 API"
     private const val REMOVE_DESCRIPTION = "받은 쪽지를 한 번에 1~50개 삭제합니다. 삭제한 쪽지는 휴지통으로 옮겨 30일 동안 보관합니다. 내가 받지 않은 쪽지나 내가 차단한 사람이 보낸 쪽지가 하나라도 섞여 있으면 하나도 삭제하지 않습니다."
+    private const val RESTORE_SUMMARY = "휴지통 쪽지 복원 API"
+    private const val RESTORE_DESCRIPTION = "휴지통에 있는 쪽지를 한 번에 1~50개 받은 쪽지 목록으로 복원합니다. 이미 복원한 쪽지가 섞여 있어도 성공으로 응답하므로 같은 요청을 다시 전송해도 됩니다. 내가 받지 않은 쪽지나 휴지통으로 옮긴 지 30일이 지난 쪽지가 하나라도 섞여 있으면 하나도 복원하지 않습니다."
     private val SEND_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("recipientUserSeq").description("쪽지를 받을 친구의 사용자 식별자"),
         fieldWithPath("content").description("쪽지 본문 (1~1,000자)"),
@@ -61,6 +63,14 @@ object NoteCommandSnippet {
             identifier = identifier,
             summary = REMOVE_SUMMARY,
             description = REMOVE_DESCRIPTION
+        )
+    }
+
+    fun createNoteRestoreHandler(identifier: String): RestDocumentationResultHandler {
+        return createNoteSeqsHandler(
+            identifier = identifier,
+            summary = RESTORE_SUMMARY,
+            description = RESTORE_DESCRIPTION
         )
     }
 
