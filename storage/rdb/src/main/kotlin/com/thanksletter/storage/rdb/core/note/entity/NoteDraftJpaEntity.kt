@@ -17,6 +17,9 @@ class NoteDraftJpaEntity(
     @Column(name = "seq")
     val seq: Long? = null,
 
+    @Column(name = "draft_id")
+    val draftId: String,
+
     @Column(name = "user_seq")
     val userSeq: Long,
 

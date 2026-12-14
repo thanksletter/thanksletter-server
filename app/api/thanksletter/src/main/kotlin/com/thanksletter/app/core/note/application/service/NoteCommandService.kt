@@ -7,6 +7,7 @@ import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCom
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
@@ -19,6 +20,8 @@ import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
 import com.thanksletter.storage.rdb.core.note.repository.NoteCommandRepository
 import com.thanksletter.storage.rdb.core.note.repository.NoteDraftCommandRepository
+import com.thanksletter.storage.rdb.core.note.repository.NoteQueryRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
@@ -30,7 +33,9 @@ import org.springframework.transaction.annotation.Transactional
 class NoteCommandService(
     private val noteCommandRepository: NoteCommandRepository,
     private val noteSummaryQueryRepository: NoteSummaryQueryRepository,
+    private val noteQueryRepository: NoteQueryRepository,
     private val noteDraftCommandRepository: NoteDraftCommandRepository,
+    private val userQueryRepository: UserQueryRepository,
     private val friendQueryService: FriendQueryUseCase
 ) : NoteCommandUseCase {
 
@@ -41,31 +46,20 @@ class NoteCommandService(
     ): Long {
         val senderUserSeq = tlUser.userSeq
         val recipientUserSeq = command.recipientUserSeq
-        if (senderUserSeq == recipientUserSeq) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "자기 자신에게 쪽지를 보낼 수 없습니다."
-            )
-        }
-        val friend = friendQueryService.existsActiveFriendBySourceAndTarget(
-            source = senderUserSeq,
-            target = recipientUserSeq
-        )
-        if (!friend) {
-            throw CommonException.of(
-                codeAndMessage = FORBIDDEN,
-                detailMessage = "친구에게만 쪽지를 보낼 수 있습니다."
-            )
-        }
+        command.draftId?.let { lockUnsentDraft(userSeq = senderUserSeq, draftId = it) }
+        validateRecipient(senderUserSeq = senderUserSeq, recipientUserSeq = recipientUserSeq)
         val note = noteCommandRepository.save(
             note = NoteJpaEntity(
                 senderUserSeq = senderUserSeq,
                 recipientUserSeq = recipientUserSeq,
                 content = command.content,
+                draftId = command.draftId,
                 signature = command.signature
             )
         )
-        noteDraftCommandRepository.deleteByUserSeq(userSeq = senderUserSeq)
+        command.draftId?.let {
+            noteDraftCommandRepository.deleteByUserSeqAndDraftId(userSeq = senderUserSeq, draftId = it)
+        }
         return note.seq!!
     }
 
@@ -169,7 +163,12 @@ class NoteCommandService(
         tlUser: ThanksLetterUser,
         command: NoteDraftSaveCommand
     ) {
+        lockUnsentDraft(userSeq = tlUser.userSeq, draftId = command.draftId)
+        command.recipientUserSeq?.let {
+            validateRecipient(senderUserSeq = tlUser.userSeq, recipientUserSeq = it)
+        }
         noteDraftCommandRepository.upsertByUserSeq(
+            draftId = command.draftId,
             userSeq = tlUser.userSeq,
             recipientUserSeq = command.recipientUserSeq,
             content = command.content,
@@ -181,5 +180,39 @@ class NoteCommandService(
     private fun calculateTrashExpiredBefore(now: Instant): LocalDateTime {
         val expiredBefore = NoteRetention.calculateTrashExpiredBefore(now = now)
         return LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
+    }
+
+    private fun lockUnsentDraft(
+        userSeq: Long,
+        draftId: String
+    ) {
+        // 첫 저장 전에도 잠글 수 있는 작성자 행을 먼저 잠근 뒤 발송 여부를 확인한다.
+        userQueryRepository.findActiveByUserSeqForUpdate(userSeq = userSeq)
+            ?: throw CommonException.of(codeAndMessage = FORBIDDEN, detailMessage = "쪽지를 작성할 수 없습니다.")
+        if (noteQueryRepository.existsBySenderUserSeqAndDraftId(senderUserSeq = userSeq, draftId = draftId)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_ALREADY_SENT)
+        }
+    }
+
+    private fun validateRecipient(
+        senderUserSeq: Long,
+        recipientUserSeq: Long
+    ) {
+        if (senderUserSeq == recipientUserSeq) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "자기 자신에게 쪽지를 보낼 수 없습니다."
+            )
+        }
+        val friend = friendQueryService.existsActiveFriendBySourceAndTarget(
+            source = senderUserSeq,
+            target = recipientUserSeq
+        )
+        if (!friend) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "친구에게만 쪽지를 보낼 수 있습니다."
+            )
+        }
     }
 }

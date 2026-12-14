@@ -5,11 +5,15 @@ import java.time.LocalDateTime
 interface NoteDraftCommandRepository {
     fun upsertByUserSeq(
         userSeq: Long,
+        draftId: String,
         recipientUserSeq: Long?,
         content: String,
         signature: String?,
         savedAt: LocalDateTime
     )
 
-    fun deleteByUserSeq(userSeq: Long): Long
+    fun deleteByUserSeqAndDraftId(
+        userSeq: Long,
+        draftId: String
+    ): Long
 }
