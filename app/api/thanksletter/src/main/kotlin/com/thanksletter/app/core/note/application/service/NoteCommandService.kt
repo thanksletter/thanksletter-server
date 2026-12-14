@@ -121,7 +121,8 @@ class NoteCommandService(
         noteCommandRepository.restoreFromTrashByNoteSeqsAndRecipientUserSeq(
             noteSeqs = command.noteSeqs,
             recipientUserSeq = tlUser.userSeq,
-            trashedAfter = trashedAfter
+            trashedAfter = trashedAfter,
+            restoredAt = LocalDateTime.ofInstant(command.restoredAt.truncatedTo(SECONDS), UTC)
         )
     }
 
@@ -154,6 +155,7 @@ class NoteCommandService(
     ) {
         noteCommandRepository.deleteTrashByRecipientUserSeq(
             recipientUserSeq = tlUser.userSeq,
+            trashedAfter = calculateTrashExpiredBefore(now = deletedAt),
             deletedAt = LocalDateTime.ofInstant(deletedAt.truncatedTo(SECONDS), UTC)
         )
     }

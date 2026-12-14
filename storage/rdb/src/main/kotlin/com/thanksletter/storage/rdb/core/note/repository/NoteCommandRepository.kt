@@ -20,7 +20,8 @@ interface NoteCommandRepository {
     fun restoreFromTrashByNoteSeqsAndRecipientUserSeq(
         noteSeqs: List<Long>,
         recipientUserSeq: Long,
-        trashedAfter: LocalDateTime
+        trashedAfter: LocalDateTime,
+        restoredAt: LocalDateTime
     ): Long
 
     fun deleteTrashByNoteSeqsAndRecipientUserSeq(
@@ -32,6 +33,7 @@ interface NoteCommandRepository {
 
     fun deleteTrashByRecipientUserSeq(
         recipientUserSeq: Long,
+        trashedAfter: LocalDateTime,
         deletedAt: LocalDateTime
     ): Long
 }
