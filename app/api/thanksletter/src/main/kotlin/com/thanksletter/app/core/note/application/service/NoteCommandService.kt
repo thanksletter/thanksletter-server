@@ -131,12 +131,12 @@ class NoteCommandService(
         command: NotePermanentDeleteCommand
     ) {
         val trashedAfter = calculateTrashExpiredBefore(now = command.deletedAt)
-        val trashNoteSeqs = noteSummaryQueryRepository.findTrashSeqsByNoteSeqsAndRecipientUserSeq(
+        val deletableNoteSeqs = noteSummaryQueryRepository.findTrashOrDeletedSeqsByNoteSeqsAndRecipientUserSeq(
             noteSeqs = command.noteSeqs,
             recipientUserSeq = tlUser.userSeq,
             trashedAfter = trashedAfter
         )
-        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = trashNoteSeqs)) {
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = deletableNoteSeqs)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
         }
         noteCommandRepository.deleteTrashByNoteSeqsAndRecipientUserSeq(

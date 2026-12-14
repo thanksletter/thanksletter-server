@@ -24,7 +24,7 @@ interface NoteSummaryQueryRepository {
         trashedAfter: LocalDateTime
     ): List<Long>
 
-    fun findTrashSeqsByNoteSeqsAndRecipientUserSeq(
+    fun findTrashOrDeletedSeqsByNoteSeqsAndRecipientUserSeq(
         noteSeqs: List<Long>,
         recipientUserSeq: Long,
         trashedAfter: LocalDateTime

@@ -116,7 +116,7 @@ internal class NoteSummaryQueryDslDao(
             .fetch()
     }
 
-    override fun findTrashSeqsByNoteSeqsAndRecipientUserSeq(
+    override fun findTrashOrDeletedSeqsByNoteSeqsAndRecipientUserSeq(
         noteSeqs: List<Long>,
         recipientUserSeq: Long,
         trashedAfter: LocalDateTime
@@ -132,8 +132,8 @@ internal class NoteSummaryQueryDslDao(
                 n.seq.`in`(noteSeqs),
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
-                n._recipientTrashedAt.gt(trashedAfter),
-                n._recipientDeletedAt.isNull,
+                n._recipientTrashedAt.gt(trashedAfter).and(n._recipientDeletedAt.isNull)
+                    .or(n._recipientDeletedAt.isNotNull),
                 ub.seq.isNull
             )
             .fetch()
