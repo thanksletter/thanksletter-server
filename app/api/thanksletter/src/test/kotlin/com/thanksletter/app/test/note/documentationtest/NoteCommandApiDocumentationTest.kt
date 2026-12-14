@@ -7,6 +7,7 @@ import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUN
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createEmptyTrashHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNotePermanentDeleteHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteRestoreHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteSendHandler
@@ -24,7 +25,7 @@ import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.del
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기 문서화 테스트")
 internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
@@ -40,6 +41,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         private val NOTE_SEQS_REQUEST = NoteSeqsRequest(noteSeqs = listOf(10L, 11L))
         private const val RESTORE_PATH = "/api/notes/trash/restore"
         private const val DELETE_PATH = "/api/notes/trash"
+        private const val EMPTY_TRASH_PATH = "/api/notes/trash/all"
     }
 
     @Autowired
@@ -233,5 +235,20 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isNotFound)
             .andDo(createNotePermanentDeleteHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "휴지통을 비우면 204 응답을 받는다.")
+    fun emptyTrashNoContentDocumentationTest() {
+        justRun {
+            noteCommandService.emptyTrash(
+                tlUser = any(),
+                deletedAt = any()
+            )
+        }
+
+        mockMvc.perform(delete(EMPTY_TRASH_PATH))
+            .andExpect(status().isNoContent)
+            .andDo(createEmptyTrashHandler(identifier = IDENTIFIER))
     }
 }

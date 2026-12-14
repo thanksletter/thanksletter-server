@@ -102,4 +102,13 @@ class NoteCommandApi(
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
+
+    @DeleteMapping(path = ["/trash/all"])
+    fun emptyTrash(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<Unit> {
+        noteCommandService.emptyTrash(
+            tlUser = thanksLetterUser,
+            deletedAt = Instant.now()
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
 }
