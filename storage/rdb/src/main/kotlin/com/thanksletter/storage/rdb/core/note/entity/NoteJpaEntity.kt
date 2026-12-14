@@ -29,6 +29,9 @@ class NoteJpaEntity(
     @Column(name = "signature")
     val signature: String,
 
+    @Column(name = "draft_id")
+    val draftId: String? = null,
+
     @Column(name = "read_at")
     private var _readAt: LocalDateTime? = null,
 

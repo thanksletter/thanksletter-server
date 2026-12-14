@@ -70,7 +70,8 @@ abstract class DatabaseTestBase {
             "rolling_paper_invitation",
             "rolling_paper_post_it",
             "rolling_paper_post_it_report",
-            "note"
+            "note",
+            "note_draft"
         )
         private val secureRandom = SecureRandom()
         private val jwtSecretKey = createRandomSecret()
@@ -763,6 +764,27 @@ abstract class DatabaseTestBase {
             "UPDATE note SET recipient_deleted_at = ? WHERE seq = ?",
             Timestamp.valueOf(deletedAt),
             noteSeq
+        )
+    }
+
+    protected fun findNoteDraftRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT user_seq, recipient_user_seq, content, signature, saved_at FROM note_draft ORDER BY seq")
+    }
+
+    protected fun insertNoteDraft(
+        userSeq: Long,
+        recipientUserSeq: Long?,
+        content: String,
+        savedAt: LocalDateTime,
+        draftId: String = "615d7027-7dc2-49b7-a952-9e341fb39337"
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO note_draft (user_seq, draft_id, recipient_user_seq, content, signature, saved_at) VALUES (?, ?, ?, ?, '지민', ?)",
+            userSeq,
+            draftId,
+            recipientUserSeq,
+            content,
+            Timestamp.valueOf(savedAt)
         )
     }
 

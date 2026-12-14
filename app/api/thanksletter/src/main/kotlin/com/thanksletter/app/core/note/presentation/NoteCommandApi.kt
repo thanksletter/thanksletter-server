@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.note.presentation
 
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.app.core.note.presentation.response.NoteSendResponse
@@ -13,6 +14,7 @@ import java.time.Instant
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -108,6 +110,22 @@ class NoteCommandApi(
         noteCommandService.emptyTrash(
             tlUser = thanksLetterUser,
             deletedAt = Instant.now()
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PutMapping(path = ["/draft"])
+    fun saveNoteDraft(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestBody request: NoteDraftSaveRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateNoteDraftSaveRequest(
+            request = request,
+            savedAt = Instant.now()
+        )
+        noteCommandService.saveNoteDraft(
+            tlUser = thanksLetterUser,
+            command = command
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }

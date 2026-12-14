@@ -1,9 +1,11 @@
 package com.thanksletter.app.core.note.presentation
 
+import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -21,6 +23,8 @@ class NoteClientValidator {
         const val CONTENT_TOO_LONG_MESSAGE = "쪽지 본문은 ${CONTENT_MAX_LENGTH}자까지 입력할 수 있습니다."
         const val SIGNATURE_EMPTY_MESSAGE = "서명을 입력해 주세요."
         const val SIGNATURE_TOO_LONG_MESSAGE = "서명은 ${SIGNATURE_MAX_LENGTH}자까지 입력할 수 있습니다."
+        const val INVALID_DRAFT_MESSAGE = "작성 중인 쪽지가 올바르지 않습니다."
+        private val DRAFT_ID_PATTERN = Regex(pattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         const val NOTE_SEQS_MAX_SIZE = 50
         const val NOTE_SEQ_INVALID_MESSAGE = "쪽지가 올바르지 않습니다."
         const val NOTE_SEQS_SIZE_MESSAGE = "쪽지는 한 번에 1개에서 ${NOTE_SEQS_MAX_SIZE}개까지 선택할 수 있습니다."
@@ -61,6 +65,7 @@ class NoteClientValidator {
             )
         }
         return NoteSendCommand(
+            draftId = request.draftId?.let { validateDraftId(draftId = it) },
             recipientUserSeq = recipientUserSeq,
             content = content,
             signature = signature
@@ -107,6 +112,48 @@ class NoteClientValidator {
             noteSeqs = noteSeqs,
             deletedAt = deletedAt
         )
+    }
+
+    fun validateNoteDraftSaveRequest(
+        request: NoteDraftSaveRequest,
+        savedAt: Instant
+    ): NoteDraftSaveCommand {
+        val recipientUserSeq = request.recipientUserSeq
+        if (recipientUserSeq != null && recipientUserSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "쪽지를 받을 사용자가 올바르지 않습니다."
+            )
+        }
+        val content = request.content.orEmpty()
+        if (CONTENT_MAX_LENGTH < content.codePointCount(0, content.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = CONTENT_TOO_LONG_MESSAGE
+            )
+        }
+        val signature = request.signature?.trim()?.ifEmpty { null }
+        if (signature != null && SIGNATURE_MAX_LENGTH < signature.codePointCount(0, signature.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = SIGNATURE_TOO_LONG_MESSAGE
+            )
+        }
+        return NoteDraftSaveCommand(
+            draftId = validateDraftId(draftId = request.draftId),
+            recipientUserSeq = recipientUserSeq,
+            content = content,
+            signature = signature,
+            savedAt = savedAt
+        )
+    }
+
+    private fun validateDraftId(draftId: String?): String {
+        val normalized = draftId?.lowercase()
+        if (normalized == null || !DRAFT_ID_PATTERN.matches(input = normalized)) {
+            throw CommonException.of(codeAndMessage = BAD_REQUEST, detailMessage = INVALID_DRAFT_MESSAGE)
+        }
+        return normalized
     }
 
     private fun validateNoteSeqs(noteSeqs: List<Long>?): List<Long> {
