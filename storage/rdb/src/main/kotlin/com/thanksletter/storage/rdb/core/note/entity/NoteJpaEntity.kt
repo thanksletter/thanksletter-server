@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import java.time.LocalDateTime
 
 @Entity
 @Table(name = "note")
@@ -26,11 +27,17 @@ class NoteJpaEntity(
     val content: String,
 
     @Column(name = "signature")
-    val signature: String
+    val signature: String,
+
+    @Column(name = "read_at")
+    private var _readAt: LocalDateTime? = null
 ) : BaseEntity() {
 
     companion object {
         const val CONTENT_MAX_LENGTH = 1_000
         const val SIGNATURE_MAX_LENGTH = 10
     }
+
+    val readAt: LocalDateTime?
+        get() = _readAt
 }

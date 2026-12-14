@@ -1,0 +1,12 @@
+package com.thanksletter.app.core.note.application
+
+import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+
+interface NoteQueryUseCase {
+    fun findReceivedNoteSummariesByCursor(
+        tlUser: ThanksLetterUser,
+        cursor: Cursor
+    ): List<NoteReceivedSummaryDto>
+}
