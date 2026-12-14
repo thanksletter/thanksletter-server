@@ -1,7 +1,13 @@
 package com.thanksletter.storage.rdb.core.note.repository
 
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
+import java.time.LocalDateTime
 
 interface NoteCommandRepository {
     fun save(note: NoteJpaEntity): NoteJpaEntity
+
+    fun markReadByNoteSeq(
+        noteSeq: Long,
+        readAt: LocalDateTime
+    ): Long
 }
