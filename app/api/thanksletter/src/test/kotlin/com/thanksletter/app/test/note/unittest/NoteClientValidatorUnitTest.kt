@@ -9,12 +9,16 @@ import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.SIGNATURE_EMPTY_MESSAGE
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.SIGNATURE_TOO_LONG_MESSAGE
 import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
+import com.thanksletter.app.core.note.presentation.request.NoteReportRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
+import com.thanksletter.domain.note.NoteReportReason.ETC
+import com.thanksletter.domain.note.NoteReportReason.SPAM
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.CONTENT_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.SIGNATURE_MAX_LENGTH
+import com.thanksletter.storage.rdb.core.note.entity.NoteReportJpaEntity.Companion.DETAIL_MAX_LENGTH
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
@@ -434,6 +438,111 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
                 exception.detailMessage shouldBe SIGNATURE_TOO_LONG_MESSAGE
+            }
+        }
+    }
+
+    describe(name = "쪽지 신고 요청 검증") {
+        val reportedAt = Instant.parse("2026-12-06T12:00:00Z")
+
+        context(name = "스팸 사유에 신고 내용이 없으면") {
+            it(name = "신고 내용 없이 Command를 반환한다.") {
+                val command = validator.validateNoteReportRequest(
+                    noteSeq = 1L,
+                    request = NoteReportRequest(
+                        reasonCode = SPAM,
+                        detail = null
+                    ),
+                    reportedAt = reportedAt
+                )
+
+                command.reasonCode shouldBe SPAM
+                command.detail shouldBe null
+            }
+        }
+
+        context(name = "기타 사유에 신고 내용이 500자이면") {
+            it(name = "신고 내용과 함께 Command를 반환한다.") {
+                val detail = "가".repeat(n = DETAIL_MAX_LENGTH)
+
+                val command = validator.validateNoteReportRequest(
+                    noteSeq = 1L,
+                    request = NoteReportRequest(
+                        reasonCode = ETC,
+                        detail = detail
+                    ),
+                    reportedAt = reportedAt
+                )
+
+                command.detail shouldBe detail
+            }
+        }
+
+        context(name = "신고 사유가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteReportRequest(
+                        noteSeq = 1L,
+                        request = NoteReportRequest(
+                            reasonCode = null,
+                            detail = null
+                        ),
+                        reportedAt = reportedAt
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "기타 사유에 신고 내용이 공백뿐이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteReportRequest(
+                        noteSeq = 1L,
+                        request = NoteReportRequest(
+                            reasonCode = ETC,
+                            detail = "   "
+                        ),
+                        reportedAt = reportedAt
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "신고 내용이 501자이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteReportRequest(
+                        noteSeq = 1L,
+                        request = NoteReportRequest(
+                            reasonCode = SPAM,
+                            detail = "가".repeat(n = DETAIL_MAX_LENGTH + 1)
+                        ),
+                        reportedAt = reportedAt
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "쪽지 식별자가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteReportRequest(
+                        noteSeq = 0L,
+                        request = NoteReportRequest(
+                            reasonCode = SPAM,
+                            detail = null
+                        ),
+                        reportedAt = reportedAt
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
             }
         }
     }

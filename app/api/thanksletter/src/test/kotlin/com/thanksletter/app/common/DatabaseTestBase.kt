@@ -71,7 +71,8 @@ abstract class DatabaseTestBase {
             "rolling_paper_post_it",
             "rolling_paper_post_it_report",
             "note",
-            "note_draft"
+            "note_draft",
+            "note_report"
         )
         private val secureRandom = SecureRandom()
         private val jwtSecretKey = createRandomSecret()
@@ -785,6 +786,30 @@ abstract class DatabaseTestBase {
             recipientUserSeq,
             content,
             Timestamp.valueOf(savedAt)
+        )
+    }
+
+    // TODO: 신고 조회 헬퍼를 QueryDsl로 작성해 보기 (#75 리뷰 학습 포인트)
+    protected fun findNoteReportRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT note_seq, reporter_user_seq, status, reason_code, detail FROM note_report ORDER BY seq")
+    }
+
+    protected fun findNoteReportedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT reported_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
+    protected fun updateNoteReportedAt(
+        noteSeq: Long,
+        reportedAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE note SET reported_at = ? WHERE seq = ?",
+            Timestamp.valueOf(reportedAt),
+            noteSeq
         )
     }
 

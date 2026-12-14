@@ -46,7 +46,8 @@ internal class NoteCommandJpaDao(
                 n.seq.`in`(noteSeqs),
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
-                n._recipientTrashedAt.isNull
+                n._recipientTrashedAt.isNull,
+                n._reportedAt.isNull
             )
             .execute()
     }
@@ -64,7 +65,8 @@ internal class NoteCommandJpaDao(
                 n.seq.`in`(noteSeqs),
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
-                n._recipientTrashedAt.gt(trashedAfter)
+                n._recipientTrashedAt.gt(trashedAfter),
+                n._reportedAt.isNull
             )
             .execute()
     }
@@ -83,7 +85,8 @@ internal class NoteCommandJpaDao(
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
                 n._recipientTrashedAt.gt(trashedAfter),
-                n._recipientDeletedAt.isNull
+                n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull
             )
             .execute()
     }
@@ -101,6 +104,7 @@ internal class NoteCommandJpaDao(
                 n._deleted.isFalse,
                 n._recipientTrashedAt.gt(trashedAfter),
                 n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull,
                 n.senderUserSeq.notIn(
                     JPAExpressions.select(ub.blockedUserSeq)
                         .from(ub)

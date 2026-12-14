@@ -3,17 +3,26 @@ package com.thanksletter.app.test.note.integrationtest
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.command.NoteReportCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.domain.note.NoteReportReason
+import com.thanksletter.domain.note.NoteReportReason.ETC
+import com.thanksletter.domain.note.NoteReportReason.HARASSMENT
+import com.thanksletter.domain.note.NoteReportStatus.DISMISSED
+import com.thanksletter.domain.note.NoteReportStatus.RECEIVED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.api.paging.Cursor
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -28,7 +37,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장, 신고 통합 테스트")
 internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -46,10 +55,14 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private val RESTORED_AT: Instant = Instant.parse("2026-12-10T00:00:00Z")
         private val DELETED_AT: Instant = Instant.parse("2026-12-04T12:00:00Z")
         private val SAVED_AT: Instant = Instant.parse("2026-12-05T12:00:00Z")
+        private val REPORTED_AT: Instant = Instant.parse("2026-12-06T12:00:00Z")
     }
 
     @Autowired
     private lateinit var noteCommandService: NoteCommandUseCase
+
+    @Autowired
+    private lateinit var noteQueryService: NoteQueryUseCase
 
     @BeforeEach
     fun setUp() {
@@ -958,6 +971,294 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         }
         assertEquals(1, findNoteRows().size)
         assertTrue(findNoteDraftRows().isEmpty())
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 괴롭힘으로 신고하면 신고를 접수하고 신고한 시각을 저장한다.")
+    fun receivedNoteReportTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+
+        noteCommandService.reportReceivedNote(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = createReportCommand(
+                noteSeq = noteSeq,
+                reasonCode = HARASSMENT,
+                detail = null
+            )
+        )
+
+        val reports = findNoteReportRows()
+        assertAll(
+            { assertEquals(LocalDateTime.ofInstant(REPORTED_AT, UTC), findNoteReportedAt(noteSeq = noteSeq)) },
+            { assertEquals(1, reports.size) },
+            { assertEquals(noteSeq, reports[0]["note_seq"]) },
+            { assertEquals(RECIPIENT_USER_SEQ, reports[0]["reporter_user_seq"]) },
+            { assertEquals(RECEIVED.name, reports[0]["status"]) },
+            { assertEquals(HARASSMENT.name, reports[0]["reason_code"]) },
+            { assertEquals(null, reports[0]["detail"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "휴지통에 있는 쪽지를 기타 사유로 신고하면 신고 내용과 함께 접수한다.")
+    fun trashNoteEtcReportTest() {
+        val noteSeq = insertTrashNotes(count = 1)[0]
+
+        noteCommandService.reportReceivedNote(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = createReportCommand(
+                noteSeq = noteSeq,
+                reasonCode = ETC,
+                detail = "계속 연락해요"
+            )
+        )
+
+        val reports = findNoteReportRows()
+        assertAll(
+            { assertEquals(ETC.name, reports[0]["reason_code"]) },
+            { assertEquals("계속 연락해요", reports[0]["detail"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "이미 신고한 쪽지를 다시 신고하면 NOTE_ALREADY_REPORTED 예외가 발생한다.")
+    fun reportedNoteReReportRejectionTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        updateNoteReportedAt(
+            noteSeq = noteSeq,
+            reportedAt = LocalDateTime.ofInstant(REPORTED_AT, UTC)
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.reportReceivedNote(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                command = createReportCommand(
+                    noteSeq = noteSeq,
+                    reasonCode = HARASSMENT,
+                    detail = null
+                )
+            )
+        }
+
+        assertEquals(NOTE_ALREADY_REPORTED, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 같은 쪽지를 동시에 두 번 신고하면 한 번만 접수한다.")
+    fun concurrentNoteReportTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        val tasks = (1..2).map {
+            {
+                noteCommandService.reportReceivedNote(
+                    tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                    command = createReportCommand(
+                        noteSeq = noteSeq,
+                        reasonCode = HARASSMENT,
+                        detail = null
+                    )
+                )
+            }
+        }
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+
+        val failure = results.single { it.isFailure }.exceptionOrNull()
+        assertAll(
+            { assertEquals(1, results.count { it.isSuccess }) },
+            { assertEquals(NOTE_ALREADY_REPORTED, (failure as NoteTypeException).codeAndMessage) },
+            { assertEquals(1, findNoteReportRows().size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 자신이 보낸 쪽지를 신고하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun senderNoteReportRejectionTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.reportReceivedNote(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                command = createReportCommand(
+                    noteSeq = noteSeq,
+                    reasonCode = HARASSMENT,
+                    detail = null
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
+            { assertTrue(findNoteReportRows().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "신고한 쪽지를 열람하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun reportedNoteReadRejectionTest() {
+        val noteSeq = insertReceivedNotes(count = 1)[0]
+        updateNoteReportedAt(
+            noteSeq = noteSeq,
+            reportedAt = LocalDateTime.ofInstant(REPORTED_AT, UTC)
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.readReceivedNote(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                noteSeq = noteSeq,
+                readAt = READ_AT
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 차단한 발신자의 쪽지는 신고할 수 없고 차단을 풀면 신고할 수 있다.")
+    fun blockedSenderNoteReportTest() {
+        val noteSeq = insertReceivedNotes(count = 1).single()
+        insertUserBlock(
+            blockerUserSeq = RECIPIENT_USER_SEQ,
+            blockedUserSeq = SENDER_USER_SEQ
+        )
+
+        val exception = assertThrows<NoteTypeException> { reportNote(noteSeq = noteSeq) }
+
+        assertAll(
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(null, findNoteReportedAt(noteSeq = noteSeq)) },
+            { assertTrue(findNoteReportRows().isEmpty()) }
+        )
+
+        updateUserBlockDeleted()
+        reportNote(noteSeq = noteSeq)
+
+        assertEquals(noteSeq, findNoteReportRows().single()["note_seq"])
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 받은 사람을 차단했어도 받은 사람은 신고할 수 있다.")
+    fun senderBlockedRecipientNoteReportTest() {
+        val noteSeq = insertReceivedNotes(count = 1).single()
+        insertUserBlock(
+            blockerUserSeq = SENDER_USER_SEQ,
+            blockedUserSeq = RECIPIENT_USER_SEQ
+        )
+
+        reportNote(noteSeq = noteSeq)
+
+        assertEquals(noteSeq, findNoteReportRows().single()["note_seq"])
+    }
+
+    @Test
+    @DisplayName(value = "없는 쪽지와 영구 삭제한 쪽지는 신고할 수 없다.")
+    fun missingOrDeletedNoteReportRejectionTest() {
+        val deletedNoteSeq = insertTrashNotes(count = 1).single()
+        updateNoteRecipientDeletedAt(
+            noteSeq = deletedNoteSeq,
+            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        )
+
+        listOf(MISSING_NOTE_SEQ, deletedNoteSeq).forEach { noteSeq ->
+            val exception = assertThrows<NoteTypeException> { reportNote(noteSeq = noteSeq) }
+
+            assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+        }
+        assertTrue(findNoteReportRows().isEmpty())
+    }
+
+    @Test
+    @DisplayName(value = "열람과 휴지통 이동이 신고와 동시에 실행되어도 신고 기록과 숨김 시각을 유지한다.")
+    fun concurrentNoteReportReadAndTrashTest() {
+        val noteSeq = insertReceivedNotes(count = 1).single()
+        val recipient = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ)
+        val tasks = listOf<() -> Unit>(
+            { reportNote(noteSeq = noteSeq) },
+            {
+                noteCommandService.readReceivedNote(
+                    tlUser = recipient,
+                    noteSeq = noteSeq,
+                    readAt = READ_AT
+                )
+            },
+            {
+                noteCommandService.removeReceivedNotes(
+                    tlUser = recipient,
+                    command = NoteRemoveCommand(
+                        noteSeqs = listOf(noteSeq),
+                        trashedAt = TRASHED_AT
+                    )
+                )
+            }
+        )
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+
+        results.first().getOrThrow()
+        results.drop(1).forEach { result ->
+            result.onFailure { assertEquals(NOTE_NOT_FOUND, (it as NoteTypeException).codeAndMessage) }
+        }
+        assertAll(
+            { assertEquals(noteSeq, findNoteReportRows().single()["note_seq"]) },
+            { assertEquals(LocalDateTime.ofInstant(REPORTED_AT, UTC), findNoteReportedAt(noteSeq = noteSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "신고가 반려되어도 휴지통에서 숨기고 휴지통 비우기 대상에서 제외한다.")
+    fun dismissedReportTrashTest() {
+        val (reportedNoteSeq, otherNoteSeq) = insertTrashNotes(count = 2)
+        val recipient = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ)
+        reportNote(noteSeq = reportedNoteSeq)
+        val updated = jdbcTemplate.update(
+            "UPDATE note_report SET status = ? WHERE note_seq = ?",
+            DISMISSED.name,
+            reportedNoteSeq
+        )
+        assertEquals(1, updated)
+
+        val trash = noteQueryService.findTrashNoteSummariesByCursor(
+            tlUser = recipient,
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            ),
+            now = DELETED_AT
+        )
+        noteCommandService.emptyTrash(
+            tlUser = recipient,
+            deletedAt = DELETED_AT
+        )
+
+        assertAll(
+            { assertEquals(listOf(otherNoteSeq), trash.map { it.noteSeq }) },
+            { assertEquals(null, findNoteRecipientDeletedAt(noteSeq = reportedNoteSeq)) },
+            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), findNoteRecipientDeletedAt(noteSeq = otherNoteSeq)) },
+            { assertEquals(LocalDateTime.ofInstant(REPORTED_AT, UTC), findNoteReportedAt(noteSeq = reportedNoteSeq)) }
+        )
+    }
+
+    private fun reportNote(noteSeq: Long) {
+        noteCommandService.reportReceivedNote(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = createReportCommand(
+                noteSeq = noteSeq,
+                reasonCode = HARASSMENT,
+                detail = null
+            )
+        )
+    }
+
+    private fun createReportCommand(
+        noteSeq: Long,
+        reasonCode: NoteReportReason,
+        detail: String?
+    ): NoteReportCommand {
+        return NoteReportCommand(
+            noteSeq = noteSeq,
+            reasonCode = reasonCode,
+            detail = detail,
+            reportedAt = REPORTED_AT
+        )
     }
 
     private fun createSendCommand(recipientUserSeq: Long): NoteSendCommand {

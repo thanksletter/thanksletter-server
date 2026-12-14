@@ -49,6 +49,7 @@ internal class NoteSummaryQueryDslDao(
                 n._deleted.isFalse,
                 n._recipientTrashedAt.isNull,
                 n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull,
                 ub.seq.isNull,
                 index?.let { n.seq.lt(it) }
             )
@@ -88,6 +89,7 @@ internal class NoteSummaryQueryDslDao(
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
                 n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull,
                 ub.seq.isNull
             )
             .fetchOne()
@@ -111,6 +113,7 @@ internal class NoteSummaryQueryDslDao(
                 n._deleted.isFalse,
                 n._recipientTrashedAt.isNull.or(n._recipientTrashedAt.gt(trashedAfter)),
                 n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull,
                 ub.seq.isNull
             )
             .fetch()
@@ -134,6 +137,7 @@ internal class NoteSummaryQueryDslDao(
                 n._deleted.isFalse,
                 n._recipientTrashedAt.gt(trashedAfter).and(n._recipientDeletedAt.isNull)
                     .or(n._recipientDeletedAt.isNotNull),
+                n._reportedAt.isNull,
                 ub.seq.isNull
             )
             .fetch()
@@ -208,6 +212,7 @@ internal class NoteSummaryQueryDslDao(
                 n._deleted.isFalse,
                 n._recipientTrashedAt.gt(trashedAfter),
                 n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull,
                 ub.seq.isNull,
                 index?.let { n.seq.lt(it) }
             )

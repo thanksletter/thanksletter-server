@@ -4,6 +4,7 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.modules.api.paging.Cursor
 import java.time.Instant
@@ -33,6 +34,9 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var noteQueryService: NoteQueryUseCase
+
+    @Autowired
+    private lateinit var noteSummaryQueryRepository: NoteSummaryQueryRepository
 
     @BeforeEach
     fun setUp() {
@@ -173,6 +177,65 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
+    }
+
+    @Test
+    @DisplayName(value = "상세 조회 쿼리는 신고한 쪽지를 반환하지 않는다.")
+    fun reportedNoteDetailQueryTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "신고 대상",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+
+        fun findDetail() = noteSummaryQueryRepository.findReceivedDetailByNoteSeqAndRecipientUserSeq(
+            noteSeq = noteSeq,
+            recipientUserSeq = RECIPIENT_USER_SEQ
+        )
+
+        assertEquals(noteSeq, findDetail()?.noteSeq)
+        updateNoteReportedAt(
+            noteSeq = noteSeq,
+            reportedAt = SENT_AT.plusDays(1)
+        )
+
+        assertNull(findDetail())
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 신고한 쪽지는 받은 쪽지 목록에서 제외하고 보낸 쪽지 목록에서는 조회한다.")
+    fun reportedNoteSummariesTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "신고",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteReportedAt(
+            noteSeq = noteSeq,
+            reportedAt = SENT_AT.plusDays(1)
+        )
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+
+        val receivedNotes = noteQueryService.findReceivedNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = cursor
+        )
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = cursor
+        )
+
+        assertAll(
+            { assertEquals(emptyList<Long>(), receivedNotes.map { it.noteSeq }) },
+            { assertEquals(listOf(noteSeq), sentNotes.map { it.noteSeq }) }
+        )
     }
 
     @Test

@@ -5,8 +5,10 @@ import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.command.NoteReportCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
@@ -18,15 +20,18 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDE
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
+import com.thanksletter.storage.rdb.core.note.entity.NoteReportJpaEntity
 import com.thanksletter.storage.rdb.core.note.repository.NoteCommandRepository
 import com.thanksletter.storage.rdb.core.note.repository.NoteDraftCommandRepository
 import com.thanksletter.storage.rdb.core.note.repository.NoteQueryRepository
+import com.thanksletter.storage.rdb.core.note.repository.NoteReportCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
 import java.time.temporal.ChronoUnit.SECONDS
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation.READ_COMMITTED
 import org.springframework.transaction.annotation.Transactional
 
 @Service
@@ -36,6 +41,7 @@ class NoteCommandService(
     private val noteQueryRepository: NoteQueryRepository,
     private val noteDraftCommandRepository: NoteDraftCommandRepository,
     private val userQueryRepository: UserQueryRepository,
+    private val noteReportCommandRepository: NoteReportCommandRepository,
     private val friendQueryService: FriendQueryUseCase
 ) : NoteCommandUseCase {
 
@@ -214,5 +220,29 @@ class NoteCommandService(
                 detailMessage = "친구에게만 쪽지를 보낼 수 있습니다."
             )
         }
+    }
+
+    // 없는 쪽지 번호에 대한 잠금 조회가 새 쪽지 삽입을 막지 않도록 한다.
+    @Transactional(isolation = READ_COMMITTED)
+    override fun reportReceivedNote(
+        tlUser: ThanksLetterUser,
+        command: NoteReportCommand
+    ) {
+        val note = noteQueryRepository.findReportTargetForUpdate(
+            noteSeq = command.noteSeq,
+            recipientUserSeq = tlUser.userSeq
+        ) ?: throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        if (note.isReportedBy(userSeq = tlUser.userSeq)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_ALREADY_REPORTED)
+        }
+        note.report(reportedAt = LocalDateTime.ofInstant(command.reportedAt.truncatedTo(SECONDS), UTC))
+        noteReportCommandRepository.save(
+            noteReport = NoteReportJpaEntity(
+                noteSeq = command.noteSeq,
+                reporterUserSeq = tlUser.userSeq,
+                reasonCode = command.reasonCode,
+                detail = command.detail
+            )
+        )
     }
 }

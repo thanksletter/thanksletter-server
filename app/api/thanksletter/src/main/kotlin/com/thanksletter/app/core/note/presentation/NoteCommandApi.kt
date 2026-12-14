@@ -2,6 +2,7 @@ package com.thanksletter.app.core.note.presentation
 
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
+import com.thanksletter.app.core.note.presentation.request.NoteReportRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.app.core.note.presentation.response.NoteSendResponse
@@ -128,5 +129,23 @@ class NoteCommandApi(
             command = command
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PostMapping(path = ["/{noteSeq}/reports"])
+    fun reportReceivedNote(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "noteSeq") noteSeq: Long,
+        @RequestBody request: NoteReportRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateNoteReportRequest(
+            noteSeq = noteSeq,
+            request = request,
+            reportedAt = Instant.now()
+        )
+        noteCommandService.reportReceivedNote(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = CREATED)
     }
 }
