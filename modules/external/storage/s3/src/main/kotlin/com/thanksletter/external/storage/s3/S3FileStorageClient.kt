@@ -6,9 +6,12 @@ import java.time.Duration
 import software.amazon.awssdk.awscore.AwsRequestOverrideConfiguration
 import software.amazon.awssdk.core.exception.SdkException
 import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.Delete
+import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException
+import software.amazon.awssdk.services.s3.model.ObjectIdentifier
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
 import software.amazon.awssdk.services.s3.model.S3Exception
 import software.amazon.awssdk.services.s3.presigner.S3Presigner
@@ -23,6 +26,7 @@ class S3FileStorageClient(
 
     companion object {
         private const val NOT_FOUND_STATUS_CODE = 404
+        private const val DELETE_BATCH_SIZE = 1_000
     }
 
     override fun createUploadUrl(
@@ -76,6 +80,33 @@ class S3FileStorageClient(
         return execute(message = "파일 정보를 조회하지 못했습니다.") {
             findContentLength(headObjectRequest = headObjectRequest)
         }
+    }
+
+    /** quiet 응답에는 실패한 객체만 포함된다. */
+    override fun deleteObjects(objectKeys: List<String>): Set<String> {
+        val failedKeys = mutableSetOf<String>()
+        objectKeys.chunked(size = DELETE_BATCH_SIZE).forEach { chunk ->
+            val objectIdentifiers = chunk.map { ObjectIdentifier.builder().key(it).build() }
+            val delete = Delete.builder()
+                .objects(objectIdentifiers)
+                .quiet(true)
+                .build()
+            val deleteObjectsRequest = DeleteObjectsRequest.builder()
+                .bucket(bucket)
+                .delete(delete)
+                .build()
+            val response = execute(message = "파일을 삭제하지 못했습니다.") {
+                s3Client.deleteObjects(deleteObjectsRequest)
+            }
+            response.errors().forEach { error ->
+                val key = error.key()
+                if (key == null || key !in chunk) {
+                    throw S3FileStorageException(message = "삭제 실패한 파일을 식별하지 못했습니다.", cause = null)
+                }
+                failedKeys.add(key)
+            }
+        }
+        return failedKeys
     }
 
     private fun findContentLength(headObjectRequest: HeadObjectRequest): Long? {

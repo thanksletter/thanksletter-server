@@ -18,14 +18,14 @@ internal class ImageCommandJpaDao(
         return image
     }
 
-    override fun deleteByImageTypeAndTargetSeq(
+    override fun deleteByImageTypeAndTargetSeqs(
         imageType: ImageType,
-        targetSeq: Long
+        targetSeqs: List<Long>
     ): Long {
         return queryFactory.delete(i)
             .where(
                 i.imageType.eq(imageType),
-                i.targetSeq.eq(targetSeq)
+                i.targetSeq.`in`(targetSeqs)
             )
             .execute()
     }

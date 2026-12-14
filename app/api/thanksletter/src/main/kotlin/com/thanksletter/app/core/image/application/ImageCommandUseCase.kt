@@ -2,6 +2,7 @@ package com.thanksletter.app.core.image.application
 
 import com.thanksletter.app.core.image.application.command.ImageAttachCommand
 import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
+import com.thanksletter.app.core.image.application.dto.ImageUploadCleanupDto
 import com.thanksletter.domain.image.ImageType
 
 interface ImageCommandUseCase {
@@ -19,4 +20,13 @@ interface ImageCommandUseCase {
         imageType: ImageType,
         targetSeq: Long
     )
+
+    fun deleteImagesByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    )
+
+    fun claimUnattachedImageUploads(imageUploadSeqs: List<Long>): List<ImageUploadCleanupDto>
+
+    fun deleteImageUploadsBySeqs(imageUploadSeqs: List<Long>): Long
 }

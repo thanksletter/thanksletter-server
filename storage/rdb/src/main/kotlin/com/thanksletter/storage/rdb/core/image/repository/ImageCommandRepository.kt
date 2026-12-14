@@ -6,8 +6,8 @@ import com.thanksletter.storage.rdb.core.image.entity.ImageJpaEntity
 interface ImageCommandRepository {
     fun save(image: ImageJpaEntity): ImageJpaEntity
 
-    fun deleteByImageTypeAndTargetSeq(
+    fun deleteByImageTypeAndTargetSeqs(
         imageType: ImageType,
-        targetSeq: Long
+        targetSeqs: List<Long>
     ): Long
 }

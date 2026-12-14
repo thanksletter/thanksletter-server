@@ -3,6 +3,7 @@ package com.thanksletter.app.core.image.application.service
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.command.ImageAttachCommand
 import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
+import com.thanksletter.app.core.image.application.dto.ImageUploadCleanupDto
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
@@ -14,6 +15,7 @@ import com.thanksletter.storage.rdb.core.image.repository.ImageQueryRepository
 import com.thanksletter.storage.rdb.core.image.repository.ImageUploadCommandRepository
 import com.thanksletter.storage.rdb.core.image.repository.ImageUploadQueryRepository
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation.READ_COMMITTED
 import org.springframework.transaction.annotation.Transactional
 
 @Service
@@ -64,6 +66,7 @@ class ImageCommandService(
         val uploadsByFileId = uploads.associateBy { it.fileId }
         fileIds.forEachIndexed { index, fileId ->
             val upload = uploadsByFileId.getValue(fileId)
+            upload.attach()
             imageCommandRepository.save(
                 image = ImageJpaEntity(
                     imageType = command.imageType,
@@ -83,9 +86,44 @@ class ImageCommandService(
         imageType: ImageType,
         targetSeq: Long
     ) {
-        imageCommandRepository.deleteByImageTypeAndTargetSeq(
+        deleteImagesByImageTypeAndTargetSeqs(
             imageType = imageType,
-            targetSeq = targetSeq
+            targetSeqs = listOf(targetSeq)
         )
+    }
+
+    @Transactional
+    override fun deleteImagesByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    ) {
+        val fileIds = imageQueryRepository.findFileIdsByImageTypeAndTargetSeqs(
+            imageType = imageType,
+            targetSeqs = targetSeqs
+        )
+        imageCommandRepository.deleteByImageTypeAndTargetSeqs(
+            imageType = imageType,
+            targetSeqs = targetSeqs
+        )
+        // 사진 연결이 끊긴 업로드는 연결되지 않은 사진 정리에서 파일까지 삭제한다.
+        imageUploadCommandRepository.detachByFileIds(fileIds = fileIds)
+    }
+
+    @Transactional(isolation = READ_COMMITTED)
+    override fun claimUnattachedImageUploads(imageUploadSeqs: List<Long>): List<ImageUploadCleanupDto> {
+        if (imageUploadSeqs.isEmpty()) {
+            return emptyList()
+        }
+        // 첨부와 같은 업로드 행을 잠근 뒤, 대기 중 커밋된 첨부까지 다시 확인한다.
+        val uploads = imageUploadQueryRepository.findBySeqsForUpdate(imageUploadSeqs = imageUploadSeqs)
+        return uploads.filterNot { it.attached }.map {
+            it.markForDeletion()
+            ImageUploadCleanupDto.from(upload = it)
+        }
+    }
+
+    @Transactional
+    override fun deleteImageUploadsBySeqs(imageUploadSeqs: List<Long>): Long {
+        return imageUploadCommandRepository.deleteBySeqs(imageUploadSeqs = imageUploadSeqs)
     }
 }

@@ -15,4 +15,6 @@ interface ImageFileStorageUseCase {
     ): String
 
     fun validateUploaded(uploads: List<ImageUploadDto>)
+
+    fun deleteFiles(objectKeys: List<String>): Set<String>
 }

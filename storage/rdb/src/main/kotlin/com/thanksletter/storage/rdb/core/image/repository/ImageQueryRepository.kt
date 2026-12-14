@@ -11,6 +11,11 @@ interface ImageQueryRepository {
         fileIds: List<String>
     ): List<String>
 
+    fun findFileIdsByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    ): List<String>
+
     fun findByImageTypeAndTargetSeq(
         imageType: ImageType,
         targetSeq: Long

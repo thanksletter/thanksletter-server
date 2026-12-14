@@ -24,4 +24,28 @@ class NoteRetentionUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "보관 기간이 지난 기준 시각 계산") {
+        val now = Instant.parse("2026-12-06T19:00:00Z")
+
+        context(name = "휴지통은") {
+            it(name = "30일 전 시각이다.") {
+                NoteRetention.calculateTrashExpiredBefore(now = now) shouldBe Instant.parse("2026-11-06T19:00:00Z")
+            }
+        }
+
+        context(name = "임시 저장은") {
+            it(name = "90일 전 시각이다.") {
+                NoteRetention.calculateDraftExpiredBefore(now = now) shouldBe Instant.parse("2026-09-07T19:00:00Z")
+            }
+        }
+
+        context(name = "보낸 쪽지는 2028년 2월 29일 기준이면") {
+            it(name = "3년 전 2월 28일 같은 시각이다.") {
+                val sentExpiredBefore = NoteRetention.calculateSentExpiredBefore(now = Instant.parse("2028-02-29T19:00:00Z"))
+
+                sentExpiredBefore shouldBe Instant.parse("2025-02-28T19:00:00Z")
+            }
+        }
+    }
 })

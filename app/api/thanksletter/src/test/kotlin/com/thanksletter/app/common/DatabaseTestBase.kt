@@ -865,7 +865,7 @@ abstract class DatabaseTestBase {
     }
 
     protected fun findImageUploadRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT user_seq, file_id, object_key, content_type, file_size FROM image_upload ORDER BY seq")
+        return jdbcTemplate.queryForList("SELECT user_seq, file_id, object_key, content_type, file_size, attached FROM image_upload ORDER BY seq")
     }
 
     protected fun insertImage(
@@ -879,6 +879,22 @@ abstract class DatabaseTestBase {
             targetSeq,
             "notes/$fileId.png",
             fileId
+        )
+        // 실제 첨부처럼 같은 파일의 업로드 기록을 연결 상태로 바꾼다.
+        jdbcTemplate.update("UPDATE image_upload SET attached = TRUE WHERE file_id = ?", fileId)
+    }
+
+    protected fun insertImageUpload(
+        userSeq: Long,
+        fileId: String,
+        createdAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO image_upload (user_seq, file_id, object_key, content_type, file_size, created_at) VALUES (?, ?, ?, 'image/png', 10, ?)",
+            userSeq,
+            fileId,
+            "notes/$fileId.png",
+            Timestamp.valueOf(createdAt)
         )
     }
 

@@ -2,10 +2,13 @@ package com.thanksletter.storage.rdb.core.note.repository
 
 import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
+import com.thanksletter.domain.note.NoteReportStatus.RECEIVED
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
+import com.thanksletter.storage.rdb.core.note.entity.QNoteReportJpaEntity.noteReportJpaEntity as nr
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
 import jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
+import java.time.LocalDateTime
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -44,5 +47,48 @@ internal class NoteQueryDslDao(
             )
             .setLockMode(PESSIMISTIC_WRITE)
             .fetchOne()
+    }
+
+    override fun findSeqsTrashedBeforeForUpdate(
+        trashedBefore: LocalDateTime,
+        size: Int
+    ): List<Long> {
+        return queryFactory.select(n.seq)
+            .from(n)
+            .where(
+                n._deleted.isFalse,
+                n._reportedAt.isNull,
+                n._recipientTrashedAt.loe(trashedBefore),
+                n._recipientDeletedAt.isNull
+            )
+            .orderBy(n._recipientTrashedAt.asc(), n.seq.asc())
+            .setLockMode(PESSIMISTIC_WRITE)
+            .limit(size.toLong())
+            .fetch()
+    }
+
+    override fun findSeqsCreatedBeforeForUpdate(
+        createdBefore: LocalDateTime,
+        size: Int
+    ): List<Long> {
+        val pendingReport = JPAExpressions.selectOne()
+            .from(nr)
+            .where(nr.noteSeq.eq(n.seq), nr.status.eq(RECEIVED), nr._deleted.isFalse)
+            .exists()
+        val lockedSeqs = queryFactory.select(n.seq)
+            .from(n)
+            .where(n._createdAt.loe(createdBefore), pendingReport.not())
+            .orderBy(n._createdAt.asc(), n.seq.asc())
+            .limit(size.toLong())
+            .setLockMode(PESSIMISTIC_WRITE)
+            .fetch()
+        if (lockedSeqs.isEmpty()) {
+            return emptyList()
+        }
+        // 쪽지 잠금을 기다리는 동안 접수된 신고도 삭제 전에 다시 확인한다.
+        return queryFactory.select(n.seq)
+            .from(n)
+            .where(n.seq.`in`(lockedSeqs), pendingReport.not())
+            .fetch()
     }
 }

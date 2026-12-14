@@ -8,6 +8,9 @@ import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.domain.image.ImageType
 import com.thanksletter.storage.rdb.core.image.repository.ImageQueryRepository
 import com.thanksletter.storage.rdb.core.image.repository.ImageUploadQueryRepository
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -52,5 +55,18 @@ class ImageQueryService(
             targetSeq = targetSeq
         )
         return images.map { ImageDto.from(image = it) }
+    }
+
+    @Transactional(readOnly = true)
+    override fun findUnattachedImageUploadSeqs(
+        afterSeq: Long,
+        createdBefore: Instant,
+        size: Int
+    ): List<Long> {
+        return imageUploadQueryRepository.findUnattachedSeqsCreatedBefore(
+            afterSeq = afterSeq,
+            createdBefore = LocalDateTime.ofInstant(createdBefore, UTC),
+            size = size
+        )
     }
 }

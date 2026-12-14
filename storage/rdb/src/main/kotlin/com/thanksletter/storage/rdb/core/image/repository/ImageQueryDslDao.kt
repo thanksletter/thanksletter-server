@@ -39,6 +39,22 @@ internal class ImageQueryDslDao(
             .fetch()
     }
 
+    override fun findFileIdsByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    ): List<String> {
+        if (targetSeqs.isEmpty()) {
+            return emptyList()
+        }
+        return queryFactory.select(i.fileId)
+            .from(i)
+            .where(
+                i.imageType.eq(imageType),
+                i.targetSeq.`in`(targetSeqs)
+            )
+            .fetch()
+    }
+
     override fun findByImageTypeAndTargetSeq(
         imageType: ImageType,
         targetSeq: Long
