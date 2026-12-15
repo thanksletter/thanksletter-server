@@ -45,6 +45,8 @@ class KakaoOAuthClient(
         private const val AUTHORIZATION_CODE = "authorization_code"
         private const val CODE = "code"
         private const val STATE = "state"
+        private const val SCOPE = "scope"
+        private const val PROFILE_NICKNAME = "profile_nickname"
         private const val ACCESS_TOKEN = "access_token"
         private const val ID = "id"
         private const val KAKAO_ACCOUNT = "kakao_account"
@@ -70,22 +72,17 @@ class KakaoOAuthClient(
     }
 
     fun createAuthorizationUrl(state: String): String {
-        return UriComponentsBuilder.fromUriString(AUTHORIZATION_URI)
+        return createAuthorizationUriBuilder(state = state)
+            .encode()
+            .build()
+            .toUriString()
+    }
+
+    fun createNicknameConsentUrl(state: String): String {
+        return createAuthorizationUriBuilder(state = state)
             .queryParam(
-                CLIENT_ID,
-                clientId
-            )
-            .queryParam(
-                REDIRECT_URI,
-                redirectUri
-            )
-            .queryParam(
-                RESPONSE_TYPE,
-                CODE
-            )
-            .queryParam(
-                STATE,
-                state
+                SCOPE,
+                PROFILE_NICKNAME
             )
             .encode()
             .build()
@@ -164,6 +161,26 @@ class KakaoOAuthClient(
             birthday = findText(node = account.path(BIRTHDAY)),
             birthdayType = findText(node = account.path(BIRTHDAY_TYPE))
         )
+    }
+
+    private fun createAuthorizationUriBuilder(state: String): UriComponentsBuilder {
+        return UriComponentsBuilder.fromUriString(AUTHORIZATION_URI)
+            .queryParam(
+                CLIENT_ID,
+                clientId
+            )
+            .queryParam(
+                REDIRECT_URI,
+                redirectUri
+            )
+            .queryParam(
+                RESPONSE_TYPE,
+                CODE
+            )
+            .queryParam(
+                STATE,
+                state
+            )
     }
 
     private fun createRestClient(connectTimeout: Duration): RestClient {

@@ -1,16 +1,20 @@
 package com.thanksletter.app.core.user.presentation
 
 import com.thanksletter.app.common.exception.LockCodeAndMessage.REQUEST_IN_PROGRESS
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.app.core.user.facade.LoginFacade.Companion.NICKNAME_CONSENT_STATE_PREFIX
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.LOGIN_STATE_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createAccessTokenCookie
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createExpiredLoginStateCookie
+import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createLoginStateCookie
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createRefreshTokenCookie
 import com.thanksletter.app.log
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 import com.thanksletter.modules.api.exception.BusinessException
 import com.thanksletter.modules.lock.exception.LockTypeException
 import com.thanksletter.support.log.ExceptionSummary.summarize
+import jakarta.servlet.http.HttpServletRequest
 import java.net.URI
 import org.springframework.http.HttpHeaders.SET_COOKIE
 import org.springframework.http.HttpStatus.FOUND
@@ -33,6 +37,7 @@ class LoginCallbackCommandApi(
     companion object {
         const val LOGIN_REDIRECT_PATH = "/"
         const val LOGIN_ERROR_PARAMETER_NAME = "loginError"
+        const val STATE_PARAMETER_NAME = "state"
         const val KAKAO_ERROR_PARAMETER_NAME = "error"
         const val KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME = "error_description"
         const val KAKAO_ACCESS_DENIED_ERROR = "access_denied"
@@ -44,7 +49,7 @@ class LoginCallbackCommandApi(
     @GetMapping(path = ["/login/callback"])
     fun login(
         @RequestParam(name = "code", required = false) code: String?,
-        @RequestParam(name = "state", required = false) state: String?,
+        @RequestParam(name = STATE_PARAMETER_NAME, required = false) state: String?,
         @RequestParam(name = KAKAO_ERROR_PARAMETER_NAME, required = false) error: String?,
         @RequestParam(name = KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME, required = false) errorDescription: String?,
         @CookieValue(name = LOGIN_STATE_COOKIE_NAME, required = false) stateCookie: String?
@@ -86,11 +91,17 @@ class LoginCallbackCommandApi(
     }
 
     @ExceptionHandler(BusinessException::class)
-    fun handleBusinessException(exception: BusinessException): ResponseEntity<Unit> {
+    fun handleBusinessException(
+        exception: BusinessException,
+        request: HttpServletRequest
+    ): ResponseEntity<Unit> {
         logLoginFailure(
             codeAndMessage = exception.codeAndMessage,
             exception = exception
         )
+        if (exception.codeAndMessage == SOCIAL_NICKNAME_REQUIRED && !isNicknameConsentRequested(request = request)) {
+            return createNicknameConsentRedirect()
+        }
         return createLoginFailureRedirect(codeAndMessage = exception.codeAndMessage)
     }
 
@@ -119,6 +130,24 @@ class LoginCallbackCommandApi(
             "카카오 로그인을 처리하지 못했습니다. 오류 코드: {}",
             codeAndMessage.name
         )
+    }
+
+    private fun isNicknameConsentRequested(request: HttpServletRequest): Boolean {
+        return request.getParameter(STATE_PARAMETER_NAME).orEmpty().startsWith(prefix = NICKNAME_CONSENT_STATE_PREFIX)
+    }
+
+    private fun createNicknameConsentRedirect(): ResponseEntity<Unit> {
+        val authorization = loginFacade.createNicknameConsentAuthorization()
+        return ResponseEntity.status(FOUND)
+            .location(URI.create(authorization.authorizationUrl))
+            .header(
+                SET_COOKIE,
+                createLoginStateCookie(
+                    state = authorization.state,
+                    maxAge = authorization.stateExpiration
+                ).toString()
+            )
+            .build()
     }
 
     private fun createLoginFailureRedirect(codeAndMessage: CodeAndMessage): ResponseEntity<Unit> {
