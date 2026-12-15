@@ -54,7 +54,6 @@ abstract class DatabaseTestBase {
         const val UNAVAILABLE_CODE = "unavailable"
         const val REDIRECT_URI_MISMATCH_CODE = "redirect-uri-mismatch"
         const val NO_NICKNAME_SUBJECT = "no-nickname"
-        const val NICKNAME_SCOPE = "profile_nickname"
         const val FAKE_GENDER = "female"
         const val FAKE_AGE_RANGE = "20~29"
         const val FAKE_BIRTHDAY = "0101"
@@ -939,7 +938,6 @@ abstract class DatabaseTestBase {
 
     private fun stubKakaoOAuthClient() {
         every { kakaoOAuthClient.createAuthorizationUrl(state = any()) } answers { "$FAKE_AUTHORIZATION_URL?state=${firstArg<String>()}" }
-        every { kakaoOAuthClient.createNicknameConsentUrl(state = any()) } answers { "$FAKE_AUTHORIZATION_URL?state=${firstArg<String>()}&scope=$NICKNAME_SCOPE" }
         every { kakaoOAuthClient.findAccessTokenByCode(code = any()) } answers { toFakeAccessToken(code = firstArg()) }
         every { kakaoOAuthClient.findUserByAccessToken(accessToken = any()) } answers { toFakeKakaoUser(accessToken = firstArg()) }
     }

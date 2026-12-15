@@ -7,10 +7,8 @@ import com.thanksletter.app.core.user.application.command.LoginCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
-import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.LoginFacade
-import com.thanksletter.app.core.user.facade.LoginFacade.Companion.NICKNAME_CONSENT_STATE_PREFIX
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import org.junit.jupiter.api.Assertions.assertAll
@@ -178,43 +176,25 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 닉네임 필요 오류가 발생하고 가입하지 않는다.")
-    fun noNicknameLoginRejectionTest() {
-        val exception = assertThrows(UserTypeException::class.java) { login(subject = NO_NICKNAME_SUBJECT) }
+    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 임의 닉네임으로 사용자를 생성한다.")
+    fun noNicknameLoginRandomNicknameSavingTest() {
+        login(subject = NO_NICKNAME_SUBJECT)
 
         assertAll(
-            { assertEquals(SOCIAL_NICKNAME_REQUIRED, exception.codeAndMessage) },
-            { assertEquals(0L, countUsers()) }
+            { assertEquals(1L, countUsers()) },
+            { assertTrue(findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT).isNotBlank()) }
         )
     }
 
     @Test
-    @DisplayName(value = "닉네임 추가 동의 주소를 생성하면 닉네임 동의 항목과 추가 동의 상태 값이 담긴다.")
-    fun nicknameConsentAuthorizationUrlTest() {
-        val authorization = loginFacade.createNicknameConsentAuthorization()
+    @DisplayName(value = "다시 로그인해도 임의 닉네임은 변경하지 않는다.")
+    fun reloginRandomNicknameKeepingTest() {
+        login(subject = NO_NICKNAME_SUBJECT)
+        val nickname = findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT)
 
-        val queryParams = UriComponentsBuilder.fromUriString(authorization.authorizationUrl).build().queryParams
-        assertAll(
-            { assertTrue(authorization.state.startsWith(prefix = NICKNAME_CONSENT_STATE_PREFIX)) },
-            { assertEquals(authorization.state, queryParams.getFirst("state")) },
-            { assertEquals(NICKNAME_SCOPE, queryParams.getFirst("scope")) }
-        )
-    }
+        login(subject = NO_NICKNAME_SUBJECT)
 
-    @Test
-    @DisplayName(value = "닉네임 추가 동의 후 로그인하면 사용자를 생성한다.")
-    fun nicknameConsentLoginUserCreationTest() {
-        val state = loginFacade.createNicknameConsentAuthorization().state
-
-        loginFacade.login(
-            command = LoginCommand(
-                code = "$VALID_CODE_PREFIX$SUBJECT",
-                state = state,
-                stateCookie = state
-            )
-        )
-
-        assertEquals(1L, countUsers())
+        assertEquals(nickname, findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT))
     }
 
     @Test
