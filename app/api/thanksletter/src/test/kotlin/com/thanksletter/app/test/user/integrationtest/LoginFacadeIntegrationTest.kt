@@ -10,6 +10,7 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.app.core.user.facade.LoginFacade.Companion.NICKNAME_CONSENT_STATE_PREFIX
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import org.junit.jupiter.api.Assertions.assertAll
@@ -185,6 +186,35 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
             { assertEquals(SOCIAL_NICKNAME_REQUIRED, exception.codeAndMessage) },
             { assertEquals(0L, countUsers()) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "닉네임 추가 동의 주소를 생성하면 닉네임 동의 항목과 추가 동의 상태 값이 담긴다.")
+    fun nicknameConsentAuthorizationUrlTest() {
+        val authorization = loginFacade.createNicknameConsentAuthorization()
+
+        val queryParams = UriComponentsBuilder.fromUriString(authorization.authorizationUrl).build().queryParams
+        assertAll(
+            { assertTrue(authorization.state.startsWith(prefix = NICKNAME_CONSENT_STATE_PREFIX)) },
+            { assertEquals(authorization.state, queryParams.getFirst("state")) },
+            { assertEquals(NICKNAME_SCOPE, queryParams.getFirst("scope")) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "닉네임 추가 동의 후 로그인하면 사용자를 생성한다.")
+    fun nicknameConsentLoginUserCreationTest() {
+        val state = loginFacade.createNicknameConsentAuthorization().state
+
+        loginFacade.login(
+            command = LoginCommand(
+                code = "$VALID_CODE_PREFIX$SUBJECT",
+                state = state,
+                stateCookie = state
+            )
+        )
+
+        assertEquals(1L, countUsers())
     }
 
     @Test
