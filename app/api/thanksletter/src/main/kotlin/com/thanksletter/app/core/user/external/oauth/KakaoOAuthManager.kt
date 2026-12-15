@@ -21,10 +21,6 @@ class KakaoOAuthManager(
         return kakaoOAuthClient.createAuthorizationUrl(state = state)
     }
 
-    fun createNicknameConsentUrl(state: String): String {
-        return kakaoOAuthClient.createNicknameConsentUrl(state = state)
-    }
-
     fun findSocialUserByCode(code: String): SocialUserDto {
         val kakaoUser = try {
             val accessToken = kakaoOAuthClient.findAccessTokenByCode(code = code)

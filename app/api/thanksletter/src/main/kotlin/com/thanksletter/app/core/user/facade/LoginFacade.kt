@@ -31,7 +31,6 @@ class LoginFacade(
 ) {
 
     companion object {
-        const val NICKNAME_CONSENT_STATE_PREFIX = "nickname-consent-"
         private const val SOCIAL_ACCOUNT_LOCK_KEY_PREFIX = "social-account"
     }
 
@@ -40,16 +39,6 @@ class LoginFacade(
         loginStateCommandService.saveLoginState(state = state)
         return AuthorizationDto(
             authorizationUrl = kakaoOAuthManager.createAuthorizationUrl(state = state),
-            state = state,
-            stateExpiration = LOGIN_STATE_EXPIRATION
-        )
-    }
-
-    fun createNicknameConsentAuthorization(): AuthorizationDto {
-        val state = NICKNAME_CONSENT_STATE_PREFIX + UUID.randomUUID()
-        loginStateCommandService.saveLoginState(state = state)
-        return AuthorizationDto(
-            authorizationUrl = kakaoOAuthManager.createNicknameConsentUrl(state = state),
             state = state,
             stateExpiration = LOGIN_STATE_EXPIRATION
         )
