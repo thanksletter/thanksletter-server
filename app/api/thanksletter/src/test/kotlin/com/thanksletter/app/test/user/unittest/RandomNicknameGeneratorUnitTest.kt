@@ -5,6 +5,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJ
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldHaveAtLeastSize
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldMatch
 
 class RandomNicknameGeneratorUnitTest : DescribeSpec(body = {
@@ -28,6 +29,22 @@ class RandomNicknameGeneratorUnitTest : DescribeSpec(body = {
                 val nicknames = List(size = generationCount) { RandomNicknameGenerator.generate() }
 
                 nicknames.toSet() shouldHaveAtLeastSize generationCount / 2
+            }
+        }
+    }
+
+    describe(name = "임의 닉네임 확인") {
+        context(name = "생성한 닉네임이면") {
+            it(name = "true를 반환한다.") {
+                val nicknames = List(size = generationCount) { RandomNicknameGenerator.generate() }
+
+                nicknames.all { RandomNicknameGenerator.isRandomNickname(nickname = it) } shouldBe true
+            }
+        }
+
+        context(name = "사용자가 입력한 닉네임이면") {
+            it(name = "false를 반환한다.") {
+                RandomNicknameGenerator.isRandomNickname(nickname = "지민_1413") shouldBe false
             }
         }
     }
