@@ -6,6 +6,7 @@ import com.thanksletter.app.core.user.application.command.SocialProfileUpdateCom
 import com.thanksletter.app.core.user.application.command.UserCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -71,6 +72,16 @@ class UserCommandService(
         val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
             ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
         user.updateInvitationAutoFriend(invitationAutoFriend = command.invitationAutoFriend)
+    }
+
+    @Transactional
+    override fun updateNickname(
+        tlUser: ThanksLetterUser,
+        command: UserNicknameUpdateCommand
+    ) {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
+            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        user.updateNickname(nickname = command.nickname)
     }
 
     @Transactional

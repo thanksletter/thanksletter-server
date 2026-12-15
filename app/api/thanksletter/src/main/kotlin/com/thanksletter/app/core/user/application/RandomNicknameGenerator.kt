@@ -42,6 +42,9 @@ object RandomNicknameGenerator {
         "기린",
         "담비"
     )
+    private val RANDOM_NICKNAME_PATTERN = Regex(
+        pattern = "(${ADJECTIVES.joinToString(separator = "|")})(${ANIMALS.joinToString(separator = "|")})_[0-9]{$NUMBER_LENGTH}"
+    )
     private val secureRandom = SecureRandom()
 
     fun generate(): String {
@@ -52,5 +55,9 @@ object RandomNicknameGenerator {
             padChar = '0'
         )
         return "$adjective${animal}_$number"
+    }
+
+    fun isRandomNickname(nickname: String): Boolean {
+        return RANDOM_NICKNAME_PATTERN.matches(input = nickname)
     }
 }

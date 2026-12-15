@@ -1,11 +1,13 @@
 package com.thanksletter.app.core.user.application.dto
 
+import com.thanksletter.app.core.user.application.RandomNicknameGenerator
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity
 import com.thanksletter.storage.rdb.core.user.entity.UserSocialAccountJpaEntity
 
 data class UserProfileDto(
     val userSeq: Long,
     val nickname: String,
+    val randomNickname: Boolean,
     val profileImageUrl: String?,
     val friendListPublic: Boolean,
     val invitationAutoFriend: Boolean,
@@ -20,6 +22,7 @@ data class UserProfileDto(
             return UserProfileDto(
                 userSeq = user.seq!!,
                 nickname = user.nickname,
+                randomNickname = RandomNicknameGenerator.isRandomNickname(nickname = user.nickname),
                 profileImageUrl = userSocialAccount?.profileImageUrl,
                 friendListPublic = user.friendListPublic,
                 invitationAutoFriend = user.invitationAutoFriend,
