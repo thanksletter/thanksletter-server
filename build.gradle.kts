@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.noarg.gradle.NoArgExtension
 import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 plugins {
+    jacoco
     kotlin("jvm") apply false
     kotlin("kapt") apply false
     kotlin("plugin.spring") apply false
@@ -26,8 +27,11 @@ allprojects {
     }
 }
 
-configure(subprojects.filter { it.childProjects.isEmpty() }) {
+val leafProjects = subprojects.filter { it.childProjects.isEmpty() }
+
+configure(leafProjects) {
     apply(plugin = "java")
+    apply(plugin = "jacoco")
     apply(plugin = "java-library")
     apply(plugin = "org.springframework.boot")
     apply(plugin = "org.jetbrains.kotlin.jvm")
@@ -105,5 +109,16 @@ configure(subprojects.filter { it.childProjects.isEmpty() }) {
 
     tasks.withType<BootJar> {
         enabled = false
+    }
+}
+
+tasks.register<JacocoReport>("jacocoRootReport") {
+    dependsOn(leafProjects.map { "${it.path}:test" })
+    executionData(leafProjects.map { it.layout.buildDirectory.file("jacoco/test.exec") })
+    sourceDirectories.from(leafProjects.map { it.file("src/main/kotlin") })
+    classDirectories.from(leafProjects.map { it.layout.buildDirectory.dir("classes/kotlin/main") })
+    reports {
+        xml.required = true
+        html.required = false
     }
 }
