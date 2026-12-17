@@ -30,6 +30,7 @@ class UserJpaEntity(
 ) : BaseEntity() {
 
     companion object {
+        const val NICKNAME_MAX_LENGTH = 10
         const val WITHDRAWN_USER_NICKNAME = "탈퇴한 사용자"
     }
 
@@ -44,6 +45,10 @@ class UserJpaEntity(
 
     val phoneVerified: Boolean
         get() = _phoneNumber != null
+
+    fun updateNickname(nickname: String) {
+        this._nickname = nickname
+    }
 
     fun updateInvitationAutoFriend(invitationAutoFriend: Boolean) {
         this._invitationAutoFriend = invitationAutoFriend
