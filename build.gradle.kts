@@ -15,6 +15,7 @@ plugins {
     id("io.spring.dependency-management") apply false
     id("org.springframework.boot") apply false
     id("com.google.cloud.tools.jib") apply false
+    id("org.jetbrains.kotlinx.kover") apply false
 }
 
 allprojects {
@@ -37,6 +38,7 @@ configure(subprojects.filter { it.childProjects.isEmpty() }) {
     apply(plugin = "org.jetbrains.kotlin.plugin.allopen")
     apply(plugin = "org.jetbrains.kotlin.plugin.noarg")
     apply(plugin = "io.spring.dependency-management")
+    apply(plugin = "org.jetbrains.kotlinx.kover")
 
     configure<JavaPluginExtension> {
         toolchain {
