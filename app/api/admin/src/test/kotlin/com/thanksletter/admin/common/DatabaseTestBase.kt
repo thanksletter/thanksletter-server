@@ -9,8 +9,6 @@ import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.dto.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
-import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
-import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
 import io.mockk.every
 import jakarta.servlet.http.Cookie
 import java.nio.charset.StandardCharsets
@@ -76,7 +74,6 @@ abstract class DatabaseTestBase {
         private val redisContainer: RedisContainer = RedisContainer(DockerImageName.parse(REDIS_IMAGE)).apply { start() }
 
         private var tablesCreated = false
-        private var userQueryWarmedUp = false
 
         @JvmStatic
         @DynamicPropertySource
@@ -124,13 +121,9 @@ abstract class DatabaseTestBase {
     @Autowired
     private lateinit var stringRedisTemplate: StringRedisTemplate
 
-    @Autowired
-    private lateinit var userQueryRepository: UserQueryRepository
-
     @BeforeEach
     fun initialize() {
         createTablesOnce()
-        warmUpUserQueryOnce()
         truncateTables()
         flushRedis()
         stubKakaoOAuthClient()
@@ -273,17 +266,6 @@ abstract class DatabaseTestBase {
             }
         )
         tablesCreated = true
-    }
-
-    private fun warmUpUserQueryOnce() {
-        if (userQueryWarmedUp) {
-            return
-        }
-        userQueryRepository.findActiveByProviderAndProviderSubject(
-            provider = KAKAO.code,
-            providerSubject = UUID.randomUUID().toString()
-        )
-        userQueryWarmedUp = true
     }
 
     private fun truncateTables() {
