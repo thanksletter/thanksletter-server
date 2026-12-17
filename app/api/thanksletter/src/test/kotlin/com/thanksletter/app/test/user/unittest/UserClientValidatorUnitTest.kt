@@ -8,6 +8,7 @@ import com.thanksletter.app.core.user.presentation.UserClientValidator
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import io.kotest.assertions.throwables.shouldNotThrowAny
@@ -184,6 +185,54 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateUserInvitationAutoFriendUpdateRequest(request = UserInvitationAutoFriendUpdateRequest(invitationAutoFriend = null))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "닉네임 변경 요청 검증") {
+        context(name = "앞뒤에 공백이 있으면") {
+            it(name = "공백을 제거한 Command를 반환한다.") {
+                val command = validator.validateUserNicknameUpdateRequest(request = UserNicknameUpdateRequest(nickname = " 지민 "))
+
+                command.nickname shouldBe "지민"
+            }
+        }
+
+        context(name = "10자이면") {
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateUserNicknameUpdateRequest(request = UserNicknameUpdateRequest(nickname = "가".repeat(n = 10)))
+
+                command.shouldNotBeNull()
+            }
+        }
+
+        context(name = "닉네임이 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserNicknameUpdateRequest(request = UserNicknameUpdateRequest(nickname = null))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "공백만 있으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserNicknameUpdateRequest(request = UserNicknameUpdateRequest(nickname = " "))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "10자를 초과하면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserNicknameUpdateRequest(request = UserNicknameUpdateRequest(nickname = "가".repeat(n = 11)))
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

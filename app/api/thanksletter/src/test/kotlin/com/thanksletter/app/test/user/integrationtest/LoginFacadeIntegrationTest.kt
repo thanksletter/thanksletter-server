@@ -7,7 +7,6 @@ import com.thanksletter.app.core.user.application.command.LoginCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
-import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
@@ -177,14 +176,25 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 닉네임 필요 오류가 발생하고 가입하지 않는다.")
-    fun noNicknameLoginRejectionTest() {
-        val exception = assertThrows(UserTypeException::class.java) { login(subject = NO_NICKNAME_SUBJECT) }
+    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 임의 닉네임으로 사용자를 생성한다.")
+    fun noNicknameLoginRandomNicknameSavingTest() {
+        login(subject = NO_NICKNAME_SUBJECT)
 
         assertAll(
-            { assertEquals(SOCIAL_NICKNAME_REQUIRED, exception.codeAndMessage) },
-            { assertEquals(0L, countUsers()) }
+            { assertEquals(1L, countUsers()) },
+            { assertTrue(findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT).isNotBlank()) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "다시 로그인해도 임의 닉네임은 변경하지 않는다.")
+    fun reloginRandomNicknameKeepingTest() {
+        login(subject = NO_NICKNAME_SUBJECT)
+        val nickname = findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT)
+
+        login(subject = NO_NICKNAME_SUBJECT)
+
+        assertEquals(nickname, findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT))
     }
 
     @Test

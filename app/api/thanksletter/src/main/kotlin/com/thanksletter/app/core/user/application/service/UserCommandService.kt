@@ -1,11 +1,12 @@
 package com.thanksletter.app.core.user.application.service
 
+import com.thanksletter.app.core.user.application.RandomNicknameGenerator
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.SocialProfileUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
-import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
+import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -37,10 +38,7 @@ class UserCommandService(
         if (existingUser != null) {
             return existingUser.seq!!
         }
-        val nickname = command.nickname()
-        if (nickname.isNullOrBlank()) {
-            throw UserTypeException.from(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)
-        }
+        val nickname = command.nickname()?.ifBlank { null } ?: RandomNicknameGenerator.generate()
         val user = userCommandRepository.save(user = command.toUserEntity(nickname = nickname))
         val userSeq = user.seq!!
         userSocialAccountCommandRepository.save(userSocialAccount = command.toUserSocialAccountEntity(userSeq = userSeq))
@@ -74,6 +72,16 @@ class UserCommandService(
         val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
             ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
         user.updateInvitationAutoFriend(invitationAutoFriend = command.invitationAutoFriend)
+    }
+
+    @Transactional
+    override fun updateNickname(
+        tlUser: ThanksLetterUser,
+        command: UserNicknameUpdateCommand
+    ) {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
+            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        user.updateNickname(nickname = command.nickname)
     }
 
     @Transactional

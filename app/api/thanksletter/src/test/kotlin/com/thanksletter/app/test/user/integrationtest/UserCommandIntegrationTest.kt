@@ -4,6 +4,7 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -106,5 +107,31 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
         )
 
         assertTrue(findUserInvitationAutoFriend(userSeq = USER_SEQ))
+    }
+
+    @Test
+    @DisplayName(value = "닉네임을 변경하면 변경한 닉네임이 저장된다.")
+    fun nicknameUpdateTest() {
+        userCommandService.updateNickname(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserNicknameUpdateCommand(nickname = "새 닉네임")
+        )
+
+        assertEquals("새 닉네임", findNicknameByProviderSubject(providerSubject = "subject-$USER_SEQ"))
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴한 사용자가 닉네임을 변경하면 UserTypeException이 발생한다.")
+    fun withdrawnUserNicknameUpdateTest() {
+        updateUserDeleted(userSeq = USER_SEQ)
+
+        val exception = assertThrows<UserTypeException> {
+            userCommandService.updateNickname(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                command = UserNicknameUpdateCommand(nickname = "새 닉네임")
+            )
+        }
+
+        assertEquals(USER_NOT_FOUND, exception.codeAndMessage)
     }
 }
