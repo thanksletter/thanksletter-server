@@ -2,9 +2,12 @@ package com.thanksletter.app.test.rollingpaper.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.domain.rollingpaper.RollingPaperType
 import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
+import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
 import org.junit.jupiter.api.Assertions.assertAll
@@ -13,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.security.crypto.password.PasswordEncoder
 
@@ -81,6 +85,47 @@ internal class RollingPaperFacadeIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(3, countRollingPapersByUserSeq(userSeq = OWNER_USER_SEQ))
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 롤링 페이퍼가 없으면 직접 생성할 수 있고 멤버는 저장하지 않는다.")
+    fun personalRollingPaperCreateTest() {
+        val rollingPaperId = rollingPaperFacade.createRollingPaper(
+            command = createCommand(
+                paperType = PERSONAL,
+                password = null
+            )
+        )
+
+        val rollingPaper = findRollingPaperRow(rollingPaperId = rollingPaperId)
+        assertAll(
+            { assertEquals(PERSONAL.name, rollingPaper["paper_type"]) },
+            { assertEquals(emptyList<Long>(), findMemberUserSeqs(rollingPaperSeq = rollingPaper["seq"] as Long)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 롤링 페이퍼가 이미 있으면 RollingPaperTypeException이 발생한다.")
+    fun duplicatePersonalRollingPaperCreateRejectionTest() {
+        insertRollingPaper(
+            rollingPaperId = "mine000001",
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperFacade.createRollingPaper(
+                command = createCommand(
+                    paperType = PERSONAL,
+                    password = null
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(PERSONAL_ROLLING_PAPER_ALREADY_EXISTS, exception.codeAndMessage) },
+            { assertEquals(1, countRollingPapersByUserSeq(userSeq = OWNER_USER_SEQ)) }
+        )
     }
 
     private fun createCommand(

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
@@ -24,6 +25,7 @@ import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingP
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperUpdateHandler
 import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.CLOSED
 import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
+import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.MINT
@@ -95,6 +97,20 @@ internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase()
                 .content(objectMapper.writeValueAsString(GROUP_CREATE_REQUEST))
         )
             .andExpect(status().isCreated)
+            .andDo(createRollingPaperCreateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 롤링 페이퍼가 이미 있으면 409 응답을 받는다.")
+    fun personalRollingPaperCreateConflictDocumentationTest() {
+        every { rollingPaperFacade.createRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_ALREADY_EXISTS)
+
+        mockMvc.perform(
+            post(CREATE_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(GROUP_CREATE_REQUEST.copy(paperType = PERSONAL)))
+        )
+            .andExpect(status().isConflict)
             .andDo(createRollingPaperCreateHandler(identifier = IDENTIFIER))
     }
 
