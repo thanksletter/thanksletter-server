@@ -28,6 +28,7 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         private const val SUBJECT = "1001"
         private const val OTHER_SUBJECT = "1002"
         private const val CONCURRENT_LOGIN_COUNT = 3
+        private const val EXISTING_USER_SEQ = 10L
     }
 
     @Autowired
@@ -155,6 +156,74 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         assertAll(
             { assertTrue(results.all { it.isSuccess }) },
             { assertEquals(1L, countUsers()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "처음 로그인하면 나에게 받기 롤링 페이퍼를 생성한다.")
+    fun firstLoginPersonalRollingPaperCreationTest() {
+        val token = login(subject = SUBJECT)
+
+        val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken).userSeq
+        val personalRollingPapers = findPersonalRollingPaperRows(userSeq = userSeq)
+        assertAll(
+            { assertEquals(1, personalRollingPapers.size) },
+            { assertEquals("내 롤링 페이퍼", personalRollingPapers.first()["title"]) },
+            { assertEquals("SKY", personalRollingPapers.first()["background_color"]) },
+            { assertEquals("DOTS", personalRollingPapers.first()["background_pattern"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "다시 로그인해도 나에게 받기 롤링 페이퍼를 추가로 생성하지 않는다.")
+    fun reloginPersonalRollingPaperKeepingTest() {
+        val token = login(subject = SUBJECT)
+
+        login(subject = SUBJECT)
+
+        val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken).userSeq
+        assertEquals(1, findPersonalRollingPaperRows(userSeq = userSeq).size)
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 롤링 페이퍼가 없는 기존 사용자가 로그인하면 롤링 페이퍼를 생성한다.")
+    fun existingUserLoginPersonalRollingPaperCreationTest() {
+        insertUserSocialAccount(
+            userSeq = EXISTING_USER_SEQ,
+            nickname = "기존 사용자"
+        )
+
+        login(subject = "subject-$EXISTING_USER_SEQ")
+
+        assertAll(
+            { assertEquals(1L, countUsers()) },
+            { assertEquals(1, findPersonalRollingPaperRows(userSeq = EXISTING_USER_SEQ).size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 카카오 계정으로 동시에 처음 로그인해도 나에게 받기 롤링 페이퍼는 하나만 생성한다.")
+    fun concurrentFirstLoginSinglePersonalRollingPaperCreationTest() {
+        val states = List(CONCURRENT_LOGIN_COUNT) { loginFacade.createAuthorization().state }
+
+        val results = ConcurrencyExecutor.run(
+            tasks = states.map { state ->
+                {
+                    loginFacade.login(
+                        command = LoginCommand(
+                            code = "$VALID_CODE_PREFIX$SUBJECT",
+                            state = state,
+                            stateCookie = state
+                        )
+                    )
+                }
+            }
+        )
+
+        val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = results.first().getOrThrow().accessToken).userSeq
+        assertAll(
+            { assertTrue(results.all { it.isSuccess }) },
+            { assertEquals(1, findPersonalRollingPaperRows(userSeq = userSeq).size) }
         )
     }
 

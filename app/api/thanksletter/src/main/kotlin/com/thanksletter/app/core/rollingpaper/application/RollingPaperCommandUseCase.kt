@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.application
 
+import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
@@ -9,6 +10,8 @@ import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface RollingPaperCommandUseCase {
     fun createRollingPaper(command: RollingPaperCreateCommand): String
+
+    fun createPersonalRollingPaperIfAbsent(command: PersonalRollingPaperCreateCommand)
 
     fun updateRollingPaper(
         tlUser: ThanksLetterUser,

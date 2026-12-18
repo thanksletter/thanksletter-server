@@ -413,6 +413,13 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findPersonalRollingPaperRows(userSeq: Long): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList(
+            "SELECT title, background_color, background_pattern FROM rolling_paper WHERE user_seq = ? AND paper_type = 'PERSONAL'",
+            userSeq
+        )
+    }
+
     protected fun countRollingPapersByUserSeq(userSeq: Long): Int {
         return jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM rolling_paper WHERE user_seq = ?",
