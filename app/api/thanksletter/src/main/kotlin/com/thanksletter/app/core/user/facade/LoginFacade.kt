@@ -1,5 +1,7 @@
 package com.thanksletter.app.core.user.facade
 
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
 import com.thanksletter.app.core.user.application.LoginStateCommandUseCase
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
@@ -27,11 +29,13 @@ class LoginFacade(
     private val userQueryService: UserQueryUseCase,
     private val userCommandService: UserCommandUseCase,
     private val tokenCommandService: TokenCommandUseCase,
+    private val rollingPaperCommandService: RollingPaperCommandUseCase,
     private val lockExecutor: LockExecutor
 ) {
 
     companion object {
         private const val SOCIAL_ACCOUNT_LOCK_KEY_PREFIX = "social-account"
+        private const val ROLLING_PAPER_CREATE_LOCK_KEY_PREFIX = "rolling-paper-create"
     }
 
     fun createAuthorization(): AuthorizationDto {
@@ -61,8 +65,14 @@ class LoginFacade(
                 )
             )
         }
-        val userSeq = activeUserSeq ?: createUserWithLock(socialUser = socialUser)
+        val userSeq = activeUserSeq ?: signUp(socialUser = socialUser)
         return tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
+    }
+
+    private fun signUp(socialUser: SocialUserDto): Long {
+        val userSeq = createUserWithLock(socialUser = socialUser)
+        createPersonalRollingPaperWithLock(userSeq = userSeq)
+        return userSeq
     }
 
     private fun createUserWithLock(socialUser: SocialUserDto): Long {
@@ -73,6 +83,14 @@ class LoginFacade(
                     socialAccount = socialAccount,
                     socialProfile = socialUser.socialProfile
                 )
+            )
+        }
+    }
+
+    private fun createPersonalRollingPaperWithLock(userSeq: Long) {
+        lockExecutor.executeWithLock(key = "$ROLLING_PAPER_CREATE_LOCK_KEY_PREFIX:$userSeq") {
+            rollingPaperCommandService.createPersonalRollingPaperIfAbsent(
+                command = PersonalRollingPaperCreateCommand(userSeq = userSeq)
             )
         }
     }

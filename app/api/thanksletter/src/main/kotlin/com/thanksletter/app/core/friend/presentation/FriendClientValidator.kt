@@ -10,6 +10,10 @@ import org.springframework.stereotype.Component
 @Component
 class FriendClientValidator {
 
+    companion object {
+        private val INVITATION_TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{32}$")
+    }
+
     fun validateFriendRequestCreateRequest(
         request: FriendRequestCreateRequest,
         requestedAt: Instant
@@ -50,6 +54,15 @@ class FriendClientValidator {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "친구 목록을 조회할 사용자가 올바르지 않습니다."
+            )
+        }
+    }
+
+    fun validateFriendInvitationToken(token: String) {
+        if (!INVITATION_TOKEN_PATTERN.matches(input = token)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "친구 초대 링크가 올바르지 않습니다."
             )
         }
     }

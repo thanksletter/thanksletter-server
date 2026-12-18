@@ -2,17 +2,20 @@ package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -22,6 +25,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJ
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
 import java.security.SecureRandom
 import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -31,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class RollingPaperCommandService(
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
+    private val rollingPaperQueryRepository: RollingPaperQueryRepository,
     private val rollingPaperCommandRepository: RollingPaperCommandRepository,
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
@@ -44,6 +49,9 @@ class RollingPaperCommandService(
 
     @Transactional
     override fun createRollingPaper(command: RollingPaperCreateCommand): String {
+        if (command.paperType == PERSONAL && rollingPaperQueryRepository.findActivePersonalByUserSeq(userSeq = command.userSeq) != null) {
+            throw RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_ALREADY_EXISTS)
+        }
         val newRollingPaper = command.toEntity(
             rollingPaperId = generateAlphanumeric(length = ID_LENGTH),
             shareToken = generateAlphanumeric(length = SHARE_TOKEN_LENGTH),
@@ -59,6 +67,14 @@ class RollingPaperCommandService(
             )
         }
         return rollingPaper.rollingPaperId
+    }
+
+    @Transactional
+    override fun createPersonalRollingPaperIfAbsent(command: PersonalRollingPaperCreateCommand) {
+        if (rollingPaperQueryRepository.findActivePersonalByUserSeq(userSeq = command.userSeq) != null) {
+            return
+        }
+        createRollingPaper(command = command.toRollingPaperCreateCommand())
     }
 
     @Transactional

@@ -19,7 +19,7 @@ internal class ShortUrlQueryApiDocumentationTest : DocumentationTestBase() {
     companion object {
         private const val REDIRECT_PATH = "/s/{code}"
         private const val CODE = "aB3xK9pQ"
-        private const val REDIRECT_URL = "https://client.thanksletter.com/friends/invitations/Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
+        private const val REDIRECT_URL = "https://client.thanksletter.com/friends/invite?code=Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
     }
 
     @Autowired

@@ -7,7 +7,6 @@ import com.thanksletter.app.core.user.application.command.LoginCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
-import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
@@ -29,6 +28,7 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         private const val SUBJECT = "1001"
         private const val OTHER_SUBJECT = "1002"
         private const val CONCURRENT_LOGIN_COUNT = 3
+        private const val EXISTING_USER_SEQ = 10L
     }
 
     @Autowired
@@ -160,6 +160,74 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "처음 로그인해 가입하면 나에게 받기 롤링 페이퍼를 생성한다.")
+    fun signUpPersonalRollingPaperCreationTest() {
+        val token = login(subject = SUBJECT)
+
+        val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken).userSeq
+        val personalRollingPapers = findPersonalRollingPaperRows(userSeq = userSeq)
+        assertAll(
+            { assertEquals(1, personalRollingPapers.size) },
+            { assertEquals("내 롤링 페이퍼", personalRollingPapers.first()["title"]) },
+            { assertEquals("SKY", personalRollingPapers.first()["background_color"]) },
+            { assertEquals("DOTS", personalRollingPapers.first()["background_pattern"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "다시 로그인해도 나에게 받기 롤링 페이퍼를 추가로 생성하지 않는다.")
+    fun reloginPersonalRollingPaperKeepingTest() {
+        val token = login(subject = SUBJECT)
+
+        login(subject = SUBJECT)
+
+        val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken).userSeq
+        assertEquals(1, findPersonalRollingPaperRows(userSeq = userSeq).size)
+    }
+
+    @Test
+    @DisplayName(value = "이미 가입한 사용자가 로그인하면 나에게 받기 롤링 페이퍼를 생성하지 않는다.")
+    fun existingUserLoginPersonalRollingPaperSkipTest() {
+        insertUserSocialAccount(
+            userSeq = EXISTING_USER_SEQ,
+            nickname = "기존 사용자"
+        )
+
+        login(subject = "subject-$EXISTING_USER_SEQ")
+
+        assertAll(
+            { assertEquals(1L, countUsers()) },
+            { assertEquals(0, findPersonalRollingPaperRows(userSeq = EXISTING_USER_SEQ).size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 카카오 계정으로 동시에 가입해도 나에게 받기 롤링 페이퍼는 하나만 생성한다.")
+    fun concurrentFirstLoginSinglePersonalRollingPaperCreationTest() {
+        val states = List(CONCURRENT_LOGIN_COUNT) { loginFacade.createAuthorization().state }
+
+        val results = ConcurrencyExecutor.run(
+            tasks = states.map { state ->
+                {
+                    loginFacade.login(
+                        command = LoginCommand(
+                            code = "$VALID_CODE_PREFIX$SUBJECT",
+                            state = state,
+                            stateCookie = state
+                        )
+                    )
+                }
+            }
+        )
+
+        val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = results.first().getOrThrow().accessToken).userSeq
+        assertAll(
+            { assertTrue(results.all { it.isSuccess }) },
+            { assertEquals(1, findPersonalRollingPaperRows(userSeq = userSeq).size) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "탈퇴한 사용자가 같은 카카오 계정으로 다시 로그인하면 새 사용자로 가입한다.")
     fun withdrawnUserRejoinTest() {
         val token = login(subject = SUBJECT)
@@ -177,14 +245,25 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 닉네임 필요 오류가 발생하고 가입하지 않는다.")
-    fun noNicknameLoginRejectionTest() {
-        val exception = assertThrows(UserTypeException::class.java) { login(subject = NO_NICKNAME_SUBJECT) }
+    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 임의 닉네임으로 사용자를 생성한다.")
+    fun noNicknameLoginRandomNicknameSavingTest() {
+        login(subject = NO_NICKNAME_SUBJECT)
 
         assertAll(
-            { assertEquals(SOCIAL_NICKNAME_REQUIRED, exception.codeAndMessage) },
-            { assertEquals(0L, countUsers()) }
+            { assertEquals(1L, countUsers()) },
+            { assertTrue(findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT).isNotBlank()) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "다시 로그인해도 임의 닉네임은 변경하지 않는다.")
+    fun reloginRandomNicknameKeepingTest() {
+        login(subject = NO_NICKNAME_SUBJECT)
+        val nickname = findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT)
+
+        login(subject = NO_NICKNAME_SUBJECT)
+
+        assertEquals(nickname, findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT))
     }
 
     @Test

@@ -17,8 +17,8 @@ class ShortUrlQueryService(
 ) : ShortUrlQueryUseCase {
 
     companion object {
-        private const val FRIEND_INVITATION_PATH = "/friends/invitations/"
-        private const val ROLLING_PAPER_SHARE_PATH = "/rolling-papers/shared/"
+        private const val FRIEND_INVITATION_PATH = "/friends/invite?code="
+        private const val ROLLING_PAPER_SHARE_PATH = "/rolling?link="
     }
 
     @Transactional(readOnly = true)

@@ -24,6 +24,12 @@ object UserSettingCommandSnippet {
         fieldWithPath("invitationAutoFriend").description("초대 링크 자동 친구 여부 (true: 바로 친구 등록, false: 친구 요청으로 처리)")
     )
 
+    private const val NICKNAME_SUMMARY = "닉네임 변경 API"
+    private const val NICKNAME_DESCRIPTION = "로그인한 사용자의 닉네임을 변경합니다. 앞뒤 공백은 제거하고 저장합니다."
+    private val NICKNAME_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("nickname").description("변경할 닉네임 (1자 이상 10자 이하)")
+    )
+
     fun createFriendListVisibilityUpdateHandler(identifier: String): RestDocumentationResultHandler {
         return document(
             identifier,
@@ -45,6 +51,19 @@ object UserSettingCommandSnippet {
                 .summary(INVITATION_AUTO_FRIEND_SUMMARY)
                 .description(INVITATION_AUTO_FRIEND_DESCRIPTION)
                 .requestFields(INVITATION_AUTO_FRIEND_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createNicknameUpdateHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(NICKNAME_SUMMARY)
+                .description(NICKNAME_DESCRIPTION)
+                .requestFields(NICKNAME_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

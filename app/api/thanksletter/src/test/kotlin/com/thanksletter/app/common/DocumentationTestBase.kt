@@ -2,6 +2,7 @@ package com.thanksletter.app.common
 
 import com.thanksletter.app.core.friend.presentation.FriendCommandApi
 import com.thanksletter.app.core.friend.presentation.FriendInvitationCommandApi
+import com.thanksletter.app.core.friend.presentation.FriendInvitationQueryApi
 import com.thanksletter.app.core.friend.presentation.FriendQueryApi
 import com.thanksletter.app.core.friend.presentation.FriendRequestCommandApi
 import com.thanksletter.app.core.friend.presentation.FriendRequestQueryApi
@@ -35,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc
     controllers = [
         FriendCommandApi::class,
         FriendInvitationCommandApi::class,
+        FriendInvitationQueryApi::class,
         FriendQueryApi::class,
         FriendRequestCommandApi::class,
         FriendRequestQueryApi::class,

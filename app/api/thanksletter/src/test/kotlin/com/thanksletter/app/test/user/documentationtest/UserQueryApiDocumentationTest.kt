@@ -5,7 +5,9 @@ import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.application.dto.UserProfileDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
 import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet.createUserProfileHandler
+import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet.createUserStatsHandler
 import io.mockk.every
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -18,9 +20,17 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
         private const val PROFILE_PATH = "/api/users/me"
+        private const val STATS_PATH = "/api/users/me/stats"
+        private val USER_STATS = UserStatsDto(
+            receivedNoteCount = 5L,
+            sentNoteCount = 9L,
+            friendCount = 6L,
+            postItCount = 6L
+        )
         private val USER_PROFILE = UserProfileDto(
             userSeq = 1L,
             nickname = "지민",
+            randomNickname = false,
             profileImageUrl = "https://k.kakaocdn.net/profile.jpg",
             friendListPublic = true,
             invitationAutoFriend = true,
@@ -49,5 +59,15 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
         mockMvc.perform(get(PROFILE_PATH))
             .andExpect(status().isNotFound)
             .andDo(createUserProfileHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "내 통계 조회에 성공하면 200 응답을 받는다.")
+    fun userStatsOkDocumentationTest() {
+        every { userQueryService.findUserStats(tlUser = any()) } returns USER_STATS
+
+        mockMvc.perform(get(STATS_PATH))
+            .andExpect(status().isOk)
+            .andDo(createUserStatsHandler(identifier = IDENTIFIER))
     }
 }

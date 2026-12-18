@@ -15,6 +15,17 @@ dependencies {
     implementation(project(":storage:rdb"))
     implementation(project(":storage:memory"))
 
+    kover(project(":domain"))
+    kover(project(":support"))
+    kover(project(":modules:api"))
+    kover(project(":modules:auth"))
+    kover(project(":modules:external:oauth:kakao"))
+    kover(project(":modules:external:storage:s3"))
+    kover(project(":modules:lock"))
+    kover(project(":modules:security"))
+    kover(project(":storage:rdb"))
+    kover(project(":storage:memory"))
+
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")

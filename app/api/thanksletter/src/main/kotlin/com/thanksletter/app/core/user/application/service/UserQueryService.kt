@@ -4,6 +4,8 @@ import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.application.dto.UserProfileDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.core.user.persistence.UserStatsQueryRepository
+import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.user.repository.UserBlockQueryRepository
@@ -16,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional
 class UserQueryService(
     private val userQueryRepository: UserQueryRepository,
     private val userBlockQueryRepository: UserBlockQueryRepository,
-    private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository
+    private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository,
+    private val userStatsQueryRepository: UserStatsQueryRepository
 ) : UserQueryUseCase {
 
     @Transactional(readOnly = true)
@@ -37,6 +40,12 @@ class UserQueryService(
     override fun findFriendListPublicByUserSeq(userSeq: Long): Boolean? {
         val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
         return user?.friendListPublic
+    }
+
+    @Transactional(readOnly = true)
+    override fun findInvitationAutoFriendByUserSeq(userSeq: Long): Boolean? {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
+        return user?.invitationAutoFriend
     }
 
     @Transactional(readOnly = true)
@@ -65,5 +74,10 @@ class UserQueryService(
             user = user,
             userSocialAccount = userSocialAccount
         )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findUserStats(tlUser: ThanksLetterUser): UserStatsDto {
+        return userStatsQueryRepository.findByUserSeq(userSeq = tlUser.userSeq)
     }
 }

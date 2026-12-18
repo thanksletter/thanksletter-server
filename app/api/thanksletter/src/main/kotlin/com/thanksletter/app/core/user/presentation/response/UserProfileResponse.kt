@@ -5,6 +5,7 @@ import com.thanksletter.app.core.user.application.dto.UserProfileDto
 class UserProfileResponse(
     val userSeq: Long,
     val nickname: String,
+    val randomNickname: Boolean,
     val profileImageUrl: String?,
     val friendListPublic: Boolean,
     val invitationAutoFriend: Boolean,
@@ -16,6 +17,7 @@ class UserProfileResponse(
             return UserProfileResponse(
                 userSeq = userProfile.userSeq,
                 nickname = userProfile.nickname,
+                randomNickname = userProfile.randomNickname,
                 profileImageUrl = userProfile.profileImageUrl,
                 friendListPublic = userProfile.friendListPublic,
                 invitationAutoFriend = userProfile.invitationAutoFriend,

@@ -193,6 +193,33 @@ jobs:
           echo "::error::배포가 제한 시간 안에 끝나지 않았습니다."
           exit 1
 
+      - name: 슬랙 배포 완료 알림
+        env:
+          SLACK_WEBHOOK_URL: ${{ env.DEPLOY_PROFILE == 'prod' && secrets.PROD_DEPLOY_WEBHOOK || secrets.DEV_DEPLOY_WEBHOOK }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+          IMAGE_TAG: ${{ env.DEPLOY_PROFILE }}-${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "$DEPLOY_PROFILE 슬랙 웹훅 주소가 존재하지 않습니다."
+            exit 0
+          fi
+          COMMIT_TITLE=$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)
+          PAYLOAD=$(jq -n \
+            --arg title "$COMMIT_TITLE" \
+            --arg url "$COMMIT_URL" \
+            --arg tag "$IMAGE_TAG" \
+            --arg run "$RUN_URL" \
+            '($title | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")) as $safeTitle
+            | {text: "*✅ [TL Server] 배포 완료*\n<\($url)|\($safeTitle)>\n> 이미지 태그 `\($tag)` · <\($run)|로그 보기>"}')
+          curl --fail --silent --show-error \
+            --max-time 10 \
+            --request POST \
+            --header 'Content-Type: application/json' \
+            --data "$PAYLOAD" \
+            "$SLACK_WEBHOOK_URL"
+
   deploy-prod:
     if: ${{ github.ref_name == 'main' }}
     runs-on: ubuntu-latest
@@ -208,3 +235,36 @@ jobs:
       ECS_SERVICE: ${{ vars.PROD_ECS_SERVICE }}
       ECS_CONTAINER: api
     steps: *deploy-steps
+
+  deploy-failed:
+    needs: [build, deploy-dev, deploy-prod]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: 슬랙 배포 실패 알림
+        env:
+          SLACK_WEBHOOK_URL: ${{ github.ref_name == 'main' && secrets.PROD_DEPLOY_WEBHOOK || secrets.DEV_DEPLOY_WEBHOOK }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "슬랙 웹훅 주소가 존재하지 않습니다."
+            exit 0
+          fi
+          COMMIT_TITLE=$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)
+          PAYLOAD=$(jq -n \
+            --arg title "$COMMIT_TITLE" \
+            --arg url "$COMMIT_URL" \
+            --arg run "$RUN_URL" \
+            '($title | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")) as $safeTitle
+            | {text: "*❌ [TL Server] 배포 실패*\n<\($url)|\($safeTitle)>\n> <\($run)|로그 보기>"}')
+          curl --fail --silent --show-error \
+            --max-time 10 \
+            --request POST \
+            --header 'Content-Type: application/json' \
+            --data "$PAYLOAD" \
+            "$SLACK_WEBHOOK_URL"

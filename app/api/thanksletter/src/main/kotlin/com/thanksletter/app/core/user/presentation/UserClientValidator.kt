@@ -4,6 +4,7 @@ import com.thanksletter.app.core.user.application.command.LoginCommand
 import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
@@ -11,8 +12,10 @@ import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Compa
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity.Companion.NICKNAME_MAX_LENGTH
 import java.time.Instant
 import org.springframework.stereotype.Component
 
@@ -88,5 +91,16 @@ class UserClientValidator {
             )
         }
         return UserInvitationAutoFriendUpdateCommand(invitationAutoFriend = invitationAutoFriend)
+    }
+
+    fun validateUserNicknameUpdateRequest(request: UserNicknameUpdateRequest): UserNicknameUpdateCommand {
+        val nickname = request.nickname?.trim()
+        if (nickname.isNullOrEmpty() || NICKNAME_MAX_LENGTH < nickname.codePointCount(0, nickname.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "닉네임은 1자 이상 ${NICKNAME_MAX_LENGTH}자 이하로 입력해주세요."
+            )
+        }
+        return UserNicknameUpdateCommand(nickname = nickname)
     }
 }

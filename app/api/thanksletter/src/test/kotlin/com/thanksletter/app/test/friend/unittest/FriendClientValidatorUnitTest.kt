@@ -112,4 +112,34 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "친구 초대 링크 토큰 검증") {
+        context(name = "영문과 숫자 32자면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateFriendInvitationToken(token = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF")
+                }
+            }
+        }
+
+        context(name = "32자가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendInvitationToken(token = "Ab3dE5gH")
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "영문과 숫자가 아닌 문자가 있으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendInvitationToken(token = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1d-")
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
 })

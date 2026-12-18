@@ -4,6 +4,7 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -22,6 +23,10 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
         private const val USER_SEQ = 1L
         private const val NICKNAME = "지민"
         private const val PROFILE_IMAGE_URL = "https://image.example.com/profile.jpg"
+        private const val FRIEND_USER_SEQ = 2L
+        private const val BLOCKED_USER_SEQ = 3L
+        private const val WITHDRAWN_USER_SEQ = 4L
+        private val CREATED_AT: LocalDateTime = LocalDateTime.of(2026, 12, 1, 9, 0)
     }
 
     @Autowired
@@ -91,5 +96,147 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "내 통계를 조회하면 받은 쪽지, 보낸 쪽지, 친구, 내 롤링 페이퍼 포스트잇 개수를 응답한다.")
+    fun userStatsFindTest() {
+        insertUserSocialAccount(
+            userSeq = FRIEND_USER_SEQ,
+            nickname = "민준"
+        )
+        insertFriends(
+            source = USER_SEQ,
+            target = FRIEND_USER_SEQ,
+            deleted = false
+        )
+        repeat(times = 2) { insertReceivedNote(senderUserSeq = FRIEND_USER_SEQ) }
+        insertSentNote(recipientUserSeq = FRIEND_USER_SEQ)
+        val rollingPaperSeq = insertRollingPaper(
+            rollingPaperId = "mine000001",
+            userSeq = USER_SEQ,
+            deleted = false
+        )
+        insertPostIt(
+            postItId = "postit0001",
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = FRIEND_USER_SEQ
+        )
+        insertPostIt(
+            postItId = "postit0002",
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = null
+        )
+
+        val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertEquals(2L, userStats.receivedNoteCount) },
+            { assertEquals(1L, userStats.sentNoteCount) },
+            { assertEquals(1L, userStats.friendCount) },
+            { assertEquals(2L, userStats.postItCount) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "목록에서 보이지 않는 쪽지, 친구, 포스트잇은 개수에서 제외한다.")
+    fun hiddenItemsExcludedStatsTest() {
+        insertUserSocialAccount(
+            userSeq = BLOCKED_USER_SEQ,
+            nickname = "차단"
+        )
+        insertUserSocialAccount(
+            userSeq = WITHDRAWN_USER_SEQ,
+            nickname = "탈퇴"
+        )
+        insertUserBlock(
+            blockerUserSeq = USER_SEQ,
+            blockedUserSeq = BLOCKED_USER_SEQ
+        )
+        insertFriends(
+            source = USER_SEQ,
+            target = BLOCKED_USER_SEQ,
+            deleted = false
+        )
+        insertFriends(
+            source = USER_SEQ,
+            target = WITHDRAWN_USER_SEQ,
+            deleted = false
+        )
+        jdbcTemplate.update(
+            "UPDATE user SET deleted = TRUE WHERE seq = ?",
+            WITHDRAWN_USER_SEQ
+        )
+        insertReceivedNote(senderUserSeq = BLOCKED_USER_SEQ)
+        insertSentNote(recipientUserSeq = BLOCKED_USER_SEQ)
+        val trashedNoteSeq = insertReceivedNote(senderUserSeq = WITHDRAWN_USER_SEQ)
+        jdbcTemplate.update(
+            "UPDATE note SET recipient_trashed_at = NOW() WHERE seq = ?",
+            trashedNoteSeq
+        )
+        val rollingPaperSeq = insertRollingPaper(
+            rollingPaperId = "mine000001",
+            userSeq = USER_SEQ,
+            deleted = false
+        )
+        insertPostIt(
+            postItId = "postit0001",
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = null
+        )
+        updatePostItHidden(postItId = "postit0001")
+        val groupRollingPaperSeq = insertRollingPaper(
+            rollingPaperId = "group00001",
+            userSeq = USER_SEQ,
+            deleted = false
+        )
+        updateRollingPaperTypeToGroup(rollingPaperId = "group00001")
+        insertPostIt(
+            postItId = "postit0002",
+            rollingPaperSeq = groupRollingPaperSeq,
+            authorUserSeq = null
+        )
+
+        val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertEquals(0L, userStats.receivedNoteCount) },
+            { assertEquals(0L, userStats.sentNoteCount) },
+            { assertEquals(0L, userStats.friendCount) },
+            { assertEquals(0L, userStats.postItCount) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "쪽지, 친구, 포스트잇이 없으면 모든 개수가 0이다.")
+    fun emptyStatsTest() {
+        val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertEquals(0L, userStats.receivedNoteCount) },
+            { assertEquals(0L, userStats.sentNoteCount) },
+            { assertEquals(0L, userStats.friendCount) },
+            { assertEquals(0L, userStats.postItCount) }
+        )
+    }
+
+    private fun insertReceivedNote(senderUserSeq: Long): Long {
+        return insertNote(
+            senderUserSeq = senderUserSeq,
+            recipientUserSeq = USER_SEQ,
+            content = "고마워",
+            createdAt = CREATED_AT,
+            readAt = null
+        )
+    }
+
+    private fun insertSentNote(recipientUserSeq: Long): Long {
+        return insertNote(
+            senderUserSeq = USER_SEQ,
+            recipientUserSeq = recipientUserSeq,
+            content = "고마워",
+            createdAt = CREATED_AT,
+            readAt = null
+        )
     }
 }
