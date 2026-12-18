@@ -11,6 +11,8 @@ object UserQuerySnippet {
 
     private const val TAG = "사용자"
     private const val PROFILE_SUMMARY = "내 정보 조회 API"
+    private const val STATS_SUMMARY = "내 통계 조회 API"
+    private const val STATS_DESCRIPTION = "로그인한 사용자의 받은 쪽지, 보낸 쪽지, 친구, 내 롤링 페이퍼 포스트잇 개수를 조회합니다. 각 목록에서 보이지 않는 항목은 개수에서 제외합니다."
     private const val PROFILE_DESCRIPTION = "로그인한 사용자의 닉네임, 임의 닉네임 여부, 카카오 프로필 사진 주소, 친구 목록 공개 여부, 초대 링크 자동 친구 여부, 휴대폰 번호 인증 여부를 조회합니다."
 
     fun createUserProfileHandler(identifier: String): RestDocumentationResultHandler {
@@ -20,6 +22,18 @@ object UserQuerySnippet {
                 .tag(TAG)
                 .summary(PROFILE_SUMMARY)
                 .description(PROFILE_DESCRIPTION),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createUserStatsHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(STATS_SUMMARY)
+                .description(STATS_DESCRIPTION),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
