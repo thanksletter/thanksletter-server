@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
@@ -22,6 +23,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJ
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
 import java.security.SecureRandom
 import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -31,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class RollingPaperCommandService(
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
+    private val rollingPaperQueryRepository: RollingPaperQueryRepository,
     private val rollingPaperCommandRepository: RollingPaperCommandRepository,
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
@@ -59,6 +62,14 @@ class RollingPaperCommandService(
             )
         }
         return rollingPaper.rollingPaperId
+    }
+
+    @Transactional
+    override fun createPersonalRollingPaperIfAbsent(command: PersonalRollingPaperCreateCommand) {
+        if (rollingPaperQueryRepository.findActivePersonalByUserSeq(userSeq = command.userSeq) != null) {
+            return
+        }
+        createRollingPaper(command = command.toRollingPaperCreateCommand())
     }
 
     @Transactional
