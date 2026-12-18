@@ -2,6 +2,7 @@ package com.thanksletter.app.core.user.presentation
 
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.presentation.response.UserProfileResponse
+import com.thanksletter.app.core.user.presentation.response.UserStatsResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
@@ -20,6 +21,16 @@ class UserQueryApi(
     fun findUserProfile(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<UserProfileResponse> {
         val userProfile = userQueryService.findUserProfile(tlUser = thanksLetterUser)
         val payload = UserProfileResponse.from(userProfile = userProfile)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/me/stats"])
+    fun findUserStats(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<UserStatsResponse> {
+        val userStats = userQueryService.findUserStats(tlUser = thanksLetterUser)
+        val payload = UserStatsResponse.from(userStats = userStats)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
