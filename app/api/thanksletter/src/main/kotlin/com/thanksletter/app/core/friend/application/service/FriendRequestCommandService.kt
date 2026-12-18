@@ -147,6 +147,14 @@ class FriendRequestCommandService(
             source = tlUser.userSeq,
             target = inviterUserSeq
         )
+        acceptPendingRequest(
+            requesterUserSeq = tlUser.userSeq,
+            receiverUserSeq = inviterUserSeq
+        )
+        acceptPendingRequest(
+            requesterUserSeq = inviterUserSeq,
+            receiverUserSeq = tlUser.userSeq
+        )
         return FRIEND
     }
 
@@ -206,6 +214,19 @@ class FriendRequestCommandService(
             throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_ALREADY_HANDLED)
         }
         return friendRequest
+    }
+
+    private fun acceptPendingRequest(
+        requesterUserSeq: Long,
+        receiverUserSeq: Long
+    ) {
+        val friendRequest = friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
+            requesterUserSeq = requesterUserSeq,
+            receiverUserSeq = receiverUserSeq
+        )
+        if (friendRequest != null && friendRequest.isPending()) {
+            friendRequest.accept()
+        }
     }
 
     private fun saveFriends(

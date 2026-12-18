@@ -130,6 +130,32 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "서로 보낸 친구 요청이 대기 중일 때 초대 링크로 친구가 되면 친구 요청은 수락 상태가 된다.")
+    fun pendingFriendRequestInvitationAcceptTest() {
+        insertFriendRequest(
+            requesterUserSeq = INVITEE_USER_SEQ,
+            receiverUserSeq = INVITER_USER_SEQ,
+            status = "PENDING"
+        )
+        val token = issueToken()
+
+        val result = acceptFriendInvitation(token = token)
+
+        assertAll(
+            { assertEquals(FRIEND, result) },
+            {
+                assertEquals(
+                    "ACCEPTED",
+                    findFriendRequestStatus(
+                        requesterUserSeq = INVITEE_USER_SEQ,
+                        receiverUserSeq = INVITER_USER_SEQ
+                    )
+                )
+            }
+        )
+    }
+
+    @Test
     @DisplayName(value = "초대 링크 자동 친구가 꺼져 있으면 초대 링크를 수락할 때 초대한 사람에게 친구 요청을 보낸다.")
     fun friendRequestInvitationAcceptTest() {
         updateUserInvitationAutoFriendOff(userSeq = INVITER_USER_SEQ)
