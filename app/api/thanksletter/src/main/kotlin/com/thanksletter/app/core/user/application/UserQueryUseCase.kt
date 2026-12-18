@@ -11,6 +11,8 @@ interface UserQueryUseCase {
 
     fun findFriendListPublicByUserSeq(userSeq: Long): Boolean?
 
+    fun findInvitationAutoFriendByUserSeq(userSeq: Long): Boolean?
+
     fun existsBlockByBlockerAndBlocked(
         blockerUserSeq: Long,
         blockedUserSeq: Long

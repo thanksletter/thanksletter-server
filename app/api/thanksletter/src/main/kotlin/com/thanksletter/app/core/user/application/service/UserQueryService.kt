@@ -40,6 +40,12 @@ class UserQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun findInvitationAutoFriendByUserSeq(userSeq: Long): Boolean? {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
+        return user?.invitationAutoFriend
+    }
+
+    @Transactional(readOnly = true)
     override fun existsBlockByBlockerAndBlocked(
         blockerUserSeq: Long,
         blockedUserSeq: Long

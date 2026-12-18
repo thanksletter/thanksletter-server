@@ -23,6 +23,7 @@ import com.thanksletter.storage.rdb.core.friend.repository.FriendCommandReposito
 import com.thanksletter.storage.rdb.core.friend.repository.FriendQueryRepository
 import com.thanksletter.storage.rdb.core.friend.repository.FriendRequestCommandRepository
 import com.thanksletter.storage.rdb.core.friend.repository.FriendRequestQueryRepository
+import java.time.Instant
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -102,6 +103,51 @@ class FriendRequestCommandService(
             )
         )
         return REQUESTED
+    }
+
+    @Transactional
+    override fun createFriendByInvitation(
+        tlUser: ThanksLetterUser,
+        inviterUserSeq: Long,
+        requestedAt: Instant
+    ): FriendRequestResult {
+        if (tlUser.userSeq == inviterUserSeq) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "내 초대 링크로는 친구를 맺을 수 없습니다."
+            )
+        }
+        if (userQueryService.findInvitationAutoFriendByUserSeq(userSeq = inviterUserSeq) != true) {
+            return createFriendRequest(
+                tlUser = tlUser,
+                command = FriendRequestCreateCommand(
+                    receiverUserSeq = inviterUserSeq,
+                    requestedAt = requestedAt
+                )
+            )
+        }
+        val blocked = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = tlUser.userSeq,
+            blockedUserSeq = inviterUserSeq
+        )
+        if (blocked) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "차단한 사람과는 친구를 맺을 수 없습니다."
+            )
+        }
+        val friend = friendQueryRepository.findBySourceAndTarget(
+            source = tlUser.userSeq,
+            target = inviterUserSeq
+        )
+        if (friend != null && !friend.deleted) {
+            throw FriendTypeException.from(codeAndMessage = ALREADY_FRIEND)
+        }
+        saveFriends(
+            source = tlUser.userSeq,
+            target = inviterUserSeq
+        )
+        return FRIEND
     }
 
     @Transactional

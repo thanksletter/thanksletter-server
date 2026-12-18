@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.friend.exception
 
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_HANDLED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_SENT
@@ -35,6 +36,10 @@ sealed class FriendTypeException(
         ): FriendTypeException {
             return when (codeAndMessage) {
                 FRIEND_USER_NOT_FOUND -> FriendUserNotFoundException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                FRIEND_INVITATION_NOT_FOUND -> FriendInvitationNotFoundException(
                     detailMessage = detailMessage,
                     cause = cause
                 )
