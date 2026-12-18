@@ -6,7 +6,9 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_HANDLED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_SENT
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
@@ -74,6 +76,14 @@ sealed class RollingPaperTypeException(
                     cause = cause
                 )
                 ROLLING_PAPER_INVITATION_ALREADY_SENT -> RollingPaperInvitationAlreadySentException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                ROLLING_PAPER_INVITATION_NOT_FOUND -> RollingPaperInvitationNotFoundException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                ROLLING_PAPER_INVITATION_ALREADY_HANDLED -> RollingPaperInvitationAlreadyHandledException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

@@ -709,4 +709,24 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "롤링 페이퍼 초대 식별자 검증") {
+        context(name = "양수면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperInvitationSeq(invitationSeq = 1L)
+                }
+            }
+        }
+
+        context(name = "0 이하면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperInvitationSeq(invitationSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
 })

@@ -4,6 +4,7 @@ import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperInvitationCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperInvitationCreateResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -39,5 +40,31 @@ class RollingPaperInvitationCommandApi(
             codeAndMessage = CREATED,
             data = payload
         )
+    }
+
+    @PostMapping(path = ["/invitations/{invitationSeq}/accept"])
+    fun acceptRollingPaperInvitation(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "invitationSeq") invitationSeq: Long
+    ): ApiResponse<Unit> {
+        validator.validateRollingPaperInvitationSeq(invitationSeq = invitationSeq)
+        rollingPaperFacade.acceptRollingPaperInvitation(
+            tlUser = thanksLetterUser,
+            invitationSeq = invitationSeq
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PostMapping(path = ["/invitations/{invitationSeq}/decline"])
+    fun declineRollingPaperInvitation(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "invitationSeq") invitationSeq: Long
+    ): ApiResponse<Unit> {
+        validator.validateRollingPaperInvitationSeq(invitationSeq = invitationSeq)
+        rollingPaperFacade.declineRollingPaperInvitation(
+            tlUser = thanksLetterUser,
+            invitationSeq = invitationSeq
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 }

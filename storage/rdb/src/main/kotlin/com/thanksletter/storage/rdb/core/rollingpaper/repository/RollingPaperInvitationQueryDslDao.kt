@@ -21,4 +21,13 @@ internal class RollingPaperInvitationQueryDslDao(
             )
             .fetchOne()
     }
+
+    override fun findActiveBySeq(seq: Long): RollingPaperInvitationJpaEntity? {
+        return queryFactory.selectFrom(rpi)
+            .where(
+                rpi.seq.eq(seq),
+                rpi._deleted.isFalse
+            )
+            .fetchOne()
+    }
 }

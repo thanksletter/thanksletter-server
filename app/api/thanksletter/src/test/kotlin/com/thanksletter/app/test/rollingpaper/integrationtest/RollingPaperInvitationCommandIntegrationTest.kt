@@ -5,7 +5,9 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ALREADY_ROLLING_PAPER_MEMBER
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_HANDLED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_SENT
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.ACCEPTED
@@ -16,6 +18,7 @@ import com.thanksletter.modules.api.exception.CommonException
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -350,6 +353,147 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         }
 
         assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "초대받은 사용자가 수락하면 초대가 수락 상태로 변경되고 멤버로 저장된다.")
+    fun invitationAcceptTest() {
+        val invitationSeq = insertPendingInvitation()
+
+        rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+            invitationSeq = invitationSeq
+        )
+
+        assertAll(
+            { assertEquals(ACCEPTED.name, findStatus()) },
+            { assertTrue(findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).contains(FRIEND_USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "나갔던 멤버가 다시 받은 초대를 수락하면 기존 멤버가 다시 참여 상태로 변경된다.")
+    fun leftMemberInvitationAcceptTest() {
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = FRIEND_USER_SEQ
+        )
+        updateRollingPaperMemberDeleted(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = FRIEND_USER_SEQ
+        )
+        val invitationSeq = insertPendingInvitation()
+
+        rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+            invitationSeq = invitationSeq
+        )
+
+        assertAll(
+            { assertEquals(ACCEPTED.name, findStatus()) },
+            { assertEquals(1, findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).count { it == FRIEND_USER_SEQ }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "초대받은 사용자가 거절하면 초대가 거절 상태로 변경되고 멤버로 저장되지 않는다.")
+    fun invitationDeclineTest() {
+        val invitationSeq = insertPendingInvitation()
+
+        rollingPaperInvitationCommandService.declineRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+            invitationSeq = invitationSeq
+        )
+
+        assertAll(
+            { assertEquals(DECLINED.name, findStatus()) },
+            { assertFalse(findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).contains(FRIEND_USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "초대받지 않은 사용자가 수락하면 CommonException이 발생한다.")
+    fun otherUserInvitationAcceptTest() {
+        val invitationSeq = insertPendingInvitation()
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                invitationSeq = invitationSeq
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(PENDING.name, findStatus()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "없는 초대를 수락하면 RollingPaperTypeException이 발생한다.")
+    fun notFoundInvitationAcceptTest() {
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
+                tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+                invitationSeq = Long.MAX_VALUE
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_INVITATION_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "이미 거절한 초대를 수락하면 RollingPaperTypeException이 발생한다.")
+    fun handledInvitationAcceptTest() {
+        val invitationSeq = insertRollingPaperInvitation(
+            rollingPaperSeq = rollingPaperSeq,
+            inviterUserSeq = MEMBER_USER_SEQ,
+            inviteeUserSeq = FRIEND_USER_SEQ,
+            status = DECLINED.name
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
+                tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+                invitationSeq = invitationSeq
+            )
+        }
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_INVITATION_ALREADY_HANDLED, exception.codeAndMessage) },
+            { assertFalse(findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).contains(FRIEND_USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "삭제된 함께 쓰기의 초대를 수락하면 RollingPaperTypeException이 발생한다.")
+    fun deletedRollingPaperInvitationAcceptTest() {
+        val invitationSeq = insertPendingInvitation()
+        updateRollingPaperDeletion(
+            rollingPaperId = ROLLING_PAPER_ID,
+            deletedAt = DELETED_AT
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
+                tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+                invitationSeq = invitationSeq
+            )
+        }
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(PENDING.name, findStatus()) }
+        )
+    }
+
+    private fun insertPendingInvitation(): Long {
+        return insertRollingPaperInvitation(
+            rollingPaperSeq = rollingPaperSeq,
+            inviterUserSeq = MEMBER_USER_SEQ,
+            inviteeUserSeq = FRIEND_USER_SEQ,
+            status = PENDING.name
+        )
     }
 
     private fun createCommand(inviteeUserSeq: Long): RollingPaperInvitationCreateCommand {

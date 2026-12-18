@@ -12,6 +12,7 @@ import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.presentation.NoteClientValidator
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
@@ -53,6 +54,7 @@ import org.springframework.context.annotation.Import
         NoteQueryUseCase::class,
         RollingPaperCommandUseCase::class,
         RollingPaperFacade::class,
+        RollingPaperInvitationQueryUseCase::class,
         RollingPaperPostItCommandUseCase::class,
         RollingPaperQueryUseCase::class,
         ShortUrlQueryUseCase::class,

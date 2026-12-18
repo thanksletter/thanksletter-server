@@ -73,6 +73,15 @@ class RollingPaperClientValidator {
         }
     }
 
+    fun validateRollingPaperInvitationSeq(invitationSeq: Long) {
+        if (invitationSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "롤링 페이퍼 초대가 올바르지 않습니다."
+            )
+        }
+    }
+
     fun validateRollingPaperInvitationCreateRequest(
         rollingPaperId: String,
         request: RollingPaperInvitationCreateRequest

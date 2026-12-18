@@ -31,6 +31,7 @@ class RollingPaperFacade(
         private const val POST_IT_CREATE_LOCK_KEY_PREFIX = "rolling-paper-post-it-create"
         private const val SHARED_POST_IT_CREATE_LOCK_KEY_PREFIX = "rolling-paper-shared-post-it-create"
         private const val INVITATION_LOCK_KEY_PREFIX = "rolling-paper-invitation"
+        private const val INVITATION_ANSWER_LOCK_KEY_PREFIX = "rolling-paper-invitation-answer"
     }
 
     fun createRollingPaper(command: RollingPaperCreateCommand): String {
@@ -109,6 +110,32 @@ class RollingPaperFacade(
         }
     }
 
+    fun acceptRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        invitationSeq: Long
+    ) {
+        val lockKey = createInvitationAnswerLockKey(invitationSeq = invitationSeq)
+        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
+                tlUser = tlUser,
+                invitationSeq = invitationSeq
+            )
+        }
+    }
+
+    fun declineRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        invitationSeq: Long
+    ) {
+        val lockKey = createInvitationAnswerLockKey(invitationSeq = invitationSeq)
+        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            rollingPaperInvitationCommandService.declineRollingPaperInvitation(
+                tlUser = tlUser,
+                invitationSeq = invitationSeq
+            )
+        }
+    }
+
     private fun createShareLink(shareToken: String): RollingPaperShareLinkDto {
         val shortUrl = shortUrlCommandService.createShortUrl(
             command = ShortUrlCreateCommand(
@@ -145,5 +172,9 @@ class RollingPaperFacade(
         inviteeUserSeq: Long
     ): String {
         return "$INVITATION_LOCK_KEY_PREFIX:$rollingPaperId:$inviteeUserSeq"
+    }
+
+    private fun createInvitationAnswerLockKey(invitationSeq: Long): String {
+        return "$INVITATION_ANSWER_LOCK_KEY_PREFIX:$invitationSeq"
     }
 }
