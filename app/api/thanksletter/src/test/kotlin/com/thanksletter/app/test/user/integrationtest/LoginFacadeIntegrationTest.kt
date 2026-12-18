@@ -160,8 +160,8 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "처음 로그인하면 나에게 받기 롤링 페이퍼를 생성한다.")
-    fun firstLoginPersonalRollingPaperCreationTest() {
+    @DisplayName(value = "처음 로그인해 가입하면 나에게 받기 롤링 페이퍼를 생성한다.")
+    fun signUpPersonalRollingPaperCreationTest() {
         val token = login(subject = SUBJECT)
 
         val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken).userSeq
@@ -186,8 +186,8 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "나에게 받기 롤링 페이퍼가 없는 기존 사용자가 로그인하면 롤링 페이퍼를 생성한다.")
-    fun existingUserLoginPersonalRollingPaperCreationTest() {
+    @DisplayName(value = "이미 가입한 사용자가 로그인하면 나에게 받기 롤링 페이퍼를 생성하지 않는다.")
+    fun existingUserLoginPersonalRollingPaperSkipTest() {
         insertUserSocialAccount(
             userSeq = EXISTING_USER_SEQ,
             nickname = "기존 사용자"
@@ -197,12 +197,12 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(1L, countUsers()) },
-            { assertEquals(1, findPersonalRollingPaperRows(userSeq = EXISTING_USER_SEQ).size) }
+            { assertEquals(0, findPersonalRollingPaperRows(userSeq = EXISTING_USER_SEQ).size) }
         )
     }
 
     @Test
-    @DisplayName(value = "같은 카카오 계정으로 동시에 처음 로그인해도 나에게 받기 롤링 페이퍼는 하나만 생성한다.")
+    @DisplayName(value = "같은 카카오 계정으로 동시에 가입해도 나에게 받기 롤링 페이퍼는 하나만 생성한다.")
     fun concurrentFirstLoginSinglePersonalRollingPaperCreationTest() {
         val states = List(CONCURRENT_LOGIN_COUNT) { loginFacade.createAuthorization().state }
 

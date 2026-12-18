@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.exception
 
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ALREADY_ROLLING_PAPER_MEMBER
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
@@ -53,6 +54,10 @@ sealed class RollingPaperTypeException(
                     cause = cause
                 )
                 PERSONAL_ROLLING_PAPER_UNDELETABLE -> PersonalRollingPaperUndeletableException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                PERSONAL_ROLLING_PAPER_ALREADY_EXISTS -> PersonalRollingPaperAlreadyExistsException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

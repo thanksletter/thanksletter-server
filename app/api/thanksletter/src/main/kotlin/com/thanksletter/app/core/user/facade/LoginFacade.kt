@@ -65,9 +65,14 @@ class LoginFacade(
                 )
             )
         }
-        val userSeq = activeUserSeq ?: createUserWithLock(socialUser = socialUser)
-        createPersonalRollingPaperWithLock(userSeq = userSeq)
+        val userSeq = activeUserSeq ?: signUp(socialUser = socialUser)
         return tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
+    }
+
+    private fun signUp(socialUser: SocialUserDto): Long {
+        val userSeq = createUserWithLock(socialUser = socialUser)
+        createPersonalRollingPaperWithLock(userSeq = userSeq)
+        return userSeq
     }
 
     private fun createUserWithLock(socialUser: SocialUserDto): Long {
