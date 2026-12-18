@@ -17,7 +17,6 @@ import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperP
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
-import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
@@ -260,12 +259,6 @@ class RollingPaperClientValidator {
         userSeq: Long,
         request: RollingPaperCreateRequest
     ): RollingPaperCreateCommand {
-        if (request.paperType != GROUP) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "롤링 페이퍼 종류가 올바르지 않습니다."
-            )
-        }
         validateTitleAndDescription(
             title = request.title,
             description = request.description

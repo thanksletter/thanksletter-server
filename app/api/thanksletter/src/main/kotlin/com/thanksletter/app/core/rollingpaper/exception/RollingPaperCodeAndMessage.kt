@@ -26,6 +26,10 @@ enum class RollingPaperCodeAndMessage(
         code = 409,
         message = "내 롤링 페이퍼는 삭제할 수 없습니다."
     ),
+    PERSONAL_ROLLING_PAPER_ALREADY_EXISTS(
+        code = 409,
+        message = "이미 내 롤링 페이퍼가 있습니다."
+    ),
     ROLLING_PAPER_RESTORE_EXPIRED(
         code = 409,
         message = "롤링 페이퍼를 복구할 수 있는 시간이 지났습니다."
