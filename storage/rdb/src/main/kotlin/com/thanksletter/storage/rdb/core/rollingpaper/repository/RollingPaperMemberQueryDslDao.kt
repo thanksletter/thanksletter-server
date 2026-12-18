@@ -37,4 +37,16 @@ internal class RollingPaperMemberQueryDslDao(
             )
             .fetchOne()
     }
+
+    override fun findByRollingPaperSeqAndUserSeq(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ): RollingPaperMemberJpaEntity? {
+        return queryFactory.selectFrom(rpm)
+            .where(
+                rpm.rollingPaperSeq.eq(rollingPaperSeq),
+                rpm.userSeq.eq(userSeq)
+            )
+            .fetchOne()
+    }
 }

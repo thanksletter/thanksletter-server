@@ -6,15 +6,22 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCa
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ALREADY_ROLLING_PAPER_MEMBER
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_HANDLED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_SENT
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperInvitationJpaEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationQueryRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -26,6 +33,8 @@ class RollingPaperInvitationCommandService(
     private val rollingPaperInvitationCommandRepository: RollingPaperInvitationCommandRepository,
     private val rollingPaperInvitationQueryRepository: RollingPaperInvitationQueryRepository,
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
+    private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
+    private val rollingPaperQueryRepository: RollingPaperQueryRepository,
     private val validator: RollingPaperValidator
 ) : RollingPaperInvitationCommandUseCase {
 
@@ -92,5 +101,63 @@ class RollingPaperInvitationCommandService(
         }
         invitation.reinvite(inviterUserSeq = tlUser.userSeq)
         return invitation.seq!!
+    }
+
+    @Transactional
+    override fun acceptRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        invitationSeq: Long
+    ) {
+        val invitation = findPendingReceivedInvitation(
+            tlUser = tlUser,
+            invitationSeq = invitationSeq
+        )
+        rollingPaperQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = invitation.rollingPaperSeq)
+            ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        invitation.accept()
+        val member = rollingPaperMemberQueryRepository.findByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = invitation.rollingPaperSeq,
+            userSeq = tlUser.userSeq
+        )
+        if (member != null) {
+            member.rejoin()
+            return
+        }
+        rollingPaperMemberCommandRepository.save(
+            rollingPaperMember = RollingPaperMemberJpaEntity(
+                rollingPaperSeq = invitation.rollingPaperSeq,
+                userSeq = tlUser.userSeq
+            )
+        )
+    }
+
+    @Transactional
+    override fun declineRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        invitationSeq: Long
+    ) {
+        val invitation = findPendingReceivedInvitation(
+            tlUser = tlUser,
+            invitationSeq = invitationSeq
+        )
+        invitation.decline()
+    }
+
+    private fun findPendingReceivedInvitation(
+        tlUser: ThanksLetterUser,
+        invitationSeq: Long
+    ): RollingPaperInvitationJpaEntity {
+        val invitation = rollingPaperInvitationQueryRepository.findActiveBySeq(seq = invitationSeq)
+            ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_INVITATION_NOT_FOUND)
+        if (!invitation.isInvitee(userSeq = tlUser.userSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "롤링 페이퍼 초대를 처리할 권한이 없습니다."
+            )
+        }
+        if (!invitation.isPending()) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_INVITATION_ALREADY_HANDLED)
+        }
+        return invitation
     }
 }

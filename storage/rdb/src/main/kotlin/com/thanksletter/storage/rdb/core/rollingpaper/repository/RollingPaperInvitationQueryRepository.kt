@@ -7,4 +7,6 @@ interface RollingPaperInvitationQueryRepository {
         rollingPaperSeq: Long,
         inviteeUserSeq: Long
     ): RollingPaperInvitationJpaEntity?
+
+    fun findActiveBySeq(seq: Long): RollingPaperInvitationJpaEntity?
 }

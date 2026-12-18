@@ -26,4 +26,8 @@ class RollingPaperMemberJpaEntity(
     fun leave() {
         this._deleted = true
     }
+
+    fun rejoin() {
+        this._deleted = false
+    }
 }
