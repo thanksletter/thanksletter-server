@@ -2,9 +2,11 @@ package com.thanksletter.app.core.friend.facade
 
 import com.thanksletter.app.core.friend.application.FriendCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendInvitationCommandUseCase
+import com.thanksletter.app.core.friend.application.FriendInvitationQueryUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
+import com.thanksletter.app.core.friend.application.command.FriendInvitationAcceptCommand
 import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.friend.application.dto.FriendInvitationDto
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
@@ -21,6 +23,7 @@ class FriendFacade(
     private val friendRequestQueryService: FriendRequestQueryUseCase,
     private val friendCommandService: FriendCommandUseCase,
     private val friendInvitationCommandService: FriendInvitationCommandUseCase,
+    private val friendInvitationQueryService: FriendInvitationQueryUseCase,
     private val shortUrlCommandService: ShortUrlCommandUseCase,
     private val lockExecutor: LockExecutor
 ) {
@@ -102,6 +105,27 @@ class FriendFacade(
             token = token,
             shortUrl = shortUrl
         )
+    }
+
+    fun acceptFriendInvitation(
+        tlUser: ThanksLetterUser,
+        command: FriendInvitationAcceptCommand
+    ): FriendRequestResult {
+        val inviterUserSeq = friendInvitationQueryService.findInviterUserSeqByToken(
+            tlUser = tlUser,
+            token = command.token
+        )
+        val lockKey = FriendLockKeyGenerator.generate(
+            source = tlUser.userSeq,
+            target = inviterUserSeq
+        )
+        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            friendRequestCommandService.createFriendByInvitation(
+                tlUser = tlUser,
+                inviterUserSeq = inviterUserSeq,
+                requestedAt = command.requestedAt
+            )
+        }
     }
 
     private fun createFriendRequestLockKey(friendRequestSeq: Long): String {

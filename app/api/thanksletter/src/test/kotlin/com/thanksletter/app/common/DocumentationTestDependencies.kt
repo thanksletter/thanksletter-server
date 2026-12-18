@@ -2,6 +2,7 @@ package com.thanksletter.app.common
 
 import com.ninjasquad.springmockk.MockkBean
 import com.thanksletter.app.common.configuration.web.SecurityConfiguration
+import com.thanksletter.app.core.friend.application.FriendInvitationQueryUseCase
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.facade.FriendFacade
@@ -43,6 +44,7 @@ import org.springframework.context.annotation.Import
 @MockkBean(
     classes = [
         FriendFacade::class,
+        FriendInvitationQueryUseCase::class,
         FriendQueryUseCase::class,
         FriendRequestQueryUseCase::class,
         LoginFacade::class,

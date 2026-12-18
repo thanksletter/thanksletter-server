@@ -3,11 +3,18 @@ package com.thanksletter.app.core.friend.application
 import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
 
 interface FriendRequestCommandUseCase {
     fun createFriendRequest(
         tlUser: ThanksLetterUser,
         command: FriendRequestCreateCommand
+    ): FriendRequestResult
+
+    fun createFriendByInvitation(
+        tlUser: ThanksLetterUser,
+        inviterUserSeq: Long,
+        requestedAt: Instant
     ): FriendRequestResult
 
     fun acceptFriendRequest(
