@@ -35,7 +35,7 @@ internal class ShortUrlQueryIntegrationTest : DatabaseTestBase() {
 
         val redirectUrl = shortUrlQueryService.findRedirectUrlByCode(code = CODE)
 
-        assertEquals("$SHORT_URL_REDIRECT_BASE_URL/friends/invitations/$TARGET_TOKEN", redirectUrl)
+        assertEquals("$SHORT_URL_REDIRECT_BASE_URL/friends/invite?code=$TARGET_TOKEN", redirectUrl)
     }
 
     @Test
@@ -49,7 +49,7 @@ internal class ShortUrlQueryIntegrationTest : DatabaseTestBase() {
 
         val redirectUrl = shortUrlQueryService.findRedirectUrlByCode(code = CODE)
 
-        assertEquals("$SHORT_URL_REDIRECT_BASE_URL/rolling-papers/shared/$TARGET_TOKEN", redirectUrl)
+        assertEquals("$SHORT_URL_REDIRECT_BASE_URL/rolling?link=$TARGET_TOKEN", redirectUrl)
     }
 
     @Test
