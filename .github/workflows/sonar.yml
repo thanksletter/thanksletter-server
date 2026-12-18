@@ -50,7 +50,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: 테스트와 커버리지 측정
-        run: ./gradlew jacocoRootReport
+        run: ./gradlew :app:api:thanksletter:koverXmlReport :app:api:admin:koverXmlReport
 
       - name: SonarQube Cloud Scan
         uses: SonarSource/sonarqube-scan-action@v8.5.1
