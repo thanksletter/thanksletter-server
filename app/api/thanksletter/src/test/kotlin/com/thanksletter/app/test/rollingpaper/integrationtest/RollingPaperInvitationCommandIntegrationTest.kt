@@ -3,18 +3,24 @@ package com.thanksletter.app.test.rollingpaper.integrationtest
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ALREADY_ROLLING_PAPER_MEMBER
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_HANDLED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_SENT
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.ACCEPTED
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.CANCELED
 import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.DECLINED
 import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.PENDING
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.modules.lock.exception.LockTypeException
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,14 +40,24 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         private const val MEMBER_USER_SEQ = 2L
         private const val FRIEND_USER_SEQ = 3L
         private const val OTHER_USER_SEQ = 4L
+        private const val ANOTHER_MEMBER_USER_SEQ = 5L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val SHARE_TOKEN = "rpAbc12345xxxxxxxxxxxxxxxxxxxxxx"
         private const val FRIEND_NICKNAME = "친구"
+        private const val MEMBER_NICKNAME = "멤버"
+        private const val MISSING_INVITEE_USER_SEQ = 999L
         private const val CONCURRENT_REQUEST_COUNT = 5
         private val DELETED_AT: LocalDateTime = LocalDateTime.of(2026, 11, 27, 11, 0)
     }
 
     @Autowired
     private lateinit var rollingPaperInvitationCommandService: RollingPaperInvitationCommandUseCase
+
+    @Autowired
+    private lateinit var rollingPaperInvitationQueryService: RollingPaperInvitationQueryUseCase
+
+    @Autowired
+    private lateinit var rollingPaperFacade: RollingPaperFacade
 
     private var rollingPaperSeq: Long = 0
 
@@ -487,6 +503,181 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         )
     }
 
+    @Test
+    @DisplayName(value = "초대한 멤버가 초대를 취소하면 초대가 취소 상태로 변경되고 받은 초대 목록에서 제외된다.")
+    fun inviterInvitationCancelTest() {
+        insertUserSocialAccount(
+            userSeq = MEMBER_USER_SEQ,
+            nickname = MEMBER_NICKNAME
+        )
+        val invitationSeq = insertPendingInvitation()
+        val receivedBeforeCancel = findReceivedInvitationSeqs()
+
+        rollingPaperFacade.cancelRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            inviteeUserSeq = FRIEND_USER_SEQ
+        )
+
+        assertAll(
+            { assertEquals(listOf(invitationSeq), receivedBeforeCancel) },
+            { assertEquals(CANCELED.name, findStatus()) },
+            { assertTrue(findReceivedInvitationSeqs().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기를 생성한 사용자는 다른 멤버가 보낸 초대를 취소할 수 있다.")
+    fun ownerInvitationCancelTest() {
+        insertPendingInvitation()
+
+        rollingPaperFacade.cancelRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            inviteeUserSeq = FRIEND_USER_SEQ
+        )
+
+        assertEquals(CANCELED.name, findStatus())
+    }
+
+    @Test
+    @DisplayName(value = "초대하지 않은 멤버가 초대를 취소하면 CommonException이 발생한다.")
+    fun anotherMemberInvitationCancelTest() {
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = ANOTHER_MEMBER_USER_SEQ
+        )
+        insertPendingInvitation()
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperFacade.cancelRollingPaperInvitation(
+                tlUser = createThanksLetterUser(userSeq = ANOTHER_MEMBER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                inviteeUserSeq = FRIEND_USER_SEQ
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(PENDING.name, findStatus()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 초대를 취소하면 CommonException이 발생한다.")
+    fun nonMemberInvitationCancelTest() {
+        insertPendingInvitation()
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperFacade.cancelRollingPaperInvitation(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                inviteeUserSeq = FRIEND_USER_SEQ
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(PENDING.name, findStatus()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "없는 초대를 취소하면 RollingPaperTypeException이 발생한다.")
+    fun notFoundInvitationCancelTest() {
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperFacade.cancelRollingPaperInvitation(
+                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                inviteeUserSeq = MISSING_INVITEE_USER_SEQ
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_INVITATION_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "이미 거절한 초대를 취소하면 RollingPaperTypeException이 발생한다.")
+    fun handledInvitationCancelTest() {
+        insertRollingPaperInvitation(
+            rollingPaperSeq = rollingPaperSeq,
+            inviterUserSeq = MEMBER_USER_SEQ,
+            inviteeUserSeq = FRIEND_USER_SEQ,
+            status = DECLINED.name
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperFacade.cancelRollingPaperInvitation(
+                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                inviteeUserSeq = FRIEND_USER_SEQ
+            )
+        }
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_INVITATION_ALREADY_HANDLED, exception.codeAndMessage) },
+            { assertEquals(DECLINED.name, findStatus()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "취소한 초대의 친구를 다시 초대하면 같은 초대가 대기 상태로 변경된다.")
+    fun canceledInvitationReinviteTest() {
+        val invitationSeq = insertPendingInvitation()
+        rollingPaperFacade.cancelRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            inviteeUserSeq = FRIEND_USER_SEQ
+        )
+
+        val reinvitedSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
+        )
+
+        assertAll(
+            { assertEquals(invitationSeq, reinvitedSeq) },
+            { assertEquals(PENDING.name, findStatus()) },
+            { assertEquals(1, countRollingPaperInvitations(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크 참여와 초대 취소를 동시에 요청해도 취소에 성공한 초대는 수락 상태로 변경되지 않는다.")
+    fun concurrentJoinAndCancelTest() {
+        insertPendingInvitation()
+
+        val results = ConcurrencyExecutor.run(
+            tasks = listOf(
+                {
+                    rollingPaperFacade.joinRollingPaperByShareToken(
+                        tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+                        command = RollingPaperJoinCommand(
+                            shareToken = SHARE_TOKEN,
+                            password = null
+                        )
+                    )
+                },
+                {
+                    rollingPaperFacade.cancelRollingPaperInvitation(
+                        tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                        rollingPaperId = ROLLING_PAPER_ID,
+                        inviteeUserSeq = FRIEND_USER_SEQ
+                    )
+                }
+            )
+        )
+        val cancelResult = results[1]
+        val failures = results.mapNotNull { it.exceptionOrNull() }
+        val expectedStatus = if (cancelResult.isSuccess) CANCELED.name else ACCEPTED.name
+
+        assertAll(
+            { assertTrue(failures.all { it is LockTypeException || it is RollingPaperTypeException && it.codeAndMessage == ROLLING_PAPER_INVITATION_ALREADY_HANDLED }) },
+            { assertTrue(results.any { it.isSuccess }) },
+            { assertEquals(expectedStatus, findStatus()) }
+        )
+    }
+
     private fun insertPendingInvitation(): Long {
         return insertRollingPaperInvitation(
             rollingPaperSeq = rollingPaperSeq,
@@ -501,6 +692,17 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
             rollingPaperId = ROLLING_PAPER_ID,
             inviteeUserSeq = inviteeUserSeq
         )
+    }
+
+    private fun findReceivedInvitationSeqs(): List<Long> {
+        val invitations = rollingPaperInvitationQueryService.findReceivedRollingPaperInvitationSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+        return invitations.map { it.invitationSeq }
     }
 
     private fun findStatus(): String? {
