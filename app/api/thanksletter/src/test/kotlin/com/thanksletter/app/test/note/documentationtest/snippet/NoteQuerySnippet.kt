@@ -20,6 +20,8 @@ object NoteQuerySnippet {
     private const val TRASH_DESCRIPTION = "휴지통으로 옮긴 받은 쪽지를 최근에 받은 순서로 조회합니다. permanentDeleteAt 은 휴지통으로 옮긴 지 30일이 되는 영구 삭제 예정 시각이며, 휴지통으로 옮긴 지 30일이 지난 쪽지는 조회하지 않습니다. 내가 차단한 사람이 보낸 쪽지는 차단을 해제할 때까지 조회하지 않습니다."
     private const val DETAIL_SUMMARY = "받은 쪽지 상세 조회 API"
     private const val DETAIL_DESCRIPTION = "받은 쪽지 하나를 조회합니다. 조회만 하고 읽음으로 처리하지 않으며, 읽음 처리는 받은 쪽지 읽음 처리 API로 요청합니다. 받은 사람이 아니거나 내가 차단한 사람이 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."
+    private const val SENT_DETAIL_SUMMARY = "보낸 쪽지 상세 조회 API"
+    private const val SENT_DETAIL_DESCRIPTION = "내가 보낸 쪽지 하나의 본문, 서명, 사진을 조회합니다. readAt 이 null 이면 받은 사람이 아직 읽지 않은 쪽지입니다. 받은 사람이 휴지통으로 옮기거나 삭제하거나 신고해도 계속 조회됩니다. 받은 사람이 탈퇴했으면 recipientNickname 은 null 입니다. 내가 보낸 쪽지가 아니거나 내가 차단한 사람에게 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."
     private const val DRAFT_SUMMARY = "임시 저장한 쪽지 조회 API"
     private const val DRAFT_DESCRIPTION = "쪽지 작성 화면에서 이어서 작성할 수 있도록 임시 저장한 쪽지를 조회합니다. 이어서 저장하거나 발송할 때 응답의 draftId를 사용합니다. 저장한 지 90일이 지났거나 임시 저장이 없으면 data는 null입니다. 현재 친구가 아니거나 내가 차단한 친구라면 받는 사람 번호와 이름은 null입니다."
     private val NOTE_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("noteSeq").description("쪽지 식별자")
@@ -71,6 +73,19 @@ object NoteQuerySnippet {
                 .tag(TAG)
                 .summary(DETAIL_SUMMARY)
                 .description(DETAIL_DESCRIPTION)
+                .pathParameters(NOTE_SEQ_PATH_PARAMETER),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createSentNoteDetailHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(SENT_DETAIL_SUMMARY)
+                .description(SENT_DETAIL_DESCRIPTION)
                 .pathParameters(NOTE_SEQ_PATH_PARAMETER),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())

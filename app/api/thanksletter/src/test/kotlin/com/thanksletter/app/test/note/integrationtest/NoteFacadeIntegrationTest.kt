@@ -155,6 +155,31 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "업로드를 마친 사진 두 장을 첨부해 보내면 보낸 사람은 보낸 쪽지 상세 조회할 때 보낸 순서대로 사진 보기 주소를 받는다.")
+    fun notePhotoSentDetailTest() {
+        val uploads = issueAndPutUploads(
+            userSeq = SENDER_USER_SEQ,
+            count = 2
+        )
+        val fileIds = listOf(uploads[1].fileId, uploads[0].fileId)
+
+        val noteSeq = noteFacade.sendNote(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = createSendCommand(fileIds = fileIds)
+        )
+        val detail = noteFacade.findSentNoteDetail(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            noteSeq = noteSeq
+        )
+
+        assertAll(
+            { assertEquals(noteSeq, detail.note.noteSeq) },
+            { assertEquals(fileIds, detail.photos.map { it.fileId }) },
+            { assertArrayEquals(PHOTO_BYTES, getPhoto(url = detail.photos[0].url)) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "업로드 주소만 발급받고 올리지 않은 사진을 첨부해 보내면 IMAGE_NOT_UPLOADED 예외가 발생하고 쪽지를 저장하지 않는다.")
     fun notUploadedPhotoNoteSendRejectionTest() {
         val upload = issueUploads(

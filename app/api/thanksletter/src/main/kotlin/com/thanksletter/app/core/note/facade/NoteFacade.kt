@@ -15,6 +15,7 @@ import com.thanksletter.app.core.note.application.dto.NoteDraftResultDto
 import com.thanksletter.app.core.note.application.dto.NotePhotoDto
 import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
 import com.thanksletter.app.core.note.application.dto.NoteReceivedDetailResultDto
+import com.thanksletter.app.core.note.application.dto.NoteSentDetailResultDto
 import com.thanksletter.app.core.note.application.service.NotePhotoUploadLimiter
 import com.thanksletter.domain.image.ImageType
 import com.thanksletter.domain.image.ImageType.NOTE
@@ -125,6 +126,24 @@ class NoteFacade(
             targetSeq = noteSeq
         )
         return NoteReceivedDetailResultDto(
+            note = note,
+            photos = photos
+        )
+    }
+
+    fun findSentNoteDetail(
+        tlUser: ThanksLetterUser,
+        noteSeq: Long
+    ): NoteSentDetailResultDto {
+        val note = noteQueryService.findSentNoteDetailByNoteSeq(
+            tlUser = tlUser,
+            noteSeq = noteSeq
+        )
+        val photos = findPhotos(
+            imageType = NOTE,
+            targetSeq = noteSeq
+        )
+        return NoteSentDetailResultDto(
             note = note,
             photos = photos
         )

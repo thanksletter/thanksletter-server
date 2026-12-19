@@ -5,16 +5,19 @@ import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.application.dto.NoteDraftResultDto
 import com.thanksletter.app.core.note.application.dto.NotePhotoDto
 import com.thanksletter.app.core.note.application.dto.NoteReceivedDetailResultDto
+import com.thanksletter.app.core.note.application.dto.NoteSentDetailResultDto
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
+import com.thanksletter.app.core.note.persistence.dto.NoteSentDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createNoteDraftHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteDetailHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteDetailHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createTrashNoteSummariesHandler
@@ -33,6 +36,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         private const val RECEIVED_PATH = "/api/notes/received"
         private const val SENT_PATH = "/api/notes/sent"
         private const val DETAIL_PATH = "/api/notes/{noteSeq}"
+        private const val SENT_DETAIL_PATH = "/api/notes/sent/{noteSeq}"
         private const val DRAFT_PATH = "/api/notes/draft"
         private val PHOTOS = listOf(
             NotePhotoDto(
@@ -75,6 +79,15 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
             content = "늘 도와줘서 고마워",
             signature = "민서",
             receivedAt = LocalDateTime.of(2026, 12, 5, 9, 0),
+            readAt = LocalDateTime.of(2026, 12, 5, 9, 30)
+        )
+        private val SENT_DETAIL = NoteSentDetailDto(
+            noteSeq = NOTE_SEQ,
+            recipientUserSeq = 2L,
+            recipientNickname = "민서",
+            content = "늘 도와줘서 고마워",
+            signature = "지민",
+            sentAt = LocalDateTime.of(2026, 12, 5, 9, 0),
             readAt = LocalDateTime.of(2026, 12, 5, 9, 30)
         )
         private val RECEIVED_NOTES = listOf(
@@ -228,5 +241,38 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         mockMvc.perform(get(DETAIL_PATH, NOTE_SEQ))
             .andExpect(status().isNotFound)
             .andDo(createReceivedNoteDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "보낸 쪽지 상세 조회에 성공하면 200 응답을 받는다.")
+    fun sentNoteDetailOkDocumentationTest() {
+        every {
+            noteFacade.findSentNoteDetail(
+                tlUser = any(),
+                noteSeq = any()
+            )
+        } returns NoteSentDetailResultDto(
+            note = SENT_DETAIL,
+            photos = PHOTOS
+        )
+
+        mockMvc.perform(get(SENT_DETAIL_PATH, NOTE_SEQ))
+            .andExpect(status().isOk)
+            .andDo(createSentNoteDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 아닌 사용자가 쪽지를 보낸 쪽지 상세 조회하면 404 응답을 받는다.")
+    fun notSenderNoteDetailNotFoundDocumentationTest() {
+        every {
+            noteFacade.findSentNoteDetail(
+                tlUser = any(),
+                noteSeq = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+
+        mockMvc.perform(get(SENT_DETAIL_PATH, NOTE_SEQ))
+            .andExpect(status().isNotFound)
+            .andDo(createSentNoteDetailHandler(identifier = IDENTIFIER))
     }
 }
