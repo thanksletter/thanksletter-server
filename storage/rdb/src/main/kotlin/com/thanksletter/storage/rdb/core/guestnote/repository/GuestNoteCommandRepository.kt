@@ -34,4 +34,6 @@ interface GuestNoteCommandRepository {
         acceptedUserSeq: Long,
         acceptedNoteSeq: Long
     ): Long
+
+    fun deleteBySeqs(guestNoteSeqs: List<Long>): Long
 }

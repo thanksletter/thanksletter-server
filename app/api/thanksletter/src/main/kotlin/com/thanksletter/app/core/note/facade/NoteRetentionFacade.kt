@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.note.facade
 
+import com.thanksletter.app.core.guestnote.application.GuestNoteRetentionCommandUseCase
 import com.thanksletter.app.core.note.application.NoteRetentionCommandUseCase
 import com.thanksletter.app.core.note.application.dto.NoteRetentionResultDto
 import com.thanksletter.domain.note.NoteRetention
@@ -8,7 +9,8 @@ import org.springframework.stereotype.Component
 
 @Component
 class NoteRetentionFacade(
-    private val noteRetentionCommandService: NoteRetentionCommandUseCase
+    private val noteRetentionCommandService: NoteRetentionCommandUseCase,
+    private val guestNoteRetentionCommandService: GuestNoteRetentionCommandUseCase
 ) {
 
     companion object {
@@ -35,10 +37,24 @@ class NoteRetentionFacade(
                 size = BATCH_SIZE
             )
         }
+        val unacceptedGuestNoteCount = repeatBatches {
+            guestNoteRetentionCommandService.deleteExpiredUnacceptedGuestNotes(
+                expiredBefore = now,
+                size = BATCH_SIZE
+            )
+        }
+        val acceptedGuestNoteCount = repeatBatches {
+            guestNoteRetentionCommandService.deleteExpiredAcceptedGuestNotes(
+                expiredBefore = now,
+                size = BATCH_SIZE
+            )
+        }
         return NoteRetentionResultDto(
             trashNoteCount = trashNoteCount,
             noteDraftCount = noteDraftCount,
-            sentNoteCount = sentNoteCount
+            sentNoteCount = sentNoteCount,
+            unacceptedGuestNoteCount = unacceptedGuestNoteCount,
+            acceptedGuestNoteCount = acceptedGuestNoteCount
         )
     }
 
