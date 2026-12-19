@@ -20,6 +20,8 @@ object RollingPaperQuerySnippet {
     private const val SHARE_PREVIEW_DESCRIPTION = "함께 쓰기 공유 링크로 들어온 사용자가 참여하기 전에 제목, 만든 사람, 멤버 수, 내가 멤버인지, 참여할 때 비밀번호가 필요한지 조회합니다. 나에게 받기 공유 링크와 공개를 중지한 함께 쓰기는 멤버가 아니면 조회할 수 없습니다."
     private const val MEMBERS_SUMMARY = "함께 쓰기 멤버 목록 조회 API"
     private const val MEMBERS_DESCRIPTION = "함께 쓰기 멤버가 멤버 목록을 조회합니다. 만든 사람을 먼저 두고 이어서 참여한 순서대로 응답하며, 나간 멤버와 탈퇴한 사용자는 제외합니다. owner 는 롤링 페이퍼를 만든 사람인지 여부입니다. 나에게 받기와 멤버가 아닌 사용자는 조회할 수 없습니다."
+    private const val FRIEND_SUMMARY = "친구 나에게 받기 공유 링크 토큰 조회 API"
+    private const val FRIEND_DESCRIPTION = "친구 목록에서 친구의 나에게 받기 롤링 페이퍼를 열 수 있도록 공유 링크 토큰을 조회합니다. 친구가 아니거나, 어느 한쪽이 차단했거나, 친구의 나에게 받기가 없거나 공유 링크를 공개 중지했으면 조회할 수 없습니다."
     private const val SUMMARIES_SUMMARY = "내 롤링 페이퍼 목록 조회 API"
     private const val SUMMARIES_DESCRIPTION = "첫 페이지는 맨 앞에 내 나에게 받기 롤링 페이퍼를 두고, 이어서 참여한 함께 쓰기 롤링 페이퍼를 최근에 생성된 순서로 조회합니다. limit 는 함께 쓰기에만 적용합니다. 응답 목록의 마지막 rollingPaperSeq 를 index 로 전달하면 다음 페이지를 조회하고, 함께 쓰기 개수가 limit 보다 적으면 마지막 페이지입니다."
     private val SUMMARIES_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
@@ -28,6 +30,7 @@ object RollingPaperQuerySnippet {
     )
     private val SHARE_TOKEN_PATH_PARAMETER: ParameterDescriptor = parameterWithName("shareToken").description("공유 링크 토큰")
     private val ROLLING_PAPER_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("rollingPaperId").description("롤링 페이퍼 아이디")
+    private val FRIEND_USER_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("friendUserSeq").description("친구 사용자 식별자")
 
     fun createRollingPaperSummariesHandler(identifier: String): RestDocumentationResultHandler {
         return document(
@@ -63,6 +66,19 @@ object RollingPaperQuerySnippet {
                 .summary(MEMBERS_SUMMARY)
                 .description(MEMBERS_DESCRIPTION)
                 .pathParameters(ROLLING_PAPER_ID_PATH_PARAMETER),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createFriendRollingPaperHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(FRIEND_SUMMARY)
+                .description(FRIEND_DESCRIPTION)
+                .pathParameters(FRIEND_USER_SEQ_PATH_PARAMETER),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

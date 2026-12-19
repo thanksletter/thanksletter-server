@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperDetailResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperFriendResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperMemberResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSharePreviewResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSummaryResponse
@@ -67,6 +68,23 @@ class RollingPaperQueryApi(
             tlUser = thanksLetterUser
         )
         val payload = members.map { RollingPaperMemberResponse.from(member = it) }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/friends/{friendUserSeq}"])
+    fun findFriendRollingPaperByFriendUserSeq(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "friendUserSeq") friendUserSeq: Long
+    ): ApiResponse<RollingPaperFriendResponse> {
+        validator.validateFriendUserSeq(friendUserSeq = friendUserSeq)
+        val shareToken = rollingPaperQueryService.findFriendShareTokenByFriendUserSeqAndUser(
+            friendUserSeq = friendUserSeq,
+            tlUser = thanksLetterUser
+        )
+        val payload = RollingPaperFriendResponse.from(shareToken = shareToken)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
