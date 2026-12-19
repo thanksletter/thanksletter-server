@@ -2,7 +2,6 @@ package com.thanksletter.app.test.rollingpaper.unittest
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ACCESS_TOKEN_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.LOGIN_SESSION_ID_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.USER_SEQ_ATTRIBUTE
@@ -13,17 +12,20 @@ import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorSes
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
-import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.memory.core.rollingpaper.RollingPaperCursorEventRepository
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import java.io.IOException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.springframework.web.socket.CloseStatus
 import org.springframework.web.socket.TextMessage
 import org.springframework.web.socket.WebSocketSession
@@ -33,6 +35,7 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
     val cursorMessage = TextMessage("{\"x\":120,\"y\":340}")
     val objectMapper = jacksonObjectMapper()
     val sendTimeoutMillis = 1_000L
+    val messageCountLimit = 20
 
     fun createSession(
         sessionId: String,
@@ -44,14 +47,14 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
         every { session.attributes } returns mutableMapOf<String, Any>(
             ROLLING_PAPER_ID_ATTRIBUTE to rollingPaperId,
             USER_SEQ_ATTRIBUTE to userSeq,
-            LOGIN_SESSION_ID_ATTRIBUTE to "login-$sessionId",
-            ACCESS_TOKEN_ATTRIBUTE to "token-$sessionId"
+            LOGIN_SESSION_ID_ATTRIBUTE to "login-$sessionId"
         )
         return session
     }
 
     lateinit var sessionRegistry: RollingPaperCursorSessionRegistry
     lateinit var tokenQueryUseCase: TokenQueryUseCase
+    lateinit var rollingPaperQueryUseCase: RollingPaperQueryUseCase
     lateinit var cursorEventRepository: RollingPaperCursorEventRepository
     lateinit var handler: RollingPaperCursorHandler
     val eventListener = slot<(String) -> Unit>()
@@ -60,18 +63,15 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
     beforeEach {
         publishedEvents.clear()
         sessionRegistry = RollingPaperCursorSessionRegistry()
-        tokenQueryUseCase = mockk()
-        every { tokenQueryUseCase.findLoginUserByAccessToken(accessToken = any()) } returns ThanksLetterUser.of(
-            userSeq = 1L,
-            sessionId = "login"
-        )
+        tokenQueryUseCase = mockk(relaxed = true)
+        rollingPaperQueryUseCase = mockk(relaxed = true)
         cursorEventRepository = mockk(relaxed = true)
         every { cursorEventRepository.subscribe(listener = capture(eventListener)) } returns Unit
         every { cursorEventRepository.publish(event = capture(publishedEvents)) } returns Unit
         handler = RollingPaperCursorHandler(
             sessionRegistry = sessionRegistry,
             tokenQueryUseCase = tokenQueryUseCase,
-            rollingPaperQueryUseCase = mockk<RollingPaperQueryUseCase>(relaxed = true),
+            rollingPaperQueryUseCase = rollingPaperQueryUseCase,
             cursorEventRepository = cursorEventRepository,
             objectMapper = objectMapper
         )
@@ -89,12 +89,115 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
                     sessionId = "member",
                     userSeq = 2L
                 )
-                every { tokenQueryUseCase.findLoginUserByAccessToken(accessToken = any()) } throws UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
+                every {
+                    tokenQueryUseCase.validateLoginSession(
+                        userSeq = 2L,
+                        sessionId = "login-member"
+                    )
+                } throws UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
 
                 handler.afterConnectionEstablished(session)
 
                 verify { session.close(CloseStatus.POLICY_VIOLATION) }
                 sessionRegistry.findConnections(rollingPaperId = rollingPaperId).shouldBeEmpty()
+            }
+        }
+
+        context("권한을 확인하는 동안 다른 멤버가 메시지를 보내면") {
+            it("확인이 끝나지 않은 연결에는 전달하지 않는다.") {
+                val sender = createSession(
+                    sessionId = "sender",
+                    userSeq = 1L
+                )
+                val pending = createSession(
+                    sessionId = "pending",
+                    userSeq = 2L
+                )
+                handler.afterConnectionEstablished(sender)
+                every {
+                    rollingPaperQueryUseCase.validateRollingPaperCursorMember(
+                        rollingPaperId = rollingPaperId,
+                        tlUser = match { it.userSeq == 2L }
+                    )
+                } answers { handler.handleMessage(sender, cursorMessage) }
+
+                handler.afterConnectionEstablished(pending)
+
+                Thread.sleep(sendTimeoutMillis / 10)
+                verify(exactly = 0) { pending.sendMessage(any()) }
+            }
+        }
+
+        context("연결한 뒤 로그인 세션이 삭제되었으면") {
+            it("주기적으로 다시 확인할 때 연결을 종료한다.") {
+                val session = createSession(
+                    sessionId = "member",
+                    userSeq = 2L
+                )
+                handler.afterConnectionEstablished(session)
+                every {
+                    tokenQueryUseCase.validateLoginSession(
+                        userSeq = 2L,
+                        sessionId = "login-member"
+                    )
+                } throws UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
+
+                handler.scheduleRevalidation()
+
+                verify(timeout = sendTimeoutMillis) { session.close(CloseStatus.POLICY_VIOLATION) }
+                sessionRegistry.findConnections(rollingPaperId = rollingPaperId).shouldBeEmpty()
+            }
+
+            it("스케줄러 스레드가 아닌 전용 스레드에서 다시 확인한다.") {
+                val session = createSession(
+                    sessionId = "member",
+                    userSeq = 2L
+                )
+                handler.afterConnectionEstablished(session)
+                val validationThreadName = CompletableFuture<String>()
+                every {
+                    tokenQueryUseCase.validateLoginSession(
+                        userSeq = 2L,
+                        sessionId = "login-member"
+                    )
+                } answers { validationThreadName.complete(Thread.currentThread().name) }
+
+                handler.scheduleRevalidation()
+
+                validationThreadName.get(sendTimeoutMillis, TimeUnit.MILLISECONDS) shouldStartWith "rolling-paper-cursor-revalidation-"
+            }
+        }
+
+        context("이전 재확인이 끝나지 않았으면") {
+            it("이번 재확인을 건너뛴다.") {
+                val session = createSession(
+                    sessionId = "member",
+                    userSeq = 2L
+                )
+                handler.afterConnectionEstablished(session)
+                val validationStarted = CountDownLatch(1)
+                val validationReleased = CountDownLatch(1)
+                every {
+                    tokenQueryUseCase.validateLoginSession(
+                        userSeq = 2L,
+                        sessionId = "login-member"
+                    )
+                } answers {
+                    validationStarted.countDown()
+                    validationReleased.await(sendTimeoutMillis, TimeUnit.MILLISECONDS)
+                }
+
+                handler.scheduleRevalidation()
+                validationStarted.await(sendTimeoutMillis, TimeUnit.MILLISECONDS)
+                handler.scheduleRevalidation()
+                validationReleased.countDown()
+
+                verify(timeout = sendTimeoutMillis, exactly = 2) {
+                    tokenQueryUseCase.validateLoginSession(
+                        userSeq = 2L,
+                        sessionId = "login-member"
+                    )
+                }
             }
         }
     }
@@ -167,6 +270,14 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
 
                 verify(timeout = sendTimeoutMillis) { sender.sendMessage(any()) }
                 verify(timeout = sendTimeoutMillis) { receiver.sendMessage(any()) }
+            }
+        }
+
+        context("1초 안에 허용된 개수보다 많은 메시지를 보내면") {
+            it("보낸 멤버의 연결을 종료한다.") {
+                repeat(messageCountLimit + 1) { handler.handleMessage(sender, cursorMessage) }
+
+                verify { sender.close(CloseStatus.POLICY_VIOLATION) }
             }
         }
 

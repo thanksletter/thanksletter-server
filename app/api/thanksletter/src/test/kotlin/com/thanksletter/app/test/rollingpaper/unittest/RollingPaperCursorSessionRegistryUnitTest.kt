@@ -31,14 +31,17 @@ class RollingPaperCursorSessionRegistryUnitTest : DescribeSpec(body = {
                     }
                 }
 
-                shouldNotThrowAny {
-                    repeat(repeatCount) {
-                        sessionRegistry.findConnections(rollingPaperId = rollingPaperId)
-                        sessionRegistry.findAllConnections()
+                try {
+                    shouldNotThrowAny {
+                        repeat(repeatCount) {
+                            sessionRegistry.findConnections(rollingPaperId = rollingPaperId)
+                            sessionRegistry.findAllConnections()
+                        }
                     }
+                } finally {
+                    running.set(false)
+                    joinAndLeave.join()
                 }
-                running.set(false)
-                joinAndLeave.join()
             }
         }
     }

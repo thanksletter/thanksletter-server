@@ -1,11 +1,14 @@
 package com.thanksletter.storage.memory.core.rollingpaper
 
+import java.util.concurrent.Executors
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.data.redis.connection.MessageListener
 import org.springframework.data.redis.connection.RedisConnectionFactory
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.data.redis.listener.ChannelTopic
 import org.springframework.data.redis.listener.RedisMessageListenerContainer
+import org.springframework.scheduling.concurrent.ConcurrentTaskExecutor
+import org.springframework.scheduling.concurrent.CustomizableThreadFactory
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -16,10 +19,14 @@ internal class RollingPaperCursorEventRedisDao(
 
     companion object {
         private const val ROLLING_PAPER_CURSOR_CHANNEL = "rolling-paper-cursor"
+        private const val EVENT_THREAD_NAME_PREFIX = "rolling-paper-cursor-event-"
     }
+
+    private val eventExecutor = Executors.newSingleThreadExecutor(CustomizableThreadFactory(EVENT_THREAD_NAME_PREFIX))
 
     private val listenerContainer = RedisMessageListenerContainer().apply {
         setConnectionFactory(redisConnectionFactory)
+        setTaskExecutor(ConcurrentTaskExecutor(eventExecutor))
         afterPropertiesSet()
         start()
     }
@@ -37,5 +44,6 @@ internal class RollingPaperCursorEventRedisDao(
 
     override fun destroy() {
         listenerContainer.destroy()
+        eventExecutor.shutdownNow()
     }
 }

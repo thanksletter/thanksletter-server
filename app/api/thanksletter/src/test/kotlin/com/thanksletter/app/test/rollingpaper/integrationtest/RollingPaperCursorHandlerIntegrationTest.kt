@@ -52,7 +52,6 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
         private const val FORBIDDEN_STATUS_CODE = 403
         private const val UNAUTHORIZED_STATUS_CODE = 401
         private const val TOO_BIG_STATUS_CODE = 1_009
-        private const val MESSAGE_COUNT_LIMIT = 20
         private const val MAX_MESSAGE_SIZE = 1_024
         private const val ROLLING_PAPER_CURSOR_CHANNEL = "rolling-paper-cursor"
         private const val OTHER_INSTANCE_ID = "other-instance"
@@ -105,6 +104,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
     fun tearDown() {
         webSockets.forEach { it.abort() }
         webSockets.clear()
+        awaitConnectionCount(count = 0)
     }
 
     @Test
@@ -269,22 +269,6 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "1초에 허용된 개수보다 많은 메시지를 보내면 연결이 종료된다.")
-    fun messageRateLimitCloseTest() {
-        val listener = MessageListener()
-        val webSocket = connect(
-            userSeq = MEMBER_USER_SEQ,
-            listener = listener
-        )
-
-        repeat(MESSAGE_COUNT_LIMIT + 1) {
-            webSocket.sendText(CURSOR_MESSAGE, true).join()
-        }
-
-        assertEquals(POLICY_VIOLATION_STATUS_CODE, listener.closedStatusCode.get(RECEIVE_TIMEOUT.toSeconds(), TimeUnit.SECONDS))
-    }
-
-    @Test
     @DisplayName(value = "허용된 크기보다 큰 메시지를 보내면 연결이 종료된다.")
     fun oversizedMessageCloseTest() {
         val listener = MessageListener()
@@ -402,7 +386,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
         token: ThanksLetterToken,
         listener: MessageListener
     ): WebSocket {
-        val connectionCount = sessionRegistry.findConnections(rollingPaperId = ROLLING_PAPER_ID).size
+        val connectionCount = sessionRegistry.findConnections(rollingPaperId = ROLLING_PAPER_ID).count { it.active }
         val webSocket = httpClient.newWebSocketBuilder()
             .header("Origin", ALLOWED_ORIGIN)
             .header("Cookie", "$ACCESS_TOKEN_COOKIE_NAME=${token.accessToken}")
@@ -415,7 +399,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
 
     private fun awaitConnectionCount(count: Int) {
         val deadline = System.nanoTime() + RECEIVE_TIMEOUT.toNanos()
-        while (sessionRegistry.findConnections(rollingPaperId = ROLLING_PAPER_ID).size < count) {
+        while (sessionRegistry.findConnections(rollingPaperId = ROLLING_PAPER_ID).count { it.active } != count) {
             check(System.nanoTime() < deadline) { "커서 공유 연결이 등록되지 않았습니다." }
             Thread.sleep(REGISTRATION_POLL_MILLIS)
         }

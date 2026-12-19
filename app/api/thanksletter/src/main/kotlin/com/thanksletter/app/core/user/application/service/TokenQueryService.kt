@@ -32,4 +32,17 @@ class TokenQueryService(
             sessionId = accessTokenClaims.sessionId
         )
     }
+
+    override fun validateLoginSession(
+        userSeq: Long,
+        sessionId: String
+    ) {
+        val loginSessionExists = loginSessionQueryRepository.existsByUserSeqAndSessionId(
+            userSeq = userSeq,
+            sessionId = sessionId
+        )
+        if (!loginSessionExists) {
+            throw UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
+        }
+    }
 }

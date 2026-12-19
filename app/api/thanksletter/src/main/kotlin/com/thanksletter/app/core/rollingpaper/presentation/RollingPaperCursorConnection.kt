@@ -25,6 +25,7 @@ class RollingPaperCursorConnection(
         private const val MESSAGE_COUNT_LIMIT = 20
         private const val MESSAGE_WINDOW_MILLIS = 1_000L
         private const val PONG_TIMEOUT_MILLIS = 60_000L
+        private const val SEND_BATCH_SIZE = 32
     }
 
     private val pendingMessages = ConcurrentLinkedQueue<WebSocketMessage<*>>()
@@ -36,6 +37,10 @@ class RollingPaperCursorConnection(
 
     @Volatile
     private var lastPongAt = connectedAt
+
+    @Volatile
+    var active = false
+        private set
 
     val id: String
         get() = session.id
@@ -51,6 +56,10 @@ class RollingPaperCursorConnection(
         pendingMessages.add(message)
         scheduleSending()
         return true
+    }
+
+    fun activate() {
+        active = true
     }
 
     fun allowMessage(now: Long): Boolean {
@@ -96,10 +105,12 @@ class RollingPaperCursorConnection(
 
     private fun sendPendingMessages() {
         try {
-            while (!closed.get()) {
+            var sentCount = 0
+            while (sentCount < SEND_BATCH_SIZE && !closed.get()) {
                 val message = pendingMessages.poll() ?: break
                 pendingBytes.addAndGet(-message.payloadLength)
                 session.sendMessage(message)
+                sentCount += 1
             }
         } catch (exception: IOException) {
             sending.set(false)
