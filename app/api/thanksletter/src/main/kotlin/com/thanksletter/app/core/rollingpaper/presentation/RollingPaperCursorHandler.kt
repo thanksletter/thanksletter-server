@@ -21,9 +21,12 @@ import jakarta.annotation.PreDestroy
 import jakarta.websocket.Session
 import java.util.UUID
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.springframework.dao.DataAccessException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.scheduling.concurrent.CustomizableThreadFactory
@@ -50,6 +53,7 @@ class RollingPaperCursorHandler(
         private const val SEND_MAX_THREAD_COUNT = 256
         private const val SEND_THREAD_KEEP_ALIVE_SECONDS = 60L
         private const val REVALIDATION_INTERVAL_MILLIS = 60_000L
+        private const val REVALIDATION_THREAD_NAME_PREFIX = "rolling-paper-cursor-revalidation-"
         private const val SEND_THREAD_NAME_PREFIX = "rolling-paper-cursor-send-"
         private const val BLOCKING_SEND_TIMEOUT_PROPERTY = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT"
         private const val BLOCKING_SEND_TIMEOUT_MILLIS = 1_000L
@@ -68,6 +72,12 @@ class RollingPaperCursorHandler(
         CustomizableThreadFactory(SEND_THREAD_NAME_PREFIX)
     )
 
+    private val revalidationExecutor = Executors.newSingleThreadExecutor(
+        CustomizableThreadFactory(REVALIDATION_THREAD_NAME_PREFIX)
+    )
+
+    private val revalidating = AtomicBoolean()
+
     @PostConstruct
     fun subscribeEvents() {
         cursorEventRepository.subscribe { receiveEvent(event = it) }
@@ -76,6 +86,7 @@ class RollingPaperCursorHandler(
     @PreDestroy
     fun shutdownSendExecutor() {
         sendExecutor.shutdownNow()
+        revalidationExecutor.shutdownNow()
     }
 
     override fun afterConnectionEstablished(session: WebSocketSession) {
@@ -170,10 +181,33 @@ class RollingPaperCursorHandler(
     }
 
     @Scheduled(fixedDelay = REVALIDATION_INTERVAL_MILLIS)
-    fun revalidateConnections() {
+    fun scheduleRevalidation() {
+        if (!revalidating.compareAndSet(false, true)) {
+            return
+        }
+        try {
+            revalidationExecutor.execute {
+                try {
+                    revalidateConnections()
+                } finally {
+                    revalidating.set(false)
+                }
+            }
+        } catch (exception: RejectedExecutionException) {
+            revalidating.set(false)
+        }
+    }
+
+    private fun revalidateConnections() {
         sessionRegistry.findAllConnections()
             .filter { it.active }
-            .forEach { validateConnection(connection = it) }
+            .forEach {
+                try {
+                    validateConnection(connection = it)
+                } catch (exception: DataAccessException) {
+                    log.warn("커서 공유 연결 권한을 다시 확인하지 못했습니다. connectionId={}", it.id, exception)
+                }
+            }
     }
 
     fun closeUserSessions(
