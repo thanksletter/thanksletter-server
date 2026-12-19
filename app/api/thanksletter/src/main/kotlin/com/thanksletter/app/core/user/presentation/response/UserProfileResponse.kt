@@ -9,7 +9,8 @@ class UserProfileResponse(
     val profileImageUrl: String?,
     val friendListPublic: Boolean,
     val invitationAutoFriend: Boolean,
-    val phoneVerified: Boolean
+    val phoneVerified: Boolean,
+    val termsAgreed: Boolean
 ) {
 
     companion object {
@@ -21,7 +22,8 @@ class UserProfileResponse(
                 profileImageUrl = userProfile.profileImageUrl,
                 friendListPublic = userProfile.friendListPublic,
                 invitationAutoFriend = userProfile.invitationAutoFriend,
-                phoneVerified = userProfile.phoneVerified
+                phoneVerified = userProfile.phoneVerified,
+                termsAgreed = userProfile.termsAgreed
             )
         }
     }

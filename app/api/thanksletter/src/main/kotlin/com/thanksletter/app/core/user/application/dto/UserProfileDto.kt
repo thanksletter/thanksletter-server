@@ -11,13 +11,15 @@ data class UserProfileDto(
     val profileImageUrl: String?,
     val friendListPublic: Boolean,
     val invitationAutoFriend: Boolean,
-    val phoneVerified: Boolean
+    val phoneVerified: Boolean,
+    val termsAgreed: Boolean
 ) {
 
     companion object {
         fun of(
             user: UserJpaEntity,
-            userSocialAccount: UserSocialAccountJpaEntity?
+            userSocialAccount: UserSocialAccountJpaEntity?,
+            termsAgreed: Boolean
         ): UserProfileDto {
             return UserProfileDto(
                 userSeq = user.seq!!,
@@ -26,7 +28,8 @@ data class UserProfileDto(
                 profileImageUrl = userSocialAccount?.profileImageUrl,
                 friendListPublic = user.friendListPublic,
                 invitationAutoFriend = user.invitationAutoFriend,
-                phoneVerified = user.phoneVerified
+                phoneVerified = user.phoneVerified,
+                termsAgreed = termsAgreed
             )
         }
     }
