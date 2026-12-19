@@ -109,6 +109,21 @@ class ImageCommandService(
         imageUploadCommandRepository.detachByFileIds(fileIds = fileIds)
     }
 
+    @Transactional
+    override fun changeImageTargetByImageTypeAndTargetSeq(
+        fromImageType: ImageType,
+        fromTargetSeq: Long,
+        toImageType: ImageType,
+        toTargetSeq: Long
+    ) {
+        imageCommandRepository.changeTargetByImageTypeAndTargetSeq(
+            fromImageType = fromImageType,
+            fromTargetSeq = fromTargetSeq,
+            toImageType = toImageType,
+            toTargetSeq = toTargetSeq
+        )
+    }
+
     @Transactional(isolation = READ_COMMITTED)
     override fun claimUnattachedImageUploads(imageUploadSeqs: List<Long>): List<ImageUploadCleanupDto> {
         if (imageUploadSeqs.isEmpty()) {

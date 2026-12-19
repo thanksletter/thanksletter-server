@@ -1,8 +1,10 @@
 package com.thanksletter.app.core.guestnote.presentation
 
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
+import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteAcceptRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
+import com.thanksletter.app.core.guestnote.presentation.response.GuestNoteAcceptResponse
 import com.thanksletter.app.core.guestnote.presentation.response.GuestNoteOpenResponse
 import com.thanksletter.app.core.guestnote.presentation.response.GuestNoteSendResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
@@ -56,6 +58,28 @@ class GuestNoteCommandApi(
         )
         val result = guestNoteFacade.openGuestNote(command = command)
         val payload = GuestNoteOpenResponse.from(result = result)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @PostMapping(path = ["/{linkToken}/accept"])
+    fun acceptGuestNote(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "linkToken") linkToken: String,
+        @RequestBody request: GuestNoteAcceptRequest
+    ): ApiResponse<GuestNoteAcceptResponse> {
+        val command = validator.validateGuestNoteAcceptRequest(
+            linkToken = linkToken,
+            request = request,
+            acceptedAt = Instant.now()
+        )
+        val result = guestNoteFacade.acceptGuestNote(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        val payload = GuestNoteAcceptResponse.from(result = result)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

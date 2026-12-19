@@ -20,6 +20,16 @@ internal class NoteCommandJpaDao(
         return note
     }
 
+    override fun changeCreatedAtByNoteSeq(
+        noteSeq: Long,
+        createdAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .set(n._createdAt, createdAt)
+            .where(n.seq.eq(noteSeq))
+            .execute()
+    }
+
     override fun markReadByNoteSeq(
         noteSeq: Long,
         readAt: LocalDateTime

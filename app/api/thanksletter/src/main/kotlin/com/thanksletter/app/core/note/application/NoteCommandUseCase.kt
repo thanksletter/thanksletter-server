@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.note.application
 
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.command.NoteGuestNoteCreateCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteReportCommand
@@ -14,6 +15,8 @@ interface NoteCommandUseCase {
         tlUser: ThanksLetterUser,
         command: NoteSendCommand
     ): Long
+
+    fun createNoteByGuestNote(command: NoteGuestNoteCreateCommand): Long
 
     fun readReceivedNote(
         tlUser: ThanksLetterUser,

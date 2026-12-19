@@ -41,7 +41,16 @@ class GuestNoteJpaEntity(
     private var _failedAttemptCount: Int = 0,
 
     @Column(name = "locked_until")
-    private var _lockedUntil: LocalDateTime? = null
+    private var _lockedUntil: LocalDateTime? = null,
+
+    @Column(name = "accepted_user_seq")
+    private var _acceptedUserSeq: Long? = null,
+
+    @Column(name = "accepted_note_seq")
+    private var _acceptedNoteSeq: Long? = null,
+
+    @Column(name = "accepted_at")
+    private var _acceptedAt: LocalDateTime? = null
 ) : BaseEntity() {
 
     companion object {
@@ -55,4 +64,13 @@ class GuestNoteJpaEntity(
 
     val lockedUntil: LocalDateTime?
         get() = _lockedUntil
+
+    val acceptedUserSeq: Long?
+        get() = _acceptedUserSeq
+
+    val acceptedNoteSeq: Long?
+        get() = _acceptedNoteSeq
+
+    val acceptedAt: LocalDateTime?
+        get() = _acceptedAt
 }

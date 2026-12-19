@@ -1,9 +1,11 @@
 package com.thanksletter.app.core.guestnote.exception
 
+import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_ALREADY_ACCEPTED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_EXPIRED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_LOCKED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_NOT_FOUND
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
+import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_SENDER_SELF
 import com.thanksletter.modules.api.exception.BusinessException
 
 sealed class GuestNoteTypeException(
@@ -35,7 +37,15 @@ sealed class GuestNoteTypeException(
                     detailMessage = detailMessage,
                     cause = cause
                 )
+                GUEST_NOTE_SENDER_SELF -> GuestNoteSenderSelfException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
                 GUEST_NOTE_NOT_FOUND -> GuestNoteNotFoundException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                GUEST_NOTE_ALREADY_ACCEPTED -> GuestNoteAlreadyAcceptedException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

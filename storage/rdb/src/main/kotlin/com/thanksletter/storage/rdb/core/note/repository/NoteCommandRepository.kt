@@ -6,6 +6,11 @@ import java.time.LocalDateTime
 interface NoteCommandRepository {
     fun save(note: NoteJpaEntity): NoteJpaEntity
 
+    fun changeCreatedAtByNoteSeq(
+        noteSeq: Long,
+        createdAt: LocalDateTime
+    ): Long
+
     fun markReadByNoteSeq(
         noteSeq: Long,
         readAt: LocalDateTime

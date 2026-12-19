@@ -17,6 +17,11 @@ interface FriendRequestCommandUseCase {
         requestedAt: Instant
     ): FriendRequestResult
 
+    fun createFriendDirectly(
+        tlUser: ThanksLetterUser,
+        targetUserSeq: Long
+    )
+
     fun acceptFriendRequest(
         tlUser: ThanksLetterUser,
         friendRequestSeq: Long

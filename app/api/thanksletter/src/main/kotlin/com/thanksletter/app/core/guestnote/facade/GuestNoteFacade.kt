@@ -1,39 +1,34 @@
 package com.thanksletter.app.core.guestnote.facade
 
+import com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
-import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
+import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
 import com.thanksletter.app.core.guestnote.application.command.GuestNoteOpenCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNotePasswordFailureCommand
 import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.command.GuestNoteTransferCommand
+import com.thanksletter.app.core.guestnote.application.dto.GuestNoteAcceptResultDto
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteOpenResultDto
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
-import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
-import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteOpenDto
 import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.note.application.dto.NotePhotoDto
 import com.thanksletter.domain.image.ImageType.GUEST_NOTE
+import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.note.NotePhotoPolicy.VIEW_URL_EXPIRATION
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.LockExecutor
 import java.time.ZoneOffset.UTC
-import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
 
 @Component
 class GuestNoteFacade(
     private val guestNoteCommandService: GuestNoteCommandUseCase,
-    private val guestNoteQueryService: GuestNoteQueryUseCase,
+    private val guestNotePasswordVerifier: GuestNotePasswordVerifier,
     private val imageQueryService: ImageQueryUseCase,
     private val imageFileStorageService: ImageFileStorageUseCase,
-    private val passwordEncoder: PasswordEncoder,
     private val lockExecutor: LockExecutor
 ) {
-
-    companion object {
-        private const val GUEST_NOTE_OPEN_LOCK_KEY_PREFIX = "guest-note-open:"
-    }
 
     fun sendGuestNote(
         tlUser: ThanksLetterUser,
@@ -50,11 +45,12 @@ class GuestNoteFacade(
     }
 
     fun openGuestNote(command: GuestNoteOpenCommand): GuestNoteOpenResultDto {
-        val lockKey = "$GUEST_NOTE_OPEN_LOCK_KEY_PREFIX${command.linkToken}"
-        val guestNote = lockExecutor.executeWithLock(key = lockKey) {
-            findGuestNoteByPassword(command = command)
-        }
-        val photos = findPhotos(guestNoteSeq = guestNote.guestNoteSeq)
+        val guestNote = guestNotePasswordVerifier.findVerifiedGuestNote(
+            linkToken = command.linkToken,
+            password = command.password,
+            verifiedAt = command.openedAt
+        )
+        val photos = findPhotos(guestNote = guestNote)
         return GuestNoteOpenResultDto(
             senderNickname = guestNote.senderNickname,
             content = guestNote.content,
@@ -65,31 +61,28 @@ class GuestNoteFacade(
         )
     }
 
-    private fun findGuestNoteByPassword(command: GuestNoteOpenCommand): GuestNoteOpenDto {
-        val guestNote = guestNoteQueryService.findOpenableGuestNoteByLinkToken(
+    fun acceptGuestNote(
+        tlUser: ThanksLetterUser,
+        command: GuestNoteAcceptCommand
+    ): GuestNoteAcceptResultDto {
+        val guestNote = guestNotePasswordVerifier.findVerifiedGuestNote(
             linkToken = command.linkToken,
-            now = command.openedAt
+            password = command.password,
+            verifiedAt = command.acceptedAt
         )
-        val matched = passwordEncoder.matches(
-            command.password,
-            guestNote.passwordHash
+        val lockKey = FriendLockKeyGenerator.generate(
+            source = tlUser.userSeq,
+            target = guestNote.senderUserSeq
         )
-        if (!matched) {
-            guestNoteCommandService.recordGuestNotePasswordFailure(
-                command = GuestNotePasswordFailureCommand(
+        return lockExecutor.executeWithLock(key = lockKey) {
+            guestNoteCommandService.transferGuestNote(
+                tlUser = tlUser,
+                command = GuestNoteTransferCommand(
                     guestNoteSeq = guestNote.guestNoteSeq,
-                    failedAt = command.openedAt
+                    acceptedAt = command.acceptedAt
                 )
             )
-            throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_PASSWORD_MISMATCH)
         }
-        if (0 < guestNote.failedAttemptCount) {
-            guestNoteCommandService.resetGuestNotePasswordFailures(
-                guestNoteSeq = guestNote.guestNoteSeq,
-                resetAt = command.openedAt
-            )
-        }
-        return guestNote
     }
 
     private fun validateUploaded(
@@ -107,11 +100,19 @@ class GuestNoteFacade(
         imageFileStorageService.validateUploaded(uploads = uploads)
     }
 
-    private fun findPhotos(guestNoteSeq: Long): List<NotePhotoDto> {
-        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
-            imageType = GUEST_NOTE,
-            targetSeq = guestNoteSeq
-        )
+    private fun findPhotos(guestNote: GuestNoteOpenDto): List<NotePhotoDto> {
+        val acceptedNoteSeq = guestNote.acceptedNoteSeq
+        val images = if (acceptedNoteSeq == null) {
+            imageQueryService.findImagesByImageTypeAndTargetSeq(
+                imageType = GUEST_NOTE,
+                targetSeq = guestNote.guestNoteSeq
+            )
+        } else {
+            imageQueryService.findImagesByImageTypeAndTargetSeq(
+                imageType = NOTE,
+                targetSeq = acceptedNoteSeq
+            )
+        }
         return images.map {
             val url = imageFileStorageService.createViewUrl(
                 objectKey = it.objectKey,

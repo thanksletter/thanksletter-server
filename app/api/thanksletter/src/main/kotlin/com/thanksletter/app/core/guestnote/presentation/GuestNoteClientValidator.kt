@@ -1,7 +1,9 @@
 package com.thanksletter.app.core.guestnote.presentation
 
+import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
 import com.thanksletter.app.core.guestnote.application.command.GuestNoteOpenCommand
 import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteAcceptRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator
@@ -76,18 +78,36 @@ class GuestNoteClientValidator {
         request: GuestNoteOpenRequest,
         openedAt: Instant
     ): GuestNoteOpenCommand {
-        if (!LINK_TOKEN_PATTERN.matches(input = linkToken)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = LINK_TOKEN_INVALID_MESSAGE
-            )
-        }
+        validateLinkToken(linkToken = linkToken)
         val password = validatePassword(password = request.password)
         return GuestNoteOpenCommand(
             linkToken = linkToken,
             password = password,
             openedAt = openedAt
         )
+    }
+
+    fun validateGuestNoteAcceptRequest(
+        linkToken: String,
+        request: GuestNoteAcceptRequest,
+        acceptedAt: Instant
+    ): GuestNoteAcceptCommand {
+        validateLinkToken(linkToken = linkToken)
+        val password = validatePassword(password = request.password)
+        return GuestNoteAcceptCommand(
+            linkToken = linkToken,
+            password = password,
+            acceptedAt = acceptedAt
+        )
+    }
+
+    private fun validateLinkToken(linkToken: String) {
+        if (!LINK_TOKEN_PATTERN.matches(input = linkToken)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = LINK_TOKEN_INVALID_MESSAGE
+            )
+        }
     }
 
     private fun validatePassword(password: String?): String {

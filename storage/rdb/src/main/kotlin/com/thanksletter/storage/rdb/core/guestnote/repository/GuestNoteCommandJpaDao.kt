@@ -65,4 +65,37 @@ internal class GuestNoteCommandJpaDao(
             )
             .execute()
     }
+
+    override fun claimByGuestNoteSeqAndAcceptedUserSeq(
+        guestNoteSeq: Long,
+        acceptedUserSeq: Long,
+        acceptedAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(g)
+            .set(g._acceptedUserSeq, acceptedUserSeq)
+            .set(g._acceptedAt, acceptedAt)
+            .set(g._lastModifiedAt, acceptedAt)
+            .where(
+                g.seq.eq(guestNoteSeq),
+                g._deleted.isFalse,
+                g._acceptedUserSeq.isNull
+            )
+            .execute()
+    }
+
+    override fun markAcceptedNoteByGuestNoteSeqAndAcceptedUserSeq(
+        guestNoteSeq: Long,
+        acceptedUserSeq: Long,
+        acceptedNoteSeq: Long
+    ): Long {
+        return queryFactory.update(g)
+            .set(g._acceptedNoteSeq, acceptedNoteSeq)
+            .where(
+                g.seq.eq(guestNoteSeq),
+                g._deleted.isFalse,
+                g._acceptedUserSeq.eq(acceptedUserSeq),
+                g._acceptedNoteSeq.isNull
+            )
+            .execute()
+    }
 }
