@@ -14,4 +14,30 @@ class GuestNoteLinkPolicyUnitTest : DescribeSpec(body = {
             }
         }
     }
+
+    describe(name = "비회원 쪽지 링크 만료 여부 판단") {
+        val expiresAt = Instant.parse("2026-12-31T12:00:00Z")
+
+        context(name = "만료 시각 1초 전이면") {
+            it(name = "만료되지 않았다.") {
+                val expired = GuestNoteLinkPolicy.isExpired(
+                    expiresAt = expiresAt,
+                    now = expiresAt.minusSeconds(1)
+                )
+
+                expired shouldBe false
+            }
+        }
+
+        context(name = "만료 시각 정각이면") {
+            it(name = "만료되었다.") {
+                val expired = GuestNoteLinkPolicy.isExpired(
+                    expiresAt = expiresAt,
+                    now = expiresAt
+                )
+
+                expired shouldBe true
+            }
+        }
+    }
 })

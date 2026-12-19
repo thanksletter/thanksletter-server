@@ -586,6 +586,53 @@ abstract class DatabaseTestBase {
         return jdbcTemplate.queryForList("SELECT seq, sender_user_seq, content, signature, password_hash, link_token, expires_at FROM guest_note ORDER BY seq")
     }
 
+    protected fun findGuestNoteLockRow(guestNoteSeq: Long): Map<String, Any?> {
+        return jdbcTemplate.queryForMap(
+            "SELECT failed_attempt_count, locked_until FROM guest_note WHERE seq = ?",
+            guestNoteSeq
+        )
+    }
+
+    protected fun updateGuestNoteFailedAttemptCount(
+        guestNoteSeq: Long,
+        failedAttemptCount: Int
+    ) {
+        jdbcTemplate.update(
+            "UPDATE guest_note SET failed_attempt_count = ? WHERE seq = ?",
+            failedAttemptCount,
+            guestNoteSeq
+        )
+    }
+
+    protected fun updateGuestNoteExpiresAt(
+        guestNoteSeq: Long,
+        expiresAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE guest_note SET expires_at = ? WHERE seq = ?",
+            Timestamp.valueOf(expiresAt),
+            guestNoteSeq
+        )
+    }
+
+    protected fun updateGuestNoteCreatedAt(
+        guestNoteSeq: Long,
+        createdAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE guest_note SET created_at = ? WHERE seq = ?",
+            Timestamp.valueOf(createdAt),
+            guestNoteSeq
+        )
+    }
+
+    protected fun updateGuestNoteDeleted(guestNoteSeq: Long) {
+        jdbcTemplate.update(
+            "UPDATE guest_note SET deleted = TRUE WHERE seq = ?",
+            guestNoteSeq
+        )
+    }
+
     protected fun findShortUrlRows(): List<Map<String, Any?>> {
         return jdbcTemplate.queryForList("SELECT code, target_type, target_token FROM short_url")
     }
