@@ -5,6 +5,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCa
 import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
@@ -13,6 +14,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_PASSWORD_MISMATCH
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
@@ -23,6 +25,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEnti
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.SHARE_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
@@ -39,6 +42,7 @@ class RollingPaperCommandService(
     private val rollingPaperCommandRepository: RollingPaperCommandRepository,
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
+    private val rollingPaperInvitationQueryRepository: RollingPaperInvitationQueryRepository,
     private val passwordEncoder: PasswordEncoder,
     private val validator: RollingPaperValidator
 ) : RollingPaperCommandUseCase {
@@ -173,6 +177,50 @@ class RollingPaperCommandService(
             deleted = false,
             deletedAt = null
         )
+    }
+
+    @Transactional
+    override fun joinRollingPaperByShareToken(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperJoinCommand
+    ): String {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
+        if (!rollingPaper.isGroup()) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+        val rollingPaperSeq = rollingPaper.seq!!
+        val member = rollingPaperMemberQueryRepository.findByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = tlUser.userSeq
+        )
+        if (member != null && !member.deleted) {
+            return rollingPaper.rollingPaperId
+        }
+        if (rollingPaper.isLinkClosed()) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+        val passwordHash = rollingPaper.passwordHash
+        if (passwordHash != null && (command.password == null || !passwordEncoder.matches(command.password, passwordHash))) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_PASSWORD_MISMATCH)
+        }
+        if (member != null) {
+            member.rejoin()
+        } else {
+            rollingPaperMemberCommandRepository.save(
+                rollingPaperMember = RollingPaperMemberJpaEntity(
+                    rollingPaperSeq = rollingPaperSeq,
+                    userSeq = tlUser.userSeq
+                )
+            )
+        }
+        val invitation = rollingPaperInvitationQueryRepository.findByRollingPaperSeqAndInviteeUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            inviteeUserSeq = tlUser.userSeq
+        )
+        if (invitation != null && invitation.isPending()) {
+            invitation.accept()
+        }
+        return rollingPaper.rollingPaperId
     }
 
     @Transactional

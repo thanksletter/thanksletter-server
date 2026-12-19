@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperDetailResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSharePreviewResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSummaryResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.paging.Cursor
@@ -65,6 +66,23 @@ class RollingPaperQueryApi(
             tlUser = thanksLetterUser
         )
         val payload = RollingPaperDetailResponse.from(rollingPaperDetail = rollingPaperDetail)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/shared/{shareToken}/preview"])
+    fun findRollingPaperSharePreviewByShareToken(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "shareToken") shareToken: String
+    ): ApiResponse<RollingPaperSharePreviewResponse> {
+        validator.validateShareToken(shareToken = shareToken)
+        val preview = rollingPaperQueryService.findRollingPaperSharePreviewByShareTokenAndUser(
+            shareToken = shareToken,
+            tlUser = thanksLetterUser
+        )
+        val payload = RollingPaperSharePreviewResponse.from(preview = preview)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

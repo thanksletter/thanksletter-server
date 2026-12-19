@@ -13,6 +13,7 @@ class RollingPaperDetailResponse(
     val backgroundColor: RollingPaperBackgroundColor,
     val backgroundPattern: RollingPaperBackgroundPattern,
     val shareToken: String?,
+    val owner: Boolean,
     val postIts: List<RollingPaperPostItResponse>
 ) {
 
@@ -26,6 +27,7 @@ class RollingPaperDetailResponse(
                 backgroundColor = rollingPaperDetail.backgroundColor,
                 backgroundPattern = rollingPaperDetail.backgroundPattern,
                 shareToken = rollingPaperDetail.shareToken,
+                owner = rollingPaperDetail.owner,
                 postIts = rollingPaperDetail.postIts.map { RollingPaperPostItResponse.from(postIt = it) }
             )
         }

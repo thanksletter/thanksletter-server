@@ -14,6 +14,7 @@ data class RollingPaperDetailDto(
     val backgroundColor: RollingPaperBackgroundColor,
     val backgroundPattern: RollingPaperBackgroundPattern,
     val shareToken: String?,
+    val owner: Boolean,
     val postIts: List<RollingPaperPostItDto>
 ) {
 
@@ -23,7 +24,8 @@ data class RollingPaperDetailDto(
             postIts: List<RollingPaperPostItJpaEntity>,
             userSeq: Long
         ): RollingPaperDetailDto {
-            val shareToken = if (rollingPaper.isOwnedBy(userSeq = userSeq)) rollingPaper.shareToken else null
+            val owner = rollingPaper.isOwnedBy(userSeq = userSeq)
+            val shareToken = if (owner || rollingPaper.isGroup()) rollingPaper.shareToken else null
             return RollingPaperDetailDto(
                 rollingPaperId = rollingPaper.rollingPaperId,
                 paperType = rollingPaper.paperType,
@@ -32,6 +34,7 @@ data class RollingPaperDetailDto(
                 backgroundColor = rollingPaper.backgroundColor,
                 backgroundPattern = rollingPaper.backgroundPattern,
                 shareToken = shareToken,
+                owner = owner,
                 postIts = postIts.map { RollingPaperPostItDto.from(postIt = it) }
             )
         }

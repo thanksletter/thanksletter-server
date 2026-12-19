@@ -103,6 +103,14 @@ class RollingPaperJpaEntity(
         return this.userSeq == userSeq
     }
 
+    fun isLinkClosed(): Boolean {
+        return linkStatus == CLOSED
+    }
+
+    fun hasPassword(): Boolean {
+        return passwordHash != null
+    }
+
     fun isClosedTo(userSeq: Long): Boolean {
         return linkStatus == CLOSED
                 && !isOwnedBy(userSeq = userSeq)

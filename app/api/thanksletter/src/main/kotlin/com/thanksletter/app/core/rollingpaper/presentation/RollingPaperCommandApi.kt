@@ -5,6 +5,7 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDe
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperJoinRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperCreateResponse
@@ -149,6 +150,27 @@ class RollingPaperCommandApi(
             command = command
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PostMapping(path = ["/shared/{shareToken}/join"])
+    fun joinRollingPaperByShareToken(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "shareToken") shareToken: String,
+        @RequestBody request: RollingPaperJoinRequest
+    ): ApiResponse<RollingPaperCreateResponse> {
+        val command = validator.validateRollingPaperJoinRequest(
+            shareToken = shareToken,
+            request = request
+        )
+        val rollingPaperId = rollingPaperFacade.joinRollingPaperByShareToken(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        val payload = RollingPaperCreateResponse.from(rollingPaperId = rollingPaperId)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
     }
 
     @PostMapping(path = ["/{rollingPaperId}/leave"])

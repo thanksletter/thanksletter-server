@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
@@ -11,6 +12,7 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSh
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperInvitationCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperJoinRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
@@ -112,6 +114,23 @@ class RollingPaperClientValidator {
                 detailMessage = "공유 링크가 올바르지 않습니다."
             )
         }
+    }
+
+    fun validateRollingPaperJoinRequest(
+        shareToken: String,
+        request: RollingPaperJoinRequest
+    ): RollingPaperJoinCommand {
+        validateShareToken(shareToken = shareToken)
+        if (request.password != null && !PASSWORD_PATTERN.matches(input = request.password)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "롤링 페이퍼 비밀번호가 올바르지 않습니다."
+            )
+        }
+        return RollingPaperJoinCommand(
+            shareToken = shareToken,
+            password = request.password
+        )
     }
 
     fun validateRollingPaperPostItCreateRequest(

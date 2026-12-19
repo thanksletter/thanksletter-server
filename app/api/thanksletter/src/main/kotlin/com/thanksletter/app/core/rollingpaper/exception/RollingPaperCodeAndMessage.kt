@@ -42,6 +42,10 @@ enum class RollingPaperCodeAndMessage(
         code = 409,
         message = "이미 신고한 포스트잇입니다."
     ),
+    ROLLING_PAPER_PASSWORD_MISMATCH(
+        code = 403,
+        message = "롤링 페이퍼 비밀번호가 일치하지 않습니다."
+    ),
     ALREADY_ROLLING_PAPER_MEMBER(
         code = 409,
         message = "이미 롤링 페이퍼 멤버입니다."
