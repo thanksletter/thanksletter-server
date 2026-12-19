@@ -17,11 +17,15 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import java.io.IOException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.springframework.web.socket.CloseStatus
 import org.springframework.web.socket.TextMessage
 import org.springframework.web.socket.WebSocketSession
@@ -138,10 +142,62 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
                     )
                 } throws UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
 
-                handler.revalidateConnections()
+                handler.scheduleRevalidation()
 
-                verify { session.close(CloseStatus.POLICY_VIOLATION) }
+                verify(timeout = sendTimeoutMillis) { session.close(CloseStatus.POLICY_VIOLATION) }
                 sessionRegistry.findConnections(rollingPaperId = rollingPaperId).shouldBeEmpty()
+            }
+
+            it("스케줄러 스레드가 아닌 전용 스레드에서 다시 확인한다.") {
+                val session = createSession(
+                    sessionId = "member",
+                    userSeq = 2L
+                )
+                handler.afterConnectionEstablished(session)
+                val validationThreadName = CompletableFuture<String>()
+                every {
+                    tokenQueryUseCase.validateLoginSession(
+                        userSeq = 2L,
+                        sessionId = "login-member"
+                    )
+                } answers { validationThreadName.complete(Thread.currentThread().name) }
+
+                handler.scheduleRevalidation()
+
+                validationThreadName.get(sendTimeoutMillis, TimeUnit.MILLISECONDS) shouldStartWith "rolling-paper-cursor-revalidation-"
+            }
+        }
+
+        context("이전 재확인이 끝나지 않았으면") {
+            it("이번 재확인을 건너뛴다.") {
+                val session = createSession(
+                    sessionId = "member",
+                    userSeq = 2L
+                )
+                handler.afterConnectionEstablished(session)
+                val validationStarted = CountDownLatch(1)
+                val validationReleased = CountDownLatch(1)
+                every {
+                    tokenQueryUseCase.validateLoginSession(
+                        userSeq = 2L,
+                        sessionId = "login-member"
+                    )
+                } answers {
+                    validationStarted.countDown()
+                    validationReleased.await(sendTimeoutMillis, TimeUnit.MILLISECONDS)
+                }
+
+                handler.scheduleRevalidation()
+                validationStarted.await(sendTimeoutMillis, TimeUnit.MILLISECONDS)
+                handler.scheduleRevalidation()
+                validationReleased.countDown()
+
+                verify(timeout = sendTimeoutMillis, exactly = 2) {
+                    tokenQueryUseCase.validateLoginSession(
+                        userSeq = 2L,
+                        sessionId = "login-member"
+                    )
+                }
             }
         }
     }
