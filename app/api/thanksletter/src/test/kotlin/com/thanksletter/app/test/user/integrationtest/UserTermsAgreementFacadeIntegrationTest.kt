@@ -2,7 +2,12 @@ package com.thanksletter.app.test.user.integrationtest
 
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.user.application.TokenCommandUseCase
+import com.thanksletter.app.core.user.application.TokenQueryUseCase
+import com.thanksletter.app.core.user.application.command.TokenIssueCommand
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
@@ -17,7 +22,7 @@ import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
-@DisplayName(value = "[IntegrationTest] 약관 동의 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 약관 동의와 가입 취소 통합 테스트")
 internal class UserTermsAgreementFacadeIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -29,6 +34,12 @@ internal class UserTermsAgreementFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var userTermsAgreementFacade: UserTermsAgreementFacade
+
+    @Autowired
+    private lateinit var tokenCommandService: TokenCommandUseCase
+
+    @Autowired
+    private lateinit var tokenQueryService: TokenQueryUseCase
 
     @BeforeEach
     fun setUp() {
@@ -170,5 +181,92 @@ internal class UserTermsAgreementFacadeIntegrationTest : DatabaseTestBase() {
             { assertEquals(USER_NOT_FOUND, exception.codeAndMessage) },
             { assertTrue(findUserTermsAgreementRows(userSeq = USER_SEQ).isEmpty()) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "약관에 동의하지 않은 사용자가 가입을 취소하면 사용자와 카카오 계정 연결을 삭제한다.")
+    fun signUpCancelUserDeletionTest() {
+        userTermsAgreementFacade.cancelSignUp(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertEquals(0L, countUsersByUserSeq(userSeq = USER_SEQ)) },
+            { assertEquals(0L, countUserSocialAccountsByUserSeq(userSeq = USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "가입을 취소해도 다른 사용자와 카카오 계정 연결은 유지된다.")
+    fun signUpCancelOtherUserKeepTest() {
+        userTermsAgreementFacade.cancelSignUp(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertEquals(1L, countUsersByUserSeq(userSeq = OTHER_USER_SEQ)) },
+            { assertEquals(1L, countUserSocialAccountsByUserSeq(userSeq = OTHER_USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "가입을 취소하면 그 사용자의 모든 로그인 세션이 삭제된다.")
+    fun signUpCancelLoginSessionDeletionTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+
+        userTermsAgreementFacade.cancelSignUp(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        val exception = assertThrows<UserTypeException> {
+            tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        }
+        assertAll(
+            { assertEquals(LOGIN_REQUIRED, exception.codeAndMessage) },
+            { assertTrue(findUserLoginSessionIds(userSeq = USER_SEQ).isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "약관에 동의한 사용자가 가입 취소를 요청하면 AlreadyAgreedTermsUserException이 발생한다.")
+    fun agreedUserSignUpCancelRejectionTest() {
+        val tlUser = createThanksLetterUser(userSeq = USER_SEQ)
+        userTermsAgreementFacade.agreeTerms(
+            tlUser = tlUser,
+            command = ALL_TERMS_AGREEMENT_COMMAND
+        )
+
+        val exception = assertThrows<UserTypeException> { userTermsAgreementFacade.cancelSignUp(tlUser = tlUser) }
+
+        assertAll(
+            { assertEquals(ALREADY_AGREED_TERMS_USER, exception.codeAndMessage) },
+            { assertEquals(1L, countUsersByUserSeq(userSeq = USER_SEQ)) },
+            { assertEquals(1L, countUserSocialAccountsByUserSeq(userSeq = USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "약관에 동의한 사용자가 가입 취소를 요청하면 로그인 세션을 유지한다.")
+    fun agreedUserSignUpCancelLoginSessionKeepTest() {
+        val tlUser = createThanksLetterUser(userSeq = USER_SEQ)
+        userTermsAgreementFacade.agreeTerms(
+            tlUser = tlUser,
+            command = ALL_TERMS_AGREEMENT_COMMAND
+        )
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+
+        assertThrows<UserTypeException> { userTermsAgreementFacade.cancelSignUp(tlUser = tlUser) }
+
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        assertEquals(USER_SEQ, loginUser.userSeq)
+    }
+
+    @Test
+    @DisplayName(value = "이미 가입을 취소한 사용자가 다시 가입 취소를 요청해도 오류 없이 남은 로그인 세션을 삭제한다.")
+    fun repeatedSignUpCancelLoginSessionDeletionTest() {
+        val tlUser = createThanksLetterUser(userSeq = USER_SEQ)
+        userTermsAgreementFacade.cancelSignUp(tlUser = tlUser)
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+
+        userTermsAgreementFacade.cancelSignUp(tlUser = tlUser)
+
+        val exception = assertThrows<UserTypeException> {
+            tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        }
+        assertEquals(LOGIN_REQUIRED, exception.codeAndMessage)
     }
 }

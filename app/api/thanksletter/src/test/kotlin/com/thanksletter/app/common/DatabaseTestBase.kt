@@ -703,6 +703,14 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun countUsersByUserSeq(userSeq: Long): Long? {
+        return jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM user WHERE seq = ?",
+            Long::class.java,
+            userSeq
+        )
+    }
+
     protected fun insertUserTermsAgreement(
         userSeq: Long,
         termsCode: String,

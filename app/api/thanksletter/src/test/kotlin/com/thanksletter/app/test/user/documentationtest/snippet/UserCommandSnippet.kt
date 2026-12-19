@@ -17,6 +17,8 @@ object UserCommandSnippet {
     private val TERMS_AGREEMENT_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("termsCodes").description("동의한 약관 코드 목록 (SERVICE: 서비스 이용약관, PRIVACY: 개인정보 수집·이용 동의)")
     )
+    private const val SIGN_UP_CANCEL_SUMMARY = "가입 취소 API"
+    private const val SIGN_UP_CANCEL_DESCRIPTION = "약관에 동의하지 않은 사용자의 가입을 취소합니다. 사용자와 카카오 계정 연결을 삭제하고 모든 기기의 로그인 세션을 삭제한 뒤 액세스 토큰 쿠키와 리프레시 토큰 쿠키를 만료합니다. 이미 약관에 동의한 사용자는 가입을 취소할 수 없습니다."
     private const val WITHDRAWAL_SUMMARY = "회원 탈퇴 API"
     private const val WITHDRAWAL_DESCRIPTION = "로그인한 사용자를 탈퇴 처리합니다. 닉네임과 휴대폰 번호, 카카오 계정 연결을 삭제하고 모든 기기의 로그인 세션을 삭제한 뒤 액세스 토큰 쿠키와 리프레시 토큰 쿠키를 만료합니다. 같은 카카오 계정으로 다시 로그인하면 새 사용자로 가입합니다."
 
@@ -28,6 +30,18 @@ object UserCommandSnippet {
                 .summary(TERMS_AGREEMENT_SUMMARY)
                 .description(TERMS_AGREEMENT_DESCRIPTION)
                 .requestFields(TERMS_AGREEMENT_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createSignUpCancelHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(SIGN_UP_CANCEL_SUMMARY)
+                .description(SIGN_UP_CANCEL_DESCRIPTION),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
