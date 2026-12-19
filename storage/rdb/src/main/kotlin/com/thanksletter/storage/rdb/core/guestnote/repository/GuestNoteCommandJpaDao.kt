@@ -98,4 +98,10 @@ internal class GuestNoteCommandJpaDao(
             )
             .execute()
     }
+
+    override fun deleteBySeqs(guestNoteSeqs: List<Long>): Long {
+        return queryFactory.delete(g)
+            .where(g.seq.`in`(guestNoteSeqs))
+            .execute()
+    }
 }
