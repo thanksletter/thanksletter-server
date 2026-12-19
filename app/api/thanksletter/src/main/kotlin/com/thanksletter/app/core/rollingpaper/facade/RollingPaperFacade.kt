@@ -154,6 +154,26 @@ class RollingPaperFacade(
         }
     }
 
+    fun cancelRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String,
+        inviteeUserSeq: Long
+    ) {
+        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqForCancel(
+            tlUser = tlUser,
+            rollingPaperId = rollingPaperId,
+            inviteeUserSeq = inviteeUserSeq
+        )
+        val lockKey = createInvitationAnswerLockKey(invitationSeq = invitationSeq)
+        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
+                tlUser = tlUser,
+                rollingPaperId = rollingPaperId,
+                invitationSeq = invitationSeq
+            )
+        }
+    }
+
     private fun createShareLink(shareToken: String): RollingPaperShareLinkDto {
         val shortUrl = shortUrlCommandService.createShortUrl(
             command = ShortUrlCreateCommand(

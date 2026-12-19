@@ -18,4 +18,16 @@ interface RollingPaperInvitationCommandUseCase {
         tlUser: ThanksLetterUser,
         invitationSeq: Long
     )
+
+    fun findRollingPaperInvitationSeqForCancel(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String,
+        inviteeUserSeq: Long
+    ): Long
+
+    fun cancelRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String,
+        invitationSeq: Long
+    )
 }

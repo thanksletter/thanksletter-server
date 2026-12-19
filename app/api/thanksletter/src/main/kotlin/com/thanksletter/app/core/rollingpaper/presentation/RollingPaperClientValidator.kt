@@ -75,6 +75,24 @@ class RollingPaperClientValidator {
         }
     }
 
+    fun validateRollingPaperInvitationCancelRequest(
+        rollingPaperId: String,
+        inviteeUserSeq: Long
+    ) {
+        if (!ID_PATTERN.matches(input = rollingPaperId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
+            )
+        }
+        if (inviteeUserSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "초대를 취소할 사용자가 올바르지 않습니다."
+            )
+        }
+    }
+
     fun validateRollingPaperInvitationSeq(invitationSeq: Long) {
         if (invitationSeq <= 0) {
             throw CommonException.of(
