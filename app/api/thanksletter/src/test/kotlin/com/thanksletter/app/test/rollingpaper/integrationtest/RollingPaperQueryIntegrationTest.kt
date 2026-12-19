@@ -2,6 +2,7 @@ package com.thanksletter.app.test.rollingpaper.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.FRIEND_ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
@@ -129,6 +130,42 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "공유 링크를 공개 중지한 나에게 받기를 다른 사용자가 공유 링크로 조회하면 RollingPaperTypeException이 발생한다.")
     fun closedRollingPaperOtherUserDetailTest() {
         updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = SHARE_TOKEN,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "주인이 차단한 사용자가 공유 링크로 나에게 받기를 조회하면 RollingPaperTypeException이 발생한다.")
+    fun blockedVisitorSharedRollingPaperDetailTest() {
+        insertUserBlock(
+            blockerUserSeq = OWNER_USER_SEQ,
+            blockedUserSeq = OTHER_USER_SEQ
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = SHARE_TOKEN,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "주인을 차단한 사용자가 공유 링크로 나에게 받기를 조회하면 RollingPaperTypeException이 발생한다.")
+    fun blockingVisitorSharedRollingPaperDetailTest() {
+        insertUserBlock(
+            blockerUserSeq = OTHER_USER_SEQ,
+            blockedUserSeq = OWNER_USER_SEQ
+        )
 
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
@@ -352,6 +389,146 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "친구가 친구의 나에게 받기를 조회하면 공유 링크 토큰을 응답한다.")
+    fun friendRollingPaperShareTokenTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+        insertFriends(
+            source = OTHER_USER_SEQ,
+            target = OWNER_USER_SEQ,
+            deleted = false
+        )
+
+        val shareToken = rollingPaperQueryService.findFriendShareTokenByFriendUserSeqAndUser(
+            friendUserSeq = OWNER_USER_SEQ,
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+        )
+
+        assertEquals(SHARE_TOKEN, shareToken)
+    }
+
+    @Test
+    @DisplayName(value = "친구가 아닌 사용자의 나에게 받기를 조회하면 RollingPaperTypeException이 발생한다.")
+    fun nonFriendRollingPaperShareTokenTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findFriendShareTokenByFriendUserSeqAndUser(
+                friendUserSeq = OWNER_USER_SEQ,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FRIEND_ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "친구가 나를 차단했으면 친구의 나에게 받기를 조회할 때 RollingPaperTypeException이 발생한다.")
+    fun blockedFriendRollingPaperShareTokenTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+        insertFriends(
+            source = OTHER_USER_SEQ,
+            target = OWNER_USER_SEQ,
+            deleted = false
+        )
+        insertUserBlock(
+            blockerUserSeq = OWNER_USER_SEQ,
+            blockedUserSeq = OTHER_USER_SEQ
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findFriendShareTokenByFriendUserSeqAndUser(
+                friendUserSeq = OWNER_USER_SEQ,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FRIEND_ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "내가 친구를 차단했으면 친구의 나에게 받기를 조회할 때 RollingPaperTypeException이 발생한다.")
+    fun blockingFriendRollingPaperShareTokenTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+        insertFriends(
+            source = OTHER_USER_SEQ,
+            target = OWNER_USER_SEQ,
+            deleted = false
+        )
+        insertUserBlock(
+            blockerUserSeq = OTHER_USER_SEQ,
+            blockedUserSeq = OWNER_USER_SEQ
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findFriendShareTokenByFriendUserSeqAndUser(
+                friendUserSeq = OWNER_USER_SEQ,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FRIEND_ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "친구의 나에게 받기가 없으면 RollingPaperTypeException이 발생한다.")
+    fun missingFriendRollingPaperShareTokenTest() {
+        insertUserSocialAccount(
+            userSeq = MEMBER_USER_SEQ,
+            nickname = "나래"
+        )
+        insertFriends(
+            source = OTHER_USER_SEQ,
+            target = MEMBER_USER_SEQ,
+            deleted = false
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findFriendShareTokenByFriendUserSeqAndUser(
+                friendUserSeq = MEMBER_USER_SEQ,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FRIEND_ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "친구가 나에게 받기 공유 링크를 공개 중지했으면 RollingPaperTypeException이 발생한다.")
+    fun closedFriendRollingPaperShareTokenTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+        insertFriends(
+            source = OTHER_USER_SEQ,
+            target = OWNER_USER_SEQ,
+            deleted = false
+        )
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findFriendShareTokenByFriendUserSeqAndUser(
+                friendUserSeq = OWNER_USER_SEQ,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FRIEND_ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
     }
 
     @Test

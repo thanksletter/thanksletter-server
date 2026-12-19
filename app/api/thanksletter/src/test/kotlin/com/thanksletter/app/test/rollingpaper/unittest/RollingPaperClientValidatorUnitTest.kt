@@ -770,6 +770,26 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         }
     }
 
+    describe(name = "친구 사용자 식별자 검증") {
+        context(name = "양수면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateFriendUserSeq(friendUserSeq = 1L)
+                }
+            }
+        }
+
+        context(name = "0 이하면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendUserSeq(friendUserSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
     describe(name = "공유 링크 참여 요청 검증") {
         context(name = "비밀번호가 없거나 숫자 4자리면") {
             it(name = "참여 명령을 반환한다.") {

@@ -1,11 +1,13 @@
 package com.thanksletter.app.core.rollingpaper.application.service
 
+import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.FRIEND_ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
@@ -23,6 +25,7 @@ class RollingPaperQueryService(
     private val rollingPaperQueryRepository: RollingPaperQueryRepository,
     private val rollingPaperPostItQueryRepository: RollingPaperPostItQueryRepository,
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
+    private val friendQueryService: FriendQueryUseCase,
     private val userQueryService: UserQueryUseCase,
     private val validator: RollingPaperValidator
 ) : RollingPaperQueryUseCase {
@@ -151,6 +154,36 @@ class RollingPaperQueryService(
             tlUser = tlUser,
             detailMessage = "공유 링크를 조회할 권한이 없습니다."
         )
+        return rollingPaper.shareToken
+    }
+
+    @Transactional(readOnly = true)
+    override fun findFriendShareTokenByFriendUserSeqAndUser(
+        friendUserSeq: Long,
+        tlUser: ThanksLetterUser
+    ): String {
+        val friend = friendQueryService.existsActiveFriendBySourceAndTarget(
+            source = tlUser.userSeq,
+            target = friendUserSeq
+        )
+        if (!friend) {
+            throw RollingPaperTypeException.from(codeAndMessage = FRIEND_ROLLING_PAPER_NOT_FOUND)
+        }
+        val blocked = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = tlUser.userSeq,
+            blockedUserSeq = friendUserSeq
+        )
+        val blockedByFriend = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = friendUserSeq,
+            blockedUserSeq = tlUser.userSeq
+        )
+        if (blocked || blockedByFriend) {
+            throw RollingPaperTypeException.from(codeAndMessage = FRIEND_ROLLING_PAPER_NOT_FOUND)
+        }
+        val rollingPaper = rollingPaperQueryRepository.findActivePersonalByUserSeq(userSeq = friendUserSeq)
+        if (rollingPaper == null || rollingPaper.isLinkClosed()) {
+            throw RollingPaperTypeException.from(codeAndMessage = FRIEND_ROLLING_PAPER_NOT_FOUND)
+        }
         return rollingPaper.shareToken
     }
 

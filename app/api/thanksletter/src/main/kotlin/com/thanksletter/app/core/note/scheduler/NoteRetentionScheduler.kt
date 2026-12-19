@@ -30,10 +30,12 @@ class NoteRetentionScheduler(
         ) {
             val result = noteRetentionFacade.deleteExpiredNotes(now = Instant.now())
             log.info(
-                "쪽지 보관 기간 정리를 완료했습니다. 휴지통: {}, 임시 저장: {}, 보낸 쪽지: {}",
+                "쪽지 보관 기간 정리를 완료했습니다. 휴지통: {}, 임시 저장: {}, 보낸 쪽지: {}, 수락 전 비회원 쪽지: {}, 수락한 비회원 쪽지: {}",
                 result.trashNoteCount,
                 result.noteDraftCount,
-                result.sentNoteCount
+                result.sentNoteCount,
+                result.unacceptedGuestNoteCount,
+                result.acceptedGuestNoteCount
             )
         }
         if (!executed) {
