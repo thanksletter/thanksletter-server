@@ -5,6 +5,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUse
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
@@ -13,9 +14,12 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUp
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_PASSWORD_MISMATCH
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.ACCEPTED
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.PENDING
 import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.CLOSED
 import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.OPEN
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
@@ -40,8 +44,9 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.security.crypto.password.PasswordEncoder
 
-@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구, 나가기, 멤버 내보내기 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 공유 링크 참여, 삭제, 복구, 나가기, 멤버 내보내기 통합 테스트")
 internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -50,6 +55,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         private const val MEMBER_USER_SEQ = 3L
         private const val MEMBER_POST_IT_ID = "aB3xK9pQ2m"
         private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val JOIN_SHARE_TOKEN = "rpAbc12345xxxxxxxxxxxxxxxxxxxxxx"
+        private const val JOIN_PASSWORD = "1234"
         private const val MISSING_ROLLING_PAPER_ID = "zZ9yY8xX7w"
         private val SHARE_TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{32}$")
         private const val UPDATED_TITLE = "개발팀 송년회"
@@ -69,6 +76,9 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase
+
+    @Autowired
+    private lateinit var passwordEncoder: PasswordEncoder
 
     @Test
     @DisplayName(value = "롤링 페이퍼를 만든 사용자가 수정하면 제목, 설명, 배경이 변경된다.")
@@ -981,5 +991,185 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
             { assertEquals(0, findShortUrlRows().size) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크로 함께 쓰기에 참여하면 멤버로 저장되고 롤링 페이퍼 Id를 응답한다.")
+    fun shareLinkJoinTest() {
+        val rollingPaperSeq = insertJoinableGroupRollingPaper()
+
+        val rollingPaperId = rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = RollingPaperJoinCommand(
+                shareToken = JOIN_SHARE_TOKEN,
+                password = null
+            )
+        )
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_ID, rollingPaperId) },
+            { assertTrue(findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).contains(OTHER_USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호가 있는 함께 쓰기에 맞는 비밀번호로 참여하면 멤버로 저장되고 대기 중인 초대가 수락된다.")
+    fun passwordShareLinkJoinTest() {
+        val rollingPaperSeq = insertJoinableGroupRollingPaper()
+        updateRollingPaperPasswordHash(
+            rollingPaperId = ROLLING_PAPER_ID,
+            passwordHash = passwordEncoder.encode(JOIN_PASSWORD)!!
+        )
+        insertRollingPaperInvitation(
+            rollingPaperSeq = rollingPaperSeq,
+            inviterUserSeq = OWNER_USER_SEQ,
+            inviteeUserSeq = OTHER_USER_SEQ,
+            status = PENDING.name
+        )
+
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = RollingPaperJoinCommand(
+                shareToken = JOIN_SHARE_TOKEN,
+                password = JOIN_PASSWORD
+            )
+        )
+
+        assertAll(
+            { assertTrue(findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).contains(OTHER_USER_SEQ)) },
+            {
+                assertEquals(
+                    ACCEPTED.name,
+                    findRollingPaperInvitationStatus(
+                        rollingPaperSeq = rollingPaperSeq,
+                        inviteeUserSeq = OTHER_USER_SEQ
+                    )
+                )
+            }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호가 있는 함께 쓰기에 틀린 비밀번호로 참여하면 RollingPaperTypeException이 발생한다.")
+    fun wrongPasswordShareLinkJoinTest() {
+        val rollingPaperSeq = insertJoinableGroupRollingPaper()
+        updateRollingPaperPasswordHash(
+            rollingPaperId = ROLLING_PAPER_ID,
+            passwordHash = passwordEncoder.encode(JOIN_PASSWORD)!!
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.joinRollingPaperByShareToken(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = RollingPaperJoinCommand(
+                    shareToken = JOIN_SHARE_TOKEN,
+                    password = "9999"
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_PASSWORD_MISMATCH, exception.codeAndMessage) },
+            { assertFalse(findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).contains(OTHER_USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공개를 중지한 함께 쓰기에 공유 링크로 참여하면 RollingPaperTypeException이 발생한다.")
+    fun closedLinkShareLinkJoinTest() {
+        insertJoinableGroupRollingPaper()
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.joinRollingPaperByShareToken(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = RollingPaperJoinCommand(
+                    shareToken = JOIN_SHARE_TOKEN,
+                    password = null
+                )
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 공유 링크로 참여하면 RollingPaperTypeException이 발생한다.")
+    fun personalShareLinkJoinTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.joinRollingPaperByShareToken(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = RollingPaperJoinCommand(
+                    shareToken = JOIN_SHARE_TOKEN,
+                    password = null
+                )
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "이미 멤버인 사용자가 공유 링크로 참여하면 멤버를 다시 저장하지 않고 롤링 페이퍼 Id를 응답한다.")
+    fun memberShareLinkJoinTest() {
+        val rollingPaperSeq = insertJoinableGroupRollingPaper()
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+
+        val rollingPaperId = rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = RollingPaperJoinCommand(
+                shareToken = JOIN_SHARE_TOKEN,
+                password = null
+            )
+        )
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_ID, rollingPaperId) },
+            { assertEquals(listOf(OWNER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "나갔던 멤버가 공유 링크로 참여하면 기존 멤버가 다시 참여 상태로 변경된다.")
+    fun leftMemberShareLinkJoinTest() {
+        val rollingPaperSeq = insertJoinableGroupRollingPaper()
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OTHER_USER_SEQ
+        )
+        updateRollingPaperMemberDeleted(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OTHER_USER_SEQ
+        )
+
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = RollingPaperJoinCommand(
+                shareToken = JOIN_SHARE_TOKEN,
+                password = null
+            )
+        )
+
+        assertEquals(1, findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).count { it == OTHER_USER_SEQ })
+    }
+
+    private fun insertJoinableGroupRollingPaper(): Long {
+        val rollingPaperSeq = insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OWNER_USER_SEQ
+        )
+        return rollingPaperSeq
     }
 }

@@ -3,6 +3,7 @@ package com.thanksletter.app.test.rollingpaper.unittest
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperInvitationCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperJoinRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
@@ -723,6 +724,32 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateRollingPaperInvitationSeq(invitationSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "공유 링크 참여 요청 검증") {
+        context(name = "비밀번호가 없거나 숫자 4자리면") {
+            it(name = "참여 명령을 반환한다.") {
+                val command = validator.validateRollingPaperJoinRequest(
+                    shareToken = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF",
+                    request = RollingPaperJoinRequest(password = "1234")
+                )
+
+                command.password shouldBe "1234"
+            }
+        }
+
+        context(name = "비밀번호가 숫자 4자리가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperJoinRequest(
+                        shareToken = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF",
+                        request = RollingPaperJoinRequest(password = "12a4")
+                    )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

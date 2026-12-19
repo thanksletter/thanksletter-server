@@ -248,6 +248,17 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun updateRollingPaperPasswordHash(
+        rollingPaperId: String,
+        passwordHash: String
+    ) {
+        jdbcTemplate.update(
+            "UPDATE rolling_paper SET password_hash = ? WHERE id = ?",
+            passwordHash,
+            rollingPaperId
+        )
+    }
+
     protected fun updateRollingPaperLinkClosed(rollingPaperId: String) {
         jdbcTemplate.update(
             "UPDATE rolling_paper SET link_status = 'CLOSED' WHERE id = ?",

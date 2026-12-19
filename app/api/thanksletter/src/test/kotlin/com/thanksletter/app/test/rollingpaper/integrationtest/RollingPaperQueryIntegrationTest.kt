@@ -14,7 +14,9 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgro
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -142,7 +144,116 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
         )
 
-        assertEquals(SHARE_TOKEN, rollingPaperDetail.shareToken)
+        assertAll(
+            { assertEquals(SHARE_TOKEN, rollingPaperDetail.shareToken) },
+            { assertTrue(rollingPaperDetail.owner) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 조회하면 만든 사람이 아니어도 공유 링크 토큰을 응답받는다.")
+    fun memberGroupRollingPaperDetailShareTokenTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = MEMBER_USER_SEQ
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
+        )
+
+        assertAll(
+            { assertEquals(SHARE_TOKEN, rollingPaperDetail.shareToken) },
+            { assertFalse(rollingPaperDetail.owner) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "멤버가 아닌 사용자가 함께 쓰기 공유 링크를 미리 보면 제목, 만든 사람, 멤버 수, 비밀번호 필요 여부를 응답한다.")
+    fun nonMemberSharePreviewTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OWNER_USER_SEQ
+        )
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = MEMBER_USER_SEQ
+        )
+        updateRollingPaperPasswordHash(
+            rollingPaperId = ROLLING_PAPER_ID,
+            passwordHash = "x".repeat(60)
+        )
+
+        val preview = rollingPaperQueryService.findRollingPaperSharePreviewByShareTokenAndUser(
+            shareToken = SHARE_TOKEN,
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+        )
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_ID, preview.rollingPaperId) },
+            { assertEquals(OWNER_USER_SEQ, preview.ownerUserSeq) },
+            { assertEquals("가람", preview.ownerNickname) },
+            { assertEquals(2L, preview.memberCount) },
+            { assertFalse(preview.member) },
+            { assertTrue(preview.passwordRequired) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 공유 링크를 미리 보면 멤버 여부를 응답한다.")
+    fun memberSharePreviewTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = MEMBER_USER_SEQ
+        )
+
+        val preview = rollingPaperQueryService.findRollingPaperSharePreviewByShareTokenAndUser(
+            shareToken = SHARE_TOKEN,
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
+        )
+
+        assertAll(
+            { assertTrue(preview.member) },
+            { assertFalse(preview.passwordRequired) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공개를 중지한 함께 쓰기 공유 링크를 멤버가 아닌 사용자가 미리 보면 RollingPaperTypeException이 발생한다.")
+    fun closedLinkSharePreviewTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findRollingPaperSharePreviewByShareTokenAndUser(
+                shareToken = SHARE_TOKEN,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 공유 링크를 미리 보면 RollingPaperTypeException이 발생한다.")
+    fun personalSharePreviewTest() {
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findRollingPaperSharePreviewByShareTokenAndUser(
+                shareToken = SHARE_TOKEN,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
     }
 
     @Test

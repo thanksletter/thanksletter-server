@@ -8,14 +8,17 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_PASSWORD_MISMATCH
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperJoinRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperCreateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperDeleteHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperJoinHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperLeaveHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperLinkStatusUpdateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperMemberRemoveHandler
@@ -50,6 +53,9 @@ internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase()
         private const val DELETE_PATH = "/api/rolling-papers/{rollingPaperId}"
         private const val RESTORE_PATH = "/api/rolling-papers/{rollingPaperId}/restore"
         private const val LEAVE_PATH = "/api/rolling-papers/{rollingPaperId}/leave"
+        private const val JOIN_PATH = "/api/rolling-papers/shared/{shareToken}/join"
+        private const val JOIN_SHARE_TOKEN = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
+        private val JOIN_REQUEST = RollingPaperJoinRequest(password = "1234")
         private const val MEMBER_REMOVE_PATH = "/api/rolling-papers/{rollingPaperId}/members/{memberUserSeq}"
         private const val MEMBER_USER_SEQ = 3L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
@@ -556,5 +562,62 @@ internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase()
         mockMvc.perform(post(SHARE_LINK_ISSUE_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isForbidden)
             .andDo(createRollingPaperShareLinkIssueHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크로 함께 쓰기 참여에 성공하면 200 응답을 받는다.")
+    fun rollingPaperJoinOkDocumentationTest() {
+        every {
+            rollingPaperFacade.joinRollingPaperByShareToken(
+                tlUser = any(),
+                command = any()
+            )
+        } returns ROLLING_PAPER_ID
+
+        mockMvc.perform(
+            post(JOIN_PATH, JOIN_SHARE_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(JOIN_REQUEST))
+        )
+            .andExpect(status().isOk)
+            .andDo(createRollingPaperJoinHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호가 일치하지 않으면 403 응답을 받는다.")
+    fun wrongPasswordRollingPaperJoinForbiddenDocumentationTest() {
+        every {
+            rollingPaperFacade.joinRollingPaperByShareToken(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_PASSWORD_MISMATCH)
+
+        mockMvc.perform(
+            post(JOIN_PATH, JOIN_SHARE_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(JOIN_REQUEST))
+        )
+            .andExpect(status().isForbidden)
+            .andDo(createRollingPaperJoinHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기나 공개를 중지한 함께 쓰기 공유 링크로 참여하면 404 응답을 받는다.")
+    fun missingRollingPaperJoinNotFoundDocumentationTest() {
+        every {
+            rollingPaperFacade.joinRollingPaperByShareToken(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(
+            post(JOIN_PATH, JOIN_SHARE_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(JOIN_REQUEST))
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperJoinHandler(identifier = IDENTIFIER))
     }
 }
