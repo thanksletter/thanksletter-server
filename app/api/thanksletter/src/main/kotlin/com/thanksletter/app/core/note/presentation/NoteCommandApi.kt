@@ -137,6 +137,12 @@ class NoteCommandApi(
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
+    @DeleteMapping(path = ["/draft"])
+    fun deleteNoteDraft(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<Unit> {
+        noteCommandService.deleteNoteDraft(tlUser = thanksLetterUser)
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
     @PutMapping(path = ["/draft"])
     fun saveNoteDraft(
         @LoginOnly thanksLetterUser: ThanksLetterUser,

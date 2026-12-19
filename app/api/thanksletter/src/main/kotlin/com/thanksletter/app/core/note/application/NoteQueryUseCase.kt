@@ -37,6 +37,8 @@ interface NoteQueryUseCase {
         now: Instant
     ): List<NoteTrashSummaryDto>
 
+    fun countTrashNotes(tlUser: ThanksLetterUser, now: Instant): Long
+
     fun findNoteDraft(
         tlUser: ThanksLetterUser,
         now: Instant

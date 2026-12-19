@@ -42,6 +42,11 @@ interface NoteSummaryQueryRepository {
         senderUserSeq: Long
     ): NoteSentDetailDto?
 
+    fun countTrashByRecipientUserSeqAndTrashedAfter(
+        recipientUserSeq: Long,
+        trashedAfter: LocalDateTime
+    ): Long
+
     fun findTrashByRecipientUserSeqAndTrashedAfterAndCursor(
         recipientUserSeq: Long,
         trashedAfter: LocalDateTime,

@@ -451,6 +451,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "휴지통 목록은 내가 받아서 휴지통으로 옮긴 쪽지만 옮긴 시각과 함께 조회한다.")
     fun trashNoteSummariesTest() {
         val trashedAt = SENT_AT.plusDays(1)
+        val olderTrashedNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "이전 휴지통 쪽지",
+            createdAt = SENT_AT,
+            readAt = null
+        )
         val trashedNoteSeq = insertNote(
             senderUserSeq = SENDER_USER_SEQ,
             recipientUserSeq = RECIPIENT_USER_SEQ,
@@ -473,6 +480,10 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             readAt = null
         )
         updateNoteRecipientTrashedAt(
+            noteSeq = olderTrashedNoteSeq,
+            trashedAt = trashedAt
+        )
+        updateNoteRecipientTrashedAt(
             noteSeq = trashedNoteSeq,
             trashedAt = trashedAt
         )
@@ -485,13 +496,22 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             cursor = Cursor(
                 index = null,
-                limit = 20
+                limit = 1
             ),
             now = NOW
         )
 
         assertAll(
             { assertEquals(listOf(trashedNoteSeq), notes.map { it.noteSeq }) },
+            {
+                assertEquals(
+                    2L,
+                    noteQueryService.countTrashNotes(
+                        tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                        now = NOW
+                    )
+                )
+            },
             { assertEquals(trashedAt, notes[0].trashedAt) },
             { assertEquals(SENDER_NICKNAME, notes[0].senderNickname) }
         )
@@ -538,6 +558,10 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(listOf(otherNoteSeq), notes.map { it.noteSeq })
+        assertEquals(1L, noteQueryService.countTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            now = NOW
+        ))
     }
 
     @Test
@@ -577,6 +601,10 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(listOf(trashNoteSeq), notes.map { it.noteSeq })
+        assertEquals(1L, noteQueryService.countTrashNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            now = NOW
+        ))
     }
 
     @Test
@@ -614,6 +642,15 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(emptyList<Long>(), trashNotes.map { it.noteSeq }) },
+            {
+                assertEquals(
+                    0L,
+                    noteQueryService.countTrashNotes(
+                        tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                        now = NOW
+                    )
+                )
+            },
             { assertEquals(listOf(noteSeq), sentNotes.map { it.noteSeq }) }
         )
     }

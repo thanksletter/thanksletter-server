@@ -18,6 +18,7 @@ import com.thanksletter.app.core.note.presentation.request.NoteReportRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createEmptyTrashHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteDraftDeleteHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteDraftSaveHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNotePermanentDeleteHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNotePhotoUploadHandler
@@ -361,6 +362,16 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         mockMvc.perform(delete(EMPTY_TRASH_PATH))
             .andExpect(status().isNoContent)
             .andDo(createEmptyTrashHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장 쪽지를 삭제하면 204 응답을 받는다.")
+    fun noteDraftDeleteNoContentDocumentationTest() {
+        justRun { noteCommandService.deleteNoteDraft(tlUser = any()) }
+
+        mockMvc.perform(delete(DRAFT_PATH))
+            .andExpect(status().isNoContent)
+            .andDo(createNoteDraftDeleteHandler(identifier = IDENTIFIER))
     }
 
     @Test

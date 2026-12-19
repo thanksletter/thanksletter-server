@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.note.persistence
 
 import com.querydsl.core.types.Projections
+import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
@@ -227,6 +228,16 @@ internal class NoteSummaryQueryDslDao(
             .fetchOne()
     }
 
+    override fun countTrashByRecipientUserSeqAndTrashedAfter(
+        recipientUserSeq: Long,
+        trashedAfter: LocalDateTime
+    ): Long {
+        return queryFactory.select(n.seq.count())
+            .from(n)
+            .where(visibleTrash(recipientUserSeq = recipientUserSeq, trashedAfter = trashedAfter))
+            .fetchOne() ?: 0L
+    }
+
     override fun findTrashByRecipientUserSeqAndTrashedAfterAndCursor(
         recipientUserSeq: Long,
         trashedAfter: LocalDateTime,
@@ -249,22 +260,29 @@ internal class NoteSummaryQueryDslDao(
                 u.seq.eq(n.senderUserSeq),
                 u._deleted.isFalse
             )
-            .leftJoin(ub).on(
-                ub.blockerUserSeq.eq(recipientUserSeq),
-                ub.blockedUserSeq.eq(n.senderUserSeq),
-                ub._deleted.isFalse
-            )
             .where(
-                n.recipientUserSeq.eq(recipientUserSeq),
-                n._deleted.isFalse,
-                n._recipientTrashedAt.gt(trashedAfter),
-                n._recipientDeletedAt.isNull,
-                n._reportedAt.isNull,
-                ub.seq.isNull,
+                visibleTrash(recipientUserSeq = recipientUserSeq, trashedAfter = trashedAfter),
                 index?.let { n.seq.lt(it) }
             )
             .orderBy(n.seq.desc())
             .limit(size.toLong())
             .fetch()
+    }
+
+    private fun visibleTrash(recipientUserSeq: Long, trashedAfter: LocalDateTime): BooleanExpression {
+        val senderBlocked = JPAExpressions.selectOne()
+            .from(ub)
+            .where(
+                ub.blockerUserSeq.eq(recipientUserSeq),
+                ub.blockedUserSeq.eq(n.senderUserSeq),
+                ub._deleted.isFalse
+            )
+            .exists()
+        return n.recipientUserSeq.eq(recipientUserSeq)
+            .and(n._deleted.isFalse)
+            .and(n._recipientTrashedAt.gt(trashedAfter))
+            .and(n._recipientDeletedAt.isNull)
+            .and(n._reportedAt.isNull)
+            .and(senderBlocked.not())
     }
 }

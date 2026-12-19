@@ -136,6 +136,18 @@ object NoteCommandSnippet {
         )
     }
 
+    fun createNoteDraftDeleteHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary("임시 저장한 쪽지 삭제 API")
+                .description("내 임시 저장 쪽지와 사진 연결을 삭제합니다. 임시 저장이 없어도 204로 응답합니다."),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
     fun createNoteDraftSaveHandler(identifier: String): RestDocumentationResultHandler {
         return document(
             identifier,
