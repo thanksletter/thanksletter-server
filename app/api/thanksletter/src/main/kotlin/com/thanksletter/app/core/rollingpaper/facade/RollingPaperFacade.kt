@@ -105,10 +105,16 @@ class RollingPaperFacade(
             inviteeUserSeq = command.inviteeUserSeq
         )
         return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            rollingPaperInvitationCommandService.createRollingPaperInvitation(
-                tlUser = tlUser,
-                command = command
+            val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByRollingPaperIdAndInviteeUserSeq(
+                rollingPaperId = command.rollingPaperId,
+                inviteeUserSeq = command.inviteeUserSeq
             )
+            executeWithInvitationAnswerLock(invitationSeq = invitationSeq) {
+                rollingPaperInvitationCommandService.createRollingPaperInvitation(
+                    tlUser = tlUser,
+                    command = command
+                )
+            }
         }
     }
 
@@ -121,10 +127,16 @@ class RollingPaperFacade(
             shareToken = command.shareToken
         )
         return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            rollingPaperCommandService.joinRollingPaperByShareToken(
-                tlUser = tlUser,
-                command = command
+            val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByShareTokenAndInviteeUserSeq(
+                shareToken = command.shareToken,
+                inviteeUserSeq = tlUser.userSeq
             )
+            executeWithInvitationAnswerLock(invitationSeq = invitationSeq) {
+                rollingPaperCommandService.joinRollingPaperByShareToken(
+                    tlUser = tlUser,
+                    command = command
+                )
+            }
         }
     }
 
@@ -159,19 +171,30 @@ class RollingPaperFacade(
         rollingPaperId: String,
         inviteeUserSeq: Long
     ) {
-        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqForCancel(
-            tlUser = tlUser,
+        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByRollingPaperIdAndInviteeUserSeq(
             rollingPaperId = rollingPaperId,
             inviteeUserSeq = inviteeUserSeq
         )
-        val lockKey = createInvitationAnswerLockKey(invitationSeq = invitationSeq)
-        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+        executeWithInvitationAnswerLock(invitationSeq = invitationSeq) {
             rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
                 tlUser = tlUser,
                 rollingPaperId = rollingPaperId,
                 invitationSeq = invitationSeq
             )
         }
+    }
+
+    private fun <T> executeWithInvitationAnswerLock(
+        invitationSeq: Long?,
+        task: () -> T
+    ): T {
+        if (invitationSeq == null) {
+            return task()
+        }
+        return lockExecutor.executeWithLockWithoutWait(
+            key = createInvitationAnswerLockKey(invitationSeq = invitationSeq),
+            task = task
+        )
     }
 
     private fun createShareLink(shareToken: String): RollingPaperShareLinkDto {

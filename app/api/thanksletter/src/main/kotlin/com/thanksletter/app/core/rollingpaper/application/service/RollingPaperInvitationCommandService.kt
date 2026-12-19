@@ -148,32 +148,32 @@ class RollingPaperInvitationCommandService(
     }
 
     @Transactional(readOnly = true)
-    override fun findRollingPaperInvitationSeqForCancel(
-        tlUser: ThanksLetterUser,
+    override fun findRollingPaperInvitationSeqByRollingPaperIdAndInviteeUserSeq(
         rollingPaperId: String,
         inviteeUserSeq: Long
-    ): Long {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
-        validator.validateMember(
-            rollingPaper = rollingPaper,
-            tlUser = tlUser,
-            detailMessage = INVITATION_CANCEL_FORBIDDEN_MESSAGE
-        )
-        val invitation = rollingPaperInvitationQueryRepository.findByRollingPaperSeqAndInviteeUserSeq(
-            rollingPaperSeq = rollingPaper.seq!!,
+    ): Long? {
+        return rollingPaperInvitationQueryRepository.findActiveSeqByRollingPaperIdAndInviteeUserSeq(
+            rollingPaperId = rollingPaperId,
             inviteeUserSeq = inviteeUserSeq
         )
-        if (invitation == null || invitation.deleted) {
-            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_INVITATION_NOT_FOUND)
-        }
-        return invitation.seq!!
+    }
+
+    @Transactional(readOnly = true)
+    override fun findRollingPaperInvitationSeqByShareTokenAndInviteeUserSeq(
+        shareToken: String,
+        inviteeUserSeq: Long
+    ): Long? {
+        return rollingPaperInvitationQueryRepository.findActiveSeqByShareTokenAndInviteeUserSeq(
+            shareToken = shareToken,
+            inviteeUserSeq = inviteeUserSeq
+        )
     }
 
     @Transactional
     override fun cancelRollingPaperInvitation(
         tlUser: ThanksLetterUser,
         rollingPaperId: String,
-        invitationSeq: Long
+        invitationSeq: Long?
     ) {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
         validator.validateMember(
@@ -181,7 +181,8 @@ class RollingPaperInvitationCommandService(
             tlUser = tlUser,
             detailMessage = INVITATION_CANCEL_FORBIDDEN_MESSAGE
         )
-        val invitation = rollingPaperInvitationQueryRepository.findActiveBySeq(seq = invitationSeq)
+        val invitation = invitationSeq
+            ?.let { rollingPaperInvitationQueryRepository.findActiveBySeq(seq = it) }
             ?.takeIf { it.rollingPaperSeq == rollingPaper.seq }
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_INVITATION_NOT_FOUND)
         val cancelable = invitation.isInviter(userSeq = tlUser.userSeq)
