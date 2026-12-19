@@ -31,7 +31,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         private const val OWNER_USER_SEQ = 1L
         private const val MEMBER_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
-        private const val LATE_MEMBER_USER_SEQ = 4L
+        private const val EARLY_MEMBER_USER_SEQ = 4L
         private const val LEFT_MEMBER_USER_SEQ = 5L
         private const val WITHDRAWN_MEMBER_USER_SEQ = 6L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
@@ -261,7 +261,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "함께 쓰기 멤버가 멤버 목록을 조회하면 만든 사람을 먼저 두고 참여 순서대로 응답하며 나간 멤버와 탈퇴한 사용자는 제외한다.")
+    @DisplayName(value = "함께 쓰기 멤버가 멤버 목록을 조회하면 만든 사람을 먼저 두고 사용자 식별자가 아닌 참여 순서대로 응답하며 나간 멤버와 탈퇴한 사용자는 제외한다.")
     fun rollingPaperMembersTest() {
         updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
         insertUserSocialAccount(
@@ -273,7 +273,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             nickname = "나래"
         )
         insertUserSocialAccount(
-            userSeq = LATE_MEMBER_USER_SEQ,
+            userSeq = EARLY_MEMBER_USER_SEQ,
             nickname = "다솜"
         )
         insertUserSocialAccount(
@@ -286,7 +286,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
         insertRollingPaperMember(
             rollingPaperSeq = rollingPaperSeq,
-            userSeq = MEMBER_USER_SEQ
+            userSeq = EARLY_MEMBER_USER_SEQ
         )
         insertRollingPaperMember(
             rollingPaperSeq = rollingPaperSeq,
@@ -302,7 +302,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
         insertRollingPaperMember(
             rollingPaperSeq = rollingPaperSeq,
-            userSeq = LATE_MEMBER_USER_SEQ
+            userSeq = MEMBER_USER_SEQ
         )
         updateRollingPaperMemberDeleted(
             rollingPaperSeq = rollingPaperSeq,
@@ -316,8 +316,8 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertAll(
-            { assertEquals(listOf(OWNER_USER_SEQ, MEMBER_USER_SEQ, LATE_MEMBER_USER_SEQ), members.map { it.userSeq }) },
-            { assertEquals(listOf("가람", "나래", "다솜"), members.map { it.nickname }) },
+            { assertEquals(listOf(OWNER_USER_SEQ, EARLY_MEMBER_USER_SEQ, MEMBER_USER_SEQ), members.map { it.userSeq }) },
+            { assertEquals(listOf("가람", "다솜", "나래"), members.map { it.nickname }) },
             { assertEquals(listOf(true, false, false), members.map { it.owner }) }
         )
     }

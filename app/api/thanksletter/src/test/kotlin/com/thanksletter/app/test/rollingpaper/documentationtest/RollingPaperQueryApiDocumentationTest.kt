@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @DisplayName(value = "[DocumentationTest] 롤링 페이퍼 조회 문서화 테스트")
@@ -172,6 +173,13 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
 
         mockMvc.perform(get(MEMBERS_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.length()").value(ROLLING_PAPER_MEMBERS.size))
+            .andExpect(jsonPath("$.data[0].userSeq").value(ROLLING_PAPER_MEMBERS[0].userSeq))
+            .andExpect(jsonPath("$.data[0].nickname").value(ROLLING_PAPER_MEMBERS[0].nickname))
+            .andExpect(jsonPath("$.data[0].owner").value(ROLLING_PAPER_MEMBERS[0].owner))
+            .andExpect(jsonPath("$.data[1].userSeq").value(ROLLING_PAPER_MEMBERS[1].userSeq))
+            .andExpect(jsonPath("$.data[1].nickname").value(ROLLING_PAPER_MEMBERS[1].nickname))
+            .andExpect(jsonPath("$.data[1].owner").value(ROLLING_PAPER_MEMBERS[1].owner))
             .andDo(createRollingPaperMembersHandler(identifier = IDENTIFIER))
     }
 
