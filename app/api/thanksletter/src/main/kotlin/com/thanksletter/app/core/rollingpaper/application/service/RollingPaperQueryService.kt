@@ -126,6 +126,19 @@ class RollingPaperQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun validateRollingPaperRealtimeMember(
+        rollingPaperId: String,
+        tlUser: ThanksLetterUser
+    ) {
+        val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        validator.validateMember(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "롤링 페이퍼 실시간 표시에 참여할 권한이 없습니다."
+        )
+    }
+
+    @Transactional(readOnly = true)
     override fun findRollingPaperEntityByShareToken(shareToken: String): RollingPaperJpaEntity {
         return rollingPaperQueryRepository.findActiveByShareToken(shareToken = shareToken)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)

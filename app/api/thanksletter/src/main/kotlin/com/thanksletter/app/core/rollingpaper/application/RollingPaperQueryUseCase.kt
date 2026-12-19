@@ -33,6 +33,11 @@ interface RollingPaperQueryUseCase {
         tlUser: ThanksLetterUser
     ): String
 
+    fun validateRollingPaperRealtimeMember(
+        rollingPaperId: String,
+        tlUser: ThanksLetterUser
+    )
+
     fun findRollingPaperEntityByShareToken(shareToken: String): RollingPaperJpaEntity
 
     fun findRollingPaperEntityByShareTokenForShare(shareToken: String): RollingPaperJpaEntity
