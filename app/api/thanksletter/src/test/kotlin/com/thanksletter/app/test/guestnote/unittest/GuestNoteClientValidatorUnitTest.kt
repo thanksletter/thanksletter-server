@@ -3,6 +3,7 @@ package com.thanksletter.app.test.guestnote.unittest
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.CONTENT_EMPTY_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.CONTENT_TOO_LONG_MESSAGE
+import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.LINK_TOKEN_INVALID_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.PASSWORD_EMPTY_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.PASSWORD_LENGTH_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.PASSWORD_MAX_LENGTH
@@ -10,6 +11,7 @@ import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.PASSWORD_WHITESPACE_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.SIGNATURE_EMPTY_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.SIGNATURE_TOO_LONG_MESSAGE
+import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator.FILE_ID_INVALID_MESSAGE
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator.FILE_IDS_TOO_MANY_MESSAGE
@@ -17,6 +19,7 @@ import com.thanksletter.domain.note.NotePhotoPolicy.MAX_COUNT
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.CONTENT_MAX_LENGTH
+import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.LINK_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.SIGNATURE_MAX_LENGTH
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
@@ -51,6 +54,25 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
             validator.validateGuestNoteSendRequest(
                 request = request,
                 sentAt = sentAt
+            )
+        }
+
+        assertSoftly {
+            exception.codeAndMessage shouldBe BAD_REQUEST
+            exception.detailMessage shouldBe message
+        }
+    }
+
+    fun shouldRejectOpenWith(
+        linkToken: String,
+        request: GuestNoteOpenRequest,
+        message: String
+    ) {
+        val exception = shouldThrow<CommonException> {
+            validator.validateGuestNoteOpenRequest(
+                linkToken = linkToken,
+                request = request,
+                openedAt = sentAt
             )
         }
 
@@ -256,6 +278,86 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
                 shouldRejectWith(
                     request = createRequest(fileIds = listOf("../photo.png")),
                     message = FILE_ID_INVALID_MESSAGE
+                )
+            }
+        }
+    }
+
+    describe(name = "비회원 쪽지 열람 요청 검증") {
+        val linkToken = "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY"
+
+        context(name = "링크 토큰이 영문과 숫자 32자이고 비밀번호가 올바르면") {
+            it(name = "요청 값으로 Command를 반환한다.") {
+                val command = validator.validateGuestNoteOpenRequest(
+                    linkToken = linkToken,
+                    request = GuestNoteOpenRequest(password = "pass1234"),
+                    openedAt = sentAt
+                )
+
+                assertSoftly {
+                    command.linkToken shouldBe linkToken
+                    command.password shouldBe "pass1234"
+                    command.openedAt shouldBe sentAt
+                }
+            }
+        }
+
+        context(name = "링크 토큰이 31자이면") {
+            it(name = "링크 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectOpenWith(
+                    linkToken = "a".repeat(n = LINK_TOKEN_LENGTH - 1),
+                    request = GuestNoteOpenRequest(password = "pass1234"),
+                    message = LINK_TOKEN_INVALID_MESSAGE
+                )
+            }
+        }
+
+        context(name = "링크 토큰에 영문과 숫자가 아닌 문자가 있으면") {
+            it(name = "링크 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectOpenWith(
+                    linkToken = "a".repeat(n = LINK_TOKEN_LENGTH - 1) + "-",
+                    request = GuestNoteOpenRequest(password = "pass1234"),
+                    message = LINK_TOKEN_INVALID_MESSAGE
+                )
+            }
+        }
+
+        context(name = "비밀번호가 null이면") {
+            it(name = "비밀번호 입력 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectOpenWith(
+                    linkToken = linkToken,
+                    request = GuestNoteOpenRequest(password = null),
+                    message = PASSWORD_EMPTY_MESSAGE
+                )
+            }
+        }
+
+        context(name = "비밀번호가 3자이면") {
+            it(name = "비밀번호 길이 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectOpenWith(
+                    linkToken = linkToken,
+                    request = GuestNoteOpenRequest(password = "a".repeat(n = PASSWORD_MIN_LENGTH - 1)),
+                    message = PASSWORD_LENGTH_MESSAGE
+                )
+            }
+        }
+
+        context(name = "비밀번호가 21자이면") {
+            it(name = "비밀번호 길이 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectOpenWith(
+                    linkToken = linkToken,
+                    request = GuestNoteOpenRequest(password = "a".repeat(n = PASSWORD_MAX_LENGTH + 1)),
+                    message = PASSWORD_LENGTH_MESSAGE
+                )
+            }
+        }
+
+        context(name = "비밀번호에 공백이 있으면") {
+            it(name = "공백 사용 불가 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectOpenWith(
+                    linkToken = linkToken,
+                    request = GuestNoteOpenRequest(password = "pass 1234"),
+                    message = PASSWORD_WHITESPACE_MESSAGE
                 )
             }
         }

@@ -35,7 +35,13 @@ class GuestNoteJpaEntity(
     val linkToken: String,
 
     @Column(name = "expires_at")
-    val expiresAt: LocalDateTime
+    val expiresAt: LocalDateTime,
+
+    @Column(name = "failed_attempt_count")
+    private var _failedAttemptCount: Int = 0,
+
+    @Column(name = "locked_until")
+    private var _lockedUntil: LocalDateTime? = null
 ) : BaseEntity() {
 
     companion object {
@@ -43,4 +49,10 @@ class GuestNoteJpaEntity(
         const val SIGNATURE_MAX_LENGTH = 10
         const val LINK_TOKEN_LENGTH = 32
     }
+
+    val failedAttemptCount: Int
+        get() = _failedAttemptCount
+
+    val lockedUntil: LocalDateTime?
+        get() = _lockedUntil
 }

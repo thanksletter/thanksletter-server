@@ -2,9 +2,18 @@ package com.thanksletter.app.test.guestnote.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
+import com.thanksletter.app.core.guestnote.application.dto.GuestNoteOpenResultDto
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_EXPIRED
+import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_LOCKED
+import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_NOT_FOUND
+import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
+import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
+import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
+import com.thanksletter.app.core.note.application.dto.NotePhotoDto
+import com.thanksletter.app.test.guestnote.documentationtest.snippet.GuestNoteCommandSnippet.createGuestNoteOpenHandler
 import com.thanksletter.app.test.guestnote.documentationtest.snippet.GuestNoteCommandSnippet.createGuestNoteSendHandler
 import io.mockk.every
 import java.time.Instant
@@ -20,9 +29,12 @@ internal class GuestNoteCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
         private const val SEND_PATH = "/api/guest-notes"
+        private const val OPEN_PATH = "/api/guest-notes/{linkToken}/open"
         private const val GUEST_NOTE_SEQ = 10L
         private const val LINK_TOKEN = "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY"
         private val EXPIRES_AT: Instant = Instant.parse("2027-01-18T12:00:00Z")
+        private val SENT_AT: Instant = Instant.parse("2026-12-19T12:00:00Z")
+        private val OPEN_REQUEST = GuestNoteOpenRequest(password = "pass1234")
         private val SEND_REQUEST = GuestNoteSendRequest(
             content = "늘 도와줘서 고마워",
             signature = "지민",
@@ -72,5 +84,87 @@ internal class GuestNoteCommandApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isBadRequest)
             .andDo(createGuestNoteSendHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "비회원 쪽지 열람에 성공하면 200 응답을 받는다.")
+    fun guestNoteOpenOkDocumentationTest() {
+        every { guestNoteFacade.openGuestNote(command = any()) } returns GuestNoteOpenResultDto(
+            senderNickname = "지민",
+            content = "늘 도와줘서 고마워",
+            signature = "지민",
+            photos = listOf(
+                NotePhotoDto(
+                    fileId = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b",
+                    url = "https://files.thanksletter.example/photo.png?signature=example"
+                )
+            ),
+            sentAt = SENT_AT,
+            expiresAt = EXPIRES_AT
+        )
+
+        mockMvc.perform(
+            post(OPEN_PATH, LINK_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(OPEN_REQUEST))
+        )
+            .andExpect(status().isOk)
+            .andDo(createGuestNoteOpenHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호가 틀리면 403 응답을 받는다.")
+    fun guestNoteOpenPasswordMismatchDocumentationTest() {
+        every { guestNoteFacade.openGuestNote(command = any()) } throws GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_PASSWORD_MISMATCH)
+
+        mockMvc.perform(
+            post(OPEN_PATH, LINK_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(OPEN_REQUEST))
+        )
+            .andExpect(status().isForbidden)
+            .andDo(createGuestNoteOpenHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "없는 링크로 열람하면 404 응답을 받는다.")
+    fun guestNoteOpenNotFoundDocumentationTest() {
+        every { guestNoteFacade.openGuestNote(command = any()) } throws GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_NOT_FOUND)
+
+        mockMvc.perform(
+            post(OPEN_PATH, LINK_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(OPEN_REQUEST))
+        )
+            .andExpect(status().isNotFound)
+            .andDo(createGuestNoteOpenHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "만료된 링크로 열람하면 410 응답을 받는다.")
+    fun guestNoteOpenExpiredDocumentationTest() {
+        every { guestNoteFacade.openGuestNote(command = any()) } throws GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_EXPIRED)
+
+        mockMvc.perform(
+            post(OPEN_PATH, LINK_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(OPEN_REQUEST))
+        )
+            .andExpect(status().isGone)
+            .andDo(createGuestNoteOpenHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호를 5번 틀려 잠긴 쪽지를 열람하면 429 응답을 받는다.")
+    fun guestNoteOpenLockedDocumentationTest() {
+        every { guestNoteFacade.openGuestNote(command = any()) } throws GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_LOCKED)
+
+        mockMvc.perform(
+            post(OPEN_PATH, LINK_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(OPEN_REQUEST))
+        )
+            .andExpect(status().isTooManyRequests)
+            .andDo(createGuestNoteOpenHandler(identifier = IDENTIFIER))
     }
 }

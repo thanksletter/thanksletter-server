@@ -1,13 +1,17 @@
 package com.thanksletter.app.core.guestnote.presentation
 
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
+import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
+import com.thanksletter.app.core.guestnote.presentation.response.GuestNoteOpenResponse
 import com.thanksletter.app.core.guestnote.presentation.response.GuestNoteSendResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -36,6 +40,24 @@ class GuestNoteCommandApi(
         val payload = GuestNoteSendResponse.from(result = result)
         return ApiResponse.of(
             codeAndMessage = CREATED,
+            data = payload
+        )
+    }
+
+    @PostMapping(path = ["/{linkToken}/open"])
+    fun openGuestNote(
+        @PathVariable(name = "linkToken") linkToken: String,
+        @RequestBody request: GuestNoteOpenRequest
+    ): ApiResponse<GuestNoteOpenResponse> {
+        val command = validator.validateGuestNoteOpenRequest(
+            linkToken = linkToken,
+            request = request,
+            openedAt = Instant.now()
+        )
+        val result = guestNoteFacade.openGuestNote(command = command)
+        val payload = GuestNoteOpenResponse.from(result = result)
+        return ApiResponse.of(
+            codeAndMessage = OK,
             data = payload
         )
     }
