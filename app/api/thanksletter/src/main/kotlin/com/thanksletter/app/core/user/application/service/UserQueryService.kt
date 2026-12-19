@@ -69,6 +69,12 @@ class UserQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun findNicknamesByUserSeqs(userSeqs: Collection<Long>): Map<Long, String> {
+        val users = userQueryRepository.findActiveByUserSeqs(userSeqs = userSeqs)
+        return users.associate { it.seq!! to it.nickname }
+    }
+
+    @Transactional(readOnly = true)
     override fun existsAllCurrentTermsAgreementByUserSeq(userSeq: Long): Boolean {
         return isAllCurrentTermsAgreed(userSeq = userSeq)
     }

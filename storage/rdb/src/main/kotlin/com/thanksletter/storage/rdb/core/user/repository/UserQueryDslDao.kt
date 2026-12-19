@@ -39,6 +39,18 @@ internal class UserQueryDslDao(
             .fetchOne()
     }
 
+    override fun findActiveByUserSeqs(userSeqs: Collection<Long>): List<UserJpaEntity> {
+        if (userSeqs.isEmpty()) {
+            return emptyList()
+        }
+        return queryFactory.selectFrom(u)
+            .where(
+                u.seq.`in`(userSeqs),
+                u._deleted.isFalse
+            )
+            .fetch()
+    }
+
     override fun findActiveByProviderAndProviderSubject(
         provider: String,
         providerSubject: String
