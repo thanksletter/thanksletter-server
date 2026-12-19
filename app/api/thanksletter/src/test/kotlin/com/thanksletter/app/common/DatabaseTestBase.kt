@@ -633,6 +633,21 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findGuestNoteAcceptRow(guestNoteSeq: Long): Map<String, Any?> {
+        return jdbcTemplate.queryForMap(
+            "SELECT accepted_user_seq, accepted_note_seq, accepted_at FROM guest_note WHERE seq = ?",
+            guestNoteSeq
+        )
+    }
+
+    protected fun findNoteCreatedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT created_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
     protected fun findShortUrlRows(): List<Map<String, Any?>> {
         return jdbcTemplate.queryForList("SELECT code, target_type, target_token FROM short_url")
     }

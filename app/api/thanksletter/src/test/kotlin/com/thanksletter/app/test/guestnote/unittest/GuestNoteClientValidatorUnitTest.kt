@@ -11,6 +11,7 @@ import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.PASSWORD_WHITESPACE_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.SIGNATURE_EMPTY_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.SIGNATURE_TOO_LONG_MESSAGE
+import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteAcceptRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator.FILE_ID_INVALID_MESSAGE
@@ -73,6 +74,25 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
                 linkToken = linkToken,
                 request = request,
                 openedAt = sentAt
+            )
+        }
+
+        assertSoftly {
+            exception.codeAndMessage shouldBe BAD_REQUEST
+            exception.detailMessage shouldBe message
+        }
+    }
+
+    fun shouldRejectAcceptWith(
+        linkToken: String,
+        request: GuestNoteAcceptRequest,
+        message: String
+    ) {
+        val exception = shouldThrow<CommonException> {
+            validator.validateGuestNoteAcceptRequest(
+                linkToken = linkToken,
+                request = request,
+                acceptedAt = sentAt
             )
         }
 
@@ -357,6 +377,66 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
                 shouldRejectOpenWith(
                     linkToken = linkToken,
                     request = GuestNoteOpenRequest(password = "pass 1234"),
+                    message = PASSWORD_WHITESPACE_MESSAGE
+                )
+            }
+        }
+    }
+
+    describe(name = "비회원 쪽지 답장하기 요청 검증") {
+        val linkToken = "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY"
+
+        context(name = "링크 토큰이 영문과 숫자 32자이고 비밀번호가 올바르면") {
+            it(name = "요청 값으로 Command를 반환한다.") {
+                val command = validator.validateGuestNoteAcceptRequest(
+                    linkToken = linkToken,
+                    request = GuestNoteAcceptRequest(password = "pass1234"),
+                    acceptedAt = sentAt
+                )
+
+                assertSoftly {
+                    command.linkToken shouldBe linkToken
+                    command.password shouldBe "pass1234"
+                    command.acceptedAt shouldBe sentAt
+                }
+            }
+        }
+
+        context(name = "링크 토큰이 31자이면") {
+            it(name = "링크 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectAcceptWith(
+                    linkToken = "a".repeat(n = LINK_TOKEN_LENGTH - 1),
+                    request = GuestNoteAcceptRequest(password = "pass1234"),
+                    message = LINK_TOKEN_INVALID_MESSAGE
+                )
+            }
+        }
+
+        context(name = "비밀번호가 null이면") {
+            it(name = "비밀번호 입력 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectAcceptWith(
+                    linkToken = linkToken,
+                    request = GuestNoteAcceptRequest(password = null),
+                    message = PASSWORD_EMPTY_MESSAGE
+                )
+            }
+        }
+
+        context(name = "비밀번호가 3자이면") {
+            it(name = "비밀번호 길이 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectAcceptWith(
+                    linkToken = linkToken,
+                    request = GuestNoteAcceptRequest(password = "a".repeat(n = PASSWORD_MIN_LENGTH - 1)),
+                    message = PASSWORD_LENGTH_MESSAGE
+                )
+            }
+        }
+
+        context(name = "비밀번호에 공백이 있으면") {
+            it(name = "공백 사용 불가 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectAcceptWith(
+                    linkToken = linkToken,
+                    request = GuestNoteAcceptRequest(password = "pass 1234"),
                     message = PASSWORD_WHITESPACE_MESSAGE
                 )
             }
