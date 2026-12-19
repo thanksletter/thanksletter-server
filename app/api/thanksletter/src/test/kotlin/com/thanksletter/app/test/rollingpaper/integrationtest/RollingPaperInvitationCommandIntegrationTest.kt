@@ -5,6 +5,7 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ALREADY_ROLLING_PAPER_MEMBER
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_HANDLED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_SENT
@@ -19,6 +20,7 @@ import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.PENDING
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.modules.lock.exception.LockTypeException
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -40,6 +42,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         private const val OTHER_USER_SEQ = 4L
         private const val ANOTHER_MEMBER_USER_SEQ = 5L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val SHARE_TOKEN = "rpAbc12345xxxxxxxxxxxxxxxxxxxxxx"
         private const val FRIEND_NICKNAME = "친구"
         private const val MEMBER_NICKNAME = "멤버"
         private const val MISSING_INVITEE_USER_SEQ = 999L
@@ -636,6 +639,42 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
             { assertEquals(invitationSeq, reinvitedSeq) },
             { assertEquals(PENDING.name, findStatus()) },
             { assertEquals(1, countRollingPaperInvitations(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크 참여와 초대 취소를 동시에 요청해도 취소에 성공한 초대는 수락 상태로 변경되지 않는다.")
+    fun concurrentJoinAndCancelTest() {
+        insertPendingInvitation()
+
+        val results = ConcurrencyExecutor.run(
+            tasks = listOf(
+                {
+                    rollingPaperFacade.joinRollingPaperByShareToken(
+                        tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+                        command = RollingPaperJoinCommand(
+                            shareToken = SHARE_TOKEN,
+                            password = null
+                        )
+                    )
+                },
+                {
+                    rollingPaperFacade.cancelRollingPaperInvitation(
+                        tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                        rollingPaperId = ROLLING_PAPER_ID,
+                        inviteeUserSeq = FRIEND_USER_SEQ
+                    )
+                }
+            )
+        )
+        val cancelResult = results[1]
+        val failures = results.mapNotNull { it.exceptionOrNull() }
+        val expectedStatus = if (cancelResult.isSuccess) CANCELED.name else ACCEPTED.name
+
+        assertAll(
+            { assertTrue(failures.all { it is LockTypeException || it is RollingPaperTypeException && it.codeAndMessage == ROLLING_PAPER_INVITATION_ALREADY_HANDLED }) },
+            { assertTrue(results.any { it.isSuccess }) },
+            { assertEquals(expectedStatus, findStatus()) }
         )
     }
 
