@@ -7,8 +7,10 @@ import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMember
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperPostItDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.FRIEND_ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createFriendRollingPaperHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperDetailHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperMembersHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperSharePreviewHandler
@@ -71,6 +73,8 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
                 owner = false
             )
         )
+        private const val FRIEND_PATH = "/api/rolling-papers/friends/{friendUserSeq}"
+        private const val FRIEND_USER_SEQ = 2L
         private const val SHARED_DETAIL_PATH = "/api/rolling-papers/shared/{shareToken}"
         private const val SHARE_PREVIEW_PATH = "/api/rolling-papers/shared/{shareToken}/preview"
         private val SHARE_PREVIEW = RollingPaperSharePreviewDto(
@@ -214,6 +218,37 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
         mockMvc.perform(get(MEMBERS_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isNotFound)
             .andDo(createRollingPaperMembersHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "친구의 나에게 받기 공유 링크 토큰 조회에 성공하면 200 응답을 받는다.")
+    fun friendRollingPaperOkDocumentationTest() {
+        every {
+            rollingPaperQueryService.findFriendShareTokenByFriendUserSeqAndUser(
+                friendUserSeq = any(),
+                tlUser = any()
+            )
+        } returns SHARE_TOKEN
+
+        mockMvc.perform(get(FRIEND_PATH, FRIEND_USER_SEQ))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.shareToken").value(SHARE_TOKEN))
+            .andDo(createFriendRollingPaperHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "친구가 아니거나 친구의 나에게 받기를 열 수 없으면 404 응답을 받는다.")
+    fun friendRollingPaperNotFoundDocumentationTest() {
+        every {
+            rollingPaperQueryService.findFriendShareTokenByFriendUserSeqAndUser(
+                friendUserSeq = any(),
+                tlUser = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = FRIEND_ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(get(FRIEND_PATH, FRIEND_USER_SEQ))
+            .andExpect(status().isNotFound)
+            .andDo(createFriendRollingPaperHandler(identifier = IDENTIFIER))
     }
 
     @Test
