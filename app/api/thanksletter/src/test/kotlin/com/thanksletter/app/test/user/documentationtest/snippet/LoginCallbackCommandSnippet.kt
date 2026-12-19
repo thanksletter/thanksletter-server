@@ -15,7 +15,7 @@ object LoginCallbackCommandSnippet {
 
     private const val TAG = "로그인"
     private const val LOGIN_SUMMARY = "카카오 로그인 API"
-    private const val LOGIN_DESCRIPTION = "카카오 로그인을 마친 브라우저가 이동하는 주소입니다. 로그인에 성공하면 액세스 토큰과 리프레시 토큰을 쿠키에 저장하고 첫 화면으로 이동합니다. 로그인을 취소하면 오류 코드 없이 첫 화면으로 이동합니다. 로그인에 실패하면 오류 코드를 담아 첫 화면으로 이동합니다."
+    private const val LOGIN_DESCRIPTION = "카카오 로그인을 마친 브라우저가 이동하는 주소입니다. 로그인에 성공하면 액세스 토큰과 리프레시 토큰을 쿠키에 저장하고, 약관에 동의한 사용자는 첫 화면으로, 동의하지 않은 사용자는 약관 동의 화면으로 이동합니다. 로그인을 취소하면 오류 코드 없이 첫 화면으로 이동합니다. 로그인에 실패하면 오류 코드를 담아 첫 화면으로 이동합니다."
     private val LOGIN_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
         parameterWithName("code").description("카카오가 전달한 인가 코드").optional(),
         parameterWithName("state").description("로그인 주소를 발급할 때 받은 상태 값").optional(),

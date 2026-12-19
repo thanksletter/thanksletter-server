@@ -4,6 +4,8 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.domain.user.TermsCode.PRIVACY
+import com.thanksletter.domain.user.TermsCode.SERVICE
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -81,6 +83,74 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
         val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
         assertTrue(userProfile.phoneVerified)
+    }
+
+    @Test
+    @DisplayName(value = "약관 동의 기록이 없는 사용자면 약관 동의 여부가 거짓이다.")
+    fun termsNotAgreedTest() {
+        val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertFalse(userProfile.termsAgreed)
+    }
+
+    @Test
+    @DisplayName(value = "서비스 이용약관과 개인정보 수집·이용 동의 모두 현재 버전에 동의한 사용자면 약관 동의 여부가 참이다.")
+    fun termsAgreedTest() {
+        insertUserTermsAgreement(
+            userSeq = USER_SEQ,
+            termsCode = SERVICE.name,
+            termsVersion = SERVICE.version
+        )
+        insertUserTermsAgreement(
+            userSeq = USER_SEQ,
+            termsCode = PRIVACY.name,
+            termsVersion = PRIVACY.version
+        )
+
+        val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertTrue(userProfile.termsAgreed)
+    }
+
+    @Test
+    @DisplayName(value = "서비스 이용약관에만 동의한 사용자면 약관 동의 여부가 거짓이다.")
+    fun serviceTermsOnlyAgreedTest() {
+        insertUserTermsAgreement(
+            userSeq = USER_SEQ,
+            termsCode = SERVICE.name,
+            termsVersion = SERVICE.version
+        )
+
+        val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertFalse(userProfile.termsAgreed)
+    }
+
+    @Test
+    @DisplayName(value = "서비스 이용약관과 개인정보 수집·이용 동의 모두 현재 버전에 동의했으면 현재 약관 동의 확인 결과가 참이다.")
+    fun allCurrentTermsAgreementExistsTest() {
+        insertUserTermsAgreement(
+            userSeq = USER_SEQ,
+            termsCode = SERVICE.name,
+            termsVersion = SERVICE.version
+        )
+        insertUserTermsAgreement(
+            userSeq = USER_SEQ,
+            termsCode = PRIVACY.name,
+            termsVersion = PRIVACY.version
+        )
+
+        val termsAgreed = userQueryService.existsAllCurrentTermsAgreementByUserSeq(userSeq = USER_SEQ)
+
+        assertTrue(termsAgreed)
+    }
+
+    @Test
+    @DisplayName(value = "약관 동의 기록이 없으면 현재 약관 동의 확인 결과가 거짓이다.")
+    fun allCurrentTermsAgreementNotExistsTest() {
+        val termsAgreed = userQueryService.existsAllCurrentTermsAgreementByUserSeq(userSeq = USER_SEQ)
+
+        assertFalse(termsAgreed)
     }
 
     @Test

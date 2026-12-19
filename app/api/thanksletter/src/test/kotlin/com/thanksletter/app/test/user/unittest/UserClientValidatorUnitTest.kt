@@ -9,6 +9,9 @@ import com.thanksletter.app.core.user.presentation.request.UserBlockCreateReques
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
+import com.thanksletter.domain.user.TermsCode.PRIVACY
+import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import io.kotest.assertions.throwables.shouldNotThrowAny
@@ -233,6 +236,50 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateUserNicknameUpdateRequest(request = UserNicknameUpdateRequest(nickname = "가".repeat(n = 11)))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "약관 동의 요청 검증") {
+        context(name = "서비스 이용약관과 개인정보 수집·이용 동의를 모두 보내면") {
+            it(name = "두 약관을 담은 Command를 반환한다.") {
+                val command = validator.validateUserTermsAgreementCreateRequest(
+                    request = UserTermsAgreementCreateRequest(termsCodes = listOf(SERVICE.name, PRIVACY.name))
+                )
+
+                command.termsCodes shouldBe setOf(SERVICE, PRIVACY)
+            }
+        }
+
+        context(name = "개인정보 수집·이용 동의 없이 서비스 이용약관만 보내면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserTermsAgreementCreateRequest(request = UserTermsAgreementCreateRequest(termsCodes = listOf(SERVICE.name)))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "두 약관과 함께 없는 약관 코드를 보내면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserTermsAgreementCreateRequest(
+                        request = UserTermsAgreementCreateRequest(termsCodes = listOf(SERVICE.name, PRIVACY.name, "MARKETING"))
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "약관 코드 목록이 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserTermsAgreementCreateRequest(request = UserTermsAgreementCreateRequest(termsCodes = null))
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

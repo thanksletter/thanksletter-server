@@ -34,7 +34,8 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
             profileImageUrl = "https://k.kakaocdn.net/profile.jpg",
             friendListPublic = true,
             invitationAutoFriend = true,
-            phoneVerified = false
+            phoneVerified = false,
+            termsAgreed = true
         )
     }
 
