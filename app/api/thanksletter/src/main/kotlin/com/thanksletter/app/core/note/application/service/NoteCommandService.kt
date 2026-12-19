@@ -5,6 +5,7 @@ import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.command.ImageAttachCommand
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.command.NoteGuestNoteCreateCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteReportCommand
@@ -91,6 +92,24 @@ class NoteCommandService(
         command.draftId?.let {
             noteDraftCommandRepository.deleteByUserSeqAndDraftId(userSeq = senderUserSeq, draftId = it)
         }
+        return noteSeq
+    }
+
+    @Transactional
+    override fun createNoteByGuestNote(command: NoteGuestNoteCreateCommand): Long {
+        val note = noteCommandRepository.save(
+            note = NoteJpaEntity(
+                senderUserSeq = command.senderUserSeq,
+                recipientUserSeq = command.recipientUserSeq,
+                content = command.content,
+                signature = command.signature
+            )
+        )
+        val noteSeq = note.seq!!
+        noteCommandRepository.changeCreatedAtByNoteSeq(
+            noteSeq = noteSeq,
+            createdAt = LocalDateTime.ofInstant(command.sentAt.truncatedTo(SECONDS), UTC)
+        )
         return noteSeq
     }
 

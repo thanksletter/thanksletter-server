@@ -29,4 +29,21 @@ internal class ImageCommandJpaDao(
             )
             .execute()
     }
+
+    override fun changeTargetByImageTypeAndTargetSeq(
+        fromImageType: ImageType,
+        fromTargetSeq: Long,
+        toImageType: ImageType,
+        toTargetSeq: Long
+    ): Long {
+        return queryFactory.update(i)
+            .set(i.imageType, toImageType)
+            .set(i.targetSeq, toTargetSeq)
+            .where(
+                i.imageType.eq(fromImageType),
+                i.targetSeq.eq(fromTargetSeq),
+                i._deleted.isFalse
+            )
+            .execute()
+    }
 }

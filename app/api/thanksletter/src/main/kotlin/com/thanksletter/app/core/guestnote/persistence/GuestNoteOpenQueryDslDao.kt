@@ -17,6 +17,7 @@ internal class GuestNoteOpenQueryDslDao(
             Projections.constructor(
                 GuestNoteOpenDto::class.java,
                 g.seq,
+                g.senderUserSeq,
                 u._nickname,
                 g.content,
                 g.signature,
@@ -24,7 +25,8 @@ internal class GuestNoteOpenQueryDslDao(
                 g._failedAttemptCount,
                 g._lockedUntil,
                 g._createdAt,
-                g.expiresAt
+                g.expiresAt,
+                g._acceptedNoteSeq
             )
         )
             .from(g)

@@ -22,4 +22,16 @@ interface GuestNoteCommandRepository {
         guestNoteSeq: Long,
         resetAt: LocalDateTime
     ): Long
+
+    fun claimByGuestNoteSeqAndAcceptedUserSeq(
+        guestNoteSeq: Long,
+        acceptedUserSeq: Long,
+        acceptedAt: LocalDateTime
+    ): Long
+
+    fun markAcceptedNoteByGuestNoteSeqAndAcceptedUserSeq(
+        guestNoteSeq: Long,
+        acceptedUserSeq: Long,
+        acceptedNoteSeq: Long
+    ): Long
 }

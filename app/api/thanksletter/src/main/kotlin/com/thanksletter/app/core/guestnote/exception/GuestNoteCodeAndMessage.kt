@@ -12,9 +12,17 @@ enum class GuestNoteCodeAndMessage(
         code = 403,
         message = "비밀번호가 올바르지 않습니다."
     ),
+    GUEST_NOTE_SENDER_SELF(
+        code = 403,
+        message = "내가 보낸 쪽지에는 답장할 수 없습니다."
+    ),
     GUEST_NOTE_NOT_FOUND(
         code = 404,
         message = "쪽지를 찾을 수 없습니다."
+    ),
+    GUEST_NOTE_ALREADY_ACCEPTED(
+        code = 409,
+        message = "이미 다른 사용자가 받은 쪽지입니다."
     ),
     GUEST_NOTE_EXPIRED(
         code = 410,
