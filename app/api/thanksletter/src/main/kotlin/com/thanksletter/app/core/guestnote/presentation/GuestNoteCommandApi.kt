@@ -1,0 +1,42 @@
+package com.thanksletter.app.core.guestnote.presentation
+
+import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
+import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
+import com.thanksletter.app.core.guestnote.presentation.response.GuestNoteSendResponse
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
+import com.thanksletter.modules.api.response.ApiResponse
+import com.thanksletter.modules.auth.LoginOnly
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Instant
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+@RequestMapping(path = ["/api/guest-notes"])
+class GuestNoteCommandApi(
+    private val guestNoteFacade: GuestNoteFacade,
+    private val validator: GuestNoteClientValidator
+) {
+
+    @PostMapping
+    fun sendGuestNote(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestBody request: GuestNoteSendRequest
+    ): ApiResponse<GuestNoteSendResponse> {
+        val command = validator.validateGuestNoteSendRequest(
+            request = request,
+            sentAt = Instant.now()
+        )
+        val result = guestNoteFacade.sendGuestNote(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        val payload = GuestNoteSendResponse.from(result = result)
+        return ApiResponse.of(
+            codeAndMessage = CREATED,
+            data = payload
+        )
+    }
+}
