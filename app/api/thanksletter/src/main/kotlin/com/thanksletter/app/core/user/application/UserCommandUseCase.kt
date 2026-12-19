@@ -33,5 +33,7 @@ interface UserCommandUseCase {
         command: UserTermsAgreementCreateCommand
     )
 
+    fun cancelSignUp(tlUser: ThanksLetterUser)
+
     fun withdrawUser(tlUser: ThanksLetterUser)
 }

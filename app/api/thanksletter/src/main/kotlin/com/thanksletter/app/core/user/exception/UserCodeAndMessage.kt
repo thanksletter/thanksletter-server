@@ -34,6 +34,10 @@ enum class UserCodeAndMessage(
         code = 409,
         message = "이미 차단한 사용자입니다."
     ),
+    ALREADY_AGREED_TERMS_USER(
+        code = 409,
+        message = "이미 약관에 동의한 사용자입니다."
+    ),
     SOCIAL_LOGIN_UNAVAILABLE(
         code = 502,
         message = "카카오 로그인에 문제가 있습니다. 잠시 후 다시 시도해 주세요."

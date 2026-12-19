@@ -226,6 +226,23 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "가입을 취소한 사용자가 같은 카카오 계정으로 다시 로그인하면 새 사용자로 가입한다.")
+    fun canceledSignUpUserRejoinTest() {
+        val token = login(subject = SUBJECT)
+        val canceledUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        userTermsAgreementFacade.cancelSignUp(tlUser = canceledUser)
+
+        val rejoinedToken = login(subject = SUBJECT)
+
+        val rejoinedUser = tokenQueryService.findLoginUserByAccessToken(accessToken = rejoinedToken.accessToken)
+        assertAll(
+            { assertNotEquals(canceledUser.userSeq, rejoinedUser.userSeq) },
+            { assertEquals(1L, countUsers()) },
+            { assertEquals(1L, countUserSocialAccountsByProviderSubject(providerSubject = SUBJECT)) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "카카오 닉네임을 제공받지 못하면 임의 닉네임으로 사용자를 생성한다.")
     fun noNicknameLoginRandomNicknameSavingTest() {
         login(subject = NO_NICKNAME_SUBJECT)

@@ -2,6 +2,7 @@ package com.thanksletter.app.test.user.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
@@ -9,6 +10,7 @@ import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.REFRESH_TOKEN_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
+import com.thanksletter.app.test.user.documentationtest.snippet.UserCommandSnippet.createSignUpCancelHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserCommandSnippet.createTermsAgreementHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserCommandSnippet.createWithdrawalHandler
 import com.thanksletter.domain.user.TermsCode.PRIVACY
@@ -26,11 +28,12 @@ import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.pos
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@DisplayName(value = "[DocumentationTest] 약관 동의, 회원 탈퇴 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 약관 동의, 가입 취소, 회원 탈퇴 문서화 테스트")
 internal class UserCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
         private const val TERMS_AGREEMENT_PATH = "/api/users/me/terms-agreements"
+        private const val SIGN_UP_CANCEL_PATH = "/api/users/me/signup"
         private const val WITHDRAWAL_PATH = "/api/users/me"
         private val TERMS_AGREEMENT_REQUEST = UserTermsAgreementCreateRequest(termsCodes = listOf(SERVICE.name, PRIVACY.name))
     }
@@ -80,6 +83,32 @@ internal class UserCommandApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isNotFound)
             .andDo(createTermsAgreementHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "가입 취소에 성공하면 204 응답과 만료된 토큰 쿠키를 받는다.")
+    fun signUpCancelNoContentDocumentationTest() {
+        every { userTermsAgreementFacade.cancelSignUp(tlUser = any()) } just runs
+
+        mockMvc.perform(delete(SIGN_UP_CANCEL_PATH))
+            .andExpect(status().isNoContent)
+            .andExpect(cookie().path(ACCESS_TOKEN_COOKIE_NAME, "/api"))
+            .andExpect(cookie().maxAge(ACCESS_TOKEN_COOKIE_NAME, 0))
+            .andExpect(cookie().path(REFRESH_TOKEN_COOKIE_NAME, "/api/auth"))
+            .andExpect(cookie().maxAge(REFRESH_TOKEN_COOKIE_NAME, 0))
+            .andDo(createSignUpCancelHandler(identifier = IDENTIFIER))
+
+        verify(exactly = 1) { userTermsAgreementFacade.cancelSignUp(tlUser = any()) }
+    }
+
+    @Test
+    @DisplayName(value = "약관에 동의한 사용자가 가입 취소를 요청하면 409 응답을 받는다.")
+    fun signUpCancelConflictDocumentationTest() {
+        every { userTermsAgreementFacade.cancelSignUp(tlUser = any()) } throws UserTypeException.from(codeAndMessage = ALREADY_AGREED_TERMS_USER)
+
+        mockMvc.perform(delete(SIGN_UP_CANCEL_PATH))
+            .andExpect(status().isConflict)
+            .andDo(createSignUpCancelHandler(identifier = IDENTIFIER))
     }
 
     @Test

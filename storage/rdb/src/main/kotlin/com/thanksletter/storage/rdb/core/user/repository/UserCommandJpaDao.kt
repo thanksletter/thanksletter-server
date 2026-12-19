@@ -13,4 +13,8 @@ internal class UserCommandJpaDao(
         entityManager.persist(user)
         return user
     }
+
+    override fun delete(user: UserJpaEntity) {
+        entityManager.remove(user)
+    }
 }
