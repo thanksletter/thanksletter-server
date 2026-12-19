@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
@@ -90,6 +91,34 @@ class RollingPaperQueryService(
             member = member,
             passwordRequired = rollingPaper.hasPassword()
         )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findRollingPaperMembersByRollingPaperIdAndUser(
+        rollingPaperId: String,
+        tlUser: ThanksLetterUser
+    ): List<RollingPaperMemberDto> {
+        val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        validator.validateMember(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "롤링 페이퍼 멤버를 조회할 권한이 없습니다."
+        )
+        val members = rollingPaperMemberQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
+        val nicknames = userQueryService.findNicknamesByUserSeqs(userSeqs = members.map { it.userSeq })
+        return members
+            .mapNotNull { member ->
+                nicknames[member.userSeq]
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { nickname ->
+                        RollingPaperMemberDto(
+                            userSeq = member.userSeq,
+                            nickname = nickname,
+                            owner = rollingPaper.isOwnedBy(userSeq = member.userSeq)
+                        )
+                    }
+            }
+            .sortedByDescending { it.owner }
     }
 
     @Transactional(readOnly = true)

@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperDetailResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperMemberResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSharePreviewResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSummaryResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
@@ -49,6 +50,23 @@ class RollingPaperQueryApi(
             tlUser = thanksLetterUser
         )
         val payload = RollingPaperDetailResponse.from(rollingPaperDetail = rollingPaperDetail)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/{rollingPaperId}/members"])
+    fun findRollingPaperMembersByRollingPaperId(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String
+    ): ApiResponse<List<RollingPaperMemberResponse>> {
+        validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
+        val members = rollingPaperQueryService.findRollingPaperMembersByRollingPaperIdAndUser(
+            rollingPaperId = rollingPaperId,
+            tlUser = thanksLetterUser
+        )
+        val payload = members.map { RollingPaperMemberResponse.from(member = it) }
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

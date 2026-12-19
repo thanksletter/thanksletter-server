@@ -9,6 +9,8 @@ interface UserQueryRepository {
 
     fun findActiveByUserSeq(userSeq: Long): UserJpaEntity?
 
+    fun findActiveByUserSeqs(userSeqs: Collection<Long>): List<UserJpaEntity>
+
     fun findActiveByProviderAndProviderSubject(
         provider: String,
         providerSubject: String
