@@ -15,4 +15,12 @@ internal class UserTermsAgreementQueryDslDao(
             .where(uta.userSeq.eq(userSeq))
             .fetch()
     }
+
+    override fun existsByUserSeq(userSeq: Long): Boolean {
+        val userTermsAgreement = queryFactory.select(uta.seq)
+            .from(uta)
+            .where(uta.userSeq.eq(userSeq))
+            .fetchFirst()
+        return userTermsAgreement != null
+    }
 }

@@ -8,6 +8,7 @@ import com.thanksletter.app.core.user.application.command.UserFriendListVisibili
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -108,6 +109,16 @@ class UserCommandService(
             agreedVersionsByCode = agreedVersionsByCode
         )
         userTermsAgreementCommandRepository.saveAll(userTermsAgreements = userTermsAgreements)
+    }
+
+    @Transactional
+    override fun cancelSignUp(tlUser: ThanksLetterUser) {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
+        if (userTermsAgreementQueryRepository.existsByUserSeq(userSeq = tlUser.userSeq)) {
+            throw UserTypeException.from(codeAndMessage = ALREADY_AGREED_TERMS_USER)
+        }
+        userSocialAccountCommandRepository.deleteAllByUserSeq(userSeq = tlUser.userSeq)
+        userCommandRepository.delete(user = user)
     }
 
     @Transactional

@@ -38,12 +38,27 @@ class UserCommandApi(
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
+    @DeleteMapping(path = ["/me/signup"])
+    fun cancelSignUp(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        response: HttpServletResponse
+    ): ApiResponse<Unit> {
+        userTermsAgreementFacade.cancelSignUp(tlUser = thanksLetterUser)
+        addExpiredTokenCookies(response = response)
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
     @DeleteMapping(path = ["/me"])
     fun withdrawUser(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         response: HttpServletResponse
     ): ApiResponse<Unit> {
         userWithdrawalFacade.withdrawUser(tlUser = thanksLetterUser)
+        addExpiredTokenCookies(response = response)
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    private fun addExpiredTokenCookies(response: HttpServletResponse) {
         response.addHeader(
             SET_COOKIE,
             createExpiredAccessTokenCookie().toString()
@@ -52,6 +67,5 @@ class UserCommandApi(
             SET_COOKIE,
             createExpiredRefreshTokenCookie().toString()
         )
-        return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 }

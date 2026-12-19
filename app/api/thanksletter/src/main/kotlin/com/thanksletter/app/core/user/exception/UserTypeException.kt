@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.user.exception
 
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_BLOCKED_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
@@ -60,6 +61,10 @@ sealed class UserTypeException(
                     cause = cause
                 )
                 ALREADY_BLOCKED_USER -> AlreadyBlockedUserException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                ALREADY_AGREED_TERMS_USER -> AlreadyAgreedTermsUserException(
                     detailMessage = detailMessage,
                     cause = cause
                 )
