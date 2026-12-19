@@ -9,4 +9,11 @@ dependencies {
     kapt("jakarta.annotation:jakarta.annotation-api")
 
     runtimeOnly("com.mysql:mysql-connector-j")
+    runtimeOnly("org.liquibase:liquibase-core")
+}
+
+tasks.processResources {
+    from(rootProject.file("secret/server/db")) {
+        into("db")
+    }
 }
