@@ -9,13 +9,13 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.event.TransactionalEventListener
 
 @Component
-class RollingPaperRealtimeEventListener(
-    private val rollingPaperRealtimeHandler: RollingPaperRealtimeHandler
+class RollingPaperCursorEventListener(
+    private val rollingPaperCursorHandler: RollingPaperCursorHandler
 ) {
 
     @TransactionalEventListener
     fun closeLeftMemberSessions(memberLeft: RollingPaperMemberLeftDto) {
-        rollingPaperRealtimeHandler.closeUserSessions(
+        rollingPaperCursorHandler.closeUserSessions(
             rollingPaperId = memberLeft.rollingPaperId,
             userSeq = memberLeft.userSeq
         )
@@ -23,12 +23,12 @@ class RollingPaperRealtimeEventListener(
 
     @TransactionalEventListener
     fun closeDeletedRollingPaperSessions(rollingPaperDeleted: RollingPaperDeletedDto) {
-        rollingPaperRealtimeHandler.closeRollingPaperSessions(rollingPaperId = rollingPaperDeleted.rollingPaperId)
+        rollingPaperCursorHandler.closeRollingPaperSessions(rollingPaperId = rollingPaperDeleted.rollingPaperId)
     }
 
     @EventListener
     fun closeLoggedOutSessions(loginSessionDeleted: LoginSessionDeletedDto) {
-        rollingPaperRealtimeHandler.closeLoginSessionSessions(
+        rollingPaperCursorHandler.closeLoginSessionSessions(
             userSeq = loginSessionDeleted.userSeq,
             loginSessionId = loginSessionDeleted.sessionId
         )
@@ -36,6 +36,6 @@ class RollingPaperRealtimeEventListener(
 
     @EventListener
     fun closeUserSessions(userLoginSessionsDeleted: UserLoginSessionsDeletedDto) {
-        rollingPaperRealtimeHandler.closeAllUserSessions(userSeq = userLoginSessionsDeleted.userSeq)
+        rollingPaperCursorHandler.closeAllUserSessions(userSeq = userLoginSessionsDeleted.userSeq)
     }
 }

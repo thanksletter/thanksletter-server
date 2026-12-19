@@ -126,7 +126,7 @@ class RollingPaperQueryService(
     }
 
     @Transactional(readOnly = true)
-    override fun validateRollingPaperRealtimeMember(
+    override fun validateRollingPaperCursorMember(
         rollingPaperId: String,
         tlUser: ThanksLetterUser
     ) {
@@ -134,7 +134,7 @@ class RollingPaperQueryService(
         validator.validateMember(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
-            detailMessage = "롤링 페이퍼 실시간 표시에 참여할 권한이 없습니다."
+            detailMessage = "롤링 페이퍼 커서 공유에 참여할 권한이 없습니다."
         )
     }
 

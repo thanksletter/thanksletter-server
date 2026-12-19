@@ -9,13 +9,13 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer
 import org.springframework.stereotype.Repository
 
 @Repository
-internal class RollingPaperRealtimeEventRedisDao(
+internal class RollingPaperCursorEventRedisDao(
     private val stringRedisTemplate: StringRedisTemplate,
     redisConnectionFactory: RedisConnectionFactory
-) : RollingPaperRealtimeEventRepository, DisposableBean {
+) : RollingPaperCursorEventRepository, DisposableBean {
 
     companion object {
-        private const val ROLLING_PAPER_REALTIME_CHANNEL = "rolling-paper-realtime"
+        private const val ROLLING_PAPER_CURSOR_CHANNEL = "rolling-paper-cursor"
     }
 
     private val listenerContainer = RedisMessageListenerContainer().apply {
@@ -25,13 +25,13 @@ internal class RollingPaperRealtimeEventRedisDao(
     }
 
     override fun publish(event: String) {
-        stringRedisTemplate.convertAndSend(ROLLING_PAPER_REALTIME_CHANNEL, event)
+        stringRedisTemplate.convertAndSend(ROLLING_PAPER_CURSOR_CHANNEL, event)
     }
 
     override fun subscribe(listener: (String) -> Unit) {
         listenerContainer.addMessageListener(
             MessageListener { message, _ -> listener(String(message.body, Charsets.UTF_8)) },
-            ChannelTopic(ROLLING_PAPER_REALTIME_CHANNEL)
+            ChannelTopic(ROLLING_PAPER_CURSOR_CHANNEL)
         )
     }
 

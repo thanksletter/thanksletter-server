@@ -3,20 +3,20 @@ package com.thanksletter.app.core.rollingpaper.presentation
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.ACCESS_TOKEN_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.LOGIN_SESSION_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.ROLLING_PAPER_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.USER_SEQ_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeEventType.CLOSE_LOGIN_SESSION
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeEventType.CLOSE_MEMBER
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeEventType.CLOSE_ROLLING_PAPER
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeEventType.CLOSE_USER
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeEventType.MESSAGE
-import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperRealtimeMessageResponse
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ACCESS_TOKEN_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.LOGIN_SESSION_ID_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.USER_SEQ_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType.CLOSE_LOGIN_SESSION
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType.CLOSE_MEMBER
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType.CLOSE_ROLLING_PAPER
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType.CLOSE_USER
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType.MESSAGE
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperCursorMessageResponse
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.log
 import com.thanksletter.modules.api.exception.BusinessException
-import com.thanksletter.storage.memory.core.rollingpaper.RollingPaperRealtimeEventRepository
+import com.thanksletter.storage.memory.core.rollingpaper.RollingPaperCursorEventRepository
 import jakarta.annotation.PostConstruct
 import jakarta.annotation.PreDestroy
 import jakarta.websocket.Session
@@ -36,17 +36,17 @@ import org.springframework.web.socket.adapter.NativeWebSocketSession
 import org.springframework.web.socket.handler.TextWebSocketHandler
 
 @Component
-class RollingPaperRealtimeHandler(
-    private val sessionRegistry: RollingPaperRealtimeSessionRegistry,
+class RollingPaperCursorHandler(
+    private val sessionRegistry: RollingPaperCursorSessionRegistry,
     private val tokenQueryUseCase: TokenQueryUseCase,
     private val rollingPaperQueryUseCase: RollingPaperQueryUseCase,
-    private val realtimeEventRepository: RollingPaperRealtimeEventRepository,
+    private val cursorEventRepository: RollingPaperCursorEventRepository,
     private val objectMapper: ObjectMapper
 ) : TextWebSocketHandler() {
 
     companion object {
         private const val SEND_THREAD_COUNT = 16
-        private const val SEND_THREAD_NAME_PREFIX = "rolling-paper-realtime-send-"
+        private const val SEND_THREAD_NAME_PREFIX = "rolling-paper-cursor-send-"
         private const val BLOCKING_SEND_TIMEOUT_PROPERTY = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT"
         private const val BLOCKING_SEND_TIMEOUT_MILLIS = 1_000L
         private const val PING_INTERVAL_MILLIS = 20_000L
@@ -62,7 +62,7 @@ class RollingPaperRealtimeHandler(
 
     @PostConstruct
     fun subscribeEvents() {
-        realtimeEventRepository.subscribe { receiveEvent(event = it) }
+        cursorEventRepository.subscribe { receiveEvent(event = it) }
     }
 
     @PreDestroy
@@ -74,7 +74,7 @@ class RollingPaperRealtimeHandler(
         session.textMessageSizeLimit = MESSAGE_SIZE_LIMIT
         session.binaryMessageSizeLimit = MESSAGE_SIZE_LIMIT
         setBlockingSendTimeout(session = session)
-        val connection = RollingPaperRealtimeConnection(
+        val connection = RollingPaperCursorConnection(
             session = session,
             rollingPaperId = session.attributes.getValue(ROLLING_PAPER_ID_ATTRIBUTE) as String,
             userSeq = session.attributes.getValue(USER_SEQ_ATTRIBUTE) as Long,
@@ -88,7 +88,7 @@ class RollingPaperRealtimeHandler(
             val tlUser = tokenQueryUseCase.findLoginUserByAccessToken(
                 accessToken = session.attributes[ACCESS_TOKEN_ATTRIBUTE] as String?
             )
-            rollingPaperQueryUseCase.validateRollingPaperRealtimeMember(
+            rollingPaperQueryUseCase.validateRollingPaperCursorMember(
                 rollingPaperId = connection.rollingPaperId,
                 tlUser = tlUser
             )
@@ -121,7 +121,7 @@ class RollingPaperRealtimeHandler(
             )
             return
         }
-        val response = RollingPaperRealtimeMessageResponse(
+        val response = RollingPaperCursorMessageResponse(
             userSeq = connection.userSeq,
             payload = payload
         )
@@ -132,7 +132,7 @@ class RollingPaperRealtimeHandler(
             message = responseMessage
         )
         publishEvent(
-            event = RollingPaperRealtimeEvent(
+            event = RollingPaperCursorEvent(
                 type = MESSAGE,
                 instanceId = instanceId,
                 rollingPaperId = connection.rollingPaperId,
@@ -181,7 +181,7 @@ class RollingPaperRealtimeHandler(
             userSeq = userSeq
         )
         publishEvent(
-            event = RollingPaperRealtimeEvent(
+            event = RollingPaperCursorEvent(
                 type = CLOSE_MEMBER,
                 instanceId = instanceId,
                 rollingPaperId = rollingPaperId,
@@ -193,7 +193,7 @@ class RollingPaperRealtimeHandler(
     fun closeRollingPaperSessions(rollingPaperId: String) {
         closeConnections(connections = sessionRegistry.findConnections(rollingPaperId = rollingPaperId))
         publishEvent(
-            event = RollingPaperRealtimeEvent(
+            event = RollingPaperCursorEvent(
                 type = CLOSE_ROLLING_PAPER,
                 instanceId = instanceId,
                 rollingPaperId = rollingPaperId
@@ -210,7 +210,7 @@ class RollingPaperRealtimeHandler(
             loginSessionId = loginSessionId
         )
         publishEvent(
-            event = RollingPaperRealtimeEvent(
+            event = RollingPaperCursorEvent(
                 type = CLOSE_LOGIN_SESSION,
                 instanceId = instanceId,
                 userSeq = userSeq,
@@ -222,7 +222,7 @@ class RollingPaperRealtimeHandler(
     fun closeAllUserSessions(userSeq: Long) {
         closeConnections(connections = sessionRegistry.findAllConnections().filter { it.userSeq == userSeq })
         publishEvent(
-            event = RollingPaperRealtimeEvent(
+            event = RollingPaperCursorEvent(
                 type = CLOSE_USER,
                 instanceId = instanceId,
                 userSeq = userSeq
@@ -231,18 +231,18 @@ class RollingPaperRealtimeHandler(
     }
 
     private fun receiveEvent(event: String) {
-        val realtimeEvent = try {
-            objectMapper.readValue(event, RollingPaperRealtimeEvent::class.java)
+        val cursorEvent = try {
+            objectMapper.readValue(event, RollingPaperCursorEvent::class.java)
         } catch (exception: JsonProcessingException) {
             return
         }
-        if (realtimeEvent.instanceId == instanceId) {
+        if (cursorEvent.instanceId == instanceId) {
             return
         }
-        applyEvent(event = realtimeEvent)
+        applyEvent(event = cursorEvent)
     }
 
-    private fun applyEvent(event: RollingPaperRealtimeEvent) {
+    private fun applyEvent(event: RollingPaperCursorEvent) {
         when (event.type) {
             MESSAGE -> deliverMessage(
                 rollingPaperId = event.rollingPaperId.orEmpty(),
@@ -307,7 +307,7 @@ class RollingPaperRealtimeHandler(
         )
     }
 
-    private fun closeConnections(connections: List<RollingPaperRealtimeConnection>) {
+    private fun closeConnections(connections: List<RollingPaperCursorConnection>) {
         connections.forEach {
             closeConnection(
                 connection = it,
@@ -317,7 +317,7 @@ class RollingPaperRealtimeHandler(
     }
 
     private fun closeConnection(
-        connection: RollingPaperRealtimeConnection,
+        connection: RollingPaperCursorConnection,
         status: CloseStatus
     ) {
         sessionRegistry.leaveConnection(
@@ -327,15 +327,15 @@ class RollingPaperRealtimeHandler(
         connection.close(status = status)
     }
 
-    private fun publishEvent(event: RollingPaperRealtimeEvent) {
+    private fun publishEvent(event: RollingPaperCursorEvent) {
         try {
-            realtimeEventRepository.publish(event = objectMapper.writeValueAsString(event))
+            cursorEventRepository.publish(event = objectMapper.writeValueAsString(event))
         } catch (exception: DataAccessException) {
-            log.warn("롤링 페이퍼 실시간 이벤트 발행에 실패했습니다. type={}", event.type, exception)
+            log.warn("롤링 페이퍼 커서 공유 이벤트 발행에 실패했습니다. type={}", event.type, exception)
         }
     }
 
-    private fun findConnection(session: WebSocketSession): RollingPaperRealtimeConnection? {
+    private fun findConnection(session: WebSocketSession): RollingPaperCursorConnection? {
         return sessionRegistry.findConnection(
             rollingPaperId = session.attributes.getValue(ROLLING_PAPER_ID_ATTRIBUTE) as String,
             connectionId = session.id

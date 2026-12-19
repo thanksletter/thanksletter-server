@@ -4,12 +4,12 @@ import java.util.concurrent.ConcurrentHashMap
 import org.springframework.stereotype.Component
 
 @Component
-class RollingPaperRealtimeSessionRegistry {
+class RollingPaperCursorSessionRegistry {
 
     private val connectionsByRollingPaperId =
-        ConcurrentHashMap<String, ConcurrentHashMap<String, RollingPaperRealtimeConnection>>()
+        ConcurrentHashMap<String, ConcurrentHashMap<String, RollingPaperCursorConnection>>()
 
-    fun joinConnection(connection: RollingPaperRealtimeConnection) {
+    fun joinConnection(connection: RollingPaperCursorConnection) {
         connectionsByRollingPaperId.compute(connection.rollingPaperId) { _, connections ->
             val joinedConnections = connections ?: ConcurrentHashMap()
             joinedConnections[connection.id] = connection
@@ -30,16 +30,16 @@ class RollingPaperRealtimeSessionRegistry {
     fun findConnection(
         rollingPaperId: String,
         connectionId: String
-    ): RollingPaperRealtimeConnection? {
+    ): RollingPaperCursorConnection? {
         return connectionsByRollingPaperId[rollingPaperId]?.get(connectionId)
     }
 
-    fun findConnections(rollingPaperId: String): List<RollingPaperRealtimeConnection> {
+    fun findConnections(rollingPaperId: String): List<RollingPaperCursorConnection> {
         val connections = connectionsByRollingPaperId[rollingPaperId] ?: return emptyList()
         return ArrayList(connections.values)
     }
 
-    fun findAllConnections(): List<RollingPaperRealtimeConnection> {
+    fun findAllConnections(): List<RollingPaperCursorConnection> {
         return connectionsByRollingPaperId.values.flatMap { ArrayList(it.values) }
     }
 }

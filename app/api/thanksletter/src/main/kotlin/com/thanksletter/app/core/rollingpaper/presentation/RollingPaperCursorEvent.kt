@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
-data class RollingPaperRealtimeEvent(
-    val type: RollingPaperRealtimeEventType,
+data class RollingPaperCursorEvent(
+    val type: RollingPaperCursorEventType,
     val instanceId: String,
     val rollingPaperId: String? = null,
     val connectionId: String? = null,

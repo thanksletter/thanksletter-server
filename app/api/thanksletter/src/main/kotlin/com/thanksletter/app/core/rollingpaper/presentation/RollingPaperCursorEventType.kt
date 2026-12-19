@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
-enum class RollingPaperRealtimeEventType {
+enum class RollingPaperCursorEventType {
     MESSAGE,
     CLOSE_ROLLING_PAPER,
     CLOSE_MEMBER,

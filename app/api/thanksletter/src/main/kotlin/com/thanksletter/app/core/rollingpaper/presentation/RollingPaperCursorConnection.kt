@@ -10,13 +10,13 @@ import org.springframework.web.socket.CloseStatus
 import org.springframework.web.socket.WebSocketMessage
 import org.springframework.web.socket.WebSocketSession
 
-class RollingPaperRealtimeConnection(
+class RollingPaperCursorConnection(
     private val session: WebSocketSession,
     val rollingPaperId: String,
     val userSeq: Long,
     val loginSessionId: String,
     private val sendExecutor: Executor,
-    private val onSendFailure: (RollingPaperRealtimeConnection) -> Unit,
+    private val onSendFailure: (RollingPaperCursorConnection) -> Unit,
     connectedAt: Long
 ) {
 
