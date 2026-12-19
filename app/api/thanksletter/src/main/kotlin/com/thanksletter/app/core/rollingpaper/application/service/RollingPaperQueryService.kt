@@ -2,13 +2,16 @@ package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
 import org.springframework.stereotype.Service
@@ -18,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional
 class RollingPaperQueryService(
     private val rollingPaperQueryRepository: RollingPaperQueryRepository,
     private val rollingPaperPostItQueryRepository: RollingPaperPostItQueryRepository,
+    private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
+    private val userQueryService: UserQueryUseCase,
     private val validator: RollingPaperValidator
 ) : RollingPaperQueryUseCase {
 
@@ -56,6 +61,34 @@ class RollingPaperQueryService(
             rollingPaper = rollingPaper,
             postIts = postIts,
             userSeq = tlUser.userSeq
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findRollingPaperSharePreviewByShareTokenAndUser(
+        shareToken: String,
+        tlUser: ThanksLetterUser
+    ): RollingPaperSharePreviewDto {
+        val rollingPaper = findRollingPaperEntityByShareToken(shareToken = shareToken)
+        if (!rollingPaper.isGroup()) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+        val rollingPaperSeq = rollingPaper.seq!!
+        val member = rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = tlUser.userSeq
+        )
+        if (!member && rollingPaper.isLinkClosed()) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+        return RollingPaperSharePreviewDto(
+            rollingPaperId = rollingPaper.rollingPaperId,
+            title = rollingPaper.title,
+            ownerUserSeq = rollingPaper.userSeq,
+            ownerNickname = userQueryService.findNicknameByUserSeq(userSeq = rollingPaper.userSeq) ?: "",
+            memberCount = rollingPaperMemberQueryRepository.countActiveByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq),
+            member = member,
+            passwordRequired = rollingPaper.hasPassword()
         )
     }
 

@@ -11,6 +11,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_PASSWORD_MISMATCH
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
 import com.thanksletter.modules.api.exception.BusinessException
 
@@ -76,6 +77,10 @@ sealed class RollingPaperTypeException(
                     cause = cause
                 )
                 ROLLING_PAPER_INVITATION_ALREADY_SENT -> RollingPaperInvitationAlreadySentException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                ROLLING_PAPER_PASSWORD_MISMATCH -> RollingPaperPasswordMismatchException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

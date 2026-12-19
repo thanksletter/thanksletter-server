@@ -6,6 +6,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItComm
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
@@ -32,6 +33,7 @@ class RollingPaperFacade(
         private const val SHARED_POST_IT_CREATE_LOCK_KEY_PREFIX = "rolling-paper-shared-post-it-create"
         private const val INVITATION_LOCK_KEY_PREFIX = "rolling-paper-invitation"
         private const val INVITATION_ANSWER_LOCK_KEY_PREFIX = "rolling-paper-invitation-answer"
+        private const val JOIN_LOCK_KEY_PREFIX = "rolling-paper-join"
     }
 
     fun createRollingPaper(command: RollingPaperCreateCommand): String {
@@ -110,6 +112,22 @@ class RollingPaperFacade(
         }
     }
 
+    fun joinRollingPaperByShareToken(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperJoinCommand
+    ): String {
+        val lockKey = createJoinLockKey(
+            userSeq = tlUser.userSeq,
+            shareToken = command.shareToken
+        )
+        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            rollingPaperCommandService.joinRollingPaperByShareToken(
+                tlUser = tlUser,
+                command = command
+            )
+        }
+    }
+
     fun acceptRollingPaperInvitation(
         tlUser: ThanksLetterUser,
         invitationSeq: Long
@@ -172,6 +190,13 @@ class RollingPaperFacade(
         inviteeUserSeq: Long
     ): String {
         return "$INVITATION_LOCK_KEY_PREFIX:$rollingPaperId:$inviteeUserSeq"
+    }
+
+    private fun createJoinLockKey(
+        userSeq: Long,
+        shareToken: String
+    ): String {
+        return "$JOIN_LOCK_KEY_PREFIX:$userSeq:$shareToken"
     }
 
     private fun createInvitationAnswerLockKey(invitationSeq: Long): String {

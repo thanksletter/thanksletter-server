@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.application
 
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -16,6 +17,11 @@ interface RollingPaperQueryUseCase {
         shareToken: String,
         tlUser: ThanksLetterUser
     ): RollingPaperDetailDto
+
+    fun findRollingPaperSharePreviewByShareTokenAndUser(
+        shareToken: String,
+        tlUser: ThanksLetterUser
+    ): RollingPaperSharePreviewDto
 
     fun findRollingPaperSummariesByCursor(
         tlUser: ThanksLetterUser,

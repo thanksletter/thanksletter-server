@@ -38,6 +38,16 @@ internal class RollingPaperMemberQueryDslDao(
             .fetchOne()
     }
 
+    override fun countActiveByRollingPaperSeq(rollingPaperSeq: Long): Long {
+        return queryFactory.select(rpm.count())
+            .from(rpm)
+            .where(
+                rpm.rollingPaperSeq.eq(rollingPaperSeq),
+                rpm._deleted.isFalse
+            )
+            .fetchOne() ?: 0L
+    }
+
     override fun findByRollingPaperSeqAndUserSeq(
         rollingPaperSeq: Long,
         userSeq: Long
