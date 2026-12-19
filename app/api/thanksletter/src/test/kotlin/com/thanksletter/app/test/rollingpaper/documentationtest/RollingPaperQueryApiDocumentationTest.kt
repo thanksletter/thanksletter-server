@@ -3,12 +3,14 @@ package com.thanksletter.app.test.rollingpaper.documentationtest
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperPostItDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperDetailHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperMembersHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperSharePreviewHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperSummariesHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createSharedRollingPaperDetailHandler
@@ -55,6 +57,19 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
         )
         private const val DETAIL_PATH = "/api/rolling-papers/{rollingPaperId}"
         private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val MEMBERS_PATH = "/api/rolling-papers/{rollingPaperId}/members"
+        private val ROLLING_PAPER_MEMBERS = listOf(
+            RollingPaperMemberDto(
+                userSeq = 1L,
+                nickname = "가람",
+                owner = true
+            ),
+            RollingPaperMemberDto(
+                userSeq = 2L,
+                nickname = "나래",
+                owner = false
+            )
+        )
         private const val SHARED_DETAIL_PATH = "/api/rolling-papers/shared/{shareToken}"
         private const val SHARE_PREVIEW_PATH = "/api/rolling-papers/shared/{shareToken}/preview"
         private val SHARE_PREVIEW = RollingPaperSharePreviewDto(
@@ -143,6 +158,54 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
         mockMvc.perform(get(DETAIL_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isNotFound)
             .andDo(createRollingPaperDetailHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버 목록 조회에 성공하면 200 응답을 받는다.")
+    fun rollingPaperMembersOkDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperMembersByRollingPaperIdAndUser(
+                rollingPaperId = any(),
+                tlUser = any()
+            )
+        } returns ROLLING_PAPER_MEMBERS
+
+        mockMvc.perform(get(MEMBERS_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isOk)
+            .andDo(createRollingPaperMembersHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기이거나 함께 쓰기 멤버가 아닌 사용자가 멤버 목록을 조회하면 403 응답을 받는다.")
+    fun forbiddenRollingPaperMembersDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperMembersByRollingPaperIdAndUser(
+                rollingPaperId = any(),
+                tlUser = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼 멤버를 조회할 권한이 없습니다."
+        )
+
+        mockMvc.perform(get(MEMBERS_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isForbidden)
+            .andDo(createRollingPaperMembersHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않거나 삭제된 롤링 페이퍼의 멤버 목록을 조회하면 404 응답을 받는다.")
+    fun missingRollingPaperMembersNotFoundDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperMembersByRollingPaperIdAndUser(
+                rollingPaperId = any(),
+                tlUser = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(get(MEMBERS_PATH, ROLLING_PAPER_ID))
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperMembersHandler(identifier = IDENTIFIER))
     }
 
     @Test

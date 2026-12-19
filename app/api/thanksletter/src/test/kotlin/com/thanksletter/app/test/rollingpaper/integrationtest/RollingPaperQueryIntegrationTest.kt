@@ -31,6 +31,9 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         private const val OWNER_USER_SEQ = 1L
         private const val MEMBER_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
+        private const val LATE_MEMBER_USER_SEQ = 4L
+        private const val LEFT_MEMBER_USER_SEQ = 5L
+        private const val WITHDRAWN_MEMBER_USER_SEQ = 6L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private const val SHARE_TOKEN = "rpAbc12345xxxxxxxxxxxxxxxxxxxxxx"
         private const val DELETED_ROLLING_PAPER_ID = "rpDel12345"
@@ -255,6 +258,100 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 멤버 목록을 조회하면 만든 사람을 먼저 두고 참여 순서대로 응답하며 나간 멤버와 탈퇴한 사용자는 제외한다.")
+    fun rollingPaperMembersTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+        insertUserSocialAccount(
+            userSeq = MEMBER_USER_SEQ,
+            nickname = "나래"
+        )
+        insertUserSocialAccount(
+            userSeq = LATE_MEMBER_USER_SEQ,
+            nickname = "다솜"
+        )
+        insertUserSocialAccount(
+            userSeq = LEFT_MEMBER_USER_SEQ,
+            nickname = "라온"
+        )
+        insertUserSocialAccount(
+            userSeq = WITHDRAWN_MEMBER_USER_SEQ,
+            nickname = "마루"
+        )
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = MEMBER_USER_SEQ
+        )
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OWNER_USER_SEQ
+        )
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = LEFT_MEMBER_USER_SEQ
+        )
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = WITHDRAWN_MEMBER_USER_SEQ
+        )
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = LATE_MEMBER_USER_SEQ
+        )
+        updateRollingPaperMemberDeleted(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = LEFT_MEMBER_USER_SEQ
+        )
+        updateUserDeleted(userSeq = WITHDRAWN_MEMBER_USER_SEQ)
+
+        val members = rollingPaperQueryService.findRollingPaperMembersByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
+        )
+
+        assertAll(
+            { assertEquals(listOf(OWNER_USER_SEQ, MEMBER_USER_SEQ, LATE_MEMBER_USER_SEQ), members.map { it.userSeq }) },
+            { assertEquals(listOf("가람", "나래", "다솜"), members.map { it.nickname }) },
+            { assertEquals(listOf(true, false, false), members.map { it.owner }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 멤버 목록을 조회하면 CommonException이 발생한다.")
+    fun nonMemberRollingPaperMembersTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OWNER_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperQueryService.findRollingPaperMembersByRollingPaperIdAndUser(
+                rollingPaperId = ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 주인이 멤버 목록을 조회하면 CommonException이 발생한다.")
+    fun personalRollingPaperMembersTest() {
+        val exception = assertThrows<CommonException> {
+            rollingPaperQueryService.findRollingPaperMembersByRollingPaperIdAndUser(
+                rollingPaperId = ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
     }
 
     @Test
