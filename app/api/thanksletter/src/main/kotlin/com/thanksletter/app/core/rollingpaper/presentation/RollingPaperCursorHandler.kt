@@ -3,7 +3,6 @@ package com.thanksletter.app.core.rollingpaper.presentation
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ACCESS_TOKEN_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.LOGIN_SESSION_ID_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.USER_SEQ_ATTRIBUTE
@@ -21,8 +20,10 @@ import jakarta.annotation.PostConstruct
 import jakarta.annotation.PreDestroy
 import jakarta.websocket.Session
 import java.util.UUID
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import org.springframework.dao.DataAccessException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.scheduling.concurrent.CustomizableThreadFactory
@@ -45,7 +46,10 @@ class RollingPaperCursorHandler(
 ) : TextWebSocketHandler() {
 
     companion object {
-        private const val SEND_THREAD_COUNT = 16
+        private const val SEND_CORE_THREAD_COUNT = 16
+        private const val SEND_MAX_THREAD_COUNT = 256
+        private const val SEND_THREAD_KEEP_ALIVE_SECONDS = 60L
+        private const val REVALIDATION_INTERVAL_MILLIS = 60_000L
         private const val SEND_THREAD_NAME_PREFIX = "rolling-paper-cursor-send-"
         private const val BLOCKING_SEND_TIMEOUT_PROPERTY = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT"
         private const val BLOCKING_SEND_TIMEOUT_MILLIS = 1_000L
@@ -55,8 +59,12 @@ class RollingPaperCursorHandler(
 
     private val instanceId = UUID.randomUUID().toString()
 
-    private val sendExecutor: ExecutorService = Executors.newFixedThreadPool(
-        SEND_THREAD_COUNT,
+    private val sendExecutor = ThreadPoolExecutor(
+        SEND_CORE_THREAD_COUNT,
+        SEND_MAX_THREAD_COUNT,
+        SEND_THREAD_KEEP_ALIVE_SECONDS,
+        TimeUnit.SECONDS,
+        SynchronousQueue(),
         CustomizableThreadFactory(SEND_THREAD_NAME_PREFIX)
     )
 
@@ -84,19 +92,8 @@ class RollingPaperCursorHandler(
             connectedAt = System.currentTimeMillis()
         )
         sessionRegistry.joinConnection(connection = connection)
-        try {
-            val tlUser = tokenQueryUseCase.findLoginUserByAccessToken(
-                accessToken = session.attributes[ACCESS_TOKEN_ATTRIBUTE] as String?
-            )
-            rollingPaperQueryUseCase.validateRollingPaperCursorMember(
-                rollingPaperId = connection.rollingPaperId,
-                tlUser = tlUser
-            )
-        } catch (exception: BusinessException) {
-            closeConnection(
-                connection = connection,
-                status = CloseStatus.POLICY_VIOLATION
-            )
+        if (validateConnection(connection = connection)) {
+            connection.activate()
         }
     }
 
@@ -104,7 +101,7 @@ class RollingPaperCursorHandler(
         session: WebSocketSession,
         message: TextMessage
     ) {
-        val connection = findConnection(session = session) ?: return
+        val connection = findConnection(session = session)?.takeIf { it.active } ?: return
         if (!connection.allowMessage(now = System.currentTimeMillis())) {
             closeConnection(
                 connection = connection,
@@ -170,6 +167,13 @@ class RollingPaperCursorHandler(
                 )
             }
         }
+    }
+
+    @Scheduled(fixedDelay = REVALIDATION_INTERVAL_MILLIS)
+    fun revalidateConnections() {
+        sessionRegistry.findAllConnections()
+            .filter { it.active }
+            .forEach { validateConnection(connection = it) }
     }
 
     fun closeUserSessions(
@@ -272,7 +276,7 @@ class RollingPaperCursorHandler(
         message: String
     ) {
         val receivers = sessionRegistry.findConnections(rollingPaperId = rollingPaperId)
-            .filter { it.id != senderConnectionId }
+            .filter { it.active && it.id != senderConnectionId }
         if (receivers.isEmpty()) {
             return
         }
@@ -332,6 +336,29 @@ class RollingPaperCursorHandler(
             cursorEventRepository.publish(event = objectMapper.writeValueAsString(event))
         } catch (exception: DataAccessException) {
             log.warn("롤링 페이퍼 커서 공유 이벤트 발행에 실패했습니다. type={}", event.type, exception)
+        }
+    }
+
+    private fun validateConnection(connection: RollingPaperCursorConnection): Boolean {
+        try {
+            tokenQueryUseCase.validateLoginSession(
+                userSeq = connection.userSeq,
+                sessionId = connection.loginSessionId
+            )
+            rollingPaperQueryUseCase.validateRollingPaperCursorMember(
+                rollingPaperId = connection.rollingPaperId,
+                tlUser = ThanksLetterUser.of(
+                    userSeq = connection.userSeq,
+                    sessionId = connection.loginSessionId
+                )
+            )
+            return true
+        } catch (exception: BusinessException) {
+            closeConnection(
+                connection = connection,
+                status = CloseStatus.POLICY_VIOLATION
+            )
+            return false
         }
     }
 
