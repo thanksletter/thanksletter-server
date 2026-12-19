@@ -1,11 +1,14 @@
 package com.thanksletter.app.core.guestnote.presentation
 
+import com.thanksletter.app.core.guestnote.application.command.GuestNoteOpenCommand
 import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.CONTENT_MAX_LENGTH
+import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.LINK_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.SIGNATURE_MAX_LENGTH
 import java.time.Instant
 import org.springframework.stereotype.Component
@@ -23,6 +26,8 @@ class GuestNoteClientValidator {
         const val PASSWORD_EMPTY_MESSAGE = "비밀번호를 입력해 주세요."
         const val PASSWORD_LENGTH_MESSAGE = "비밀번호는 ${PASSWORD_MIN_LENGTH}자 이상 ${PASSWORD_MAX_LENGTH}자 이하로 입력해 주세요."
         const val PASSWORD_WHITESPACE_MESSAGE = "비밀번호에는 공백을 사용할 수 없습니다."
+        const val LINK_TOKEN_INVALID_MESSAGE = "열람 링크가 올바르지 않습니다."
+        private val LINK_TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{$LINK_TOKEN_LENGTH}$")
     }
 
     fun validateGuestNoteSendRequest(
@@ -63,6 +68,25 @@ class GuestNoteClientValidator {
             password = password,
             fileIds = fileIds,
             sentAt = sentAt
+        )
+    }
+
+    fun validateGuestNoteOpenRequest(
+        linkToken: String,
+        request: GuestNoteOpenRequest,
+        openedAt: Instant
+    ): GuestNoteOpenCommand {
+        if (!LINK_TOKEN_PATTERN.matches(input = linkToken)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = LINK_TOKEN_INVALID_MESSAGE
+            )
+        }
+        val password = validatePassword(password = request.password)
+        return GuestNoteOpenCommand(
+            linkToken = linkToken,
+            password = password,
+            openedAt = openedAt
         )
     }
 

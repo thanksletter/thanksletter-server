@@ -10,4 +10,11 @@ object GuestNoteLinkPolicy {
     fun calculateExpiresAt(now: Instant): Instant {
         return now.plus(LINK_VALID_DURATION)
     }
+
+    fun isExpired(
+        expiresAt: Instant,
+        now: Instant
+    ): Boolean {
+        return !now.isBefore(expiresAt)
+    }
 }
