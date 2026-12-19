@@ -6,6 +6,7 @@ import com.thanksletter.app.core.friend.presentation.FriendInvitationQueryApi
 import com.thanksletter.app.core.friend.presentation.FriendQueryApi
 import com.thanksletter.app.core.friend.presentation.FriendRequestCommandApi
 import com.thanksletter.app.core.friend.presentation.FriendRequestQueryApi
+import com.thanksletter.app.core.guestnote.presentation.GuestNoteCommandApi
 import com.thanksletter.app.core.note.presentation.NoteCommandApi
 import com.thanksletter.app.core.note.presentation.NoteQueryApi
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCommandApi
@@ -41,6 +42,7 @@ import org.springframework.test.web.servlet.MockMvc
         FriendQueryApi::class,
         FriendRequestCommandApi::class,
         FriendRequestQueryApi::class,
+        GuestNoteCommandApi::class,
         LoginCallbackCommandApi::class,
         LoginCommandApi::class,
         NoteCommandApi::class,

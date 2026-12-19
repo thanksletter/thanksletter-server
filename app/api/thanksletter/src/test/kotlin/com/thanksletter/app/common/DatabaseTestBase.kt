@@ -81,6 +81,7 @@ abstract class DatabaseTestBase {
             "rolling_paper_post_it",
             "rolling_paper_post_it_report",
             "note",
+            "guest_note",
             "note_draft",
             "note_report",
             "image",
@@ -579,6 +580,10 @@ abstract class DatabaseTestBase {
             String::class.java,
             inviterUserSeq
         )
+    }
+
+    protected fun findGuestNoteRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT seq, sender_user_seq, content, signature, password_hash, link_token, expires_at FROM guest_note ORDER BY seq")
     }
 
     protected fun findShortUrlRows(): List<Map<String, Any?>> {

@@ -7,6 +7,8 @@ import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.FriendClientValidator
+import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
+import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.facade.NoteFacade
@@ -36,6 +38,7 @@ import org.springframework.context.annotation.Import
 @Import(
     value = [
         FriendClientValidator::class,
+        GuestNoteClientValidator::class,
         NoteClientValidator::class,
         RollingPaperClientValidator::class,
         SecurityConfiguration::class,
@@ -49,6 +52,7 @@ import org.springframework.context.annotation.Import
         FriendInvitationQueryUseCase::class,
         FriendQueryUseCase::class,
         FriendRequestQueryUseCase::class,
+        GuestNoteFacade::class,
         LoginFacade::class,
         NoteCommandUseCase::class,
         NoteFacade::class,
