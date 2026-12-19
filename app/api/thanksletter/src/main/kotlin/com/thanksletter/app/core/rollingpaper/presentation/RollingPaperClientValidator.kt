@@ -102,6 +102,15 @@ class RollingPaperClientValidator {
         }
     }
 
+    fun validateFriendUserSeq(friendUserSeq: Long) {
+        if (friendUserSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "친구가 올바르지 않습니다."
+            )
+        }
+    }
+
     fun validateRollingPaperInvitationCreateRequest(
         rollingPaperId: String,
         request: RollingPaperInvitationCreateRequest

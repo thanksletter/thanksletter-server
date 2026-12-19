@@ -39,6 +39,11 @@ interface RollingPaperQueryUseCase {
         tlUser: ThanksLetterUser
     ): String
 
+    fun findFriendShareTokenByFriendUserSeqAndUser(
+        friendUserSeq: Long,
+        tlUser: ThanksLetterUser
+    ): String
+
     fun validateRollingPaperCursorMember(
         rollingPaperId: String,
         tlUser: ThanksLetterUser
