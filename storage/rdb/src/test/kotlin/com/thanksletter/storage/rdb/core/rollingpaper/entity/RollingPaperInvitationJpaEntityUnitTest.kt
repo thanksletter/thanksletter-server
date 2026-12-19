@@ -42,6 +42,40 @@ class RollingPaperInvitationJpaEntityUnitTest : DescribeSpec(body = {
         }
     }
 
+    describe(name = "그룹 초대 취소") {
+        context(name = "대기 중인 초대를 취소하면") {
+            it(name = "취소 상태로 변경한다.") {
+                val invitation = createInvitation(status = PENDING)
+
+                invitation.cancel()
+
+                invitation.status shouldBe CANCELED
+            }
+        }
+    }
+
+    describe(name = "초대한 사용자 확인") {
+        context(name = "초대한 사용자면") {
+            it(name = "초대한 사용자로 판단한다.") {
+                val invitation = createInvitation(status = PENDING)
+
+                val inviter = invitation.isInviter(userSeq = inviterUserSeq)
+
+                inviter shouldBe true
+            }
+        }
+
+        context(name = "초대한 사용자가 아니면") {
+            it(name = "초대한 사용자로 판단하지 않는다.") {
+                val invitation = createInvitation(status = PENDING)
+
+                val inviter = invitation.isInviter(userSeq = newInviterUserSeq)
+
+                inviter shouldBe false
+            }
+        }
+    }
+
     describe(name = "그룹 다시 초대") {
         context(name = "취소한 초대를 다른 멤버가 다시 초대하면") {
             it(name = "초대한 사용자를 다시 초대한 멤버로 변경한다.") {

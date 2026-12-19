@@ -156,6 +156,45 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
         }
     }
 
+    describe(name = "롤링 페이퍼 그룹 초대 취소 요청 검증") {
+        context(name = "롤링 페이퍼 아이디가 영문 대소문자와 숫자 10자이고 초대받은 사용자 식별자가 1 이상이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperInvitationCancelRequest(
+                        rollingPaperId = "rpAbc12345",
+                        inviteeUserSeq = 1L
+                    )
+                }
+            }
+        }
+
+        context(name = "롤링 페이퍼 아이디가 10자가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperInvitationCancelRequest(
+                        rollingPaperId = "rpAbc1234",
+                        inviteeUserSeq = 1L
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "초대받은 사용자 식별자가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperInvitationCancelRequest(
+                        rollingPaperId = "rpAbc12345",
+                        inviteeUserSeq = 0L
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
     describe(name = "롤링 페이퍼 그룹 초대 요청 검증") {
         context(name = "롤링 페이퍼 아이디가 영문 대소문자와 숫자 10자이고 초대할 사용자 식별자가 1 이상이면") {
             it(name = "Command를 반환한다.") {
