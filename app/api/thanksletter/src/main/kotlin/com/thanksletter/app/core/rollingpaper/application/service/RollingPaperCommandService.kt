@@ -9,6 +9,8 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJo
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDeletedDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberLeftDto
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
@@ -31,6 +33,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMem
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
 import java.security.SecureRandom
 import org.apache.commons.lang3.RandomStringUtils
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -44,7 +47,8 @@ class RollingPaperCommandService(
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
     private val rollingPaperInvitationQueryRepository: RollingPaperInvitationQueryRepository,
     private val passwordEncoder: PasswordEncoder,
-    private val validator: RollingPaperValidator
+    private val validator: RollingPaperValidator,
+    private val eventPublisher: ApplicationEventPublisher
 ) : RollingPaperCommandUseCase {
 
     companion object {
@@ -154,6 +158,7 @@ class RollingPaperCommandService(
             deleted = true,
             deletedAt = command.deletedAt
         )
+        eventPublisher.publishEvent(RollingPaperDeletedDto(rollingPaperId = rollingPaper.rollingPaperId))
     }
 
     @Transactional
@@ -243,6 +248,12 @@ class RollingPaperCommandService(
             detailMessage = "롤링 페이퍼를 나갈 권한이 없습니다."
         )
         member.leave()
+        eventPublisher.publishEvent(
+            RollingPaperMemberLeftDto(
+                rollingPaperId = rollingPaper.rollingPaperId,
+                userSeq = tlUser.userSeq
+            )
+        )
     }
 
     @Transactional
@@ -268,6 +279,12 @@ class RollingPaperCommandService(
             userSeq = memberUserSeq
         ) ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_MEMBER_NOT_FOUND)
         member.leave()
+        eventPublisher.publishEvent(
+            RollingPaperMemberLeftDto(
+                rollingPaperId = rollingPaper.rollingPaperId,
+                userSeq = memberUserSeq
+            )
+        )
     }
 
     private fun generateAlphanumeric(length: Int): String {

@@ -42,7 +42,7 @@ import software.amazon.awssdk.services.s3.model.CreateBucketRequest
 abstract class DatabaseTestBase {
 
     companion object {
-        private const val ALLOWED_ORIGIN = "https://thanksletter.example.com"
+        const val ALLOWED_ORIGIN = "https://thanksletter.example.com"
         const val SHORT_URL_BASE_URL = "https://tl.example"
         const val SHORT_URL_REDIRECT_BASE_URL = "https://client.example"
         private const val SHARE_TOKEN_LENGTH = 32

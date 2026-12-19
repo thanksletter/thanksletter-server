@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
@@ -433,6 +434,64 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(listOf(ROLLING_PAPER_ID), rollingPaperSummaries.map { it.rollingPaperId })
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버는 실시간 표시에 참여할 수 있다.")
+    fun memberRealtimeTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = MEMBER_USER_SEQ
+        )
+
+        assertDoesNotThrow {
+            rollingPaperQueryService.validateRollingPaperRealtimeMember(
+                rollingPaperId = ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
+            )
+        }
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 실시간 표시에 참여하면 CommonException이 발생한다.")
+    fun nonMemberRealtimeTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperQueryService.validateRollingPaperRealtimeMember(
+                rollingPaperId = ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 주인이 실시간 표시에 참여하면 CommonException이 발생한다.")
+    fun personalRollingPaperRealtimeTest() {
+        val exception = assertThrows<CommonException> {
+            rollingPaperQueryService.validateRollingPaperRealtimeMember(
+                rollingPaperId = ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "없는 롤링 페이퍼의 실시간 표시에 참여하면 RollingPaperTypeException이 발생한다.")
+    fun missingRollingPaperRealtimeTest() {
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.validateRollingPaperRealtimeMember(
+                rollingPaperId = MISSING_ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
     }
 
     private fun insertGroupRollingPaper(rollingPaperId: String): Long {
