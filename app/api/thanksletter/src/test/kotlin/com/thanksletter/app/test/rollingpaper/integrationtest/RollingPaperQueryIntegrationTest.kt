@@ -437,8 +437,8 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "함께 쓰기 멤버는 실시간 표시에 참여할 수 있다.")
-    fun memberRealtimeTest() {
+    @DisplayName(value = "함께 쓰기 멤버는 커서 공유에 참여할 수 있다.")
+    fun memberCursorTest() {
         updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
         insertRollingPaperMember(
             rollingPaperSeq = rollingPaperSeq,
@@ -446,7 +446,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertDoesNotThrow {
-            rollingPaperQueryService.validateRollingPaperRealtimeMember(
+            rollingPaperQueryService.validateRollingPaperCursorMember(
                 rollingPaperId = ROLLING_PAPER_ID,
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
             )
@@ -454,12 +454,12 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 실시간 표시에 참여하면 CommonException이 발생한다.")
-    fun nonMemberRealtimeTest() {
+    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 커서 공유에 참여하면 CommonException이 발생한다.")
+    fun nonMemberCursorTest() {
         updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
 
         val exception = assertThrows<CommonException> {
-            rollingPaperQueryService.validateRollingPaperRealtimeMember(
+            rollingPaperQueryService.validateRollingPaperCursorMember(
                 rollingPaperId = ROLLING_PAPER_ID,
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
             )
@@ -469,10 +469,10 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "나에게 받기 주인이 실시간 표시에 참여하면 CommonException이 발생한다.")
-    fun personalRollingPaperRealtimeTest() {
+    @DisplayName(value = "나에게 받기 주인이 커서 공유에 참여하면 CommonException이 발생한다.")
+    fun personalRollingPaperCursorTest() {
         val exception = assertThrows<CommonException> {
-            rollingPaperQueryService.validateRollingPaperRealtimeMember(
+            rollingPaperQueryService.validateRollingPaperCursorMember(
                 rollingPaperId = ROLLING_PAPER_ID,
                 tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
             )
@@ -482,10 +482,10 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "없는 롤링 페이퍼의 실시간 표시에 참여하면 RollingPaperTypeException이 발생한다.")
-    fun missingRollingPaperRealtimeTest() {
+    @DisplayName(value = "없는 롤링 페이퍼의 커서 공유에 참여하면 RollingPaperTypeException이 발생한다.")
+    fun missingRollingPaperCursorTest() {
         val exception = assertThrows<RollingPaperTypeException> {
-            rollingPaperQueryService.validateRollingPaperRealtimeMember(
+            rollingPaperQueryService.validateRollingPaperCursorMember(
                 rollingPaperId = MISSING_ROLLING_PAPER_ID,
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
             )

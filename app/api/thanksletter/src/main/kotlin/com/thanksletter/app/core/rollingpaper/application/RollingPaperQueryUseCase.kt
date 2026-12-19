@@ -33,7 +33,7 @@ interface RollingPaperQueryUseCase {
         tlUser: ThanksLetterUser
     ): String
 
-    fun validateRollingPaperRealtimeMember(
+    fun validateRollingPaperCursorMember(
         rollingPaperId: String,
         tlUser: ThanksLetterUser
     )
