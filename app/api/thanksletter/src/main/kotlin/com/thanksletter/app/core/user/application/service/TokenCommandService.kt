@@ -2,6 +2,8 @@ package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.dto.LoginSessionDeletedDto
+import com.thanksletter.app.core.user.application.dto.UserLoginSessionsDeletedDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.token.ThanksLetterToken
@@ -9,12 +11,14 @@ import com.thanksletter.modules.auth.token.TokenProvider
 import com.thanksletter.storage.memory.core.user.LoginSessionCommandRepository
 import java.time.Duration
 import java.util.UUID
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 
 @Service
 class TokenCommandService(
     private val tokenProvider: TokenProvider,
-    private val loginSessionCommandRepository: LoginSessionCommandRepository
+    private val loginSessionCommandRepository: LoginSessionCommandRepository,
+    private val eventPublisher: ApplicationEventPublisher
 ) : TokenCommandUseCase {
 
     companion object {
@@ -49,7 +53,7 @@ class TokenCommandService(
             reuseGracePeriod = REFRESH_TOKEN_REUSE_GRACE_PERIOD
         )
         if (issuedRefreshToken == null) {
-            loginSessionCommandRepository.deleteByUserSeqAndSessionId(
+            deleteLoginSession(
                 userSeq = refreshTokenClaims.userSeq,
                 sessionId = refreshTokenClaims.sessionId
             )
@@ -63,7 +67,7 @@ class TokenCommandService(
             return
         }
         val refreshTokenClaims = tokenProvider.findRefreshTokenClaims(refreshToken = refreshToken) ?: return
-        loginSessionCommandRepository.deleteByUserSeqAndSessionId(
+        deleteLoginSession(
             userSeq = refreshTokenClaims.userSeq,
             sessionId = refreshTokenClaims.sessionId
         )
@@ -71,5 +75,22 @@ class TokenCommandService(
 
     override fun deleteAllLoginSessionsByUserSeq(userSeq: Long) {
         loginSessionCommandRepository.deleteAllByUserSeq(userSeq = userSeq)
+        eventPublisher.publishEvent(UserLoginSessionsDeletedDto(userSeq = userSeq))
+    }
+
+    private fun deleteLoginSession(
+        userSeq: Long,
+        sessionId: String
+    ) {
+        loginSessionCommandRepository.deleteByUserSeqAndSessionId(
+            userSeq = userSeq,
+            sessionId = sessionId
+        )
+        eventPublisher.publishEvent(
+            LoginSessionDeletedDto(
+                userSeq = userSeq,
+                sessionId = sessionId
+            )
+        )
     }
 }

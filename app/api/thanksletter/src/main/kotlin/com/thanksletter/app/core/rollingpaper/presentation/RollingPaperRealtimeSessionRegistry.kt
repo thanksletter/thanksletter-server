@@ -2,43 +2,44 @@ package com.thanksletter.app.core.rollingpaper.presentation
 
 import java.util.concurrent.ConcurrentHashMap
 import org.springframework.stereotype.Component
-import org.springframework.web.socket.WebSocketSession
 
 @Component
 class RollingPaperRealtimeSessionRegistry {
 
-    private val sessionsByRollingPaperId = ConcurrentHashMap<String, ConcurrentHashMap<String, WebSocketSession>>()
+    private val connectionsByRollingPaperId =
+        ConcurrentHashMap<String, ConcurrentHashMap<String, RollingPaperRealtimeConnection>>()
 
-    fun joinSession(
-        rollingPaperId: String,
-        session: WebSocketSession
-    ) {
-        sessionsByRollingPaperId.compute(rollingPaperId) { _, sessions ->
-            val joinedSessions = sessions ?: ConcurrentHashMap()
-            joinedSessions[session.id] = session
-            joinedSessions
+    fun joinConnection(connection: RollingPaperRealtimeConnection) {
+        connectionsByRollingPaperId.compute(connection.rollingPaperId) { _, connections ->
+            val joinedConnections = connections ?: ConcurrentHashMap()
+            joinedConnections[connection.id] = connection
+            joinedConnections
         }
     }
 
-    fun leaveSession(
+    fun leaveConnection(
         rollingPaperId: String,
-        sessionId: String
+        connectionId: String
     ) {
-        sessionsByRollingPaperId.computeIfPresent(rollingPaperId) { _, sessions ->
-            sessions.remove(sessionId)
-            sessions.ifEmpty { null }
+        connectionsByRollingPaperId.computeIfPresent(rollingPaperId) { _, connections ->
+            connections.remove(connectionId)
+            connections.ifEmpty { null }
         }
     }
 
-    fun findOtherSessions(
+    fun findConnection(
         rollingPaperId: String,
-        sessionId: String
-    ): List<WebSocketSession> {
-        return findSessions(rollingPaperId = rollingPaperId).filter { it.id != sessionId }
+        connectionId: String
+    ): RollingPaperRealtimeConnection? {
+        return connectionsByRollingPaperId[rollingPaperId]?.get(connectionId)
     }
 
-    fun findSessions(rollingPaperId: String): List<WebSocketSession> {
-        val sessions = sessionsByRollingPaperId[rollingPaperId] ?: return emptyList()
-        return sessions.values.toList()
+    fun findConnections(rollingPaperId: String): List<RollingPaperRealtimeConnection> {
+        val connections = connectionsByRollingPaperId[rollingPaperId] ?: return emptyList()
+        return ArrayList(connections.values)
+    }
+
+    fun findAllConnections(): List<RollingPaperRealtimeConnection> {
+        return connectionsByRollingPaperId.values.flatMap { ArrayList(it.values) }
     }
 }

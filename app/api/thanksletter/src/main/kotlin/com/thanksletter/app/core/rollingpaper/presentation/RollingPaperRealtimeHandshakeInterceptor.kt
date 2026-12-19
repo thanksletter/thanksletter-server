@@ -1,6 +1,8 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.ACCESS_TOKEN_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.LOGIN_SESSION_ID_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.ROLLING_PAPER_ID_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.ROLLING_PAPER_REALTIME_PATH
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.USER_SEQ_ATTRIBUTE
@@ -45,6 +47,8 @@ class RollingPaperRealtimeHandshakeInterceptor(
             )
             attributes[ROLLING_PAPER_ID_ATTRIBUTE] = rollingPaperId
             attributes[USER_SEQ_ATTRIBUTE] = tlUser.userSeq
+            attributes[LOGIN_SESSION_ID_ATTRIBUTE] = tlUser.sessionId
+            attributes[ACCESS_TOKEN_ATTRIBUTE] = accessToken.orEmpty()
             return true
         } catch (exception: BusinessException) {
             response.setStatusCode(HttpStatusCode.valueOf(exception.codeAndMessage.code))
