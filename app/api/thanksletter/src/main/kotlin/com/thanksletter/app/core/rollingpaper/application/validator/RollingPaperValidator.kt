@@ -2,6 +2,7 @@ package com.thanksletter.app.core.rollingpaper.application.validator
 
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -11,7 +12,8 @@ import org.springframework.stereotype.Component
 
 @Component
 class RollingPaperValidator(
-    private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository
+    private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
+    private val userQueryUseCase: UserQueryUseCase
 ) {
 
     fun validateOwner(
@@ -76,9 +78,10 @@ class RollingPaperValidator(
         detailMessage: String
     ) {
         if (!rollingPaper.isGroup()) {
-            if (rollingPaper.isClosedTo(userSeq = tlUser.userSeq)) {
-                throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
-            }
+            validatePersonalVisitor(
+                rollingPaper = rollingPaper,
+                tlUser = tlUser
+            )
             return
         }
         val member = rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
@@ -91,5 +94,35 @@ class RollingPaperValidator(
                 detailMessage = detailMessage
             )
         }
+    }
+
+    private fun validatePersonalVisitor(
+        rollingPaper: RollingPaperJpaEntity,
+        tlUser: ThanksLetterUser
+    ) {
+        if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            return
+        }
+        val hidden = rollingPaper.isClosedTo(userSeq = tlUser.userSeq)
+                || existsBlockBetween(
+                    ownerUserSeq = rollingPaper.userSeq,
+                    visitorUserSeq = tlUser.userSeq
+                )
+        if (hidden) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+    }
+
+    private fun existsBlockBetween(
+        ownerUserSeq: Long,
+        visitorUserSeq: Long
+    ): Boolean {
+        return userQueryUseCase.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = ownerUserSeq,
+            blockedUserSeq = visitorUserSeq
+        ) || userQueryUseCase.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = visitorUserSeq,
+            blockedUserSeq = ownerUserSeq
+        )
     }
 }
