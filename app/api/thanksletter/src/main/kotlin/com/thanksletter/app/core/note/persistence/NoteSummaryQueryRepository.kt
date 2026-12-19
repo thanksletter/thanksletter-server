@@ -2,6 +2,7 @@ package com.thanksletter.app.core.note.persistence
 
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteSentDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import java.time.LocalDateTime
@@ -35,6 +36,11 @@ interface NoteSummaryQueryRepository {
         index: Long?,
         size: Int
     ): List<NoteSentSummaryDto>
+
+    fun findSentDetailByNoteSeqAndSenderUserSeq(
+        noteSeq: Long,
+        senderUserSeq: Long
+    ): NoteSentDetailDto?
 
     fun findTrashByRecipientUserSeqAndTrashedAfterAndCursor(
         recipientUserSeq: Long,

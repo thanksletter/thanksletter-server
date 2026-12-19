@@ -5,6 +5,7 @@ import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.presentation.response.NoteDraftResponse
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedDetailResponse
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedSummaryResponse
+import com.thanksletter.app.core.note.presentation.response.NoteSentDetailResponse
 import com.thanksletter.app.core.note.presentation.response.NoteSentSummaryResponse
 import com.thanksletter.app.core.note.presentation.response.NoteTrashSummaryResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
@@ -59,6 +60,23 @@ class NoteQueryApi(
             cursor = cursor
         )
         val payload = notes.map { NoteSentSummaryResponse.from(note = it) }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/sent/{noteSeq}"])
+    fun findSentNoteDetailByNoteSeq(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "noteSeq") noteSeq: Long
+    ): ApiResponse<NoteSentDetailResponse> {
+        validator.validateNoteSeq(noteSeq = noteSeq)
+        val note = noteFacade.findSentNoteDetail(
+            tlUser = thanksLetterUser,
+            noteSeq = noteSeq
+        )
+        val payload = NoteSentDetailResponse.from(result = note)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
