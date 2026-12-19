@@ -2,19 +2,19 @@ package com.thanksletter.app.test.rollingpaper.unittest
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.ACCESS_TOKEN_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.LOGIN_SESSION_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.ROLLING_PAPER_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeAttributes.USER_SEQ_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeEvent
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeEventType
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeHandler
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeSessionRegistry
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ACCESS_TOKEN_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.LOGIN_SESSION_ID_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.USER_SEQ_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEvent
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorHandler
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorSessionRegistry
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
-import com.thanksletter.storage.memory.core.rollingpaper.RollingPaperRealtimeEventRepository
+import com.thanksletter.storage.memory.core.rollingpaper.RollingPaperCursorEventRepository
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -28,7 +28,7 @@ import org.springframework.web.socket.CloseStatus
 import org.springframework.web.socket.TextMessage
 import org.springframework.web.socket.WebSocketSession
 
-class RollingPaperRealtimeHandlerUnitTest : DescribeSpec(body = {
+class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
     val rollingPaperId = "rpAbc12345"
     val cursorMessage = TextMessage("{\"x\":120,\"y\":340}")
     val objectMapper = jacksonObjectMapper()
@@ -50,29 +50,29 @@ class RollingPaperRealtimeHandlerUnitTest : DescribeSpec(body = {
         return session
     }
 
-    lateinit var sessionRegistry: RollingPaperRealtimeSessionRegistry
+    lateinit var sessionRegistry: RollingPaperCursorSessionRegistry
     lateinit var tokenQueryUseCase: TokenQueryUseCase
-    lateinit var realtimeEventRepository: RollingPaperRealtimeEventRepository
-    lateinit var handler: RollingPaperRealtimeHandler
+    lateinit var cursorEventRepository: RollingPaperCursorEventRepository
+    lateinit var handler: RollingPaperCursorHandler
     val eventListener = slot<(String) -> Unit>()
     val publishedEvents = mutableListOf<String>()
 
     beforeEach {
         publishedEvents.clear()
-        sessionRegistry = RollingPaperRealtimeSessionRegistry()
+        sessionRegistry = RollingPaperCursorSessionRegistry()
         tokenQueryUseCase = mockk()
         every { tokenQueryUseCase.findLoginUserByAccessToken(accessToken = any()) } returns ThanksLetterUser.of(
             userSeq = 1L,
             sessionId = "login"
         )
-        realtimeEventRepository = mockk(relaxed = true)
-        every { realtimeEventRepository.subscribe(listener = capture(eventListener)) } returns Unit
-        every { realtimeEventRepository.publish(event = capture(publishedEvents)) } returns Unit
-        handler = RollingPaperRealtimeHandler(
+        cursorEventRepository = mockk(relaxed = true)
+        every { cursorEventRepository.subscribe(listener = capture(eventListener)) } returns Unit
+        every { cursorEventRepository.publish(event = capture(publishedEvents)) } returns Unit
+        handler = RollingPaperCursorHandler(
             sessionRegistry = sessionRegistry,
             tokenQueryUseCase = tokenQueryUseCase,
             rollingPaperQueryUseCase = mockk<RollingPaperQueryUseCase>(relaxed = true),
-            realtimeEventRepository = realtimeEventRepository,
+            cursorEventRepository = cursorEventRepository,
             objectMapper = objectMapper
         )
         handler.subscribeEvents()
@@ -82,7 +82,7 @@ class RollingPaperRealtimeHandlerUnitTest : DescribeSpec(body = {
         handler.shutdownSendExecutor()
     }
 
-    describe("롤링 페이퍼 실시간 연결 등록") {
+    describe("롤링 페이퍼 커서 공유 연결 등록") {
         context("등록하는 사이에 로그인 세션이 삭제되었으면") {
             it("연결을 종료하고 등록하지 않는다.") {
                 val session = createSession(
@@ -99,7 +99,7 @@ class RollingPaperRealtimeHandlerUnitTest : DescribeSpec(body = {
         }
     }
 
-    describe("롤링 페이퍼 실시간 메시지 전달") {
+    describe("롤링 페이퍼 커서 공유 메시지 전달") {
         lateinit var sender: WebSocketSession
         lateinit var failedReceiver: WebSocketSession
         lateinit var receiver: WebSocketSession
@@ -137,8 +137,8 @@ class RollingPaperRealtimeHandlerUnitTest : DescribeSpec(body = {
             it("다른 서버에 전달할 이벤트를 발행한다.") {
                 handler.handleMessage(sender, cursorMessage)
 
-                val event = objectMapper.readValue(publishedEvents.single(), RollingPaperRealtimeEvent::class.java)
-                event.type shouldBe RollingPaperRealtimeEventType.MESSAGE
+                val event = objectMapper.readValue(publishedEvents.single(), RollingPaperCursorEvent::class.java)
+                event.type shouldBe RollingPaperCursorEventType.MESSAGE
                 event.connectionId shouldBe "sender"
             }
         }
@@ -155,8 +155,8 @@ class RollingPaperRealtimeHandlerUnitTest : DescribeSpec(body = {
 
         context("다른 서버가 발행한 메시지 이벤트를 수신하면") {
             it("이 서버의 연결에 전달한다.") {
-                val event = RollingPaperRealtimeEvent(
-                    type = RollingPaperRealtimeEventType.MESSAGE,
+                val event = RollingPaperCursorEvent(
+                    type = RollingPaperCursorEventType.MESSAGE,
                     instanceId = "other-instance",
                     rollingPaperId = rollingPaperId,
                     connectionId = "other-connection",
@@ -184,7 +184,7 @@ class RollingPaperRealtimeHandlerUnitTest : DescribeSpec(body = {
         }
     }
 
-    describe("롤링 페이퍼 실시간 연결 종료") {
+    describe("롤링 페이퍼 커서 공유 연결 종료") {
         context("멤버 한 명의 연결을 종료하면") {
             it("그 멤버의 연결만 종료한다.") {
                 val owner = createSession(

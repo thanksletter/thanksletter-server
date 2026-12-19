@@ -1,6 +1,6 @@
 package com.thanksletter.app.test.rollingpaper.unittest
 
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeConnection
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorConnection
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -12,7 +12,7 @@ import org.springframework.web.socket.CloseStatus
 import org.springframework.web.socket.TextMessage
 import org.springframework.web.socket.WebSocketSession
 
-class RollingPaperRealtimeConnectionUnitTest : DescribeSpec(body = {
+class RollingPaperCursorConnectionUnitTest : DescribeSpec(body = {
     val connectedAt = 0L
     val sendBufferSizeLimit = 65_536
     val messageCountLimit = 20
@@ -30,9 +30,9 @@ class RollingPaperRealtimeConnectionUnitTest : DescribeSpec(body = {
     fun createConnection(
         session: WebSocketSession,
         sendExecutor: Executor,
-        onSendFailure: (RollingPaperRealtimeConnection) -> Unit = {}
-    ): RollingPaperRealtimeConnection {
-        return RollingPaperRealtimeConnection(
+        onSendFailure: (RollingPaperCursorConnection) -> Unit = {}
+    ): RollingPaperCursorConnection {
+        return RollingPaperCursorConnection(
             session = session,
             rollingPaperId = "rpAbc12345",
             userSeq = 1L,
@@ -43,7 +43,7 @@ class RollingPaperRealtimeConnectionUnitTest : DescribeSpec(body = {
         )
     }
 
-    describe("롤링 페이퍼 실시간 메시지 송신") {
+    describe("롤링 페이퍼 커서 공유 메시지 송신") {
         context("보내지 못한 메시지가 송신 한도를 넘으면") {
             it("메시지를 거절한다.") {
                 val connection = createConnection(
@@ -60,7 +60,7 @@ class RollingPaperRealtimeConnectionUnitTest : DescribeSpec(body = {
             it("송신 실패를 알린다.") {
                 val session = createSession()
                 every { session.sendMessage(any()) } throws IOException()
-                var failedConnection: RollingPaperRealtimeConnection? = null
+                var failedConnection: RollingPaperCursorConnection? = null
                 val connection = createConnection(
                     session = session,
                     sendExecutor = immediateExecutor,
@@ -89,7 +89,7 @@ class RollingPaperRealtimeConnectionUnitTest : DescribeSpec(body = {
         }
     }
 
-    describe("롤링 페이퍼 실시간 연결 종료") {
+    describe("롤링 페이퍼 커서 공유 연결 종료") {
         context("연결을 두 번 종료하면") {
             it("세션은 한 번만 종료한다.") {
                 val session = createSession()
@@ -106,7 +106,7 @@ class RollingPaperRealtimeConnectionUnitTest : DescribeSpec(body = {
         }
     }
 
-    describe("롤링 페이퍼 실시간 메시지 빈도 제한") {
+    describe("롤링 페이퍼 커서 공유 메시지 빈도 제한") {
         context("1초 안에 허용된 개수보다 많이 보내면") {
             it("초과한 메시지를 거절한다.") {
                 val connection = createConnection(
@@ -134,7 +134,7 @@ class RollingPaperRealtimeConnectionUnitTest : DescribeSpec(body = {
         }
     }
 
-    describe("롤링 페이퍼 실시간 연결 응답 확인") {
+    describe("롤링 페이퍼 커서 공유 연결 응답 확인") {
         context("Pong 응답이 제한 시간보다 오래 없으면") {
             it("만료된 연결로 판단한다.") {
                 val connection = createConnection(

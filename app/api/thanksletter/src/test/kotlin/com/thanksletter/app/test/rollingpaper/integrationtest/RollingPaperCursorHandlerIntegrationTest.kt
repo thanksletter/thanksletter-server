@@ -4,9 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeEvent
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeEventType
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperRealtimeSessionRegistry
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEvent
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType
+import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorSessionRegistry
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.command.TokenIssueCommand
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
@@ -36,8 +36,8 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.data.redis.core.StringRedisTemplate
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 실시간 표시 통합 테스트")
-internal class RollingPaperRealtimeHandlerIntegrationTest : DatabaseTestBase() {
+@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 커서 공유 통합 테스트")
+internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
 
     companion object {
         private const val OWNER_USER_SEQ = 1L
@@ -54,7 +54,7 @@ internal class RollingPaperRealtimeHandlerIntegrationTest : DatabaseTestBase() {
         private const val TOO_BIG_STATUS_CODE = 1_009
         private const val MESSAGE_COUNT_LIMIT = 20
         private const val MAX_MESSAGE_SIZE = 1_024
-        private const val ROLLING_PAPER_REALTIME_CHANNEL = "rolling-paper-realtime"
+        private const val ROLLING_PAPER_CURSOR_CHANNEL = "rolling-paper-cursor"
         private const val OTHER_INSTANCE_ID = "other-instance"
         private const val REGISTRATION_POLL_MILLIS = 20L
         private val RECEIVE_TIMEOUT: Duration = Duration.ofSeconds(5)
@@ -74,7 +74,7 @@ internal class RollingPaperRealtimeHandlerIntegrationTest : DatabaseTestBase() {
     private lateinit var objectMapper: ObjectMapper
 
     @Autowired
-    private lateinit var sessionRegistry: RollingPaperRealtimeSessionRegistry
+    private lateinit var sessionRegistry: RollingPaperCursorSessionRegistry
 
     @Autowired
     private lateinit var redisTemplate: StringRedisTemplate
@@ -309,8 +309,8 @@ internal class RollingPaperRealtimeHandlerIntegrationTest : DatabaseTestBase() {
         val message = "{\"userSeq\":$OWNER_USER_SEQ,\"payload\":$CURSOR_MESSAGE}"
 
         publishOtherInstanceEvent(
-            event = RollingPaperRealtimeEvent(
-                type = RollingPaperRealtimeEventType.MESSAGE,
+            event = RollingPaperCursorEvent(
+                type = RollingPaperCursorEventType.MESSAGE,
                 instanceId = OTHER_INSTANCE_ID,
                 rollingPaperId = ROLLING_PAPER_ID,
                 connectionId = "other-connection",
@@ -331,8 +331,8 @@ internal class RollingPaperRealtimeHandlerIntegrationTest : DatabaseTestBase() {
         )
 
         publishOtherInstanceEvent(
-            event = RollingPaperRealtimeEvent(
-                type = RollingPaperRealtimeEventType.CLOSE_MEMBER,
+            event = RollingPaperCursorEvent(
+                type = RollingPaperCursorEventType.CLOSE_MEMBER,
                 instanceId = OTHER_INSTANCE_ID,
                 rollingPaperId = ROLLING_PAPER_ID,
                 userSeq = MEMBER_USER_SEQ
@@ -361,7 +361,7 @@ internal class RollingPaperRealtimeHandlerIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CompletionException> {
             httpClient.newWebSocketBuilder()
                 .header("Origin", ALLOWED_ORIGIN)
-                .buildAsync(realtimeUri(), MessageListener())
+                .buildAsync(cursorUri(), MessageListener())
                 .join()
         }
 
@@ -377,7 +377,7 @@ internal class RollingPaperRealtimeHandlerIntegrationTest : DatabaseTestBase() {
             httpClient.newWebSocketBuilder()
                 .header("Origin", OTHER_ORIGIN)
                 .header("Cookie", "$ACCESS_TOKEN_COOKIE_NAME=$accessToken")
-                .buildAsync(realtimeUri(), MessageListener())
+                .buildAsync(cursorUri(), MessageListener())
                 .join()
         }
 
@@ -406,7 +406,7 @@ internal class RollingPaperRealtimeHandlerIntegrationTest : DatabaseTestBase() {
         val webSocket = httpClient.newWebSocketBuilder()
             .header("Origin", ALLOWED_ORIGIN)
             .header("Cookie", "$ACCESS_TOKEN_COOKIE_NAME=${token.accessToken}")
-            .buildAsync(realtimeUri(), listener)
+            .buildAsync(cursorUri(), listener)
             .join()
         webSockets.add(webSocket)
         awaitConnectionCount(count = connectionCount + 1)
@@ -416,17 +416,17 @@ internal class RollingPaperRealtimeHandlerIntegrationTest : DatabaseTestBase() {
     private fun awaitConnectionCount(count: Int) {
         val deadline = System.nanoTime() + RECEIVE_TIMEOUT.toNanos()
         while (sessionRegistry.findConnections(rollingPaperId = ROLLING_PAPER_ID).size < count) {
-            check(System.nanoTime() < deadline) { "실시간 연결이 등록되지 않았습니다." }
+            check(System.nanoTime() < deadline) { "커서 공유 연결이 등록되지 않았습니다." }
             Thread.sleep(REGISTRATION_POLL_MILLIS)
         }
     }
 
-    private fun publishOtherInstanceEvent(event: RollingPaperRealtimeEvent) {
-        redisTemplate.convertAndSend(ROLLING_PAPER_REALTIME_CHANNEL, objectMapper.writeValueAsString(event))
+    private fun publishOtherInstanceEvent(event: RollingPaperCursorEvent) {
+        redisTemplate.convertAndSend(ROLLING_PAPER_CURSOR_CHANNEL, objectMapper.writeValueAsString(event))
     }
 
-    private fun realtimeUri(): URI {
-        return URI.create("ws://localhost:$port/api/rolling-papers/$ROLLING_PAPER_ID/realtime")
+    private fun cursorUri(): URI {
+        return URI.create("ws://localhost:$port/api/rolling-papers/$ROLLING_PAPER_ID/cursors")
     }
 
     private fun handshakeStatusCode(exception: CompletionException): Int {
