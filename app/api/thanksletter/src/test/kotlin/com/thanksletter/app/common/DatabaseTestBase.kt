@@ -69,6 +69,7 @@ abstract class DatabaseTestBase {
         private val CREATE_ORDER_TABLE_NAMES = listOf(
             "user",
             "user_social_account",
+            "user_terms_agreement",
             "user_block",
             "friend",
             "friend_request",
@@ -698,6 +699,26 @@ abstract class DatabaseTestBase {
     protected fun findUserRow(userSeq: Long): Map<String, Any?> {
         return jdbcTemplate.queryForMap(
             "SELECT nickname, phone_number, deleted FROM user WHERE seq = ?",
+            userSeq
+        )
+    }
+
+    protected fun insertUserTermsAgreement(
+        userSeq: Long,
+        termsCode: String,
+        termsVersion: String
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO user_terms_agreement (user_seq, terms_code, terms_version) VALUES (?, ?, ?)",
+            userSeq,
+            termsCode,
+            termsVersion
+        )
+    }
+
+    protected fun findUserTermsAgreementRows(userSeq: Long): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList(
+            "SELECT terms_code, terms_version, created_at FROM user_terms_agreement WHERE user_seq = ? ORDER BY terms_code",
             userSeq
         )
     }

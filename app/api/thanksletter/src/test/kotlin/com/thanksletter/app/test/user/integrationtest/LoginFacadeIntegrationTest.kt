@@ -4,15 +4,21 @@ import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.application.command.LoginCommand
+import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
+import com.thanksletter.app.core.user.application.dto.LoginResultDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
+import com.thanksletter.domain.user.TermsCode.PRIVACY
+import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -28,7 +34,6 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         private const val SUBJECT = "1001"
         private const val OTHER_SUBJECT = "1002"
         private const val CONCURRENT_LOGIN_COUNT = 3
-        private const val EXISTING_USER_SEQ = 10L
     }
 
     @Autowired
@@ -36,6 +41,9 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var userWithdrawalFacade: UserWithdrawalFacade
+
+    @Autowired
+    private lateinit var userTermsAgreementFacade: UserTermsAgreementFacade
 
     @Autowired
     private lateinit var tokenQueryService: TokenQueryUseCase
@@ -160,71 +168,44 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "처음 로그인해 가입하면 나에게 받기 롤링 페이퍼를 생성한다.")
-    fun signUpPersonalRollingPaperCreationTest() {
-        val token = login(subject = SUBJECT)
+    @DisplayName(value = "처음 로그인해 가입하면 약관 동의 여부가 거짓이다.")
+    fun firstLoginTermsNotAgreedTest() {
+        val loginResult = loginWithCode(code = "$VALID_CODE_PREFIX$SUBJECT")
 
-        val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken).userSeq
-        val personalRollingPapers = findPersonalRollingPaperRows(userSeq = userSeq)
-        assertAll(
-            { assertEquals(1, personalRollingPapers.size) },
-            { assertEquals("내 롤링 페이퍼", personalRollingPapers.first()["title"]) },
-            { assertEquals("SKY", personalRollingPapers.first()["background_color"]) },
-            { assertEquals("DOTS", personalRollingPapers.first()["background_pattern"]) }
-        )
+        assertFalse(loginResult.termsAgreed)
     }
 
     @Test
-    @DisplayName(value = "다시 로그인해도 나에게 받기 롤링 페이퍼를 추가로 생성하지 않는다.")
-    fun reloginPersonalRollingPaperKeepingTest() {
+    @DisplayName(value = "약관에 동의한 사용자가 다시 로그인하면 약관 동의 여부가 참이다.")
+    fun termsAgreedUserReloginTermsAgreedTest() {
         val token = login(subject = SUBJECT)
+        userTermsAgreementFacade.agreeTerms(
+            tlUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken),
+            command = UserTermsAgreementCreateCommand(termsCodes = setOf(SERVICE, PRIVACY))
+        )
 
+        val loginResult = loginWithCode(code = "$VALID_CODE_PREFIX$SUBJECT")
+
+        assertTrue(loginResult.termsAgreed)
+    }
+
+    @Test
+    @DisplayName(value = "약관에 동의하지 않은 사용자가 다시 로그인하면 약관 동의 여부가 거짓이다.")
+    fun termsNotAgreedUserReloginTermsNotAgreedTest() {
         login(subject = SUBJECT)
 
+        val loginResult = loginWithCode(code = "$VALID_CODE_PREFIX$SUBJECT")
+
+        assertFalse(loginResult.termsAgreed)
+    }
+
+    @Test
+    @DisplayName(value = "처음 로그인해 가입해도 약관에 동의하기 전에는 나에게 받기 롤링 페이퍼를 생성하지 않는다.")
+    fun signUpBeforeTermsAgreementNoPersonalRollingPaperTest() {
+        val token = login(subject = SUBJECT)
+
         val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken).userSeq
-        assertEquals(1, findPersonalRollingPaperRows(userSeq = userSeq).size)
-    }
-
-    @Test
-    @DisplayName(value = "이미 가입한 사용자가 로그인하면 나에게 받기 롤링 페이퍼를 생성하지 않는다.")
-    fun existingUserLoginPersonalRollingPaperSkipTest() {
-        insertUserSocialAccount(
-            userSeq = EXISTING_USER_SEQ,
-            nickname = "기존 사용자"
-        )
-
-        login(subject = "subject-$EXISTING_USER_SEQ")
-
-        assertAll(
-            { assertEquals(1L, countUsers()) },
-            { assertEquals(0, findPersonalRollingPaperRows(userSeq = EXISTING_USER_SEQ).size) }
-        )
-    }
-
-    @Test
-    @DisplayName(value = "같은 카카오 계정으로 동시에 가입해도 나에게 받기 롤링 페이퍼는 하나만 생성한다.")
-    fun concurrentFirstLoginSinglePersonalRollingPaperCreationTest() {
-        val states = List(CONCURRENT_LOGIN_COUNT) { loginFacade.createAuthorization().state }
-
-        val results = ConcurrencyExecutor.run(
-            tasks = states.map { state ->
-                {
-                    loginFacade.login(
-                        command = LoginCommand(
-                            code = "$VALID_CODE_PREFIX$SUBJECT",
-                            state = state,
-                            stateCookie = state
-                        )
-                    )
-                }
-            }
-        )
-
-        val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = results.first().getOrThrow().accessToken).userSeq
-        assertAll(
-            { assertTrue(results.all { it.isSuccess }) },
-            { assertEquals(1, findPersonalRollingPaperRows(userSeq = userSeq).size) }
-        )
+        assertEquals(0, findPersonalRollingPaperRows(userSeq = userSeq).size)
     }
 
     @Test
@@ -363,10 +344,10 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     private fun login(subject: String): ThanksLetterToken {
-        return loginWithCode(code = "$VALID_CODE_PREFIX$subject")
+        return loginWithCode(code = "$VALID_CODE_PREFIX$subject").token
     }
 
-    private fun loginWithCode(code: String): ThanksLetterToken {
+    private fun loginWithCode(code: String): LoginResultDto {
         val state = loginFacade.createAuthorization().state
         return loginFacade.login(
             command = LoginCommand(
