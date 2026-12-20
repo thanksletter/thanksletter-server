@@ -64,6 +64,7 @@ class RollingPaperValidator(
     ) {
         val author = !rollingPaper.isGroup()
                 && !rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)
+                && !rollingPaper.isClosedTo(userSeq = tlUser.userSeq)
                 && rollingPaperPostItQueryRepository.existsActiveByRollingPaperSeqAndAuthorUserSeq(
                     rollingPaperSeq = rollingPaper.seq!!,
                     authorUserSeq = tlUser.userSeq

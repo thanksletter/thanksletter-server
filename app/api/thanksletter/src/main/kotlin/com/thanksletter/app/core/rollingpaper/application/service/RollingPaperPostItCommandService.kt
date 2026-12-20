@@ -174,6 +174,11 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-post-it-write",
+        keys = ["#command.postItId"],
+        waitTime = 3
+    )
     override fun deleteRollingPaperPostIt(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItDeleteCommand
@@ -201,6 +206,11 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-post-it-write",
+        keys = ["#command.postItId"],
+        waitTime = 3
+    )
     override fun restoreRollingPaperPostIt(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItRestoreCommand

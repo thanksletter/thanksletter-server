@@ -1,7 +1,5 @@
 package com.thanksletter.app.core.user.facade
 
-import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
-import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
@@ -13,7 +11,6 @@ import org.springframework.stereotype.Component
 class UserTermsAgreementFacade(
     private val userCommandService: UserCommandUseCase,
     private val tokenCommandService: TokenCommandUseCase,
-    private val rollingPaperCommandService: RollingPaperCommandUseCase,
     private val lockExecutor: LockExecutor
 ) {
 
@@ -27,15 +24,12 @@ class UserTermsAgreementFacade(
         command: UserTermsAgreementCreateCommand
     ) {
         lockExecutor.executeWithLock(key = "$TERMS_AGREEMENT_LOCK_KEY_PREFIX:${tlUser.userSeq}") {
-            userCommandService.agreeTerms(
-                tlUser = tlUser,
-                command = command
-            )
-        }
-        lockExecutor.executeWithLock(key = "$ROLLING_PAPER_CREATE_LOCK_KEY_PREFIX:${tlUser.userSeq}") {
-            rollingPaperCommandService.createPersonalRollingPaperIfAbsent(
-                command = PersonalRollingPaperCreateCommand(userSeq = tlUser.userSeq)
-            )
+            lockExecutor.executeWithLock(key = "$ROLLING_PAPER_CREATE_LOCK_KEY_PREFIX:${tlUser.userSeq}") {
+                userCommandService.agreeTerms(
+                    tlUser = tlUser,
+                    command = command
+                )
+            }
         }
     }
 

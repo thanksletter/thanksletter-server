@@ -1295,6 +1295,40 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         assertEquals("", rollingPaperSummaries.last().ownerNickname)
     }
 
+    @Test
+    @DisplayName(value = "주인이 공개를 중지한 나에게 받기는 포스트잇을 쓴 사용자의 상세와 목록 조회에서 제외한다.")
+    fun closedAuthoredRollingPaperTest() {
+        insertPostIt(
+            postItId = FRIEND_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OTHER_USER_SEQ
+        )
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+                rollingPaperId = ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertTrue(rollingPaperSummaries.isEmpty()) }
+        )
+    }
+
     private fun insertGroupRollingPaper(rollingPaperId: String): Long {
         val groupRollingPaperSeq = insertRollingPaper(
             rollingPaperId = rollingPaperId,

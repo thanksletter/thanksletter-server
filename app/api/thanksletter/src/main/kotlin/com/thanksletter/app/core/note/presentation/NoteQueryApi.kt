@@ -86,7 +86,8 @@ class NoteQueryApi(
         validator.validateNoteSeq(noteSeq = noteSeq)
         val note = noteFacade.findSentNoteDetail(
             tlUser = thanksLetterUser,
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = Instant.now()
         )
         val payload = NoteSentDetailResponse.from(result = note)
         return ApiResponse.of(
@@ -165,7 +166,8 @@ class NoteQueryApi(
         validator.validateNoteSeq(noteSeq = noteSeq)
         val note = noteFacade.findReceivedNoteDetail(
             tlUser = thanksLetterUser,
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = Instant.now()
         )
         val payload = NoteReceivedDetailResponse.from(result = note)
         return ApiResponse.of(
