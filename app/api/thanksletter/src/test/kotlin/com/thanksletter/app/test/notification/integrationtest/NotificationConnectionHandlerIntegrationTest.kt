@@ -50,6 +50,7 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         private const val USER_CONNECTION_COUNT_LIMIT = 10
         private const val NOTIFICATION_CHANNEL = "notification"
         private const val OTHER_INSTANCE_ID = "other-instance"
+        private const val CONNECTION_READY_TYPE = "CONNECTION_READY"
         private const val REGISTRATION_POLL_MILLIS = 20L
         private val RECEIVE_TIMEOUT: Duration = Duration.ofSeconds(5)
         private val SILENCE_TIMEOUT: Duration = Duration.ofMillis(500)
@@ -89,6 +90,23 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         webSockets.forEach { it.abort() }
         webSockets.clear()
         awaitConnectionCount(count = 0)
+    }
+
+    @Test
+    @DisplayName(value = "연결이 활성화되면 준비 완료 메시지를 보낸다.")
+    fun connectionReadyMessageTest() {
+        val listener = MessageListener()
+
+        openWebSocket(
+            token = issueToken(userSeq = RECIPIENT_USER_SEQ),
+            listener = listener
+        )
+
+        val message = objectMapper.readTree(listener.receive(timeout = RECEIVE_TIMEOUT))
+        assertAll(
+            { assertEquals(CONNECTION_READY_TYPE, message.get("type").asText()) },
+            { assertNull(message.get("notification")) }
+        )
     }
 
     @Test
@@ -201,6 +219,7 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         )
 
         assertEquals(POLICY_VIOLATION_STATUS_CODE, listeners.first().closedStatusCode.get(RECEIVE_TIMEOUT.toSeconds(), TimeUnit.SECONDS))
+        assertReady(listener = newListener)
         createNoteReceivedNotification()
         assertAll(
             { assertNotNull(newListener.receive(timeout = RECEIVE_TIMEOUT)) },
@@ -257,7 +276,13 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
             listener = listener
         )
         awaitConnectionCount(count = connectionCount + 1)
+        assertReady(listener = listener)
         return webSocket
+    }
+
+    private fun assertReady(listener: MessageListener) {
+        val message = objectMapper.readTree(listener.receive(timeout = RECEIVE_TIMEOUT))
+        assertEquals(CONNECTION_READY_TYPE, message.get("type").asText())
     }
 
     private fun openWebSocket(
