@@ -85,7 +85,8 @@ abstract class DatabaseTestBase {
             "note_draft",
             "note_report",
             "image",
-            "image_upload"
+            "image_upload",
+            "notification"
         )
         private val secureRandom = SecureRandom()
         private val jwtSecretKey = createRandomSecret()
