@@ -14,6 +14,13 @@ interface NoteSummaryQueryRepository {
         size: Int
     ): List<NoteReceivedSummaryDto>
 
+    fun findReceivedByRecipientUserSeqAndKeywordAndCursor(
+        recipientUserSeq: Long,
+        keyword: String,
+        index: Long?,
+        size: Int
+    ): List<NoteReceivedSummaryDto>
+
     fun countUnreadReceivedByRecipientUserSeq(recipientUserSeq: Long): Long
 
     fun findReceivedDetailByNoteSeqAndRecipientUserSeq(
@@ -48,6 +55,13 @@ interface NoteSummaryQueryRepository {
 
     fun findSentBySenderUserSeqAndCursor(
         senderUserSeq: Long,
+        index: Long?,
+        size: Int
+    ): List<NoteSentSummaryDto>
+
+    fun findSentBySenderUserSeqAndKeywordAndCursor(
+        senderUserSeq: Long,
+        keyword: String,
         index: Long?,
         size: Int
     ): List<NoteSentSummaryDto>

@@ -16,6 +16,7 @@ import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -1366,6 +1367,165 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "받은 쪽지를 검색하면 본문 전체, 보낸 사람 닉네임, 서명에 검색어가 포함된 쪽지를 최근 순서로 조회한다.")
+    fun receivedNoteSearchTest() {
+        val bodySeq = insertSearchNote(content = "가".repeat(n = CONTENT_HEAD_MAX_LENGTH) + "끝에 쓴 민서")
+        val nicknameSeq = insertSearchNote(senderUserSeq = OTHER_USER_SEQ, content = "생일 축하해")
+        insertSearchNote(content = "관계없는 본문")
+
+        assertAll(
+            { assertEquals(listOf(bodySeq), searchReceived(keyword = "쓴 민서")) },
+            { assertEquals(listOf(nicknameSeq), searchReceived(keyword = "서준")) },
+            { assertEquals(3, searchReceived(keyword = "지민").size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "보낸 쪽지를 검색하면 본문, 받은 사람 닉네임, 서명에 검색어가 포함된 내 쪽지만 최근 순서로 조회한다.")
+    fun sentNoteSearchTest() {
+        val firstSeq = insertSearchNote(content = "첫 번째 Thanks")
+        val secondSeq = insertSearchNote(recipientUserSeq = OTHER_USER_SEQ, content = "두 번째 thanks")
+        insertSearchNote(
+            senderUserSeq = OTHER_USER_SEQ,
+            content = "다른 사람의 thanks"
+        )
+
+        assertAll(
+            { assertEquals(listOf(secondSeq, firstSeq), searchSent(keyword = "THANKS")) },
+            { assertEquals(listOf(firstSeq), searchSent(keyword = "민서")) },
+            { assertEquals(listOf(secondSeq, firstSeq), searchSent(keyword = "지민")) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "검색어의 %, _, !, 역슬래시와 이모지는 글자 그대로 검색한다.")
+    fun noteSearchSpecialCharacterTest() {
+        val contents = listOf("100% 만족", "a_b", "정말!", "c\\d", "좋아 😀", "축하 🎉")
+        val noteSeqs = contents.map { insertSearchNote(content = it) }
+        insertSearchNote(content = "100점 만족 axb cd")
+
+        val results = listOf("0%", "a_b", "!", "\\", "😀", "🎉").map { searchReceived(keyword = it) }
+
+        assertEquals(noteSeqs.map { listOf(it) }, results)
+    }
+
+    @Test
+    @DisplayName(value = "검색 결과도 이전 응답의 마지막 쪽지 식별자보다 먼저 주고받은 쪽지를 limit 개수만큼 조회한다.")
+    fun noteSearchNextPageTest() {
+        val noteSeqs = (1..3).map { insertSearchNote(content = "고마워 $it") }
+        insertSearchNote(content = "관계없는 본문")
+
+        val cursor = Cursor(
+            index = noteSeqs[2],
+            limit = 1
+        )
+
+        assertAll(
+            { assertEquals(listOf(noteSeqs[1]), searchReceived(keyword = "고마워", cursor = cursor)) },
+            { assertEquals(listOf(noteSeqs[1]), searchSent(keyword = "고마워", cursor = cursor)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "휴지통으로 옮기거나 영구 삭제하거나 신고한 쪽지는 받은 쪽지 검색에서 제외하고 보낸 쪽지 검색에서는 조회한다.")
+    fun hiddenReceivedNoteSearchTest() {
+        val noteSeqs = (1..4).map { insertSearchNote(content = "고마워 $it") }
+        updateNoteRecipientTrashedAt(noteSeq = noteSeqs[0], trashedAt = SENT_AT)
+        updateNoteRecipientDeletedAt(noteSeq = noteSeqs[1], deletedAt = SENT_AT)
+        updateNoteReportedAt(noteSeq = noteSeqs[2], reportedAt = SENT_AT)
+
+        assertAll(
+            { assertEquals(listOf(noteSeqs[3]), searchReceived(keyword = "고마워")) },
+            { assertEquals(noteSeqs.reversed(), searchSent(keyword = "고마워")) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 휴지통으로 옮긴 쪽지는 보낸 쪽지 검색에서만 제외한다.")
+    fun hiddenSentNoteSearchTest() {
+        val noteSeq = insertSearchNote(content = "고마워")
+        updateNoteSenderTrashedAt(noteSeq = noteSeq, trashedAt = SENT_AT)
+
+        assertAll(
+            { assertTrue(searchSent(keyword = "고마워").isEmpty()) },
+            { assertEquals(listOf(noteSeq), searchReceived(keyword = "고마워")) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "차단한 사용자와 주고받은 쪽지는 차단한 사람의 검색에서만 제외한다.")
+    fun blockedUserNoteSearchTest() {
+        val noteSeq = insertSearchNote(content = "고마워")
+        insertUserBlock(
+            blockerUserSeq = RECIPIENT_USER_SEQ,
+            blockedUserSeq = SENDER_USER_SEQ
+        )
+        val receivedByBlocker = searchReceived(keyword = "고마워")
+        val sentByBlocked = searchSent(keyword = "고마워")
+        insertUserBlock(
+            blockerUserSeq = SENDER_USER_SEQ,
+            blockedUserSeq = RECIPIENT_USER_SEQ
+        )
+
+        assertAll(
+            { assertTrue(receivedByBlocker.isEmpty()) },
+            { assertEquals(listOf(noteSeq), sentByBlocked) },
+            { assertTrue(searchSent(keyword = "고마워").isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "상대방이 탈퇴한 쪽지는 닉네임으로 검색되지 않고 본문으로는 검색된다.")
+    fun withdrawnUserNoteSearchTest() {
+        val noteSeq = insertSearchNote(
+            senderUserSeq = OTHER_USER_SEQ,
+            content = "고마워"
+        )
+        updateUserDeleted(userSeq = OTHER_USER_SEQ)
+
+        assertAll(
+            { assertTrue(searchReceived(keyword = "서준").isEmpty()) },
+            { assertEquals(listOf(noteSeq), searchReceived(keyword = "고마워")) }
+        )
+    }
+
+    private fun insertSearchNote(
+        content: String,
+        senderUserSeq: Long = SENDER_USER_SEQ,
+        recipientUserSeq: Long = RECIPIENT_USER_SEQ
+    ): Long {
+        return insertNote(
+            senderUserSeq = senderUserSeq,
+            recipientUserSeq = recipientUserSeq,
+            content = content,
+            createdAt = SENT_AT,
+            readAt = null
+        )
+    }
+
+    private fun searchReceived(
+        keyword: String,
+        cursor: Cursor = Cursor(index = null, limit = 20)
+    ): List<Long> {
+        return noteQueryService.findReceivedNoteSummariesByKeywordAndCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            keyword = keyword,
+            cursor = cursor
+        ).map { it.noteSeq }
+    }
+
+    private fun searchSent(
+        keyword: String,
+        cursor: Cursor = Cursor(index = null, limit = 20)
+    ): List<Long> {
+        return noteQueryService.findSentNoteSummariesByKeywordAndCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            keyword = keyword,
+            cursor = cursor
+        ).map { it.noteSeq }
     }
 
     @Test

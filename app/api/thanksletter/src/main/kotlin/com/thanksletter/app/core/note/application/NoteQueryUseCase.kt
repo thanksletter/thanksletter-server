@@ -17,6 +17,12 @@ interface NoteQueryUseCase {
         cursor: Cursor
     ): List<NoteReceivedSummaryDto>
 
+    fun findReceivedNoteSummariesByKeywordAndCursor(
+        tlUser: ThanksLetterUser,
+        keyword: String,
+        cursor: Cursor
+    ): List<NoteReceivedSummaryDto>
+
     fun countUnreadReceivedNotes(tlUser: ThanksLetterUser): Long
 
     fun findReceivedNoteDetailByNoteSeq(
@@ -27,6 +33,12 @@ interface NoteQueryUseCase {
 
     fun findSentNoteSummariesByCursor(
         tlUser: ThanksLetterUser,
+        cursor: Cursor
+    ): List<NoteSentSummaryDto>
+
+    fun findSentNoteSummariesByKeywordAndCursor(
+        tlUser: ThanksLetterUser,
+        keyword: String,
         cursor: Cursor
     ): List<NoteSentSummaryDto>
 
