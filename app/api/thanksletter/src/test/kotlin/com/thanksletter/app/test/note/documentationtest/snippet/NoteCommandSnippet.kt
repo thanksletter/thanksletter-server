@@ -23,6 +23,8 @@ object NoteCommandSnippet {
     private val NOTE_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("noteSeq").description("쪽지 식별자")
     private const val REMOVE_SUMMARY = "받은 쪽지 삭제 API"
     private const val REMOVE_DESCRIPTION = "받은 쪽지를 한 번에 1~50개 삭제합니다. 삭제한 쪽지는 휴지통으로 옮겨 30일 동안 보관합니다. 내가 받지 않은 쪽지나 내가 차단한 사람이 보낸 쪽지가 하나라도 섞여 있으면 하나도 삭제하지 않습니다."
+    private const val SENT_REMOVE_SUMMARY = "보낸 쪽지 삭제 API"
+    private const val SENT_REMOVE_DESCRIPTION = "보낸 쪽지를 한 번에 1~50개 삭제합니다. 삭제한 쪽지는 내 휴지통으로 옮겨 30일 동안 보관하며, 받은 사람의 쪽지는 그대로 유지합니다. 내가 보내지 않은 쪽지나 내가 차단한 사람에게 보낸 쪽지가 하나라도 섞여 있으면 하나도 삭제하지 않습니다."
     private const val PHOTO_UPLOAD_SUMMARY = "쪽지 사진 업로드 주소 발급 API"
     private const val PHOTO_UPLOAD_DESCRIPTION = "쪽지에 첨부할 사진을 파일 저장소에 직접 올릴 수 있는 업로드 주소를 사진마다 발급합니다. 사용자별 첫 발급부터 1분 동안 최대 30장까지 발급하며 초과 시 429를 반환합니다. 주소는 5분 동안 유효합니다. 브라우저는 사진의 위치정보를 지운 뒤 uploadUrl 로 PUT 요청을 보내고, 덮어쓰기를 방지하기 위해 If-None-Match: * 헤더를 반드시 포함합니다. Content-Type 과 파일 크기는 발급할 때 보낸 값과 같아야 합니다. 업로드한 뒤 쪽지 발송이나 임시 저장에 fileId 를 보냅니다."
     private val PHOTO_UPLOAD_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
@@ -31,11 +33,11 @@ object NoteCommandSnippet {
         fieldWithPath("photos[].fileSize").description("사진 크기, 바이트 (1~10,485,760)")
     )
     private const val RESTORE_SUMMARY = "휴지통 쪽지 복원 API"
-    private const val RESTORE_DESCRIPTION = "휴지통에 있는 쪽지를 한 번에 1~50개 받은 쪽지 목록으로 복원합니다. 이미 복원한 쪽지가 섞여 있어도 성공으로 응답하므로 같은 요청을 다시 전송해도 됩니다. 내가 받지 않은 쪽지나 휴지통으로 옮긴 지 30일이 지난 쪽지가 하나라도 섞여 있으면 하나도 복원하지 않습니다."
+    private const val RESTORE_DESCRIPTION = "휴지통에 있는 쪽지를 한 번에 1~50개 원래 있던 받은 쪽지 목록이나 보낸 쪽지 목록으로 복원합니다. 이미 복원한 쪽지가 섞여 있어도 성공으로 응답하므로 같은 요청을 다시 전송해도 됩니다. 내가 주고받지 않은 쪽지나 휴지통으로 옮긴 지 30일이 지난 쪽지가 하나라도 섞여 있으면 하나도 복원하지 않습니다."
     private const val DELETE_SUMMARY = "휴지통 쪽지 영구 삭제 API"
-    private const val DELETE_DESCRIPTION = "휴지통에 있는 쪽지를 한 번에 1~50개 영구 삭제합니다. 영구 삭제한 쪽지는 복원할 수 없고 받은 사람에게 보이지 않으며, 보낸 사람의 보낸 쪽지 목록에는 계속 보입니다. 이미 영구 삭제한 쪽지가 섞여 있어도 성공으로 응답하므로 같은 요청을 다시 전송해도 됩니다. 휴지통에 없거나 휴지통으로 옮긴 지 30일이 지난 쪽지가 섞여 있으면 하나도 삭제하지 않습니다."
+    private const val DELETE_DESCRIPTION = "휴지통에 있는 쪽지를 한 번에 1~50개 영구 삭제합니다. 영구 삭제한 쪽지는 복원할 수 없고 나에게만 보이지 않으며, 상대방의 쪽지 목록에는 계속 보입니다. 이미 영구 삭제한 쪽지가 섞여 있어도 성공으로 응답하므로 같은 요청을 다시 전송해도 됩니다. 휴지통에 없거나 휴지통으로 옮긴 지 30일이 지난 쪽지가 섞여 있으면 하나도 삭제하지 않습니다."
     private const val EMPTY_TRASH_SUMMARY = "휴지통 비우기 API"
-    private const val EMPTY_TRASH_DESCRIPTION = "휴지통 목록에 보이는 쪽지를 모두 영구 삭제합니다. 내가 차단한 사람이 보낸 쪽지는 휴지통 목록에 보이지 않으므로 삭제하지 않습니다. 휴지통이 비어 있어도 성공으로 응답합니다."
+    private const val EMPTY_TRASH_DESCRIPTION = "휴지통 목록에 보이는 쪽지를 모두 영구 삭제합니다. 내가 차단한 사람과 주고받은 쪽지는 휴지통 목록에 보이지 않으므로 삭제하지 않습니다. 휴지통이 비어 있어도 성공으로 응답합니다."
     private const val DRAFT_SAVE_SUMMARY = "쪽지 임시 저장 API"
     private const val DRAFT_SAVE_DESCRIPTION = "작성 중인 쪽지를 임시 저장합니다. 임시 저장은 회원마다 20개까지 할 수 있고, 같은 draftId로 다시 저장하면 덮어씁니다. 새 draftId로 21번째를 저장하면 409로 응답합니다. 받는 사람과 본문 없이도 저장할 수 있고, 같은 draftId로 발송하면 삭제됩니다. 이미 발송한 draftId로 저장하거나 다시 보내면 409로 응답합니다. 마지막으로 저장한 지 90일이 지나면 삭제됩니다."
     private val DRAFT_SAVE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
@@ -120,6 +122,14 @@ object NoteCommandSnippet {
             identifier = identifier,
             summary = REMOVE_SUMMARY,
             description = REMOVE_DESCRIPTION
+        )
+    }
+
+    fun createSentNoteRemoveHandler(identifier: String): RestDocumentationResultHandler {
+        return createNoteSeqsHandler(
+            identifier = identifier,
+            summary = SENT_REMOVE_SUMMARY,
+            description = SENT_REMOVE_DESCRIPTION
         )
     }
 

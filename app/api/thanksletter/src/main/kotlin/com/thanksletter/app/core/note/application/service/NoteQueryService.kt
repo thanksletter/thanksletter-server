@@ -81,20 +81,36 @@ class NoteQueryService(
         cursor: Cursor,
         now: Instant
     ): List<NoteTrashSummaryDto> {
-        return noteSummaryQueryRepository.findTrashByRecipientUserSeqAndTrashedAfterAndCursor(
+        val trashedAfter = calculateTrashExpiredBefore(now = now)
+        val receivedNotes = noteSummaryQueryRepository.findTrashByRecipientUserSeqAndTrashedAfterAndCursor(
             recipientUserSeq = tlUser.userSeq,
-            trashedAfter = calculateTrashExpiredBefore(now = now),
+            trashedAfter = trashedAfter,
             index = cursor.index,
             size = cursor.limit
         )
+        val sentNotes = noteSummaryQueryRepository.findTrashBySenderUserSeqAndTrashedAfterAndCursor(
+            senderUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter,
+            index = cursor.index,
+            size = cursor.limit
+        )
+        return (receivedNotes + sentNotes)
+            .sortedByDescending { it.noteSeq }
+            .take(cursor.limit)
     }
 
     @Transactional(readOnly = true)
     override fun countTrashNotes(tlUser: ThanksLetterUser, now: Instant): Long {
-        return noteSummaryQueryRepository.countTrashByRecipientUserSeqAndTrashedAfter(
+        val trashedAfter = calculateTrashExpiredBefore(now = now)
+        val receivedCount = noteSummaryQueryRepository.countTrashByRecipientUserSeqAndTrashedAfter(
             recipientUserSeq = tlUser.userSeq,
-            trashedAfter = calculateTrashExpiredBefore(now = now)
+            trashedAfter = trashedAfter
         )
+        val sentCount = noteSummaryQueryRepository.countTrashBySenderUserSeqAndTrashedAfter(
+            senderUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter
+        )
+        return receivedCount + sentCount
     }
 
     private fun calculateTrashExpiredBefore(now: Instant): LocalDateTime {

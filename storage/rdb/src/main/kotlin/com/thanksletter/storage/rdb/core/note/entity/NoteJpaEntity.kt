@@ -43,6 +43,12 @@ class NoteJpaEntity(
     @Column(name = "recipient_deleted_at")
     private var _recipientDeletedAt: LocalDateTime? = null,
 
+    @Column(name = "sender_trashed_at")
+    private var _senderTrashedAt: LocalDateTime? = null,
+
+    @Column(name = "sender_deleted_at")
+    private var _senderDeletedAt: LocalDateTime? = null,
+
     @Column(name = "reported_at")
     private var _reportedAt: LocalDateTime? = null
 ) : BaseEntity() {

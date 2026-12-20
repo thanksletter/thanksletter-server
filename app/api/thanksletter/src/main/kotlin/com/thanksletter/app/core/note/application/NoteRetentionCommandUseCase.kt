@@ -9,6 +9,12 @@ interface NoteRetentionCommandUseCase {
         size: Int
     ): Int
 
+    fun deleteExpiredSentTrashNotes(
+        trashedBefore: Instant,
+        deletedAt: Instant,
+        size: Int
+    ): Int
+
     fun deleteExpiredNoteDrafts(
         savedBefore: Instant,
         size: Int

@@ -47,6 +47,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private const val OTHER_DRAFT_ID = "7cd31c1b-787d-4691-9d24-7764b9a39015"
         private const val SENDER_USER_SEQ = 1L
         private const val RECIPIENT_USER_SEQ = 2L
+        private const val OTHER_USER_SEQ = 3L
         private const val CONTENT = "늘 도와줘서 고마워"
         private const val SIGNATURE = "지민"
         private const val MISSING_NOTE_SEQ = 999L
@@ -653,7 +654,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
         val exception = assertThrows<NoteTypeException> {
             noteCommandService.restoreTrashNotes(
-                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 command = NoteRestoreCommand(
                     noteSeqs = listOf(trashNoteSeq),
                     restoredAt = RESTORED_AT
