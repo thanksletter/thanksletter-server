@@ -24,6 +24,12 @@ interface NoteCommandUseCase {
         readAt: Instant
     )
 
+    fun unreadReceivedNote(
+        tlUser: ThanksLetterUser,
+        noteSeq: Long,
+        unreadAt: Instant
+    )
+
     fun removeReceivedNotes(
         tlUser: ThanksLetterUser,
         command: NoteRemoveCommand

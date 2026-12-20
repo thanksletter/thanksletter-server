@@ -147,6 +147,25 @@ class NoteCommandService(
     }
 
     @Transactional
+    override fun unreadReceivedNote(
+        tlUser: ThanksLetterUser,
+        noteSeq: Long,
+        unreadAt: Instant
+    ) {
+        val detail = noteSummaryQueryRepository.findReceivedDetailByNoteSeqAndRecipientUserSeq(
+            noteSeq = noteSeq,
+            recipientUserSeq = tlUser.userSeq
+        )
+        if (detail == null) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        noteCommandRepository.markUnreadByNoteSeq(
+            noteSeq = noteSeq,
+            unreadAt = LocalDateTime.ofInstant(unreadAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    @Transactional
     override fun removeReceivedNotes(
         tlUser: ThanksLetterUser,
         command: NoteRemoveCommand

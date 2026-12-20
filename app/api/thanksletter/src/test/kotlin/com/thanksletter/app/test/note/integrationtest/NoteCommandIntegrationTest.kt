@@ -271,6 +271,77 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "받은 사람이 읽은 쪽지를 안 읽음 처리하면 읽은 시각을 지운다.")
+    fun receivedNoteUnreadTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = CONTENT,
+            createdAt = SENT_AT,
+            readAt = STORED_READ_AT
+        )
+
+        noteCommandService.unreadReceivedNote(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            noteSeq = noteSeq,
+            unreadAt = READ_AT.plus(Duration.ofHours(1))
+        )
+
+        assertNull(findNoteReadAt(noteSeq = noteSeq))
+    }
+
+    @Test
+    @DisplayName(value = "안 읽음 처리한 쪽지를 다시 읽음 처리하면 다시 읽은 시각을 저장한다.")
+    fun receivedNoteReadAfterUnreadTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = CONTENT,
+            createdAt = SENT_AT,
+            readAt = STORED_READ_AT
+        )
+        val tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ)
+
+        noteCommandService.unreadReceivedNote(
+            tlUser = tlUser,
+            noteSeq = noteSeq,
+            unreadAt = READ_AT
+        )
+        noteCommandService.readReceivedNote(
+            tlUser = tlUser,
+            noteSeq = noteSeq,
+            readAt = READ_AT.plus(Duration.ofHours(1))
+        )
+
+        assertEquals(STORED_READ_AT.plusHours(1), findNoteReadAt(noteSeq = noteSeq))
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 안 읽음 처리하면 NOTE_NOT_FOUND 예외가 발생하고 읽은 시각을 유지한다.")
+    fun senderReceivedNoteUnreadRejectionTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = CONTENT,
+            createdAt = SENT_AT,
+            readAt = STORED_READ_AT
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.unreadReceivedNote(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                noteSeq = noteSeq,
+                unreadAt = READ_AT
+            )
+        }
+
+        assertAll(
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(STORED_READ_AT, findNoteReadAt(noteSeq = noteSeq)) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "보낸 사람이 읽음 처리하면 NOTE_NOT_FOUND 예외가 발생하고 읽은 시각을 저장하지 않는다.")
     fun senderReceivedNoteReadRejectionTest() {
         val noteSeq = insertNote(
