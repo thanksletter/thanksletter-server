@@ -40,10 +40,11 @@ interface NoteQueryUseCase {
 
     fun countTrashNotes(tlUser: ThanksLetterUser, now: Instant): Long
 
-    fun findNoteDraft(
+    fun findNoteDraftByDraftId(
         tlUser: ThanksLetterUser,
+        draftId: String,
         now: Instant
-    ): NoteDraftDto?
+    ): NoteDraftDto
 
     fun findNoteDraftSummaries(
         tlUser: ThanksLetterUser,

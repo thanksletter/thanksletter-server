@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.note.application.service
 
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteDraftDetailQueryRepository
@@ -106,15 +107,18 @@ class NoteQueryService(
     }
 
     @Transactional(readOnly = true)
-    override fun findNoteDraft(
+    override fun findNoteDraftByDraftId(
         tlUser: ThanksLetterUser,
+        draftId: String,
         now: Instant
-    ): NoteDraftDto? {
+    ): NoteDraftDto {
         val expiredBefore = NoteRetention.calculateDraftExpiredBefore(now = now)
-        return noteDraftDetailQueryRepository.findByUserSeqAndSavedAfter(
+        val draft = noteDraftDetailQueryRepository.findByUserSeqAndDraftIdAndSavedAfter(
             userSeq = tlUser.userSeq,
+            draftId = draftId,
             savedAfter = LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
         )
+        return draft ?: throw NoteTypeException.from(codeAndMessage = NOTE_DRAFT_NOT_FOUND)
     }
 
     @Transactional(readOnly = true)

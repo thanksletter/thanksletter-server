@@ -149,14 +149,16 @@ class NoteFacade(
         )
     }
 
-    fun findNoteDraft(
+    fun findNoteDraftByDraftId(
         tlUser: ThanksLetterUser,
+        draftId: String,
         now: Instant
-    ): NoteDraftResultDto? {
-        val draft = noteQueryService.findNoteDraft(
+    ): NoteDraftResultDto {
+        val draft = noteQueryService.findNoteDraftByDraftId(
             tlUser = tlUser,
+            draftId = draftId,
             now = now
-        ) ?: return null
+        )
         val photos = findPhotos(
             imageType = NOTE_DRAFT,
             targetSeq = draft.noteDraftSeq
