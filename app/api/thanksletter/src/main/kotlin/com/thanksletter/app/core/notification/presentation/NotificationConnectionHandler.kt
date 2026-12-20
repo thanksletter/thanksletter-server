@@ -70,16 +70,6 @@ class NotificationConnectionHandler(
         )
     }
 
-    override fun afterConnectionClosed(
-        session: WebSocketSession,
-        status: CloseStatus
-    ) {
-        sessionRegistry.leaveConnection(
-            userSeq = session.attributes.getValue(USER_SEQ_ATTRIBUTE) as Long,
-            connectionId = session.id
-        )
-    }
-
     fun sendNotification(
         userSeq: Long,
         notification: NotificationDto
