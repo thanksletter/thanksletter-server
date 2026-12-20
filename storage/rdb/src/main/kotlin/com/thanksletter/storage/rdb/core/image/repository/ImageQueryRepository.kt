@@ -16,6 +16,11 @@ interface ImageQueryRepository {
         targetSeqs: List<Long>
     ): List<String>
 
+    fun findByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    ): List<ImageJpaEntity>
+
     fun findByImageTypeAndTargetSeq(
         imageType: ImageType,
         targetSeq: Long

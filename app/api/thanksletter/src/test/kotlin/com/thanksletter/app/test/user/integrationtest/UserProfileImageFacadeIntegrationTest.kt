@@ -37,6 +37,7 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
     companion object {
         private const val USER_SEQ = 1L
         private const val OTHER_USER_SEQ = 2L
+        private const val NO_IMAGE_USER_SEQ = 3L
         private const val CONCURRENT_USER_COUNT = 8L
         private const val CONTENT_TYPE = "image/png"
         private const val KAKAO_IMAGE_URL = "https://image.example.com/profile.jpg"
@@ -97,6 +98,35 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
         assertAll(
             { assertEquals(KAKAO_IMAGE_URL, userProfile.profileImageUrl) },
             { assertNull(userProfile.profileImageFileId) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "여러 사용자의 프로필 사진을 조회하면 직접 등록한 사진, 카카오 프로필 사진 순서로 응답하고 사진이 없는 사용자는 제외한다.")
+    fun profileImageUrlsTest() {
+        val upload = issueAndPutUpload(userSeq = OTHER_USER_SEQ)
+        updateProfileImage(
+            fileId = upload.fileId,
+            userSeq = OTHER_USER_SEQ
+        )
+        insertUserSocialAccount(
+            userSeq = NO_IMAGE_USER_SEQ,
+            nickname = "하윤"
+        )
+        jdbcTemplate.update(
+            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
+            KAKAO_IMAGE_URL,
+            OTHER_USER_SEQ
+        )
+
+        val profileImageUrls = userProfileImageFacade.findProfileImageUrlsByUserSeqs(
+            userSeqs = listOf(USER_SEQ, OTHER_USER_SEQ, NO_IMAGE_USER_SEQ)
+        )
+
+        assertAll(
+            { assertEquals(setOf(USER_SEQ, OTHER_USER_SEQ), profileImageUrls.keys) },
+            { assertEquals(KAKAO_IMAGE_URL, profileImageUrls[USER_SEQ]) },
+            { assertArrayEquals(PHOTO_BYTES, getPhoto(url = profileImageUrls.getValue(OTHER_USER_SEQ))) }
         )
     }
 
