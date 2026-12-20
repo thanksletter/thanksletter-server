@@ -10,6 +10,7 @@ import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaper
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.FRIEND_ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.rollingpaper.persistence.RollingPaperPostItSummaryQueryRepository
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional
 class RollingPaperQueryService(
     private val rollingPaperQueryRepository: RollingPaperQueryRepository,
     private val rollingPaperPostItQueryRepository: RollingPaperPostItQueryRepository,
+    private val rollingPaperPostItSummaryQueryRepository: RollingPaperPostItSummaryQueryRepository,
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
     private val friendQueryService: FriendQueryUseCase,
     private val userQueryService: UserQueryUseCase,
@@ -142,7 +144,19 @@ class RollingPaperQueryService(
             size = cursor.limit
         )
         val rollingPapers = listOfNotNull(personalRollingPaper) + participatedRollingPapers
-        return rollingPapers.map { RollingPaperSummaryDto.from(rollingPaper = it) }
+        val postIts = rollingPaperPostItSummaryQueryRepository.findVisibleByRollingPaperSeqs(
+            rollingPaperSeqs = rollingPapers.map { it.seq!! }
+        )
+            .groupBy { it.rollingPaperSeq }
+        val ownerNicknames = userQueryService.findNicknamesByUserSeqs(userSeqs = rollingPapers.map { it.userSeq }.distinct())
+        return rollingPapers.map {
+            RollingPaperSummaryDto.of(
+                rollingPaper = it,
+                postIts = postIts[it.seq!!] ?: emptyList(),
+                userSeq = tlUser.userSeq,
+                ownerNickname = ownerNicknames[it.userSeq] ?: ""
+            )
+        }
     }
 
     @Transactional(readOnly = true)

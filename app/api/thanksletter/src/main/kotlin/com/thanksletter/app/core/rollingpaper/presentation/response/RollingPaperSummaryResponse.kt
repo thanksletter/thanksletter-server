@@ -10,8 +10,12 @@ class RollingPaperSummaryResponse(
     val rollingPaperId: String,
     val paperType: RollingPaperType,
     val title: String,
+    val description: String?,
     val backgroundColor: RollingPaperBackgroundColor,
-    val backgroundPattern: RollingPaperBackgroundPattern
+    val backgroundPattern: RollingPaperBackgroundPattern,
+    val owner: Boolean,
+    val ownerNickname: String,
+    val postIts: List<RollingPaperPostItSummaryResponse>
 ) {
 
     companion object {
@@ -21,8 +25,12 @@ class RollingPaperSummaryResponse(
                 rollingPaperId = rollingPaperSummary.rollingPaperId,
                 paperType = rollingPaperSummary.paperType,
                 title = rollingPaperSummary.title,
+                description = rollingPaperSummary.description,
                 backgroundColor = rollingPaperSummary.backgroundColor,
-                backgroundPattern = rollingPaperSummary.backgroundPattern
+                backgroundPattern = rollingPaperSummary.backgroundPattern,
+                owner = rollingPaperSummary.owner,
+                ownerNickname = rollingPaperSummary.ownerNickname,
+                postIts = rollingPaperSummary.postIts.map { RollingPaperPostItSummaryResponse.from(postItSummary = it) }
             )
         }
     }
