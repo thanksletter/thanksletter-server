@@ -1,5 +1,6 @@
 package com.thanksletter.storage.rdb.core.note.repository
 
+import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.domain.note.NoteReportStatus.RECEIVED
@@ -7,7 +8,6 @@ import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
 import com.thanksletter.storage.rdb.core.note.entity.QNoteReportJpaEntity.noteReportJpaEntity as nr
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
-import jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
 import java.time.LocalDateTime
 import org.springframework.stereotype.Repository
 
@@ -26,7 +26,7 @@ internal class NoteQueryDslDao(
             .fetchFirst() != null
     }
 
-    override fun findReportTargetForUpdate(
+    override fun findReportTarget(
         noteSeq: Long,
         recipientUserSeq: Long
     ): NoteJpaEntity? {
@@ -45,11 +45,10 @@ internal class NoteQueryDslDao(
                 n._recipientDeletedAt.isNull,
                 blockedSender.notExists()
             )
-            .setLockMode(PESSIMISTIC_WRITE)
             .fetchOne()
     }
 
-    override fun findSeqsTrashedBeforeForUpdate(
+    override fun findSeqsTrashedBefore(
         trashedBefore: LocalDateTime,
         size: Int
     ): List<Long> {
@@ -62,12 +61,11 @@ internal class NoteQueryDslDao(
                 n._recipientDeletedAt.isNull
             )
             .orderBy(n._recipientTrashedAt.asc(), n.seq.asc())
-            .setLockMode(PESSIMISTIC_WRITE)
             .limit(size.toLong())
             .fetch()
     }
 
-    override fun findSeqsSenderTrashedBeforeForUpdate(
+    override fun findSeqsSenderTrashedBefore(
         trashedBefore: LocalDateTime,
         size: Int
     ): List<Long> {
@@ -79,33 +77,45 @@ internal class NoteQueryDslDao(
                 n._senderDeletedAt.isNull
             )
             .orderBy(n._senderTrashedAt.asc(), n.seq.asc())
-            .setLockMode(PESSIMISTIC_WRITE)
             .limit(size.toLong())
             .fetch()
     }
 
-    override fun findSeqsCreatedBeforeForUpdate(
+    override fun findUnreportedSeqsCreatedBefore(
         createdBefore: LocalDateTime,
         size: Int
     ): List<Long> {
-        val pendingReport = JPAExpressions.selectOne()
+        return queryFactory.select(n.seq)
+            .from(n)
+            .where(n._createdAt.loe(createdBefore), n._reportedAt.isNull, pendingReport().not())
+            .orderBy(n._createdAt.asc(), n.seq.asc())
+            .limit(size.toLong())
+            .fetch()
+    }
+
+    override fun findReportResolvedSeqsCreatedBefore(
+        createdBefore: LocalDateTime,
+        size: Int
+    ): List<Long> {
+        return queryFactory.select(n.seq)
+            .from(n)
+            .where(n._createdAt.loe(createdBefore), n._reportedAt.isNotNull, pendingReport().not())
+            .orderBy(n._createdAt.asc(), n.seq.asc())
+            .limit(size.toLong())
+            .fetch()
+    }
+
+    override fun findSeqsBySeqs(noteSeqs: List<Long>): List<Long> {
+        return queryFactory.select(n.seq)
+            .from(n)
+            .where(n.seq.`in`(noteSeqs))
+            .fetch()
+    }
+
+    private fun pendingReport(): BooleanExpression {
+        return JPAExpressions.selectOne()
             .from(nr)
             .where(nr.noteSeq.eq(n.seq), nr.status.eq(RECEIVED), nr._deleted.isFalse)
             .exists()
-        val lockedSeqs = queryFactory.select(n.seq)
-            .from(n)
-            .where(n._createdAt.loe(createdBefore), pendingReport.not())
-            .orderBy(n._createdAt.asc(), n.seq.asc())
-            .limit(size.toLong())
-            .setLockMode(PESSIMISTIC_WRITE)
-            .fetch()
-        if (lockedSeqs.isEmpty()) {
-            return emptyList()
-        }
-        // 쪽지 잠금을 기다리는 동안 접수된 신고도 삭제 전에 다시 확인한다.
-        return queryFactory.select(n.seq)
-            .from(n)
-            .where(n.seq.`in`(lockedSeqs), pendingReport.not())
-            .fetch()
     }
 }

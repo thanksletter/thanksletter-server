@@ -6,22 +6,26 @@ import com.thanksletter.app.core.note.application.dto.NoteDraftResultDto
 import com.thanksletter.app.core.note.application.dto.NotePhotoDto
 import com.thanksletter.app.core.note.application.dto.NoteReceivedDetailResultDto
 import com.thanksletter.app.core.note.application.dto.NoteSentDetailResultDto
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
+import com.thanksletter.app.core.note.persistence.dto.NoteDraftSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createNoteDraftHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createNoteDraftSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteDetailHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteDetailHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createTrashNoteCountHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createTrashNoteSummariesHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createUnreadReceivedNoteCountHandler
 import io.mockk.every
 import java.time.LocalDateTime
 import org.junit.jupiter.api.DisplayName
@@ -39,7 +43,24 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         private const val SENT_PATH = "/api/notes/sent"
         private const val DETAIL_PATH = "/api/notes/{noteSeq}"
         private const val SENT_DETAIL_PATH = "/api/notes/sent/{noteSeq}"
-        private const val DRAFT_PATH = "/api/notes/draft"
+        private const val DRAFT_PATH = "/api/notes/drafts/{draftId}"
+        private const val DRAFTS_PATH = "/api/notes/drafts"
+        private val NOTE_DRAFT_SUMMARIES = listOf(
+            NoteDraftSummaryDto(
+                draftId = "615d7027-7dc2-49b7-a952-9e341fb39337",
+                recipientUserSeq = 2L,
+                recipientNickname = "민서",
+                contentHead = "늘 도와줘서 고마워",
+                savedAt = LocalDateTime.of(2026, 12, 5, 9, 0)
+            ),
+            NoteDraftSummaryDto(
+                draftId = "7cd31c1b-787d-4691-9d24-7764b9a39015",
+                recipientUserSeq = null,
+                recipientNickname = null,
+                contentHead = "",
+                savedAt = LocalDateTime.of(2026, 12, 4, 9, 0)
+            )
+        )
         private val PHOTOS = listOf(
             NotePhotoDto(
                 fileId = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b",
@@ -192,6 +213,17 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     }
 
     @Test
+    @DisplayName(value = "안 읽은 받은 쪽지 개수를 조회하면 200 응답을 받는다.")
+    fun unreadReceivedNoteCountOkDocumentationTest() {
+        every { noteQueryService.countUnreadReceivedNotes(tlUser = any()) } returns 21L
+
+        mockMvc.perform(get("/api/notes/received/unread/count"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.unreadCount").value(21))
+            .andDo(createUnreadReceivedNoteCountHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
     @DisplayName(value = "휴지통 쪽지 전체 개수를 조회하면 200 응답을 받는다.")
     fun trashNoteCountOkDocumentationTest() {
         every { noteQueryService.countTrashNotes(tlUser = any(), now = any()) } returns 21L
@@ -205,24 +237,48 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "임시 저장한 쪽지 조회에 성공하면 200 응답을 받는다.")
     fun noteDraftOkDocumentationTest() {
-        every { noteFacade.findNoteDraft(tlUser = any(), now = any()) } returns NoteDraftResultDto(
+        every {
+            noteFacade.findNoteDraftByDraftId(
+                tlUser = any(),
+                draftId = any(),
+                now = any()
+            )
+        } returns NoteDraftResultDto(
             draft = NOTE_DRAFT,
             photos = PHOTOS
         )
 
-        mockMvc.perform(get(DRAFT_PATH))
+        mockMvc.perform(get(DRAFT_PATH, NOTE_DRAFT.draftId))
             .andExpect(status().isOk)
             .andDo(createNoteDraftHandler(identifier = IDENTIFIER))
     }
 
     @Test
-    @DisplayName(value = "임시 저장이 없으면 data 없이 200 응답을 받는다.")
-    fun missingNoteDraftOkDocumentationTest() {
-        every { noteFacade.findNoteDraft(tlUser = any(), now = any()) } returns null
+    @DisplayName(value = "임시 저장한 쪽지를 찾을 수 없으면 404 응답을 받는다.")
+    fun missingNoteDraftNotFoundDocumentationTest() {
+        every {
+            noteFacade.findNoteDraftByDraftId(
+                tlUser = any(),
+                draftId = any(),
+                now = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_DRAFT_NOT_FOUND)
 
-        mockMvc.perform(get(DRAFT_PATH))
-            .andExpect(status().isOk)
+        mockMvc.perform(get(DRAFT_PATH, NOTE_DRAFT.draftId))
+            .andExpect(status().isNotFound)
             .andDo(createNoteDraftHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장한 쪽지 목록 조회에 성공하면 200 응답을 받는다.")
+    fun noteDraftSummariesOkDocumentationTest() {
+        every { noteQueryService.findNoteDraftSummaries(tlUser = any(), now = any()) } returns NOTE_DRAFT_SUMMARIES
+
+        mockMvc.perform(get(DRAFTS_PATH))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data[0].draftId").value("615d7027-7dc2-49b7-a952-9e341fb39337"))
+            .andExpect(jsonPath("$.data[0].preview").value("늘 도와줘서 고마워"))
+            .andDo(createNoteDraftSummariesHandler(identifier = IDENTIFIER))
     }
 
     @Test

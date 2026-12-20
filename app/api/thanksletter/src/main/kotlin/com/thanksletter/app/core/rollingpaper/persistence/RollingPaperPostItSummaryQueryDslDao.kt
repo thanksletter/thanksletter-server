@@ -20,6 +20,7 @@ internal class RollingPaperPostItSummaryQueryDslDao(
                 RollingPaperPostItSummaryDto::class.java,
                 rpp.rollingPaperSeq,
                 rpp.postItId,
+                rpp.authorUserSeq,
                 rpp.authorName,
                 rpp._colorCode
             )

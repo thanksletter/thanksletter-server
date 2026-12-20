@@ -88,9 +88,11 @@ class RollingPaperFacade(
             userSeq = tlUser.userSeq,
             shareToken = command.shareToken
         )
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
         return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
             rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
                 tlUser = tlUser,
+                rollingPaperId = rollingPaper.rollingPaperId,
                 command = command
             )
         }

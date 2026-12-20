@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.note.application
 
 import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
+import com.thanksletter.app.core.note.persistence.dto.NoteDraftSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentDetailDto
@@ -15,6 +16,8 @@ interface NoteQueryUseCase {
         tlUser: ThanksLetterUser,
         cursor: Cursor
     ): List<NoteReceivedSummaryDto>
+
+    fun countUnreadReceivedNotes(tlUser: ThanksLetterUser): Long
 
     fun findReceivedNoteDetailByNoteSeq(
         tlUser: ThanksLetterUser,
@@ -39,8 +42,14 @@ interface NoteQueryUseCase {
 
     fun countTrashNotes(tlUser: ThanksLetterUser, now: Instant): Long
 
-    fun findNoteDraft(
+    fun findNoteDraftByDraftId(
+        tlUser: ThanksLetterUser,
+        draftId: String,
+        now: Instant
+    ): NoteDraftDto
+
+    fun findNoteDraftSummaries(
         tlUser: ThanksLetterUser,
         now: Instant
-    ): NoteDraftDto?
+    ): List<NoteDraftSummaryDto>
 }

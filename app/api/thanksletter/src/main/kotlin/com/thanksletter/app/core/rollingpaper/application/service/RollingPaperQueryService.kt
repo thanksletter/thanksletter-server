@@ -4,6 +4,7 @@ import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkPreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
@@ -15,6 +16,7 @@ import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
@@ -43,7 +45,10 @@ class RollingPaperQueryService(
             tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
         )
-        val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
+        val postIts = findVisiblePostIts(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser
+        )
         return RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
             postIts = postIts,
@@ -63,13 +68,28 @@ class RollingPaperQueryService(
             tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
         )
-        val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
+        val postIts = findVisiblePostIts(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser
+        )
         return RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
             postIts = postIts,
             userSeq = tlUser.userSeq,
             ownerNickname = userQueryService.findNicknameByUserSeq(userSeq = rollingPaper.userSeq) ?: ""
         )
+    }
+
+    private fun findVisiblePostIts(
+        rollingPaper: RollingPaperJpaEntity,
+        tlUser: ThanksLetterUser
+    ): List<RollingPaperPostItJpaEntity> {
+        val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
+        if (!rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            return postIts
+        }
+        val blockedUserSeqs = userQueryService.findBlockedUserSeqsByBlockerUserSeq(blockerUserSeq = tlUser.userSeq)
+        return postIts.filterNot { !it.isAnonymous() && it.authorUserSeq in blockedUserSeqs }
     }
 
     @Transactional(readOnly = true)
@@ -97,6 +117,20 @@ class RollingPaperQueryService(
             memberCount = rollingPaperMemberQueryRepository.countActiveByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq),
             member = member,
             passwordRequired = rollingPaper.hasPassword()
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findRollingPaperShareLinkPreviewByShareToken(shareToken: String): RollingPaperShareLinkPreviewDto {
+        val rollingPaper = findRollingPaperEntityByShareToken(shareToken = shareToken)
+        if (rollingPaper.isLinkClosed()) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+        val owner = userQueryService.findUserPreviewByUserSeq(userSeq = rollingPaper.userSeq)
+        return RollingPaperShareLinkPreviewDto(
+            title = rollingPaper.title,
+            ownerNickname = owner.nickname,
+            ownerProfileImageUrl = owner.profileImageUrl
         )
     }
 
@@ -148,11 +182,17 @@ class RollingPaperQueryService(
             rollingPaperSeqs = rollingPapers.map { it.seq!! }
         )
             .groupBy { it.rollingPaperSeq }
+        val blockedUserSeqs = userQueryService.findBlockedUserSeqsByBlockerUserSeq(blockerUserSeq = tlUser.userSeq)
         val ownerNicknames = userQueryService.findNicknamesByUserSeqs(userSeqs = rollingPapers.map { it.userSeq }.distinct())
         return rollingPapers.map {
+            val owner = it.isOwnedBy(userSeq = tlUser.userSeq)
             RollingPaperSummaryDto.of(
                 rollingPaper = it,
-                postIts = postIts[it.seq!!] ?: emptyList(),
+                postIts = postIts[it.seq!!].orEmpty().filterNot { postIt ->
+                    owner
+                        && !postIt.isAnonymous()
+                        && postIt.authorUserSeq in blockedUserSeqs
+                },
                 userSeq = tlUser.userSeq,
                 ownerNickname = ownerNicknames[it.userSeq] ?: ""
             )
@@ -234,15 +274,9 @@ class RollingPaperQueryService(
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 
-    @Transactional
-    override fun findRollingPaperEntityByShareTokenForShare(shareToken: String): RollingPaperJpaEntity {
-        return rollingPaperQueryRepository.findActiveByShareTokenForShare(shareToken = shareToken)
-            ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
-    }
-
-    @Transactional
-    override fun findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity {
-        return rollingPaperQueryRepository.findByRollingPaperIdForUpdate(rollingPaperId = rollingPaperId)
+    @Transactional(readOnly = true)
+    override fun findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity {
+        return rollingPaperQueryRepository.findByRollingPaperId(rollingPaperId = rollingPaperId)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 }

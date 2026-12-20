@@ -1,12 +1,14 @@
 package com.thanksletter.app.core.guestnote.application.service
 
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
+import com.thanksletter.app.core.guestnote.application.dto.GuestNotePreviewDto
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_EXPIRED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_LOCKED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_NOT_FOUND
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.GuestNoteOpenQueryRepository
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteOpenDto
+import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy
 import com.thanksletter.domain.guestnote.GuestNoteLockPolicy
 import java.time.Instant
@@ -17,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional
 
 @Service
 class GuestNoteQueryService(
-    private val guestNoteOpenQueryRepository: GuestNoteOpenQueryRepository
+    private val guestNoteOpenQueryRepository: GuestNoteOpenQueryRepository,
+    private val userQueryService: UserQueryUseCase
 ) : GuestNoteQueryUseCase {
 
     @Transactional(readOnly = true)
@@ -43,5 +46,26 @@ class GuestNoteQueryService(
             throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_LOCKED)
         }
         return guestNote
+    }
+
+    @Transactional(readOnly = true)
+    override fun findGuestNotePreviewByLinkToken(
+        linkToken: String,
+        now: Instant
+    ): GuestNotePreviewDto {
+        val guestNote = guestNoteOpenQueryRepository.findByLinkToken(linkToken = linkToken)
+            ?: throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_NOT_FOUND)
+        val expired = GuestNoteLinkPolicy.isExpired(
+            expiresAt = guestNote.expiresAt.toInstant(UTC),
+            now = now.truncatedTo(SECONDS)
+        )
+        if (expired) {
+            throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_NOT_FOUND)
+        }
+        val sender = userQueryService.findUserPreviewByUserSeq(userSeq = guestNote.senderUserSeq)
+        return GuestNotePreviewDto(
+            senderNickname = sender.nickname,
+            senderProfileImageUrl = sender.profileImageUrl
+        )
     }
 }

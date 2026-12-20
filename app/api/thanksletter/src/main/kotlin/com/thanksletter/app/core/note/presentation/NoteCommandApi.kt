@@ -167,9 +167,16 @@ class NoteCommandApi(
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
-    @DeleteMapping(path = ["/draft"])
-    fun deleteNoteDraft(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<Unit> {
-        noteCommandService.deleteNoteDraft(tlUser = thanksLetterUser)
+    @DeleteMapping(path = ["/drafts/{draftId}"])
+    fun deleteNoteDraft(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "draftId") draftId: String
+    ): ApiResponse<Unit> {
+        val normalizedDraftId = validator.validateNoteDraftId(draftId = draftId)
+        noteCommandService.deleteNoteDraft(
+            tlUser = thanksLetterUser,
+            draftId = normalizedDraftId
+        )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 

@@ -23,6 +23,7 @@ import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.SHARE_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperHiddenJpaEntity
@@ -126,11 +127,16 @@ class RollingPaperCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-write",
+        keys = ["#rollingPaperId"],
+        waitTime = 3
+    )
     override fun reissueRollingPaperShareToken(
         tlUser: ThanksLetterUser,
         rollingPaperId: String
     ): String {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId)
         if (rollingPaper.deleted) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
@@ -145,11 +151,16 @@ class RollingPaperCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-write",
+        keys = ["#command.rollingPaperId"],
+        waitTime = 3
+    )
     override fun deleteRollingPaper(
         tlUser: ThanksLetterUser,
         command: RollingPaperDeleteCommand
     ) {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = command.rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = command.rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -169,11 +180,16 @@ class RollingPaperCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-write",
+        keys = ["#command.rollingPaperId"],
+        waitTime = 3
+    )
     override fun restoreRollingPaper(
         tlUser: ThanksLetterUser,
         command: RollingPaperRestoreCommand
     ) {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = command.rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = command.rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
             tlUser = tlUser,

@@ -36,4 +36,9 @@ interface GuestNoteCommandRepository {
     ): Long
 
     fun deleteBySeqs(guestNoteSeqs: List<Long>): Long
+
+    fun deleteUnacceptedBySeqsAndExpiredBefore(
+        guestNoteSeqs: List<Long>,
+        expiredBefore: LocalDateTime
+    ): Long
 }

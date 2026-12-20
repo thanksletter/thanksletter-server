@@ -15,8 +15,9 @@ internal class NoteDraftDetailQueryDslDao(
     private val queryFactory: JPAQueryFactory
 ) : NoteDraftDetailQueryRepository {
 
-    override fun findByUserSeqAndSavedAfter(
+    override fun findByUserSeqAndDraftIdAndSavedAfter(
         userSeq: Long,
+        draftId: String,
         savedAfter: LocalDateTime
     ): NoteDraftDto? {
         return queryFactory.select(
@@ -49,10 +50,9 @@ internal class NoteDraftDetailQueryDslDao(
             )
             .where(
                 nd.userSeq.eq(userSeq),
+                nd.draftId.eq(draftId),
                 nd.savedAt.gt(savedAfter)
             )
-            .orderBy(nd.savedAt.desc(), nd.seq.desc())
-            .limit(1)
             .fetchOne()
     }
 }

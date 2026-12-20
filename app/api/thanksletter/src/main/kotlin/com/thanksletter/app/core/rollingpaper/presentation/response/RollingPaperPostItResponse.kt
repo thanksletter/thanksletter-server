@@ -7,7 +7,9 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItT
 
 class RollingPaperPostItResponse(
     val postItId: String,
+    val authorUserSeq: Long?,
     val authorName: String,
+    val mine: Boolean,
     val content: String,
     val colorCode: RollingPaperPostItColor,
     val displayStyle: RollingPaperPostItDisplayStyle,
@@ -23,7 +25,9 @@ class RollingPaperPostItResponse(
         fun from(postIt: RollingPaperPostItDto): RollingPaperPostItResponse {
             return RollingPaperPostItResponse(
                 postItId = postIt.postItId,
+                authorUserSeq = postIt.authorUserSeq,
                 authorName = postIt.authorName,
+                mine = postIt.mine,
                 content = postIt.content,
                 colorCode = postIt.colorCode,
                 displayStyle = postIt.displayStyle,

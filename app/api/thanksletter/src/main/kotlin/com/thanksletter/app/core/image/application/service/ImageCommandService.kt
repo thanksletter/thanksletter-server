@@ -8,6 +8,7 @@ import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREA
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.domain.image.ImageType
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.image.entity.ImageJpaEntity
 import com.thanksletter.storage.rdb.core.image.entity.ImageUploadJpaEntity
 import com.thanksletter.storage.rdb.core.image.repository.ImageCommandRepository
@@ -53,20 +54,23 @@ class ImageCommandService(
         if (fileIds.isEmpty()) {
             return
         }
-        val uploads = imageUploadQueryRepository.findByUserSeqAndFileIdsForUpdate(
+        val uploads = imageUploadQueryRepository.findByUserSeqAndFileIds(
             userSeq = userSeq,
             fileIds = fileIds
         )
         if (uploads.size != fileIds.size) {
             throw ImageTypeException.from(codeAndMessage = IMAGE_UPLOAD_NOT_FOUND)
         }
-        if (imageQueryRepository.existsByFileIdsForUpdate(fileIds = fileIds)) {
+        if (imageQueryRepository.existsByFileIds(fileIds = fileIds)) {
+            throw ImageTypeException.from(codeAndMessage = IMAGE_ALREADY_USED)
+        }
+        val attachedCount = imageUploadCommandRepository.attachBySeqs(imageUploadSeqs = uploads.map { it.seq!! })
+        if (attachedCount != uploads.size.toLong()) {
             throw ImageTypeException.from(codeAndMessage = IMAGE_ALREADY_USED)
         }
         val uploadsByFileId = uploads.associateBy { it.fileId }
         fileIds.forEachIndexed { index, fileId ->
             val upload = uploadsByFileId.getValue(fileId)
-            upload.attach()
             imageCommandRepository.save(
                 image = ImageJpaEntity(
                     imageType = command.imageType,
@@ -125,16 +129,18 @@ class ImageCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
+    @DistributedLock(
+        name = "image-retention",
+        keys = ["'unattached'"],
+        leaseTime = 60
+    )
     override fun claimUnattachedImageUploads(imageUploadSeqs: List<Long>): List<ImageUploadCleanupDto> {
         if (imageUploadSeqs.isEmpty()) {
             return emptyList()
         }
-        // 첨부와 같은 업로드 행을 잠근 뒤, 대기 중 커밋된 첨부까지 다시 확인한다.
-        val uploads = imageUploadQueryRepository.findBySeqsForUpdate(imageUploadSeqs = imageUploadSeqs)
-        return uploads.filterNot { it.attached }.map {
-            it.markForDeletion()
-            ImageUploadCleanupDto.from(upload = it)
-        }
+        imageUploadCommandRepository.markForDeletionBySeqs(imageUploadSeqs = imageUploadSeqs)
+        return imageUploadQueryRepository.findMarkedForDeletionBySeqs(imageUploadSeqs = imageUploadSeqs)
+            .map { ImageUploadCleanupDto.from(upload = it) }
     }
 
     @Transactional

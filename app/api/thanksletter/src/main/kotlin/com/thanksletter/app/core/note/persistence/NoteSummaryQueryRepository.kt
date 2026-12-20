@@ -14,6 +14,8 @@ interface NoteSummaryQueryRepository {
         size: Int
     ): List<NoteReceivedSummaryDto>
 
+    fun countUnreadReceivedByRecipientUserSeq(recipientUserSeq: Long): Long
+
     fun findReceivedDetailByNoteSeqAndRecipientUserSeq(
         noteSeq: Long,
         recipientUserSeq: Long

@@ -5,6 +5,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCa
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperPostItDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkPreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.FRIEND_ROLLING_PAPER_NOT_FOUND
@@ -14,6 +15,7 @@ import com.thanksletter.app.core.rollingpaper.persistence.dto.RollingPaperPostIt
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createFriendRollingPaperHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperDetailHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperMembersHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperShareLinkPreviewHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperSharePreviewHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperSummariesHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createSharedRollingPaperDetailHandler
@@ -56,6 +58,7 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
                     RollingPaperPostItSummaryDto(
                         rollingPaperSeq = 3L,
                         postItId = "aB3xK9pQ2m",
+                        authorUserSeq = 2L,
                         authorName = "지민",
                         colorCode = YELLOW
                     )
@@ -103,6 +106,12 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
             passwordRequired = true
         )
         private const val SHARE_TOKEN = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
+        private const val SHARE_LINK_PREVIEW_PATH = "/api/rolling-papers/share/{shareToken}/preview"
+        private val SHARE_LINK_PREVIEW = RollingPaperShareLinkPreviewDto(
+            title = "개발팀 송년회",
+            ownerNickname = "가람",
+            ownerProfileImageUrl = "https://image.example.com/owner.jpg"
+        )
         private val ROLLING_PAPER_DETAIL = RollingPaperDetailDto(
             rollingPaperId = ROLLING_PAPER_ID,
             paperType = GROUP,
@@ -116,7 +125,9 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
             postIts = listOf(
                 RollingPaperPostItDto(
                     postItId = "aB3xK9pQ2m",
+                    authorUserSeq = 2L,
                     authorName = "지민",
+                    mine = false,
                     content = "올해도 고마웠어",
                     colorCode = YELLOW,
                     displayStyle = NOTE,
@@ -363,5 +374,32 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
         mockMvc.perform(get(SHARE_PREVIEW_PATH, SHARE_TOKEN))
             .andExpect(status().isNotFound)
             .andDo(createRollingPaperSharePreviewHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "로그인 없이 롤링 페이퍼 공유 링크 미리보기에 성공하면 200 응답을 받는다.")
+    fun rollingPaperShareLinkPreviewOkDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperShareLinkPreviewByShareToken(shareToken = SHARE_TOKEN)
+        } returns SHARE_LINK_PREVIEW
+
+        mockMvc.perform(get(SHARE_LINK_PREVIEW_PATH, SHARE_TOKEN))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.title").value(SHARE_LINK_PREVIEW.title))
+            .andExpect(jsonPath("$.data.ownerNickname").value(SHARE_LINK_PREVIEW.ownerNickname))
+            .andExpect(jsonPath("$.data.ownerProfileImageUrl").value(SHARE_LINK_PREVIEW.ownerProfileImageUrl))
+            .andDo(createRollingPaperShareLinkPreviewHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "없거나 공개를 중지한 공유 링크를 미리 보면 404 응답을 받는다.")
+    fun missingRollingPaperShareLinkPreviewNotFoundDocumentationTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperShareLinkPreviewByShareToken(shareToken = SHARE_TOKEN)
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(get(SHARE_LINK_PREVIEW_PATH, SHARE_TOKEN))
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperShareLinkPreviewHandler(identifier = IDENTIFIER))
     }
 }

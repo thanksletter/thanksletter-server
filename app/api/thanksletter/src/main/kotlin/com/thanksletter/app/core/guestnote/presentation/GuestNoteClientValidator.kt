@@ -101,7 +101,7 @@ class GuestNoteClientValidator {
         )
     }
 
-    private fun validateLinkToken(linkToken: String) {
+    fun validateLinkToken(linkToken: String) {
         if (!LINK_TOKEN_PATTERN.matches(input = linkToken)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,

@@ -3,13 +3,15 @@ package com.thanksletter.storage.rdb.core.guestnote.repository
 import java.time.LocalDateTime
 
 interface GuestNoteQueryRepository {
-    fun findUnacceptedSeqsExpiredBeforeForUpdate(
+    fun findUnacceptedSeqsExpiredBefore(
         expiredBefore: LocalDateTime,
         size: Int
     ): List<Long>
 
-    fun findAcceptedSeqsExpiredBeforeForUpdate(
+    fun findAcceptedSeqsExpiredBefore(
         expiredBefore: LocalDateTime,
         size: Int
     ): List<Long>
+
+    fun findSeqsBySeqs(guestNoteSeqs: List<Long>): List<Long>
 }

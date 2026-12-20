@@ -10,8 +10,6 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperMember
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperPostItJpaEntity.rollingPaperPostItJpaEntity as rpp
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
-import jakarta.persistence.LockModeType.PESSIMISTIC_READ
-import jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -46,20 +44,9 @@ internal class RollingPaperQueryDslDao(
             .fetchOne()
     }
 
-    override fun findActiveByShareTokenForShare(shareToken: String): RollingPaperJpaEntity? {
-        return queryFactory.selectFrom(rp)
-            .where(
-                rp._shareToken.eq(shareToken),
-                rp._deleted.isFalse
-            )
-            .setLockMode(PESSIMISTIC_READ)
-            .fetchOne()
-    }
-
-    override fun findByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity? {
+    override fun findByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity? {
         return queryFactory.selectFrom(rp)
             .where(rp.rollingPaperId.eq(rollingPaperId))
-            .setLockMode(PESSIMISTIC_WRITE)
             .fetchOne()
     }
 

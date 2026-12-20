@@ -46,6 +46,8 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         private const val SECOND_GROUP_ROLLING_PAPER_ID = "grSnd12345"
         private const val FRIEND_ROLLING_PAPER_ID = "frPer12345"
         private const val FRIEND_POST_IT_ID = "fP3xK9pQ2m"
+        private const val DELETED_SHARE_TOKEN = "rpDel12345xxxxxxxxxxxxxxxxxxxxxx"
+        private const val OWNER_PROFILE_IMAGE_URL = "https://image.example.com/owner.jpg"
         private val DELETED_AT: LocalDateTime = LocalDateTime.of(2026, 11, 27, 12, 0)
     }
 
@@ -103,6 +105,121 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             { assertEquals(DOTS, rollingPaperDetail.backgroundPattern) },
             { assertEquals("가람", rollingPaperDetail.ownerNickname) },
             { assertEquals(listOf(VISIBLE_POST_IT_ID), rollingPaperDetail.postIts.map { it.postItId }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "포스트잇을 조회하면 작성자 식별자와 내가 작성했는지 여부를 응답한다.")
+    fun postItAuthorTest() {
+        insertPostIt(
+            postItId = VISIBLE_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        insertPostIt(
+            postItId = HIDDEN_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OWNER_USER_SEQ
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+        )
+
+        assertAll(
+            { assertEquals(listOf(OTHER_USER_SEQ, OWNER_USER_SEQ), rollingPaperDetail.postIts.map { it.authorUserSeq }) },
+            { assertEquals(listOf(false, true), rollingPaperDetail.postIts.map { it.mine }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "익명 포스트잇을 조회하면 작성자 식별자를 응답하지 않는다.")
+    fun anonymousPostItAuthorTest() {
+        insertPostIt(
+            postItId = VISIBLE_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        jdbcTemplate.update(
+            "UPDATE rolling_paper_post_it SET author_name = '익명' WHERE id = ?",
+            VISIBLE_POST_IT_ID
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+        )
+
+        assertAll(
+            { assertEquals(listOf(VISIBLE_POST_IT_ID), rollingPaperDetail.postIts.map { it.postItId }) },
+            { assertNull(rollingPaperDetail.postIts[0].authorUserSeq) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "주인이 차단한 사용자의 포스트잇은 주인의 상세와 목록 조회에서 제외한다.")
+    fun blockedAuthorPostItTest() {
+        insertPostIt(
+            postItId = VISIBLE_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        insertUserBlock(
+            blockerUserSeq = OWNER_USER_SEQ,
+            blockedUserSeq = OTHER_USER_SEQ
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+        )
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertAll(
+            { assertTrue(rollingPaperDetail.postIts.isEmpty()) },
+            { assertTrue(rollingPaperSummaries[0].postIts.isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "주인이 차단한 사용자의 익명 포스트잇은 작성자를 알 수 없도록 상세와 목록 조회에 포함한다.")
+    fun blockedAnonymousAuthorPostItTest() {
+        insertPostIt(
+            postItId = VISIBLE_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        jdbcTemplate.update(
+            "UPDATE rolling_paper_post_it SET author_name = '익명' WHERE id = ?",
+            VISIBLE_POST_IT_ID
+        )
+        insertUserBlock(
+            blockerUserSeq = OWNER_USER_SEQ,
+            blockedUserSeq = OTHER_USER_SEQ
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+        )
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(VISIBLE_POST_IT_ID), rollingPaperDetail.postIts.map { it.postItId }) },
+            { assertEquals(listOf(VISIBLE_POST_IT_ID), rollingPaperSummaries[0].postIts.map { it.postItId }) }
         )
     }
 
@@ -257,6 +374,92 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             { assertFalse(preview.member) },
             { assertTrue(preview.passwordRequired) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "로그인하지 않고 공유 링크 미리보기를 조회하면 제목과 주인의 닉네임, 프로필 사진 주소를 응답한다.")
+    fun shareLinkPreviewTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+        jdbcTemplate.update(
+            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
+            OWNER_PROFILE_IMAGE_URL,
+            OWNER_USER_SEQ
+        )
+
+        val preview = rollingPaperQueryService.findRollingPaperShareLinkPreviewByShareToken(shareToken = SHARE_TOKEN)
+
+        assertAll(
+            { assertEquals("생일", preview.title) },
+            { assertEquals("가람", preview.ownerNickname) },
+            { assertEquals(OWNER_PROFILE_IMAGE_URL, preview.ownerProfileImageUrl) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 공유 링크 미리보기를 조회하면 제목과 만든 사람의 닉네임을 응답한다.")
+    fun groupShareLinkPreviewTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+
+        val preview = rollingPaperQueryService.findRollingPaperShareLinkPreviewByShareToken(shareToken = SHARE_TOKEN)
+
+        assertAll(
+            { assertEquals("생일", preview.title) },
+            { assertEquals("가람", preview.ownerNickname) },
+            { assertNull(preview.ownerProfileImageUrl) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "주인이 탈퇴한 공유 링크 미리보기를 조회하면 닉네임과 프로필 사진 주소는 null이다.")
+    fun withdrawnOwnerShareLinkPreviewTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+        updateUserDeleted(userSeq = OWNER_USER_SEQ)
+
+        val preview = rollingPaperQueryService.findRollingPaperShareLinkPreviewByShareToken(shareToken = SHARE_TOKEN)
+
+        assertAll(
+            { assertEquals("생일", preview.title) },
+            { assertNull(preview.ownerNickname) },
+            { assertNull(preview.ownerProfileImageUrl) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공개를 중지한 공유 링크 미리보기를 조회하면 RollingPaperTypeException이 발생한다.")
+    fun closedShareLinkPreviewTest() {
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findRollingPaperShareLinkPreviewByShareToken(shareToken = SHARE_TOKEN)
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "삭제된 롤링 페이퍼의 공유 링크 미리보기를 조회하면 RollingPaperTypeException이 발생한다.")
+    fun deletedShareLinkPreviewTest() {
+        insertRollingPaper(
+            rollingPaperId = DELETED_ROLLING_PAPER_ID,
+            userSeq = OTHER_USER_SEQ,
+            deleted = true
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findRollingPaperShareLinkPreviewByShareToken(shareToken = DELETED_SHARE_TOKEN)
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
     }
 
     @Test
@@ -639,11 +842,17 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "쓰기 락을 거는 조회를 다른 트랜잭션 없이 호출해도 롤링 페이퍼를 조회한다.")
-    fun standaloneRollingPaperForUpdateTest() {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = ROLLING_PAPER_ID)
+    @DisplayName(value = "삭제 여부와 관계없이 조회하면 삭제된 롤링 페이퍼도 조회한다.")
+    fun deletedRollingPaperEntityTest() {
+        insertRollingPaper(
+            rollingPaperId = DELETED_ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = true
+        )
 
-        assertEquals(ROLLING_PAPER_ID, rollingPaper.rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = DELETED_ROLLING_PAPER_ID)
+
+        assertEquals(DELETED_ROLLING_PAPER_ID, rollingPaper.rollingPaperId)
     }
 
     @Test

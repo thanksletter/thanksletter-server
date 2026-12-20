@@ -3,6 +3,7 @@ package com.thanksletter.app.core.rollingpaper.application.validator
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.domain.rollingpaper.RollingPaper
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -87,6 +88,26 @@ class RollingPaperValidator(
                     rollingPaperSeq = rollingPaper.seq!!,
                     userSeq = tlUser.userSeq
                 )
+        if (!member) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = detailMessage
+            )
+        }
+    }
+
+    fun validateAuthorParticipation(
+        rollingPaper: RollingPaper,
+        tlUser: ThanksLetterUser,
+        detailMessage: String
+    ) {
+        if (!rollingPaper.group || rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            return
+        }
+        val member = rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaper.seq,
+            userSeq = tlUser.userSeq
+        )
         if (!member) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,

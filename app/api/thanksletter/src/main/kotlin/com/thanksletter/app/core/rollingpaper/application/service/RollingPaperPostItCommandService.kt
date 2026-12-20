@@ -1,5 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.application.service
 
+import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
+import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
@@ -14,14 +16,18 @@ import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaper
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.ANONYMOUS_AUTHOR_NAME
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItReportCommandRepository
@@ -39,11 +45,11 @@ class RollingPaperPostItCommandService(
     private val rollingPaperPostItReportCommandRepository: RollingPaperPostItReportCommandRepository,
     private val rollingPaperPostItReportQueryRepository: RollingPaperPostItReportQueryRepository,
     private val userQueryService: UserQueryUseCase,
+    private val notificationCommandService: NotificationCommandUseCase,
     private val validator: RollingPaperValidator
 ) : RollingPaperPostItCommandUseCase {
 
     companion object {
-        private const val ANONYMOUS_AUTHOR_NAME = "익명"
         private val SECURE_RANDOM = SecureRandom()
     }
 
@@ -66,11 +72,20 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-write",
+        keys = ["#rollingPaperId"],
+        waitTime = 3
+    )
     override fun createSharedRollingPaperPostIt(
         tlUser: ThanksLetterUser,
+        rollingPaperId: String,
         command: RollingPaperSharedPostItCreateCommand
     ): String {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareTokenForShare(shareToken = command.shareToken)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
+        if (rollingPaper.rollingPaperId != rollingPaperId) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
         validator.validateParticipant(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -93,13 +108,18 @@ class RollingPaperPostItCommandService(
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
         }
         val postIt = postItEntity.toEntity()
-        rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
+        val rollingPaper = rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
         if (!postIt.isEditableBy(userSeq = tlUser.userSeq)) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
                 detailMessage = "포스트잇을 수정할 권한이 없습니다."
             )
         }
+        validator.validateAuthorParticipation(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "포스트잇을 수정할 권한이 없습니다."
+        )
         postItEntity.updateContent(
             content = command.content,
             colorCode = command.colorCode,
@@ -111,11 +131,16 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-post-it-write",
+        keys = ["#command.postItId"],
+        waitTime = 3
+    )
     override fun updateRollingPaperPostItLayout(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItLayoutUpdateCommand
     ) {
-        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItIdForUpdate(postItId = command.postItId)
+        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
         if (postItEntity.deleted || postItEntity.isHidden()) {
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
         }
@@ -131,6 +156,11 @@ class RollingPaperPostItCommandService(
                 detailMessage = "포스트잇 배치를 변경할 권한이 없습니다."
             )
         }
+        validator.validateAuthorParticipation(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "포스트잇 배치를 변경할 권한이 없습니다."
+        )
         postItEntity.updateLayout(
             positionX = command.positionX,
             positionY = command.positionY,
@@ -196,11 +226,16 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-post-it-write",
+        keys = ["#command.postItId"],
+        waitTime = 3
+    )
     override fun reportRollingPaperPostIt(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItReportCommand
     ) {
-        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItIdForUpdate(postItId = command.postItId)
+        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
         if (postItEntity.deleted || postItEntity.isHidden()) {
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
         }
@@ -230,16 +265,22 @@ class RollingPaperPostItCommandService(
         rollingPaper: RollingPaperJpaEntity,
         command: RollingPaperPostItCreateCommand
     ): String {
+        val authorName = findAuthorName(
+            tlUser = tlUser,
+            command = command
+        )
         val newPostIt = command.toEntity(
             postItId = generateAlphanumeric(length = ID_LENGTH),
             rollingPaperSeq = rollingPaper.seq!!,
             authorUserSeq = tlUser.userSeq,
-            authorName = findAuthorName(
-                tlUser = tlUser,
-                command = command
-            )
+            authorName = authorName
         )
         val postIt = rollingPaperPostItCommandRepository.save(postIt = newPostIt)
+        notifyPostItReceived(
+            tlUser = tlUser,
+            rollingPaper = rollingPaper,
+            authorName = authorName
+        )
         return postIt.postItId
     }
 
@@ -261,6 +302,26 @@ class RollingPaperPostItCommandService(
             )
         }
         return nickname
+    }
+
+    private fun notifyPostItReceived(
+        tlUser: ThanksLetterUser,
+        rollingPaper: RollingPaperJpaEntity,
+        authorName: String
+    ) {
+        if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            return
+        }
+        notificationCommandService.createNotification(
+            command = NotificationCreateCommand(
+                userSeq = rollingPaper.userSeq,
+                type = POST_IT_RECEIVED,
+                actorUserSeq = tlUser.userSeq,
+                actorName = authorName,
+                targetId = rollingPaper.rollingPaperId,
+                targetTitle = rollingPaper.title
+            )
+        )
     }
 
     private fun generateAlphanumeric(length: Int): String {

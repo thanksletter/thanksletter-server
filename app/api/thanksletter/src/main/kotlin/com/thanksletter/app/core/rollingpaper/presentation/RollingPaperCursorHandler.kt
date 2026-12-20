@@ -106,16 +106,6 @@ class RollingPaperCursorHandler(
         )
     }
 
-    override fun afterConnectionClosed(
-        session: WebSocketSession,
-        status: CloseStatus
-    ) {
-        sessionRegistry.leaveConnection(
-            rollingPaperId = session.attributes.getValue(ROLLING_PAPER_ID_ATTRIBUTE) as String,
-            connectionId = session.id
-        )
-    }
-
     fun closeUserSessions(
         rollingPaperId: String,
         userSeq: Long
