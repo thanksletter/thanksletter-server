@@ -35,6 +35,9 @@ class NoteClientValidator {
         const val INVALID_DRAFT_MESSAGE = "작성 중인 쪽지가 올바르지 않습니다."
         private val DRAFT_ID_PATTERN = Regex(pattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         const val NOTE_SEQS_MAX_SIZE = 50
+        const val KEYWORD_MAX_LENGTH = 50
+        const val KEYWORD_EMPTY_MESSAGE = "검색어를 입력해 주세요."
+        const val KEYWORD_TOO_LONG_MESSAGE = "검색어는 ${KEYWORD_MAX_LENGTH}자까지 입력할 수 있습니다."
         const val NOTE_SEQ_INVALID_MESSAGE = "쪽지가 올바르지 않습니다."
         const val NOTE_SEQS_SIZE_MESSAGE = "쪽지는 한 번에 1개에서 ${NOTE_SEQS_MAX_SIZE}개까지 선택할 수 있습니다."
     }
@@ -90,6 +93,23 @@ class NoteClientValidator {
                 detailMessage = NOTE_SEQ_INVALID_MESSAGE
             )
         }
+    }
+
+    fun validateNoteSearchKeyword(keyword: String?): String {
+        val trimmedKeyword = keyword?.trim()
+        if (trimmedKeyword.isNullOrEmpty()) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = KEYWORD_EMPTY_MESSAGE
+            )
+        }
+        if (KEYWORD_MAX_LENGTH < trimmedKeyword.codePointCount(0, trimmedKeyword.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = KEYWORD_TOO_LONG_MESSAGE
+            )
+        }
+        return trimmedKeyword
     }
 
     fun validateNoteRemoveRequest(

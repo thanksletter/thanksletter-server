@@ -14,16 +14,21 @@ import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMember
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_JOIN_LOCKED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_PASSWORD_MISMATCH
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_RESTORE_EXPIRED
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperPasswordMismatchException
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.domain.rollingpaper.RollingPaperJoinLockPolicy
+import com.thanksletter.domain.rollingpaper.RollingPaperJoinLockPolicy.MAX_FAILED_ATTEMPTS
 import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.DistributedLock
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.SHARE_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
@@ -31,8 +36,14 @@ import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperCom
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPasswordFailureCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPasswordFailureQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
 import java.security.SecureRandom
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
+import java.time.temporal.ChronoUnit.SECONDS
 import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -47,6 +58,8 @@ class RollingPaperCommandService(
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
     private val rollingPaperInvitationQueryRepository: RollingPaperInvitationQueryRepository,
+    private val rollingPaperPasswordFailureCommandRepository: RollingPaperPasswordFailureCommandRepository,
+    private val rollingPaperPasswordFailureQueryRepository: RollingPaperPasswordFailureQueryRepository,
     private val passwordEncoder: PasswordEncoder,
     private val validator: RollingPaperValidator,
     private val eventPublisher: ApplicationEventPublisher
@@ -200,7 +213,7 @@ class RollingPaperCommandService(
         )
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = [RollingPaperPasswordMismatchException::class])
     override fun joinRollingPaperByShareToken(
         tlUser: ThanksLetterUser,
         command: RollingPaperJoinCommand
@@ -220,12 +233,22 @@ class RollingPaperCommandService(
         if (rollingPaper.isLinkClosed()) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
-        val passwordHash = rollingPaper.passwordHash
-        if (passwordHash != null && (command.password == null || !passwordEncoder.matches(command.password, passwordHash))) {
-            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_PASSWORD_MISMATCH)
+        if (member != null && member.removedByOwner) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "내보낸 멤버는 롤링 페이퍼를 만든 사용자의 초대를 받아야 다시 참여할 수 있습니다."
+            )
         }
+        validateJoinPassword(
+            tlUser = tlUser,
+            rollingPaper = rollingPaper,
+            command = command
+        )
         if (member != null) {
-            member.rejoin()
+            rejoinLeftMember(
+                rollingPaperSeq = rollingPaperSeq,
+                userSeq = tlUser.userSeq
+            )
         } else {
             rollingPaperMemberCommandRepository.save(
                 rollingPaperMember = RollingPaperMemberJpaEntity(
@@ -245,6 +268,11 @@ class RollingPaperCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-member-write",
+        keys = ["#rollingPaperId + ':' + #tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun leaveRollingPaper(
         tlUser: ThanksLetterUser,
         rollingPaperId: String
@@ -273,6 +301,11 @@ class RollingPaperCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-member-write",
+        keys = ["#rollingPaperId + ':' + #memberUserSeq"],
+        waitTime = 3
+    )
     override fun removeRollingPaperMember(
         tlUser: ThanksLetterUser,
         rollingPaperId: String,
@@ -294,13 +327,115 @@ class RollingPaperCommandService(
             rollingPaperSeq = rollingPaper.seq!!,
             userSeq = memberUserSeq
         ) ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_MEMBER_NOT_FOUND)
-        member.leave()
+        if (rollingPaper.isGroup()) {
+            member.removeByOwner()
+            cancelPendingInvitation(
+                rollingPaperSeq = rollingPaper.seq!!,
+                inviteeUserSeq = memberUserSeq
+            )
+        } else {
+            member.leave()
+        }
         eventPublisher.publishEvent(
             RollingPaperMemberLeftDto(
                 rollingPaperId = rollingPaper.rollingPaperId,
                 userSeq = memberUserSeq
             )
         )
+    }
+
+    private fun rejoinLeftMember(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ) {
+        val rejoinedCount = rollingPaperMemberCommandRepository.rejoinLeftMemberByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = userSeq
+        )
+        if (rejoinedCount == 0L) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "내보낸 멤버는 롤링 페이퍼를 만든 사용자의 초대를 받아야 다시 참여할 수 있습니다."
+            )
+        }
+    }
+
+    private fun validateJoinPassword(
+        tlUser: ThanksLetterUser,
+        rollingPaper: RollingPaperJpaEntity,
+        command: RollingPaperJoinCommand
+    ) {
+        val passwordHash = rollingPaper.passwordHash ?: return
+        val rollingPaperSeq = rollingPaper.seq!!
+        val joinedAt = command.joinedAt.truncatedTo(SECONDS)
+        val lockedUntil = rollingPaperPasswordFailureQueryRepository.findLockedUntilByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = tlUser.userSeq
+        )
+        val locked = RollingPaperJoinLockPolicy.isLocked(
+            lockedUntil = lockedUntil?.toInstant(UTC),
+            now = joinedAt
+        )
+        if (locked) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_JOIN_LOCKED)
+        }
+        if (command.password == null) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_PASSWORD_MISMATCH)
+        }
+        if (!passwordEncoder.matches(command.password, passwordHash)) {
+            recordPasswordFailure(
+                rollingPaperSeq = rollingPaperSeq,
+                userSeq = tlUser.userSeq,
+                failedAt = joinedAt
+            )
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_PASSWORD_MISMATCH)
+        }
+        val lockedAttemptCount = rollingPaperPasswordFailureCommandRepository.updateLockedAttemptAtByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = tlUser.userSeq,
+            attemptedAt = LocalDateTime.ofInstant(joinedAt, UTC)
+        )
+        if (lockedAttemptCount > 0) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_JOIN_LOCKED)
+        }
+        rollingPaperPasswordFailureCommandRepository.resetFailedAttemptCountByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = tlUser.userSeq,
+            resetAt = LocalDateTime.ofInstant(joinedAt, UTC)
+        )
+    }
+
+    private fun recordPasswordFailure(
+        rollingPaperSeq: Long,
+        userSeq: Long,
+        failedAt: Instant
+    ) {
+        val lockedUntil = RollingPaperJoinLockPolicy.calculateLockedUntil(now = failedAt)
+        rollingPaperPasswordFailureCommandRepository.increaseFailedAttemptCountByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = userSeq,
+            failedAt = LocalDateTime.ofInstant(failedAt, UTC)
+        )
+        rollingPaperPasswordFailureCommandRepository.lockByRollingPaperSeqAndUserSeqAndMaxFailedAttempts(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = userSeq,
+            maxFailedAttempts = MAX_FAILED_ATTEMPTS,
+            lockedUntil = LocalDateTime.ofInstant(lockedUntil, UTC),
+            lockedAt = LocalDateTime.ofInstant(failedAt, UTC)
+        )
+    }
+
+    private fun cancelPendingInvitation(
+        rollingPaperSeq: Long,
+        inviteeUserSeq: Long
+    ) {
+        val invitation = rollingPaperInvitationQueryRepository.findByRollingPaperSeqAndInviteeUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            inviteeUserSeq = inviteeUserSeq
+        )
+        if (invitation != null && invitation.isPending()) {
+            invitation.cancel()
+        }
     }
 
     private fun generateAlphanumeric(length: Int): String {

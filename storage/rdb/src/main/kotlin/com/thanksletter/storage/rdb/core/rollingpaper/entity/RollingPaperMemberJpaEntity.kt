@@ -20,14 +20,27 @@ class RollingPaperMemberJpaEntity(
     val rollingPaperSeq: Long,
 
     @Column(name = "user_seq")
-    val userSeq: Long
+    val userSeq: Long,
+
+    @Column(name = "removed_by_owner")
+    private var _removedByOwner: Boolean = false
 ) : BaseEntity() {
+
+    val removedByOwner: Boolean
+        get() = _removedByOwner
 
     fun leave() {
         this._deleted = true
+        this._removedByOwner = false
+    }
+
+    fun removeByOwner() {
+        this._deleted = true
+        this._removedByOwner = true
     }
 
     fun rejoin() {
         this._deleted = false
+        this._removedByOwner = false
     }
 }

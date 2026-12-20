@@ -278,8 +278,8 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "나에게 받기 주인이 아닌 사용자가 아이디로 포스트잇을 작성하면 CommonException이 발생한다.")
-    fun visitorPostItCreateByRollingPaperIdTest() {
+    @DisplayName(value = "나에게 받기에 참여하지 않은 사용자가 아이디로 포스트잇을 작성하면 CommonException이 발생한다.")
+    fun nonMemberPersonalPostItCreateByRollingPaperIdTest() {
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
@@ -292,6 +292,127 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "다른 사용자의 나에게 받기에 참여한 멤버는 아이디로 포스트잇을 작성할 수 있다.")
+    fun memberPersonalPostItCreateByRollingPaperIdTest() {
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = createPostItCreateCommand(
+                rollingPaperId = ROLLING_PAPER_ID,
+                anonymous = false,
+                authorName = INPUT_AUTHOR_NAME
+            )
+        )
+
+        assertEquals(AUTHOR_USER_SEQ, findPostItRow(postItId = postItId)["author_user_seq"])
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기에서 나간 사용자가 아이디로 포스트잇을 작성하면 CommonException이 발생한다.")
+    fun leftMemberPersonalPostItCreateByRollingPaperIdTest() {
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+        updateRollingPaperMemberDeleted(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.createRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = createPostItCreateCommand(
+                    rollingPaperId = ROLLING_PAPER_ID,
+                    anonymous = false,
+                    authorName = INPUT_AUTHOR_NAME
+                )
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크를 공개 중지한 나에게 받기에 참여한 멤버가 아이디로 포스트잇을 작성하면 RollingPaperTypeException이 발생한다.")
+    fun closedPersonalPostItCreateByRollingPaperIdTest() {
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperPostItCommandService.createRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = createPostItCreateCommand(
+                    rollingPaperId = ROLLING_PAPER_ID,
+                    anonymous = false,
+                    authorName = INPUT_AUTHOR_NAME
+                )
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 주인이 차단한 멤버가 아이디로 포스트잇을 작성하면 RollingPaperTypeException이 발생한다.")
+    fun blockedMemberPersonalPostItCreateByRollingPaperIdTest() {
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+        insertUserBlock(
+            blockerUserSeq = OWNER_USER_SEQ,
+            blockedUserSeq = AUTHOR_USER_SEQ
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperPostItCommandService.createRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = createPostItCreateCommand(
+                    rollingPaperId = ROLLING_PAPER_ID,
+                    anonymous = false,
+                    authorName = INPUT_AUTHOR_NAME
+                )
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 주인을 차단한 멤버가 아이디로 포스트잇을 작성하면 RollingPaperTypeException이 발생한다.")
+    fun blockingMemberPersonalPostItCreateByRollingPaperIdTest() {
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+        insertUserBlock(
+            blockerUserSeq = AUTHOR_USER_SEQ,
+            blockedUserSeq = OWNER_USER_SEQ
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperPostItCommandService.createRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = createPostItCreateCommand(
+                    rollingPaperId = ROLLING_PAPER_ID,
+                    anonymous = false,
+                    authorName = INPUT_AUTHOR_NAME
+                )
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
     }
 
     @Test
