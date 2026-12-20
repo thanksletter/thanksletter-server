@@ -661,4 +661,46 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
             { assertEquals(results.all { it.isSuccess }, friendCreated) }
         )
     }
+
+    @Test
+    @DisplayName(value = "같은 요청의 수락과 거절을 동시에 처리해도 하나만 성공하고 처리 결과와 친구 관계가 일치한다.")
+    fun concurrentFriendRequestAcceptAndDeclineTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        val friendRequestSeq = findFriendRequestSeq(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ
+        )
+        val tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ)
+
+        val results = ConcurrencyExecutor.run(
+            tasks = listOf(
+                {
+                    friendRequestCommandService.acceptFriendRequest(
+                        tlUser = tlUser,
+                        friendRequestSeq = friendRequestSeq
+                    )
+                },
+                {
+                    friendRequestCommandService.declineFriendRequest(
+                        tlUser = tlUser,
+                        friendRequestSeq = friendRequestSeq
+                    )
+                }
+            )
+        )
+
+        val accepted = results[0].isSuccess
+        val status = if (accepted) ACCEPTED else DECLINED
+        val exception = results.firstNotNullOf { it.exceptionOrNull() } as FriendTypeException
+        assertAll(
+            { assertEquals(1, results.count { it.isSuccess }) },
+            { assertEquals(FRIEND_REQUEST_ALREADY_HANDLED, exception.codeAndMessage) },
+            { assertEquals(status.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
+            { assertEquals(accepted, findFriendRows().isNotEmpty()) }
+        )
+    }
 }
