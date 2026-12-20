@@ -23,6 +23,7 @@ import org.springframework.context.SmartLifecycle
 internal class QueryWarmUpLifecycleTest {
 
     companion object {
+        private const val ROUND_COUNT = 2
         private const val WEB_SERVER_PHASE = SmartLifecycle.DEFAULT_PHASE - 2048
         private val WARM_UP_TIMEOUT: Duration = Duration.ofSeconds(30)
         private val SHORT_WARM_UP_TIMEOUT: Duration = Duration.ofMillis(200)
@@ -43,7 +44,7 @@ internal class QueryWarmUpLifecycleTest {
     fun queryWarmUpTest() {
         queryWarmUpLifecycle.start()
 
-        verify(exactly = 1) {
+        verify(exactly = ROUND_COUNT) {
             friendQueryService.findFriendSummariesByCursor(
                 tlUser = any(),
                 cursor = any()
@@ -61,6 +62,30 @@ internal class QueryWarmUpLifecycleTest {
             { assertTrue(queryWarmUpLifecycle.isRunning) },
             { assertTrue(queryWarmUpLifecycle.phase < WEB_SERVER_PHASE) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼 목록 조회에 실패해도 롤링 페이퍼 초대 조회를 실행하고 다음 회차에 다시 조회한다.")
+    fun queryWarmUpPartialFailureTest() {
+        every {
+            rollingPaperQueryService.findRollingPaperSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+        } throws IllegalStateException() andThen emptyList()
+
+        queryWarmUpLifecycle.start()
+
+        verify(exactly = ROUND_COUNT) {
+            rollingPaperQueryService.findRollingPaperSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+            rollingPaperInvitationQueryService.findReceivedRollingPaperInvitationSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+        }
     }
 
     @Test

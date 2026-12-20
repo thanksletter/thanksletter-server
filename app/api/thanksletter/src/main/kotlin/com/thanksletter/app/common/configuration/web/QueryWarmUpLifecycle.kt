@@ -31,6 +31,7 @@ class QueryWarmUpLifecycle(
         private const val ABSENT_SESSION_ID = ""
         private const val PAGE_SIZE = 20
         private const val PHASE_BEFORE_WEB_SERVER = 0
+        private const val ROUND_COUNT = 2
         private val WARM_UP_TIMEOUT: Duration = Duration.ofSeconds(30)
     }
 
@@ -38,7 +39,7 @@ class QueryWarmUpLifecycle(
     private var running = false
 
     override fun start() {
-        val warmUpThread = thread(isDaemon = true) { executeQueriesSafely() }
+        val warmUpThread = thread(isDaemon = true) { executeQueries() }
         warmUpThread.join(warmUpTimeout.toMillis())
         if (warmUpThread.isAlive) {
             log.warn("서버 시작 전 조회 사전 실행이 제한 시간을 초과했습니다.")
@@ -58,15 +59,32 @@ class QueryWarmUpLifecycle(
         return PHASE_BEFORE_WEB_SERVER
     }
 
-    private fun executeQueriesSafely() {
-        try {
-            executeQueries()
-        } catch (exception: Exception) {
-            log.warn("서버 시작 전 조회 사전 실행에 실패했습니다.", exception)
+    private fun executeQueries() {
+        val queries = createQueries()
+        repeat(times = ROUND_COUNT) { round ->
+            queries.forEach {
+                executeQuery(
+                    query = it,
+                    lastRound = round == ROUND_COUNT - 1
+                )
+            }
         }
     }
 
-    private fun executeQueries() {
+    private fun executeQuery(
+        query: () -> Any?,
+        lastRound: Boolean
+    ) {
+        try {
+            query()
+        } catch (exception: Exception) {
+            if (lastRound) {
+                log.warn("서버 시작 전 조회 사전 실행에 실패했습니다.", exception)
+            }
+        }
+    }
+
+    private fun createQueries(): List<() -> Any?> {
         val tlUser = ThanksLetterUser.of(
             userSeq = ABSENT_USER_SEQ,
             sessionId = ABSENT_SESSION_ID
@@ -75,40 +93,58 @@ class QueryWarmUpLifecycle(
             index = null,
             limit = PAGE_SIZE
         )
-        userQueryService.findNicknameByUserSeq(userSeq = ABSENT_USER_SEQ)
-        userQueryService.existsAllCurrentTermsAgreementByUserSeq(userSeq = ABSENT_USER_SEQ)
-        friendQueryService.findFriendSummariesByCursor(
-            tlUser = tlUser,
-            cursor = cursor
-        )
-        friendRequestQueryService.findReceivedFriendRequestSummariesByCursor(
-            tlUser = tlUser,
-            cursor = cursor
-        )
-        friendRequestQueryService.findSentFriendRequestSummariesByCursor(
-            tlUser = tlUser,
-            cursor = cursor
-        )
-        noteQueryService.findReceivedNoteSummariesByCursor(
-            tlUser = tlUser,
-            cursor = cursor
-        )
-        noteQueryService.findSentNoteSummariesByCursor(
-            tlUser = tlUser,
-            cursor = cursor
-        )
-        noteQueryService.findTrashNoteSummariesByCursor(
-            tlUser = tlUser,
-            cursor = cursor,
-            now = Instant.now()
-        )
-        rollingPaperQueryService.findRollingPaperSummariesByCursor(
-            tlUser = tlUser,
-            cursor = cursor
-        )
-        rollingPaperInvitationQueryService.findReceivedRollingPaperInvitationSummariesByCursor(
-            tlUser = tlUser,
-            cursor = cursor
+        return listOf(
+            { userQueryService.findNicknameByUserSeq(userSeq = ABSENT_USER_SEQ) },
+            { userQueryService.existsAllCurrentTermsAgreementByUserSeq(userSeq = ABSENT_USER_SEQ) },
+            {
+                friendQueryService.findFriendSummariesByCursor(
+                    tlUser = tlUser,
+                    cursor = cursor
+                )
+            },
+            {
+                friendRequestQueryService.findReceivedFriendRequestSummariesByCursor(
+                    tlUser = tlUser,
+                    cursor = cursor
+                )
+            },
+            {
+                friendRequestQueryService.findSentFriendRequestSummariesByCursor(
+                    tlUser = tlUser,
+                    cursor = cursor
+                )
+            },
+            {
+                noteQueryService.findReceivedNoteSummariesByCursor(
+                    tlUser = tlUser,
+                    cursor = cursor
+                )
+            },
+            {
+                noteQueryService.findSentNoteSummariesByCursor(
+                    tlUser = tlUser,
+                    cursor = cursor
+                )
+            },
+            {
+                noteQueryService.findTrashNoteSummariesByCursor(
+                    tlUser = tlUser,
+                    cursor = cursor,
+                    now = Instant.now()
+                )
+            },
+            {
+                rollingPaperQueryService.findRollingPaperSummariesByCursor(
+                    tlUser = tlUser,
+                    cursor = cursor
+                )
+            },
+            {
+                rollingPaperInvitationQueryService.findReceivedRollingPaperInvitationSummariesByCursor(
+                    tlUser = tlUser,
+                    cursor = cursor
+                )
+            }
         )
     }
 }

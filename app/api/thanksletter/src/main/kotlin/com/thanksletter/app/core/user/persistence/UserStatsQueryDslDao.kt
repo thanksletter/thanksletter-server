@@ -1,5 +1,8 @@
 package com.thanksletter.app.core.user.persistence
 
+import com.querydsl.core.types.Projections
+import com.querydsl.jpa.JPAExpressions
+import com.querydsl.jpa.JPQLQuery
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
 import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
@@ -8,6 +11,7 @@ import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntit
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperJpaEntity.rollingPaperJpaEntity as rp
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperPostItJpaEntity.rollingPaperPostItJpaEntity as rpp
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
+import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
 import org.springframework.stereotype.Repository
 
@@ -17,17 +21,31 @@ internal class UserStatsQueryDslDao(
 ) : UserStatsQueryRepository {
 
     override fun findByUserSeq(userSeq: Long): UserStatsDto {
-        return UserStatsDto(
-            receivedNoteCount = countReceivedNotes(userSeq = userSeq),
-            sentNoteCount = countSentNotes(userSeq = userSeq),
-            friendCount = countFriends(userSeq = userSeq),
-            postItCount = countPersonalRollingPaperPostIts(userSeq = userSeq),
-            rollingPaperCount = countOwnedRollingPapers(userSeq = userSeq)
+        val me = QUserJpaEntity("me")
+        return queryFactory.select(
+            Projections.constructor(
+                UserStatsDto::class.java,
+                countReceivedNotes(userSeq = userSeq),
+                countSentNotes(userSeq = userSeq),
+                countFriends(userSeq = userSeq),
+                countPersonalRollingPaperPostIts(userSeq = userSeq),
+                countOwnedRollingPapers(userSeq = userSeq)
+            )
         )
+            .from(me)
+            .where(me.seq.eq(userSeq))
+            .fetchOne()
+            ?: UserStatsDto(
+                receivedNoteCount = 0L,
+                sentNoteCount = 0L,
+                friendCount = 0L,
+                postItCount = 0L,
+                rollingPaperCount = 0L
+            )
     }
 
-    private fun countReceivedNotes(userSeq: Long): Long {
-        return queryFactory.select(n.count())
+    private fun countReceivedNotes(userSeq: Long): JPQLQuery<Long> {
+        return JPAExpressions.select(n.count())
             .from(n)
             .leftJoin(ub).on(
                 ub.blockerUserSeq.eq(userSeq),
@@ -42,11 +60,10 @@ internal class UserStatsQueryDslDao(
                 n._reportedAt.isNull,
                 ub.seq.isNull
             )
-            .fetchOne() ?: 0L
     }
 
-    private fun countSentNotes(userSeq: Long): Long {
-        return queryFactory.select(n.count())
+    private fun countSentNotes(userSeq: Long): JPQLQuery<Long> {
+        return JPAExpressions.select(n.count())
             .from(n)
             .leftJoin(ub).on(
                 ub.blockerUserSeq.eq(userSeq),
@@ -60,11 +77,10 @@ internal class UserStatsQueryDslDao(
                 n._senderDeletedAt.isNull,
                 ub.seq.isNull
             )
-            .fetchOne() ?: 0L
     }
 
-    private fun countFriends(userSeq: Long): Long {
-        return queryFactory.select(f.count())
+    private fun countFriends(userSeq: Long): JPQLQuery<Long> {
+        return JPAExpressions.select(f.count())
             .from(f)
             .join(u).on(u.seq.eq(f.target))
             .leftJoin(ub).on(
@@ -78,11 +94,10 @@ internal class UserStatsQueryDslDao(
                 u._deleted.isFalse,
                 ub.seq.isNull
             )
-            .fetchOne() ?: 0L
     }
 
-    private fun countPersonalRollingPaperPostIts(userSeq: Long): Long {
-        return queryFactory.select(rpp.count())
+    private fun countPersonalRollingPaperPostIts(userSeq: Long): JPQLQuery<Long> {
+        return JPAExpressions.select(rpp.count())
             .from(rpp)
             .join(rp).on(rp.seq.eq(rpp.rollingPaperSeq))
             .where(
@@ -92,16 +107,14 @@ internal class UserStatsQueryDslDao(
                 rpp._deleted.isFalse,
                 rpp.hiddenAt.isNull
             )
-            .fetchOne() ?: 0L
     }
 
-    private fun countOwnedRollingPapers(userSeq: Long): Long {
-        return queryFactory.select(rp.count())
+    private fun countOwnedRollingPapers(userSeq: Long): JPQLQuery<Long> {
+        return JPAExpressions.select(rp.count())
             .from(rp)
             .where(
                 rp.userSeq.eq(userSeq),
                 rp._deleted.isFalse
             )
-            .fetchOne() ?: 0L
     }
 }
