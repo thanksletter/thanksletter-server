@@ -11,16 +11,6 @@ internal class NoteDraftQueryDslDao(
     private val queryFactory: JPAQueryFactory
 ) : NoteDraftQueryRepository {
 
-    override fun findLatestSeqByUserSeqForUpdate(userSeq: Long): Long? {
-        return queryFactory.select(nd.seq)
-            .from(nd)
-            .where(nd.userSeq.eq(userSeq))
-            .orderBy(nd.savedAt.desc(), nd.seq.desc())
-            .setLockMode(PESSIMISTIC_WRITE)
-            .limit(1)
-            .fetchOne()
-    }
-
     override fun countByUserSeqAndSavedAfter(
         userSeq: Long,
         savedAfter: LocalDateTime

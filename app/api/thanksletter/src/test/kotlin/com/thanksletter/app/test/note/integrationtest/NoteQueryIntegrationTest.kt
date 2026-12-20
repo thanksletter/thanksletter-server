@@ -2,6 +2,7 @@ package com.thanksletter.app.test.note.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
@@ -24,6 +25,8 @@ import org.springframework.beans.factory.annotation.Autowired
 internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
     companion object {
+        private const val DRAFT_ID = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        private const val OTHER_DRAFT_ID = "7cd31c1b-787d-4691-9d24-7764b9a39015"
         private const val SENDER_USER_SEQ = 1L
         private const val RECIPIENT_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
@@ -688,24 +691,32 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             savedAt = SENT_AT
         )
         insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "다른 쪽지",
+            savedAt = SENT_AT,
+            draftId = OTHER_DRAFT_ID
+        )
+        insertNoteDraft(
             userSeq = OTHER_USER_SEQ,
             recipientUserSeq = null,
             content = "다른 사람이 작성 중",
             savedAt = SENT_AT
         )
 
-        val draft = noteQueryService.findNoteDraft(
+        val draft = noteQueryService.findNoteDraftByDraftId(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            draftId = DRAFT_ID,
             now = SENT_AT.toInstant(UTC)
         )
 
         assertAll(
-            { assertEquals("615d7027-7dc2-49b7-a952-9e341fb39337", draft?.draftId) },
-            { assertEquals(RECIPIENT_USER_SEQ, draft?.recipientUserSeq) },
-            { assertEquals("민서", draft?.recipientNickname) },
-            { assertEquals("작성 중", draft?.content) },
-            { assertEquals("지민", draft?.signature) },
-            { assertEquals(SENT_AT, draft?.savedAt) }
+            { assertEquals(DRAFT_ID, draft.draftId) },
+            { assertEquals(RECIPIENT_USER_SEQ, draft.recipientUserSeq) },
+            { assertEquals("민서", draft.recipientNickname) },
+            { assertEquals("작성 중", draft.content) },
+            { assertEquals("지민", draft.signature) },
+            { assertEquals(SENT_AT, draft.savedAt) }
         )
     }
 
@@ -738,18 +749,19 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             savedAt = SENT_AT
         )
 
-        val draft = noteQueryService.findNoteDraft(
+        val draft = noteQueryService.findNoteDraftByDraftId(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            draftId = DRAFT_ID,
             now = SENT_AT.toInstant(UTC)
         )
 
-        assertEquals("작성 중", draft?.content)
-        assertNull(draft?.recipientUserSeq)
-        assertNull(draft?.recipientNickname)
+        assertEquals("작성 중", draft.content)
+        assertNull(draft.recipientUserSeq)
+        assertNull(draft.recipientNickname)
     }
 
     @Test
-    @DisplayName(value = "나를 차단한 친구는 받는 사람으로 유지하고 저장한 지 90일이 되면 쪽지를 숨긴다.")
+    @DisplayName(value = "나를 차단한 친구는 받는 사람으로 유지하고 저장한 지 90일이 되면 쪽지를 찾을 수 없다.")
     fun draftExpirationTest() {
         insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
         insertUserBlock(blockerUserSeq = RECIPIENT_USER_SEQ, blockedUserSeq = SENDER_USER_SEQ)
@@ -762,15 +774,54 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
         val expiresAt = SENT_AT.plusDays(90).toInstant(UTC)
 
-        val draft = noteQueryService.findNoteDraft(tlUser = user, now = expiresAt.minusSeconds(1))
+        val draft = noteQueryService.findNoteDraftByDraftId(tlUser = user, draftId = DRAFT_ID, now = expiresAt.minusSeconds(1))
 
-        assertEquals(RECIPIENT_USER_SEQ, draft?.recipientUserSeq)
-        assertNull(noteQueryService.findNoteDraft(tlUser = user, now = expiresAt))
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findNoteDraftByDraftId(tlUser = user, draftId = DRAFT_ID, now = expiresAt)
+        }
+        assertEquals(RECIPIENT_USER_SEQ, draft.recipientUserSeq)
+        assertEquals(NOTE_DRAFT_NOT_FOUND, exception.codeAndMessage)
     }
 
     @Test
-    @DisplayName(value = "임시 저장이 여러 개이면 가장 최근에 저장한 쪽지를 조회한다.")
-    fun latestNoteDraftTest() {
+    @DisplayName(value = "임시 저장이 없으면 NOTE_DRAFT_NOT_FOUND 예외가 발생한다.")
+    fun missingNoteDraftTest() {
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findNoteDraftByDraftId(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                draftId = DRAFT_ID,
+                now = SENT_AT.toInstant(UTC)
+            )
+        }
+
+        assertEquals(NOTE_DRAFT_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "다른 사용자의 임시 저장은 NOTE_DRAFT_NOT_FOUND 예외가 발생한다.")
+    fun otherUserNoteDraftTest() {
+        insertNoteDraft(
+            userSeq = OTHER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "다른 사람이 작성 중",
+            savedAt = SENT_AT
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findNoteDraftByDraftId(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                draftId = DRAFT_ID,
+                now = SENT_AT.toInstant(UTC)
+            )
+        }
+
+        assertEquals(NOTE_DRAFT_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장 목록은 최근에 저장한 순서로 받는 사람 이름과 미리 보기를 함께 조회한다.")
+    fun noteDraftSummariesTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
         insertNoteDraft(
             userSeq = SENDER_USER_SEQ,
             recipientUserSeq = null,
@@ -780,29 +831,126 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
         insertNoteDraft(
             userSeq = SENDER_USER_SEQ,
-            recipientUserSeq = null,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
             content = "나중에 저장",
             savedAt = SENT_AT.plusMinutes(1),
             draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
         )
 
-        val draft = noteQueryService.findNoteDraft(
+        val drafts = noteQueryService.findNoteDraftSummaries(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             now = SENT_AT.toInstant(UTC)
         )
 
-        assertEquals("나중에 저장", draft?.content)
+        assertAll(
+            { assertEquals(listOf("615d7027-7dc2-49b7-a952-9e341fb39337", "7cd31c1b-787d-4691-9d24-7764b9a39015"), drafts.map { it.draftId }) },
+            { assertEquals(RECIPIENT_USER_SEQ, drafts[0].recipientUserSeq) },
+            { assertEquals("민서", drafts[0].recipientNickname) },
+            { assertEquals("나중에 저장", drafts[0].contentHead) },
+            { assertEquals(SENT_AT.plusMinutes(1), drafts[0].savedAt) },
+            { assertNull(drafts[1].recipientUserSeq) }
+        )
     }
 
     @Test
-    @DisplayName(value = "임시 저장이 없으면 null을 조회한다.")
-    fun missingNoteDraftTest() {
-        val draft = noteQueryService.findNoteDraft(
+    @DisplayName(value = "저장 시각이 같으면 나중에 저장한 임시 저장을 먼저 조회한다.")
+    fun noteDraftSummariesSameSavedAtOrderTest() {
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "먼저 생성",
+            savedAt = SENT_AT,
+            draftId = "7cd31c1b-787d-4691-9d24-7764b9a39015"
+        )
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "나중에 생성",
+            savedAt = SENT_AT,
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        )
+
+        val drafts = noteQueryService.findNoteDraftSummaries(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             now = SENT_AT.toInstant(UTC)
         )
 
-        assertNull(draft)
+        assertEquals(listOf("나중에 생성", "먼저 생성"), drafts.map { it.contentHead })
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장 목록에는 다른 사용자의 임시 저장과 저장한 지 90일이 된 임시 저장을 포함하지 않는다.")
+    fun noteDraftSummariesExcludeOtherUserAndExpiredTest() {
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "내 임시 저장",
+            savedAt = SENT_AT.plusDays(1),
+            draftId = "7cd31c1b-787d-4691-9d24-7764b9a39015"
+        )
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "만료된 임시 저장",
+            savedAt = SENT_AT,
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        )
+        insertNoteDraft(
+            userSeq = OTHER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "다른 사람의 임시 저장",
+            savedAt = SENT_AT.plusDays(1)
+        )
+
+        val drafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.plusDays(90).toInstant(UTC)
+        )
+
+        assertEquals(listOf("내 임시 저장"), drafts.map { it.contentHead })
+    }
+
+    @Test
+    @DisplayName(value = "친구가 아니거나 차단한 받는 사람은 임시 저장 목록에서 번호와 이름을 숨긴다.")
+    fun noteDraftSummariesHiddenRecipientTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertUserBlock(blockerUserSeq = SENDER_USER_SEQ, blockedUserSeq = RECIPIENT_USER_SEQ)
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "차단한 친구",
+            savedAt = SENT_AT,
+            draftId = "7cd31c1b-787d-4691-9d24-7764b9a39015"
+        )
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = OTHER_USER_SEQ,
+            content = "친구가 아닌 사람",
+            savedAt = SENT_AT.plusMinutes(1),
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        )
+
+        val drafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertAll(
+            { assertEquals(2, drafts.size) },
+            { assertEquals(listOf(null, null), drafts.map { it.recipientUserSeq }) },
+            { assertEquals(listOf(null, null), drafts.map { it.recipientNickname }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 없으면 빈 목록을 조회한다.")
+    fun emptyNoteDraftSummariesTest() {
+        val drafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertEquals(emptyList<Any>(), drafts)
     }
 
     @Test
