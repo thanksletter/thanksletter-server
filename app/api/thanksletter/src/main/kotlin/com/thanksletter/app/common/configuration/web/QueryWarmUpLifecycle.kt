@@ -9,7 +9,9 @@ import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.log
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import java.time.Duration
 import java.time.Instant
+import kotlin.concurrent.thread
 import org.springframework.context.SmartLifecycle
 import org.springframework.stereotype.Component
 
@@ -20,7 +22,8 @@ class QueryWarmUpLifecycle(
     private val friendRequestQueryService: FriendRequestQueryUseCase,
     private val noteQueryService: NoteQueryUseCase,
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
-    private val rollingPaperInvitationQueryService: RollingPaperInvitationQueryUseCase
+    private val rollingPaperInvitationQueryService: RollingPaperInvitationQueryUseCase,
+    private val warmUpTimeout: Duration = WARM_UP_TIMEOUT
 ) : SmartLifecycle {
 
     companion object {
@@ -28,16 +31,17 @@ class QueryWarmUpLifecycle(
         private const val ABSENT_SESSION_ID = ""
         private const val PAGE_SIZE = 20
         private const val PHASE_BEFORE_WEB_SERVER = 0
+        private val WARM_UP_TIMEOUT: Duration = Duration.ofSeconds(30)
     }
 
     @Volatile
     private var running = false
 
     override fun start() {
-        try {
-            executeQueries()
-        } catch (exception: Exception) {
-            log.warn("서버 시작 전 조회 사전 실행에 실패했습니다.", exception)
+        val warmUpThread = thread(isDaemon = true) { executeQueriesSafely() }
+        warmUpThread.join(warmUpTimeout.toMillis())
+        if (warmUpThread.isAlive) {
+            log.warn("서버 시작 전 조회 사전 실행이 제한 시간을 초과했습니다.")
         }
         running = true
     }
@@ -52,6 +56,14 @@ class QueryWarmUpLifecycle(
 
     override fun getPhase(): Int {
         return PHASE_BEFORE_WEB_SERVER
+    }
+
+    private fun executeQueriesSafely() {
+        try {
+            executeQueries()
+        } catch (exception: Exception) {
+            log.warn("서버 시작 전 조회 사전 실행에 실패했습니다.", exception)
+        }
     }
 
     private fun executeQueries() {
