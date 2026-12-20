@@ -15,6 +15,7 @@ import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Compa
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ERROR_PARAMETER_NAME
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_LOGIN_CANCELED_ERROR_DESCRIPTION
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.LOGIN_CANCELED_PARAMETER_NAME
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.LOGIN_ERROR_PARAMETER_NAME
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.LOGIN_REDIRECT_PATH
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.TERMS_AGREEMENT_REDIRECT_PATH
@@ -100,11 +101,11 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
     }
 
     @Test
-    @DisplayName(value = "카카오 동의 화면에서 로그인을 취소하면 오류 코드 없이 첫 화면으로 이동한다.")
+    @DisplayName(value = "카카오 동의 화면에서 로그인을 취소하면 취소 여부를 담아 첫 화면으로 이동한다.")
     fun loginCancelRedirectDocumentationTest() {
         performKakaoAccessDenied(errorDescription = KAKAO_LOGIN_CANCELED_ERROR_DESCRIPTION)
             .andExpect(status().isFound)
-            .andExpect(redirectedUrl(LOGIN_REDIRECT_PATH))
+            .andExpect(redirectedUrl("$LOGIN_REDIRECT_PATH?$LOGIN_CANCELED_PARAMETER_NAME=true"))
             .andExpect(cookie().maxAge(LOGIN_STATE_COOKIE_NAME, 0))
             .andDo(createLoginCancelHandler(identifier = IDENTIFIER))
 

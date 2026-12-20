@@ -35,6 +35,7 @@ class LoginCallbackCommandApi(
         const val LOGIN_REDIRECT_PATH = "/"
         const val TERMS_AGREEMENT_REDIRECT_PATH = "/login/terms"
         const val LOGIN_ERROR_PARAMETER_NAME = "loginError"
+        const val LOGIN_CANCELED_PARAMETER_NAME = "loginCanceled"
         const val KAKAO_ERROR_PARAMETER_NAME = "error"
         const val KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME = "error_description"
         const val KAKAO_ACCESS_DENIED_ERROR = "access_denied"
@@ -80,8 +81,12 @@ class LoginCallbackCommandApi(
         ]
     )
     fun cancelLogin(): ResponseEntity<Unit> {
+        val location = UriComponentsBuilder.fromPath(LOGIN_REDIRECT_PATH)
+            .queryParam(LOGIN_CANCELED_PARAMETER_NAME, true)
+            .build()
+            .toUri()
         return ResponseEntity.status(FOUND)
-            .location(URI.create(LOGIN_REDIRECT_PATH))
+            .location(location)
             .header(
                 SET_COOKIE,
                 createExpiredLoginStateCookie().toString()
