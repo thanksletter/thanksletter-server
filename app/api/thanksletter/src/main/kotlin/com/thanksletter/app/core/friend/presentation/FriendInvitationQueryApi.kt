@@ -2,6 +2,7 @@ package com.thanksletter.app.core.friend.presentation
 
 import com.thanksletter.app.core.friend.application.FriendInvitationQueryUseCase
 import com.thanksletter.app.core.friend.presentation.response.FriendInvitationInviterResponse
+import com.thanksletter.app.core.friend.presentation.response.FriendInvitationPreviewResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
@@ -29,6 +30,19 @@ class FriendInvitationQueryApi(
             token = token
         )
         val payload = FriendInvitationInviterResponse.from(inviter = inviter)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/{token}/preview"])
+    fun findFriendInvitationPreview(
+        @PathVariable token: String
+    ): ApiResponse<FriendInvitationPreviewResponse> {
+        validator.validateFriendInvitationToken(token = token)
+        val preview = friendInvitationQueryService.findFriendInvitationPreview(token = token)
+        val payload = FriendInvitationPreviewResponse.from(preview = preview)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

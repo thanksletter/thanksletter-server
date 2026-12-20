@@ -1,6 +1,8 @@
 package com.thanksletter.app.core.user.application
 
+import com.thanksletter.app.core.user.application.dto.UserPreviewDto
 import com.thanksletter.app.core.user.application.dto.UserProfileDto
+import com.thanksletter.app.core.user.application.dto.UserProfileImageDto
 import com.thanksletter.app.core.user.application.dto.UserSummaryDto
 import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
 import com.thanksletter.domain.notification.NotificationType
@@ -37,6 +39,10 @@ interface UserQueryUseCase {
     fun existsAllCurrentTermsAgreementByUserSeq(userSeq: Long): Boolean
 
     fun findUserProfile(tlUser: ThanksLetterUser): UserProfileDto
+
+    fun findUploadedProfileImageByUserSeq(userSeq: Long): UserProfileImageDto?
+
+    fun findUserPreviewByUserSeq(userSeq: Long): UserPreviewDto
 
     fun findUserStats(tlUser: ThanksLetterUser): UserStatsDto
 

@@ -95,17 +95,11 @@ class UserProfileImageFacade(
 
     fun findUserProfile(tlUser: ThanksLetterUser): UserProfileDto {
         val userProfile = userQueryService.findUserProfile(tlUser = tlUser)
-        val image = imageQueryService.findImagesByImageTypeAndTargetSeq(
-            imageType = USER_PROFILE,
-            targetSeq = tlUser.userSeq
-        ).firstOrNull() ?: return userProfile
-        val profileImageUrl = imageFileStorageService.createViewUrl(
-            objectKey = image.objectKey,
-            expiration = VIEW_URL_EXPIRATION
-        )
+        val profileImage = userQueryService.findUploadedProfileImageByUserSeq(userSeq = tlUser.userSeq)
+            ?: return userProfile
         return userProfile.copy(
-            profileImageUrl = profileImageUrl,
-            profileImageFileId = image.fileId
+            profileImageUrl = profileImage.profileImageUrl,
+            profileImageFileId = profileImage.fileId
         )
     }
 

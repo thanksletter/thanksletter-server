@@ -4,6 +4,7 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.domain.image.ImageType.USER_PROFILE
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
 import java.time.LocalDateTime
@@ -28,6 +29,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
         private const val NICKNAME = "지민"
         private const val SEARCHED_NICKNAME = "가람"
         private const val PROFILE_IMAGE_URL = "https://image.example.com/profile.jpg"
+        private const val PROFILE_IMAGE_FILE_ID = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
         private const val FRIEND_USER_SEQ = 2L
         private const val BLOCKED_USER_SEQ = 3L
         private const val WITHDRAWN_USER_SEQ = 4L
@@ -443,6 +445,74 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "직접 등록한 사진이 없는 사용자의 미리보기를 조회하면 닉네임과 카카오 프로필 사진 주소를 응답한다.")
+    fun kakaoProfileImageUserPreviewTest() {
+        jdbcTemplate.update(
+            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
+            PROFILE_IMAGE_URL,
+            USER_SEQ
+        )
+
+        val userPreview = userQueryService.findUserPreviewByUserSeq(userSeq = USER_SEQ)
+
+        assertAll(
+            { assertEquals(NICKNAME, userPreview.nickname) },
+            { assertEquals(PROFILE_IMAGE_URL, userPreview.profileImageUrl) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "직접 등록한 사진이 있는 사용자의 미리보기를 조회하면 카카오 프로필 사진 대신 등록한 사진의 열람 주소를 응답한다.")
+    fun uploadedProfileImageUserPreviewTest() {
+        jdbcTemplate.update(
+            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
+            PROFILE_IMAGE_URL,
+            USER_SEQ
+        )
+        insertImage(
+            imageType = USER_PROFILE.name,
+            targetSeq = USER_SEQ,
+            fileId = PROFILE_IMAGE_FILE_ID
+        )
+
+        val userPreview = userQueryService.findUserPreviewByUserSeq(userSeq = USER_SEQ)
+
+        assertAll(
+            { assertEquals(NICKNAME, userPreview.nickname) },
+            { assertTrue(userPreview.profileImageUrl!!.contains("notes/$PROFILE_IMAGE_FILE_ID.png")) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴한 사용자의 미리보기를 조회하면 닉네임과 프로필 사진 주소는 null이다.")
+    fun withdrawnUserPreviewTest() {
+        jdbcTemplate.update(
+            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
+            PROFILE_IMAGE_URL,
+            USER_SEQ
+        )
+        updateUserDeleted(userSeq = USER_SEQ)
+
+        val userPreview = userQueryService.findUserPreviewByUserSeq(userSeq = USER_SEQ)
+
+        assertAll(
+            { assertNull(userPreview.nickname) },
+            { assertNull(userPreview.profileImageUrl) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "없는 사용자의 미리보기를 조회하면 닉네임과 프로필 사진 주소는 null이다.")
+    fun absentUserPreviewTest() {
+        val userPreview = userQueryService.findUserPreviewByUserSeq(userSeq = ABSENT_USER_SEQ)
+
+        assertAll(
+            { assertNull(userPreview.nickname) },
+            { assertNull(userPreview.profileImageUrl) }
+        )
     }
 
     private fun insertUserWithUid(
