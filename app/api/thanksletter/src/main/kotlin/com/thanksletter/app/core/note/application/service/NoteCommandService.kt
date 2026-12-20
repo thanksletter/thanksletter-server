@@ -209,6 +209,18 @@ class NoteCommandService(
     }
 
     @Transactional
+    override fun deleteNoteDraft(tlUser: ThanksLetterUser) {
+        val userSeq = tlUser.userSeq
+        lockDraftOwner(userSeq = userSeq)
+        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqForUpdate(userSeq = userSeq) ?: return
+        imageCommandService.deleteImagesByImageTypeAndTargetSeq(
+            imageType = NOTE_DRAFT,
+            targetSeq = noteDraftSeq
+        )
+        noteDraftCommandRepository.deleteBySeqs(noteDraftSeqs = listOf(noteDraftSeq))
+    }
+
+    @Transactional
     override fun saveNoteDraft(
         tlUser: ThanksLetterUser,
         command: NoteDraftSaveCommand
@@ -250,11 +262,15 @@ class NoteCommandService(
         draftId: String
     ) {
         // 첫 저장 전에도 잠글 수 있는 작성자 행을 먼저 잠근 뒤 발송 여부를 확인한다.
-        userQueryRepository.findActiveByUserSeqForUpdate(userSeq = userSeq)
-            ?: throw CommonException.of(codeAndMessage = FORBIDDEN, detailMessage = "쪽지를 작성할 수 없습니다.")
+        lockDraftOwner(userSeq = userSeq)
         if (noteQueryRepository.existsBySenderUserSeqAndDraftId(senderUserSeq = userSeq, draftId = draftId)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_ALREADY_SENT)
         }
+    }
+
+    private fun lockDraftOwner(userSeq: Long) {
+        userQueryRepository.findActiveByUserSeqForUpdate(userSeq = userSeq)
+            ?: throw CommonException.of(codeAndMessage = FORBIDDEN, detailMessage = "쪽지를 작성할 수 없습니다.")
     }
 
     private fun validateRecipient(

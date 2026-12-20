@@ -20,6 +20,7 @@ import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteDetailHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteSummariesHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createTrashNoteCountHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createTrashNoteSummariesHandler
 import io.mockk.every
 import java.time.LocalDateTime
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @DisplayName(value = "[DocumentationTest] 쪽지 조회 문서화 테스트")
@@ -185,6 +187,17 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isOk)
             .andDo(createTrashNoteSummariesHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "휴지통 쪽지 전체 개수를 조회하면 200 응답을 받는다.")
+    fun trashNoteCountOkDocumentationTest() {
+        every { noteQueryService.countTrashNotes(tlUser = any(), now = any()) } returns 21L
+
+        mockMvc.perform(get("$TRASH_PATH/count"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.totalCount").value(21))
+            .andDo(createTrashNoteCountHandler(identifier = IDENTIFIER))
     }
 
     @Test

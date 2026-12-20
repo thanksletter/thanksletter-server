@@ -54,6 +54,18 @@ object NoteQuerySnippet {
         )
     }
 
+    fun createTrashNoteCountHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary("휴지통 쪽지 전체 개수 조회 API")
+                .description("휴지통 목록에 표시되는 내 쪽지의 전체 개수를 data.totalCount로 반환합니다."),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
     fun createNoteDraftHandler(identifier: String): RestDocumentationResultHandler {
         return document(
             identifier,

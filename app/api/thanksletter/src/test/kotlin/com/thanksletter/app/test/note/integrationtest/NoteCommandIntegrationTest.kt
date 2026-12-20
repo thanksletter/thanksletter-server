@@ -840,6 +840,34 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "내 임시 저장과 사진 연결만 삭제하며 다시 요청해도 성공한다.")
+    fun deleteOnlyOwnDraftTest() {
+        insertNoteDraft(userSeq = SENDER_USER_SEQ, recipientUserSeq = null, content = CONTENT, savedAt = SENT_AT)
+        insertNoteDraft(userSeq = RECIPIENT_USER_SEQ, recipientUserSeq = null, content = CONTENT, savedAt = SENT_AT)
+        val ownDraftSeq = jdbcTemplate.queryForObject(
+            "SELECT seq FROM note_draft WHERE user_seq = ?",
+            Long::class.java,
+            SENDER_USER_SEQ
+        )
+        val ownFileId = "0193a1b2-c3d4-7e5f-8a6b-000000000001"
+        val sentFileId = "0193a1b2-c3d4-7e5f-8a6b-000000000002"
+        insertImageUpload(userSeq = SENDER_USER_SEQ, fileId = ownFileId, createdAt = SENT_AT)
+        jdbcTemplate.update("UPDATE image_upload SET attached = true WHERE file_id = ?", ownFileId)
+        insertImage(imageType = "NOTE_DRAFT", targetSeq = ownDraftSeq, fileId = ownFileId)
+        insertImage(imageType = "NOTE", targetSeq = ownDraftSeq, fileId = sentFileId)
+
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        noteCommandService.deleteNoteDraft(tlUser = user)
+        noteCommandService.deleteNoteDraft(tlUser = user)
+
+        assertAll(
+            { assertEquals(listOf(RECIPIENT_USER_SEQ), findNoteDraftRows().map { it["user_seq"] }) },
+            { assertEquals(listOf(sentFileId), findImageRows().map { it["file_id"] }) },
+            { assertEquals(false, findImageUploadRows().single()["attached"]) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "임시 저장이 없는 사용자가 동시에 두 번 저장해도 오류 없이 1개만 남는다.")
     fun concurrentNoteDraftFirstSaveTest() {
         val tasks = (1..2).map { index ->
