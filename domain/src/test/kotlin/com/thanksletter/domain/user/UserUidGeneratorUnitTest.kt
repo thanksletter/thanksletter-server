@@ -3,6 +3,7 @@ package com.thanksletter.domain.user
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldHaveAtLeastSize
 import io.kotest.matchers.comparables.shouldBeLessThan
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldMatch
 import java.time.Duration
@@ -39,6 +40,32 @@ class UserUidGeneratorUnitTest : DescribeSpec(body = {
                 val laterUid = UserUidGenerator.generate(createdAt = createdAt + Duration.ofHours(6))
 
                 uid shouldBeLessThan laterUid
+            }
+        }
+
+        context(name = "중복이 아닌 UID를 생성하면") {
+            it(name = "이미 사용 중인 UID를 건너뛰고 사용 중이 아닌 UID를 반환한다.") {
+                val checkedUids = mutableListOf<String>()
+
+                val uid = UserUidGenerator.generateUnique(createdAt = createdAt) { candidate ->
+                    checkedUids.add(candidate)
+                    checkedUids.size < 3
+                }
+
+                checkedUids.size shouldBe 3
+                uid shouldBe checkedUids.last()
+            }
+
+            it(name = "10번 모두 사용 중이면 더 생성하지 않고 null을 반환한다.") {
+                var attempts = 0
+
+                val uid = UserUidGenerator.generateUnique(createdAt = createdAt) {
+                    attempts++
+                    true
+                }
+
+                uid.shouldBeNull()
+                attempts shouldBe 10
             }
         }
     }
