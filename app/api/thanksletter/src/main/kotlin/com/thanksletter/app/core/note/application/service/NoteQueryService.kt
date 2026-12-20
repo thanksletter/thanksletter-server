@@ -4,8 +4,10 @@ import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteDraftDetailQueryRepository
+import com.thanksletter.app.core.note.persistence.NoteDraftSummaryQueryRepository
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
 import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
+import com.thanksletter.app.core.note.persistence.dto.NoteDraftSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentDetailDto
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class NoteQueryService(
     private val noteDraftDetailQueryRepository: NoteDraftDetailQueryRepository,
+    private val noteDraftSummaryQueryRepository: NoteDraftSummaryQueryRepository,
     private val noteSummaryQueryRepository: NoteSummaryQueryRepository
 ) : NoteQueryUseCase {
 
@@ -109,6 +112,18 @@ class NoteQueryService(
     ): NoteDraftDto? {
         val expiredBefore = NoteRetention.calculateDraftExpiredBefore(now = now)
         return noteDraftDetailQueryRepository.findByUserSeqAndSavedAfter(
+            userSeq = tlUser.userSeq,
+            savedAfter = LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findNoteDraftSummaries(
+        tlUser: ThanksLetterUser,
+        now: Instant
+    ): List<NoteDraftSummaryDto> {
+        val expiredBefore = NoteRetention.calculateDraftExpiredBefore(now = now)
+        return noteDraftSummaryQueryRepository.findByUserSeqAndSavedAfter(
             userSeq = tlUser.userSeq,
             savedAfter = LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
         )
