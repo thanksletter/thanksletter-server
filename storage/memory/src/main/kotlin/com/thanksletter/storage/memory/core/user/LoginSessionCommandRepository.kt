@@ -25,4 +25,10 @@ interface LoginSessionCommandRepository {
     )
 
     fun deleteAllByUserSeq(userSeq: Long)
+
+    fun updateAgreedTermsVersions(
+        userSeq: Long,
+        sessionId: String,
+        agreedTermsVersions: String
+    )
 }

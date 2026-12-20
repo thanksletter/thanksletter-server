@@ -5,4 +5,9 @@ interface LoginSessionQueryRepository {
         userSeq: Long,
         sessionId: String
     ): Boolean
+
+    fun findByUserSeqAndSessionId(
+        userSeq: Long,
+        sessionId: String
+    ): LoginSessionRedisEntity?
 }
