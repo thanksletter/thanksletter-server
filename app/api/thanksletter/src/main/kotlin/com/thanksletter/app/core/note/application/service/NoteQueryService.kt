@@ -40,6 +40,11 @@ class NoteQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun countUnreadReceivedNotes(tlUser: ThanksLetterUser): Long {
+        return noteSummaryQueryRepository.countUnreadReceivedByRecipientUserSeq(recipientUserSeq = tlUser.userSeq)
+    }
+
+    @Transactional(readOnly = true)
     override fun findReceivedNoteDetailByNoteSeq(
         tlUser: ThanksLetterUser,
         noteSeq: Long

@@ -16,6 +16,8 @@ interface NoteQueryUseCase {
         cursor: Cursor
     ): List<NoteReceivedSummaryDto>
 
+    fun countUnreadReceivedNotes(tlUser: ThanksLetterUser): Long
+
     fun findReceivedNoteDetailByNoteSeq(
         tlUser: ThanksLetterUser,
         noteSeq: Long
