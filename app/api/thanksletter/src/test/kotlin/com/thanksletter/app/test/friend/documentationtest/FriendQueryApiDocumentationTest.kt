@@ -3,6 +3,7 @@ package com.thanksletter.app.test.friend.documentationtest
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.friend.persistence.dto.FriendSummaryDto
+import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendQuerySnippet.createFriendSummariesHandler
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -18,6 +19,7 @@ internal class FriendQueryApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
         private const val SUMMARIES_PATH = "/api/friends"
+        private val PROFILE_IMAGE_URLS = mapOf(2L to "https://image.example.com/profile.jpg")
         private val FRIEND_SUMMARIES = listOf(
             FriendSummaryDto(
                 friendSeq = 12L,
@@ -35,6 +37,9 @@ internal class FriendQueryApiDocumentationTest : DocumentationTestBase() {
     @Autowired
     private lateinit var friendQueryService: FriendQueryUseCase
 
+    @Autowired
+    private lateinit var userProfileImageFacade: UserProfileImageFacade
+
     @Test
     @DisplayName(value = "친구 목록 조회에 성공하면 200 응답을 받는다.")
     fun friendSummariesOkDocumentationTest() {
@@ -45,6 +50,7 @@ internal class FriendQueryApiDocumentationTest : DocumentationTestBase() {
                 cursor = any()
             )
         } returns FRIEND_SUMMARIES
+        every { userProfileImageFacade.findProfileImageUrlsByUserSeqs(userSeqs = any()) } returns PROFILE_IMAGE_URLS
 
         mockMvc.perform(
             get(SUMMARIES_PATH)
