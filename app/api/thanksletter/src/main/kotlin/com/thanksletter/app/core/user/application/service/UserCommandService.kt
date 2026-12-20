@@ -1,6 +1,5 @@
 package com.thanksletter.app.core.user.application.service
 
-import com.thanksletter.app.core.friend.application.FriendCommandUseCase
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.command.ImageAttachCommand
 import com.thanksletter.app.core.user.application.RandomNicknameGenerator
@@ -41,8 +40,7 @@ class UserCommandService(
     private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository,
     private val userTermsAgreementCommandRepository: UserTermsAgreementCommandRepository,
     private val userTermsAgreementQueryRepository: UserTermsAgreementQueryRepository,
-    private val imageCommandService: ImageCommandUseCase,
-    private val friendCommandService: FriendCommandUseCase
+    private val imageCommandService: ImageCommandUseCase
 ) : UserCommandUseCase {
 
     companion object {
@@ -236,7 +234,6 @@ class UserCommandService(
     override fun withdrawUser(tlUser: ThanksLetterUser) {
         val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
         user.withdraw()
-        friendCommandService.deleteFriendMemosByUserSeq(userSeq = tlUser.userSeq)
         deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
         userSocialAccountCommandRepository.deleteAllByUserSeq(userSeq = tlUser.userSeq)
     }

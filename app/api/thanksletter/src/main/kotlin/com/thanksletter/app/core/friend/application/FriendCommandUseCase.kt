@@ -20,5 +20,7 @@ interface FriendCommandUseCase {
         friendUserSeq: Long
     )
 
-    fun deleteFriendMemosByUserSeq(userSeq: Long)
+    fun deleteFriendMemosBySource(source: Long)
+
+    fun deleteFriendMemosByTarget(target: Long)
 }

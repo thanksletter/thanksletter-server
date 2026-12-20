@@ -75,9 +75,13 @@ class FriendCommandService(
     }
 
     @Transactional
-    override fun deleteFriendMemosByUserSeq(userSeq: Long) {
-        friendCommandRepository.deleteMemosBySource(source = userSeq)
-        friendCommandRepository.deleteMemosByTarget(target = userSeq)
+    override fun deleteFriendMemosBySource(source: Long) {
+        friendCommandRepository.deleteMemosBySource(source = source)
+    }
+
+    @Transactional
+    override fun deleteFriendMemosByTarget(target: Long) {
+        friendCommandRepository.deleteMemosByTarget(target = target)
     }
 
     private fun findActiveFriend(
