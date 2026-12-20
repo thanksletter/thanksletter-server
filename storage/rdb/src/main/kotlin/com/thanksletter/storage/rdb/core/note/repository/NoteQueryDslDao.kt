@@ -67,6 +67,23 @@ internal class NoteQueryDslDao(
             .fetch()
     }
 
+    override fun findSeqsSenderTrashedBeforeForUpdate(
+        trashedBefore: LocalDateTime,
+        size: Int
+    ): List<Long> {
+        return queryFactory.select(n.seq)
+            .from(n)
+            .where(
+                n._deleted.isFalse,
+                n._senderTrashedAt.loe(trashedBefore),
+                n._senderDeletedAt.isNull
+            )
+            .orderBy(n._senderTrashedAt.asc(), n.seq.asc())
+            .setLockMode(PESSIMISTIC_WRITE)
+            .limit(size.toLong())
+            .fetch()
+    }
+
     override fun findSeqsCreatedBeforeForUpdate(
         createdBefore: LocalDateTime,
         size: Int

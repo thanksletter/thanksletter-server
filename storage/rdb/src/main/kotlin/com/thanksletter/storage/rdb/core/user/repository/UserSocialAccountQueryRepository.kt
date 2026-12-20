@@ -9,4 +9,6 @@ interface UserSocialAccountQueryRepository {
     ): UserSocialAccountJpaEntity?
 
     fun findActiveByUserSeq(userSeq: Long): UserSocialAccountJpaEntity?
+
+    fun findActiveByUserSeqs(userSeqs: List<Long>): List<UserSocialAccountJpaEntity>
 }

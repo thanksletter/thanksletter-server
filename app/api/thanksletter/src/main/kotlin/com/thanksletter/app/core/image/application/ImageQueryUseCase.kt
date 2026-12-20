@@ -17,6 +17,11 @@ interface ImageQueryUseCase {
         targetSeq: Long
     ): List<ImageDto>
 
+    fun findImagesByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    ): Map<Long, List<ImageDto>>
+
     fun findUnattachedImageUploadSeqs(
         afterSeq: Long,
         createdBefore: Instant,

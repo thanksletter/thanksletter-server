@@ -53,5 +53,37 @@ interface NoteCommandRepository {
         deletedAt: LocalDateTime
     ): Long
 
+    fun moveToTrashByNoteSeqsAndSenderUserSeq(
+        noteSeqs: List<Long>,
+        senderUserSeq: Long,
+        trashedAt: LocalDateTime
+    ): Long
+
+    fun restoreFromTrashByNoteSeqsAndSenderUserSeq(
+        noteSeqs: List<Long>,
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime,
+        restoredAt: LocalDateTime
+    ): Long
+
+    fun deleteTrashByNoteSeqsAndSenderUserSeq(
+        noteSeqs: List<Long>,
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime,
+        deletedAt: LocalDateTime
+    ): Long
+
+    fun deleteTrashBySenderUserSeq(
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime,
+        deletedAt: LocalDateTime
+    ): Long
+
+    fun updateSenderDeletedAtBySeqs(
+        noteSeqs: List<Long>,
+        trashedBefore: LocalDateTime,
+        deletedAt: LocalDateTime
+    ): Long
+
     fun deleteBySeqs(noteSeqs: List<Long>): Long
 }

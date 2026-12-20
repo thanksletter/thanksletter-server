@@ -108,4 +108,18 @@ class UserProfileImageFacade(
             profileImageFileId = image.fileId
         )
     }
+
+    fun findProfileImageUrlsByUserSeqs(userSeqs: List<Long>): Map<Long, String> {
+        val socialProfileImageUrls = userQueryService.findSocialProfileImageUrlsByUserSeqs(userSeqs = userSeqs)
+        val uploadedProfileImageUrls = imageQueryService.findImagesByImageTypeAndTargetSeqs(
+            imageType = USER_PROFILE,
+            targetSeqs = userSeqs
+        ).mapValues { (_, images) ->
+            imageFileStorageService.createViewUrl(
+                objectKey = images.first().objectKey,
+                expiration = VIEW_URL_EXPIRATION
+            )
+        }
+        return socialProfileImageUrls + uploadedProfileImageUrls
+    }
 }

@@ -35,6 +35,11 @@ interface NoteCommandUseCase {
         command: NoteRemoveCommand
     )
 
+    fun removeSentNotes(
+        tlUser: ThanksLetterUser,
+        command: NoteRemoveCommand
+    )
+
     fun restoreTrashNotes(
         tlUser: ThanksLetterUser,
         command: NoteRestoreCommand

@@ -186,6 +186,26 @@ class NoteCommandService(
     }
 
     @Transactional
+    override fun removeSentNotes(
+        tlUser: ThanksLetterUser,
+        command: NoteRemoveCommand
+    ) {
+        val sentNoteSeqs = noteSummaryQueryRepository.findVisibleSentSeqsByNoteSeqsAndSenderUserSeq(
+            noteSeqs = command.noteSeqs,
+            senderUserSeq = tlUser.userSeq,
+            trashedAfter = calculateTrashExpiredBefore(now = command.trashedAt)
+        )
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = sentNoteSeqs)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
+        noteCommandRepository.moveToTrashByNoteSeqsAndSenderUserSeq(
+            noteSeqs = command.noteSeqs,
+            senderUserSeq = tlUser.userSeq,
+            trashedAt = LocalDateTime.ofInstant(command.trashedAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    @Transactional
     override fun restoreTrashNotes(
         tlUser: ThanksLetterUser,
         command: NoteRestoreCommand
@@ -196,14 +216,26 @@ class NoteCommandService(
             recipientUserSeq = tlUser.userSeq,
             trashedAfter = trashedAfter
         )
-        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = receivedNoteSeqs)) {
+        val sentNoteSeqs = noteSummaryQueryRepository.findVisibleSentSeqsByNoteSeqsAndSenderUserSeq(
+            noteSeqs = command.noteSeqs,
+            senderUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter
+        )
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = receivedNoteSeqs + sentNoteSeqs)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
         }
+        val restoredAt = LocalDateTime.ofInstant(command.restoredAt.truncatedTo(SECONDS), UTC)
         noteCommandRepository.restoreFromTrashByNoteSeqsAndRecipientUserSeq(
             noteSeqs = command.noteSeqs,
             recipientUserSeq = tlUser.userSeq,
             trashedAfter = trashedAfter,
-            restoredAt = LocalDateTime.ofInstant(command.restoredAt.truncatedTo(SECONDS), UTC)
+            restoredAt = restoredAt
+        )
+        noteCommandRepository.restoreFromTrashByNoteSeqsAndSenderUserSeq(
+            noteSeqs = command.noteSeqs,
+            senderUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter,
+            restoredAt = restoredAt
         )
     }
 
@@ -213,19 +245,31 @@ class NoteCommandService(
         command: NotePermanentDeleteCommand
     ) {
         val trashedAfter = calculateTrashExpiredBefore(now = command.deletedAt)
-        val deletableNoteSeqs = noteSummaryQueryRepository.findTrashOrDeletedSeqsByNoteSeqsAndRecipientUserSeq(
+        val receivedNoteSeqs = noteSummaryQueryRepository.findTrashOrDeletedSeqsByNoteSeqsAndRecipientUserSeq(
             noteSeqs = command.noteSeqs,
             recipientUserSeq = tlUser.userSeq,
             trashedAfter = trashedAfter
         )
-        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = deletableNoteSeqs)) {
+        val sentNoteSeqs = noteSummaryQueryRepository.findTrashOrDeletedSeqsByNoteSeqsAndSenderUserSeq(
+            noteSeqs = command.noteSeqs,
+            senderUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter
+        )
+        if (!NoteSeqs(values = command.noteSeqs).isAllIn(foundNoteSeqs = receivedNoteSeqs + sentNoteSeqs)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
         }
+        val deletedAt = LocalDateTime.ofInstant(command.deletedAt.truncatedTo(SECONDS), UTC)
         noteCommandRepository.deleteTrashByNoteSeqsAndRecipientUserSeq(
             noteSeqs = command.noteSeqs,
             recipientUserSeq = tlUser.userSeq,
             trashedAfter = trashedAfter,
-            deletedAt = LocalDateTime.ofInstant(command.deletedAt.truncatedTo(SECONDS), UTC)
+            deletedAt = deletedAt
+        )
+        noteCommandRepository.deleteTrashByNoteSeqsAndSenderUserSeq(
+            noteSeqs = command.noteSeqs,
+            senderUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter,
+            deletedAt = deletedAt
         )
     }
 
@@ -234,10 +278,17 @@ class NoteCommandService(
         tlUser: ThanksLetterUser,
         deletedAt: Instant
     ) {
+        val trashedAfter = calculateTrashExpiredBefore(now = deletedAt)
+        val storedDeletedAt = LocalDateTime.ofInstant(deletedAt.truncatedTo(SECONDS), UTC)
         noteCommandRepository.deleteTrashByRecipientUserSeq(
             recipientUserSeq = tlUser.userSeq,
-            trashedAfter = calculateTrashExpiredBefore(now = deletedAt),
-            deletedAt = LocalDateTime.ofInstant(deletedAt.truncatedTo(SECONDS), UTC)
+            trashedAfter = trashedAfter,
+            deletedAt = storedDeletedAt
+        )
+        noteCommandRepository.deleteTrashBySenderUserSeq(
+            senderUserSeq = tlUser.userSeq,
+            trashedAfter = trashedAfter,
+            deletedAt = storedDeletedAt
         )
     }
 

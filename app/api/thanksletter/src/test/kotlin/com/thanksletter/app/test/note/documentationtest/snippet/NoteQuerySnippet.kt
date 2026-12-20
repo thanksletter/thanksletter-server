@@ -17,7 +17,7 @@ object NoteQuerySnippet {
     private const val SENT_SUMMARY = "보낸 쪽지 목록 조회 API"
     private const val SENT_DESCRIPTION = "내가 보낸 쪽지를 최근에 보낸 순서로 조회합니다. readAt 이 null 이면 받은 사람이 아직 읽지 않은 쪽지입니다. 받은 사람이 휴지통으로 옮기거나 삭제해도 계속 조회됩니다. 받은 사람이 탈퇴했으면 recipientNickname 은 null 입니다. 내가 차단한 사람에게 보낸 쪽지는 차단을 해제할 때까지 조회하지 않습니다."
     private const val TRASH_SUMMARY = "휴지통 쪽지 목록 조회 API"
-    private const val TRASH_DESCRIPTION = "휴지통으로 옮긴 받은 쪽지를 최근에 받은 순서로 조회합니다. permanentDeleteAt 은 휴지통으로 옮긴 지 30일이 되는 영구 삭제 예정 시각이며, 휴지통으로 옮긴 지 30일이 지난 쪽지는 조회하지 않습니다. 내가 차단한 사람이 보낸 쪽지는 차단을 해제할 때까지 조회하지 않습니다."
+    private const val TRASH_DESCRIPTION = "휴지통으로 옮긴 받은 쪽지와 보낸 쪽지를 최근 순서로 함께 조회합니다. sent가 true이면 내가 보낸 쪽지입니다. permanentDeleteAt 은 휴지통으로 옮긴 지 30일이 되는 영구 삭제 예정 시각이며, 휴지통으로 옮긴 지 30일이 지난 쪽지는 조회하지 않습니다. 내가 차단한 사람과 주고받은 쪽지는 차단을 해제할 때까지 조회하지 않습니다."
     private const val DETAIL_SUMMARY = "받은 쪽지 상세 조회 API"
     private const val DETAIL_DESCRIPTION = "받은 쪽지 하나를 조회합니다. 조회만 하고 읽음으로 처리하지 않으며, 읽음 처리는 받은 쪽지 읽음 처리 API로 요청합니다. 받은 사람이 아니거나 내가 차단한 사람이 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."
     private const val SENT_DETAIL_SUMMARY = "보낸 쪽지 상세 조회 API"

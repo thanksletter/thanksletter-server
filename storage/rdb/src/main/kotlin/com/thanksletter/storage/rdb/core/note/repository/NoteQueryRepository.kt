@@ -19,6 +19,11 @@ interface NoteQueryRepository {
         size: Int
     ): List<Long>
 
+    fun findSeqsSenderTrashedBeforeForUpdate(
+        trashedBefore: LocalDateTime,
+        size: Int
+    ): List<Long>
+
     fun findSeqsCreatedBeforeForUpdate(
         createdBefore: LocalDateTime,
         size: Int

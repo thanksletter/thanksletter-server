@@ -2,6 +2,8 @@ package com.thanksletter.app.core.note.persistence
 
 import com.querydsl.core.types.Projections
 import com.querydsl.core.types.dsl.BooleanExpression
+import com.querydsl.core.types.dsl.DateTimePath
+import com.querydsl.core.types.dsl.NumberPath
 import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
@@ -14,6 +16,7 @@ import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.image.entity.QImageJpaEntity.imageJpaEntity as i
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
+import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
 import java.time.LocalDateTime
 import org.springframework.stereotype.Repository
@@ -22,6 +25,10 @@ import org.springframework.stereotype.Repository
 internal class NoteSummaryQueryDslDao(
     private val queryFactory: JPAQueryFactory
 ) : NoteSummaryQueryRepository {
+
+    companion object {
+        private val recipient = QUserJpaEntity("recipient")
+    }
 
     override fun findReceivedByRecipientUserSeqAndCursor(
         recipientUserSeq: Long,
@@ -156,6 +163,52 @@ internal class NoteSummaryQueryDslDao(
             .fetch()
     }
 
+    override fun findVisibleSentSeqsByNoteSeqsAndSenderUserSeq(
+        noteSeqs: List<Long>,
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime
+    ): List<Long> {
+        return queryFactory.select(n.seq)
+            .from(n)
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(senderUserSeq),
+                ub.blockedUserSeq.eq(n.recipientUserSeq),
+                ub._deleted.isFalse
+            )
+            .where(
+                n.seq.`in`(noteSeqs),
+                n.senderUserSeq.eq(senderUserSeq),
+                n._deleted.isFalse,
+                n._senderTrashedAt.isNull.or(n._senderTrashedAt.gt(trashedAfter)),
+                n._senderDeletedAt.isNull,
+                ub.seq.isNull
+            )
+            .fetch()
+    }
+
+    override fun findTrashOrDeletedSeqsByNoteSeqsAndSenderUserSeq(
+        noteSeqs: List<Long>,
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime
+    ): List<Long> {
+        return queryFactory.select(n.seq)
+            .from(n)
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(senderUserSeq),
+                ub.blockedUserSeq.eq(n.recipientUserSeq),
+                ub._deleted.isFalse
+            )
+            .where(
+                n.seq.`in`(noteSeqs),
+                n.senderUserSeq.eq(senderUserSeq),
+                n._deleted.isFalse,
+                n._senderTrashedAt.gt(trashedAfter).and(n._senderDeletedAt.isNull)
+                    .or(n._senderDeletedAt.isNotNull),
+                ub.seq.isNull
+            )
+            .fetch()
+    }
+
     override fun findSentBySenderUserSeqAndCursor(
         senderUserSeq: Long,
         index: Long?,
@@ -185,6 +238,8 @@ internal class NoteSummaryQueryDslDao(
             .where(
                 n.senderUserSeq.eq(senderUserSeq),
                 n._deleted.isFalse,
+                n._senderTrashedAt.isNull,
+                n._senderDeletedAt.isNull,
                 ub.seq.isNull,
                 index?.let { n.seq.lt(it) }
             )
@@ -223,6 +278,7 @@ internal class NoteSummaryQueryDslDao(
                 n.seq.eq(noteSeq),
                 n.senderUserSeq.eq(senderUserSeq),
                 n._deleted.isFalse,
+                n._senderDeletedAt.isNull,
                 ub.seq.isNull
             )
             .fetchOne()
@@ -232,15 +288,54 @@ internal class NoteSummaryQueryDslDao(
         recipientUserSeq: Long,
         trashedAfter: LocalDateTime
     ): Long {
-        return queryFactory.select(n.seq.count())
-            .from(n)
-            .where(visibleTrash(recipientUserSeq = recipientUserSeq, trashedAfter = trashedAfter))
-            .fetchOne() ?: 0L
+        return countTrash(condition = visibleReceivedTrash(recipientUserSeq = recipientUserSeq, trashedAfter = trashedAfter))
     }
 
     override fun findTrashByRecipientUserSeqAndTrashedAfterAndCursor(
         recipientUserSeq: Long,
         trashedAfter: LocalDateTime,
+        index: Long?,
+        size: Int
+    ): List<NoteTrashSummaryDto> {
+        return findTrash(
+            condition = visibleReceivedTrash(recipientUserSeq = recipientUserSeq, trashedAfter = trashedAfter),
+            trashedAt = n._recipientTrashedAt,
+            index = index,
+            size = size
+        )
+    }
+
+    override fun countTrashBySenderUserSeqAndTrashedAfter(
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime
+    ): Long {
+        return countTrash(condition = visibleSentTrash(senderUserSeq = senderUserSeq, trashedAfter = trashedAfter))
+    }
+
+    override fun findTrashBySenderUserSeqAndTrashedAfterAndCursor(
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime,
+        index: Long?,
+        size: Int
+    ): List<NoteTrashSummaryDto> {
+        return findTrash(
+            condition = visibleSentTrash(senderUserSeq = senderUserSeq, trashedAfter = trashedAfter),
+            trashedAt = n._senderTrashedAt,
+            index = index,
+            size = size
+        )
+    }
+
+    private fun countTrash(condition: BooleanExpression): Long {
+        return queryFactory.select(n.seq.count())
+            .from(n)
+            .where(condition)
+            .fetchOne() ?: 0L
+    }
+
+    private fun findTrash(
+        condition: BooleanExpression,
+        trashedAt: DateTimePath<LocalDateTime>,
         index: Long?,
         size: Int
     ): List<NoteTrashSummaryDto> {
@@ -250,9 +345,11 @@ internal class NoteSummaryQueryDslDao(
                 n.seq,
                 n.senderUserSeq,
                 u._nickname,
+                n.recipientUserSeq,
+                recipient._nickname,
                 n.content.substring(0, CONTENT_HEAD_MAX_LENGTH),
                 n._createdAt,
-                n._recipientTrashedAt
+                trashedAt
             )
         )
             .from(n)
@@ -260,8 +357,12 @@ internal class NoteSummaryQueryDslDao(
                 u.seq.eq(n.senderUserSeq),
                 u._deleted.isFalse
             )
+            .leftJoin(recipient).on(
+                recipient.seq.eq(n.recipientUserSeq),
+                recipient._deleted.isFalse
+            )
             .where(
-                visibleTrash(recipientUserSeq = recipientUserSeq, trashedAfter = trashedAfter),
+                condition,
                 index?.let { n.seq.lt(it) }
             )
             .orderBy(n.seq.desc())
@@ -269,20 +370,40 @@ internal class NoteSummaryQueryDslDao(
             .fetch()
     }
 
-    private fun visibleTrash(recipientUserSeq: Long, trashedAfter: LocalDateTime): BooleanExpression {
-        val senderBlocked = JPAExpressions.selectOne()
-            .from(ub)
-            .where(
-                ub.blockerUserSeq.eq(recipientUserSeq),
-                ub.blockedUserSeq.eq(n.senderUserSeq),
-                ub._deleted.isFalse
-            )
-            .exists()
+    private fun visibleReceivedTrash(
+        recipientUserSeq: Long,
+        trashedAfter: LocalDateTime
+    ): BooleanExpression {
         return n.recipientUserSeq.eq(recipientUserSeq)
             .and(n._deleted.isFalse)
             .and(n._recipientTrashedAt.gt(trashedAfter))
             .and(n._recipientDeletedAt.isNull)
             .and(n._reportedAt.isNull)
-            .and(senderBlocked.not())
+            .and(existsBlock(blockerUserSeq = recipientUserSeq, blockedUserSeq = n.senderUserSeq).not())
+    }
+
+    private fun visibleSentTrash(
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime
+    ): BooleanExpression {
+        return n.senderUserSeq.eq(senderUserSeq)
+            .and(n._deleted.isFalse)
+            .and(n._senderTrashedAt.gt(trashedAfter))
+            .and(n._senderDeletedAt.isNull)
+            .and(existsBlock(blockerUserSeq = senderUserSeq, blockedUserSeq = n.recipientUserSeq).not())
+    }
+
+    private fun existsBlock(
+        blockerUserSeq: Long,
+        blockedUserSeq: NumberPath<Long>
+    ): BooleanExpression {
+        return JPAExpressions.selectOne()
+            .from(ub)
+            .where(
+                ub.blockerUserSeq.eq(blockerUserSeq),
+                ub.blockedUserSeq.eq(blockedUserSeq),
+                ub._deleted.isFalse
+            )
+            .exists()
     }
 }

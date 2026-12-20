@@ -849,6 +849,35 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "숨긴 다른 사용자의 나에게 받기는 참여한 롤링 페이퍼에서 제외한다.")
+    fun hiddenAuthoredRollingPaperSummariesTest() {
+        val friendRollingPaperSeq = insertRollingPaper(
+            rollingPaperId = FRIEND_ROLLING_PAPER_ID,
+            userSeq = OTHER_USER_SEQ,
+            deleted = false
+        )
+        insertPostIt(
+            postItId = FRIEND_POST_IT_ID,
+            rollingPaperSeq = friendRollingPaperSeq,
+            authorUserSeq = OWNER_USER_SEQ
+        )
+        insertRollingPaperHidden(
+            rollingPaperSeq = friendRollingPaperSeq,
+            userSeq = OWNER_USER_SEQ
+        )
+
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(listOf(ROLLING_PAPER_ID), rollingPaperSummaries.map { it.rollingPaperId })
+    }
+
+    @Test
     @DisplayName(value = "다른 사용자의 나에게 받기에 쓴 포스트잇을 모두 삭제하면 참여한 롤링 페이퍼에서 제외한다.")
     fun deletedAuthoredRollingPaperSummariesTest() {
         val friendRollingPaperSeq = insertRollingPaper(
@@ -864,6 +893,76 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         updatePostItDeletion(
             postItId = FRIEND_POST_IT_ID,
             deletedAt = DELETED_AT
+        )
+
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(listOf(ROLLING_PAPER_ID), rollingPaperSummaries.map { it.rollingPaperId })
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기와 포스트잇을 쓴 나에게 받기를 합쳐 최신 생성 순으로 조회 개수만큼 응답하고 다음 페이지를 이어서 응답한다.")
+    fun mixedRollingPaperSummariesPageTest() {
+        insertGroupRollingPaper(rollingPaperId = FIRST_GROUP_ROLLING_PAPER_ID)
+        val friendRollingPaperSeq = insertRollingPaper(
+            rollingPaperId = FRIEND_ROLLING_PAPER_ID,
+            userSeq = OTHER_USER_SEQ,
+            deleted = false
+        )
+        listOf(FRIEND_POST_IT_ID, VISIBLE_POST_IT_ID).forEach { postItId ->
+            insertPostIt(
+                postItId = postItId,
+                rollingPaperSeq = friendRollingPaperSeq,
+                authorUserSeq = OWNER_USER_SEQ
+            )
+        }
+        insertGroupRollingPaper(rollingPaperId = SECOND_GROUP_ROLLING_PAPER_ID)
+
+        val firstPage = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 2
+            )
+        )
+        val secondPage = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = firstPage.last().rollingPaperSeq,
+                limit = 2
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(ROLLING_PAPER_ID, SECOND_GROUP_ROLLING_PAPER_ID, FRIEND_ROLLING_PAPER_ID), firstPage.map { it.rollingPaperId }) },
+            { assertEquals(listOf(FIRST_GROUP_ROLLING_PAPER_ID), secondPage.map { it.rollingPaperId }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "포스트잇을 쓰지 않은 다른 사용자의 나에게 받기와 멤버가 아닌 함께 쓰기는 포스트잇을 썼더라도 목록에 응답하지 않는다.")
+    fun unrelatedRollingPaperSummariesTest() {
+        insertRollingPaper(
+            rollingPaperId = FRIEND_ROLLING_PAPER_ID,
+            userSeq = OTHER_USER_SEQ,
+            deleted = false
+        )
+        val groupRollingPaperSeq = insertRollingPaper(
+            rollingPaperId = FIRST_GROUP_ROLLING_PAPER_ID,
+            userSeq = OTHER_USER_SEQ,
+            deleted = false
+        )
+        updateRollingPaperTypeToGroup(rollingPaperId = FIRST_GROUP_ROLLING_PAPER_ID)
+        insertPostIt(
+            postItId = FRIEND_POST_IT_ID,
+            rollingPaperSeq = groupRollingPaperSeq,
+            authorUserSeq = OWNER_USER_SEQ
         )
 
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(

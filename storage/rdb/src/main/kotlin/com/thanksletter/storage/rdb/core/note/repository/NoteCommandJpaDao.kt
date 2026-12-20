@@ -159,6 +159,103 @@ internal class NoteCommandJpaDao(
             .execute()
     }
 
+    override fun moveToTrashByNoteSeqsAndSenderUserSeq(
+        noteSeqs: List<Long>,
+        senderUserSeq: Long,
+        trashedAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .set(n._senderTrashedAt, trashedAt)
+            .set(n._lastModifiedAt, trashedAt)
+            .where(
+                n.seq.`in`(noteSeqs),
+                n.senderUserSeq.eq(senderUserSeq),
+                n._deleted.isFalse,
+                n._senderTrashedAt.isNull
+            )
+            .execute()
+    }
+
+    override fun restoreFromTrashByNoteSeqsAndSenderUserSeq(
+        noteSeqs: List<Long>,
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime,
+        restoredAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .setNull(n._senderTrashedAt)
+            .set(n._lastModifiedAt, restoredAt)
+            .where(
+                n.seq.`in`(noteSeqs),
+                n.senderUserSeq.eq(senderUserSeq),
+                n._deleted.isFalse,
+                n._senderTrashedAt.gt(trashedAfter),
+                n._senderDeletedAt.isNull
+            )
+            .execute()
+    }
+
+    override fun deleteTrashByNoteSeqsAndSenderUserSeq(
+        noteSeqs: List<Long>,
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime,
+        deletedAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .set(n._senderDeletedAt, deletedAt)
+            .set(n._lastModifiedAt, deletedAt)
+            .where(
+                n.seq.`in`(noteSeqs),
+                n.senderUserSeq.eq(senderUserSeq),
+                n._deleted.isFalse,
+                n._senderTrashedAt.gt(trashedAfter),
+                n._senderDeletedAt.isNull
+            )
+            .execute()
+    }
+
+    override fun deleteTrashBySenderUserSeq(
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime,
+        deletedAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .set(n._senderDeletedAt, deletedAt)
+            .set(n._lastModifiedAt, deletedAt)
+            .where(
+                n.senderUserSeq.eq(senderUserSeq),
+                n._deleted.isFalse,
+                n._senderTrashedAt.gt(trashedAfter),
+                n._senderDeletedAt.isNull,
+                n.recipientUserSeq.notIn(
+                    JPAExpressions.select(ub.blockedUserSeq)
+                        .from(ub)
+                        .where(
+                            ub.blockerUserSeq.eq(senderUserSeq),
+                            ub._deleted.isFalse
+                        )
+                )
+            )
+            .execute()
+    }
+
+    override fun updateSenderDeletedAtBySeqs(
+        noteSeqs: List<Long>,
+        trashedBefore: LocalDateTime,
+        deletedAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .set(n._senderDeletedAt, deletedAt)
+            .set(n._lastModifiedAt, deletedAt)
+            .where(
+                n.seq.`in`(noteSeqs),
+                n._deleted.isFalse,
+                n._senderTrashedAt.loe(trashedBefore),
+                n._senderDeletedAt.isNull
+            )
+            .execute()
+    }
+
     override fun deleteBySeqs(noteSeqs: List<Long>): Long {
         return queryFactory.delete(n)
             .where(n.seq.`in`(noteSeqs))

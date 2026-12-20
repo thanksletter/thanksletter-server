@@ -46,6 +46,26 @@ class NoteRetentionCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
+    override fun deleteExpiredSentTrashNotes(
+        trashedBefore: Instant,
+        deletedAt: Instant,
+        size: Int
+    ): Int {
+        val noteSeqs = noteQueryRepository.findSeqsSenderTrashedBeforeForUpdate(
+            trashedBefore = toLocalDateTime(instant = trashedBefore),
+            size = size
+        )
+        if (noteSeqs.isEmpty()) {
+            return 0
+        }
+        return noteCommandRepository.updateSenderDeletedAtBySeqs(
+            noteSeqs = noteSeqs,
+            trashedBefore = toLocalDateTime(instant = trashedBefore),
+            deletedAt = toLocalDateTime(instant = deletedAt)
+        ).toInt()
+    }
+
+    @Transactional(isolation = READ_COMMITTED)
     override fun deleteExpiredNoteDrafts(
         savedBefore: Instant,
         size: Int

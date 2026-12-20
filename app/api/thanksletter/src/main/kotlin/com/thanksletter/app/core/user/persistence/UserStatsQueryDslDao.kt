@@ -73,6 +73,8 @@ internal class UserStatsQueryDslDao(
             .where(
                 n.senderUserSeq.eq(userSeq),
                 n._deleted.isFalse,
+                n._senderTrashedAt.isNull,
+                n._senderDeletedAt.isNull,
                 ub.seq.isNull
             )
     }
