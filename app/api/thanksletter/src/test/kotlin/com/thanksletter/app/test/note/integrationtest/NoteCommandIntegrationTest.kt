@@ -29,6 +29,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit.SECONDS
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -37,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
 
 @DisplayName(value = "[IntegrationTest] 쪽지 발송, 읽음 처리, 삭제, 복원, 영구 삭제, 휴지통 비우기, 임시 저장, 신고 통합 테스트")
@@ -51,6 +54,9 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private const val CONTENT = "늘 도와줘서 고마워"
         private const val SIGNATURE = "지민"
         private const val MISSING_NOTE_SEQ = 999L
+        private const val USER_LOCK_KEY_PREFIX = "lock:user-write:"
+        private const val LOCK_HOLD_MILLIS = 500L
+        private const val LOCK_WAIT_SECONDS = 5L
         private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)
         private val READ_AT: Instant = Instant.parse("2026-12-02T12:00:00.600Z")
         private val STORED_READ_AT: LocalDateTime = LocalDateTime.of(2026, 12, 2, 12, 0)
@@ -67,6 +73,9 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var noteQueryService: NoteQueryUseCase
+
+    @Autowired
+    private lateinit var redissonClient: RedissonClient
 
     @BeforeEach
     fun setUp() {
@@ -1207,6 +1216,55 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         }
         assertEquals(1, findNoteRows().size)
         assertTrue(findNoteDraftRows().isEmpty())
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 19개인 사용자가 서로 다른 쪽지를 동시에 저장하면 하나만 저장하고 나머지는 NOTE_DRAFT_LIMIT_EXCEEDED 예외가 발생한다.")
+    fun concurrentNoteDraftLimitTest() {
+        insertNoteDrafts(userSeq = SENDER_USER_SEQ, count = MAX_COUNT.toInt() - 1, savedAt = LocalDateTime.ofInstant(SAVED_AT, UTC))
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val tasks = listOf(DRAFT_ID, OTHER_DRAFT_ID).map {
+            {
+                noteCommandService.saveNoteDraft(
+                    tlUser = user,
+                    command = createDraftSaveCommand(draftId = it)
+                )
+            }
+        }
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+
+        val failure = results.single { it.isFailure }.exceptionOrNull()
+        assertAll(
+            { assertEquals(NOTE_DRAFT_LIMIT_EXCEEDED, (failure as NoteTypeException).codeAndMessage) },
+            { assertEquals(MAX_COUNT.toInt(), findNoteDraftRows().size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 사용자의 탈퇴가 사용자 분산 락을 잡고 있으면 임시 저장은 락을 기다린 뒤 FORBIDDEN 예외가 발생한다.")
+    fun noteDraftSaveWaitsForWithdrawalTest() {
+        val lock = redissonClient.getLock("$USER_LOCK_KEY_PREFIX$SENDER_USER_SEQ")
+        lock.lock()
+        val saving = CompletableFuture.supplyAsync {
+            runCatching {
+                noteCommandService.saveNoteDraft(
+                    tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                    command = createDraftSaveCommand(draftId = DRAFT_ID)
+                )
+            }
+        }
+        Thread.sleep(LOCK_HOLD_MILLIS)
+        val waiting = !saving.isDone
+        updateUserDeleted(userSeq = SENDER_USER_SEQ)
+        lock.unlock()
+
+        val failure = saving.get(LOCK_WAIT_SECONDS, SECONDS).exceptionOrNull()
+        assertAll(
+            { assertTrue(waiting) },
+            { assertEquals(FORBIDDEN, (failure as CommonException).codeAndMessage) },
+            { assertTrue(findNoteDraftRows().isEmpty()) }
+        )
     }
 
     @Test

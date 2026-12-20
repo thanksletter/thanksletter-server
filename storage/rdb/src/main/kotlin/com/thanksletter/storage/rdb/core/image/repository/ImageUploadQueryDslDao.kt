@@ -3,7 +3,6 @@ package com.thanksletter.storage.rdb.core.image.repository
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.storage.rdb.core.image.entity.ImageUploadJpaEntity
 import com.thanksletter.storage.rdb.core.image.entity.QImageUploadJpaEntity.imageUploadJpaEntity as iu
-import jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
 import java.time.LocalDateTime
 import org.springframework.stereotype.Repository
 
@@ -28,29 +27,14 @@ internal class ImageUploadQueryDslDao(
             .fetch()
     }
 
-    override fun findByUserSeqAndFileIdsForUpdate(
-        userSeq: Long,
-        fileIds: List<String>
-    ): List<ImageUploadJpaEntity> {
-        if (fileIds.isEmpty()) {
-            return emptyList()
-        }
+    override fun findMarkedForDeletionBySeqs(imageUploadSeqs: List<Long>): List<ImageUploadJpaEntity> {
         return queryFactory.selectFrom(iu)
             .where(
-                iu.userSeq.eq(userSeq),
-                iu.fileId.`in`(fileIds),
-                iu._deleted.isFalse
+                iu.seq.`in`(imageUploadSeqs),
+                iu._attached.isFalse,
+                iu._deleted.isTrue
             )
-            .orderBy(iu.fileId.asc())
-            .setLockMode(PESSIMISTIC_WRITE)
-            .fetch()
-    }
-
-    override fun findBySeqsForUpdate(imageUploadSeqs: List<Long>): List<ImageUploadJpaEntity> {
-        return queryFactory.selectFrom(iu)
-            .where(iu.seq.`in`(imageUploadSeqs))
             .orderBy(iu.seq.asc())
-            .setLockMode(PESSIMISTIC_WRITE)
             .fetch()
     }
 

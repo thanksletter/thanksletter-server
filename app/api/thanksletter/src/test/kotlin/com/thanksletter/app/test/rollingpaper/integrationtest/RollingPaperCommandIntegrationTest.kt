@@ -314,6 +314,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
                 command = RollingPaperSharedPostItCreateCommand(
                     shareToken = previousShareToken,
                     anonymous = false,

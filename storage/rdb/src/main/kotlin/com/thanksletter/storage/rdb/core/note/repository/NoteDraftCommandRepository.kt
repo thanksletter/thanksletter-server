@@ -18,4 +18,9 @@ interface NoteDraftCommandRepository {
     ): Long
 
     fun deleteBySeqs(noteDraftSeqs: List<Long>): Long
+
+    fun deleteBySeqsAndSavedBefore(
+        noteDraftSeqs: List<Long>,
+        savedBefore: LocalDateTime
+    ): Long
 }

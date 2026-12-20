@@ -256,9 +256,33 @@ internal class NoteCommandJpaDao(
             .execute()
     }
 
+    override fun reportByNoteSeqAndRecipientUserSeq(
+        noteSeq: Long,
+        recipientUserSeq: Long,
+        reportedAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .set(n._reportedAt, reportedAt)
+            .set(n._lastModifiedAt, reportedAt)
+            .where(
+                n.seq.eq(noteSeq),
+                n.recipientUserSeq.eq(recipientUserSeq),
+                n._deleted.isFalse,
+                n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull
+            )
+            .execute()
+    }
+
     override fun deleteBySeqs(noteSeqs: List<Long>): Long {
         return queryFactory.delete(n)
             .where(n.seq.`in`(noteSeqs))
+            .execute()
+    }
+
+    override fun deleteUnreportedBySeqs(noteSeqs: List<Long>): Long {
+        return queryFactory.delete(n)
+            .where(n.seq.`in`(noteSeqs), n._reportedAt.isNull)
             .execute()
     }
 }

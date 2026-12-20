@@ -17,6 +17,7 @@ interface RollingPaperPostItCommandUseCase {
 
     fun createSharedRollingPaperPostIt(
         tlUser: ThanksLetterUser,
+        rollingPaperId: String,
         command: RollingPaperSharedPostItCreateCommand
     ): String
 

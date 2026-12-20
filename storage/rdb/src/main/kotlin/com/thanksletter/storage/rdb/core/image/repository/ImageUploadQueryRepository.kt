@@ -9,12 +9,7 @@ interface ImageUploadQueryRepository {
         fileIds: List<String>
     ): List<ImageUploadJpaEntity>
 
-    fun findByUserSeqAndFileIdsForUpdate(
-        userSeq: Long,
-        fileIds: List<String>
-    ): List<ImageUploadJpaEntity>
-
-    fun findBySeqsForUpdate(imageUploadSeqs: List<Long>): List<ImageUploadJpaEntity>
+    fun findMarkedForDeletionBySeqs(imageUploadSeqs: List<Long>): List<ImageUploadJpaEntity>
 
     fun findUnattachedSeqsCreatedBefore(
         afterSeq: Long,

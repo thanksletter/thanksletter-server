@@ -9,23 +9,30 @@ interface NoteQueryRepository {
         draftId: String
     ): Boolean
 
-    fun findReportTargetForUpdate(
+    fun findReportTarget(
         noteSeq: Long,
         recipientUserSeq: Long
     ): NoteJpaEntity?
 
-    fun findSeqsTrashedBeforeForUpdate(
+    fun findSeqsTrashedBefore(
         trashedBefore: LocalDateTime,
         size: Int
     ): List<Long>
 
-    fun findSeqsSenderTrashedBeforeForUpdate(
+    fun findSeqsSenderTrashedBefore(
         trashedBefore: LocalDateTime,
         size: Int
     ): List<Long>
 
-    fun findSeqsCreatedBeforeForUpdate(
+    fun findUnreportedSeqsCreatedBefore(
         createdBefore: LocalDateTime,
         size: Int
     ): List<Long>
+
+    fun findReportResolvedSeqsCreatedBefore(
+        createdBefore: LocalDateTime,
+        size: Int
+    ): List<Long>
+
+    fun findSeqsBySeqs(noteSeqs: List<Long>): List<Long>
 }

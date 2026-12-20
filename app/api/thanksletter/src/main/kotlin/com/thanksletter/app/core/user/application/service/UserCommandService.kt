@@ -19,6 +19,7 @@ import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.domain.image.ImageType.USER_PROFILE
 import com.thanksletter.domain.user.UserUidGenerator
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.user.repository.UserCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountCommandRepository
@@ -76,6 +77,11 @@ class UserCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun updateFriendListVisibility(
         tlUser: ThanksLetterUser,
         command: UserFriendListVisibilityUpdateCommand
@@ -86,6 +92,11 @@ class UserCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun updateInvitationAutoFriend(
         tlUser: ThanksLetterUser,
         command: UserInvitationAutoFriendUpdateCommand
@@ -96,6 +107,11 @@ class UserCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun updateNotification(
         tlUser: ThanksLetterUser,
         command: UserNotificationUpdateCommand
@@ -109,6 +125,11 @@ class UserCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun updateNickname(
         tlUser: ThanksLetterUser,
         command: UserNicknameUpdateCommand
@@ -119,14 +140,16 @@ class UserCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun updateProfileImage(
         tlUser: ThanksLetterUser,
         command: ProfileImageUpdateCommand
     ) {
-        // 사용자마다 다른 사진을 동시에 등록할 때 갭 잠금으로 교착되지 않도록 READ_COMMITTED로 실행한다.
-        // 같은 사용자의 프로필 사진 변경과 탈퇴가 동시에 실행되지 않도록 사용자 행을 잠근다.
-        userQueryRepository.findActiveByUserSeqForUpdate(userSeq = tlUser.userSeq)
-            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        validateActiveUser(userSeq = tlUser.userSeq)
         deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
         imageCommandService.attachImages(
             userSeq = tlUser.userSeq,
@@ -139,9 +162,13 @@ class UserCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun deleteProfileImage(tlUser: ThanksLetterUser) {
-        userQueryRepository.findActiveByUserSeqForUpdate(userSeq = tlUser.userSeq)
-            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        validateActiveUser(userSeq = tlUser.userSeq)
         deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
     }
 
@@ -167,8 +194,13 @@ class UserCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun cancelSignUp(tlUser: ThanksLetterUser) {
-        val user = userQueryRepository.findActiveByUserSeqForUpdate(userSeq = tlUser.userSeq) ?: return
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
         if (userTermsAgreementQueryRepository.existsByUserSeq(userSeq = tlUser.userSeq)) {
             throw UserTypeException.from(codeAndMessage = ALREADY_AGREED_TERMS_USER)
         }
@@ -178,11 +210,22 @@ class UserCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun withdrawUser(tlUser: ThanksLetterUser) {
-        val user = userQueryRepository.findActiveByUserSeqForUpdate(userSeq = tlUser.userSeq) ?: return
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
         user.withdraw()
         deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
         userSocialAccountCommandRepository.deleteAllByUserSeq(userSeq = tlUser.userSeq)
+    }
+
+    private fun validateActiveUser(userSeq: Long) {
+        if (!userQueryRepository.existsActiveByUserSeq(userSeq = userSeq)) {
+            throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        }
     }
 
     private fun deleteProfileImageByUserSeq(userSeq: Long) {

@@ -24,6 +24,7 @@ import com.thanksletter.domain.guestnote.GuestNoteLockPolicy.MAX_FAILED_ATTEMPTS
 import com.thanksletter.domain.image.ImageType.GUEST_NOTE
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.LINK_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.guestnote.repository.GuestNoteCommandRepository
@@ -54,6 +55,11 @@ class GuestNoteCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun sendGuestNote(
         tlUser: ThanksLetterUser,
         command: GuestNoteSendCommand

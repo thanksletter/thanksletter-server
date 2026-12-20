@@ -54,11 +54,9 @@ interface RollingPaperQueryUseCase {
 
     fun findRollingPaperEntityByShareToken(shareToken: String): RollingPaperJpaEntity
 
-    fun findRollingPaperEntityByShareTokenForShare(shareToken: String): RollingPaperJpaEntity
-
     fun findRollingPaperEntityByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity
 
     fun findRollingPaperEntityByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity
 
-    fun findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity
+    fun findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity
 }

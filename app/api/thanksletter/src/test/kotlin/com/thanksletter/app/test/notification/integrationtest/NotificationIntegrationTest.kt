@@ -348,6 +348,7 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
     ) {
         rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = userSeq),
+            rollingPaperId = ROLLING_PAPER_ID,
             command = RollingPaperSharedPostItCreateCommand(
                 shareToken = SHARE_TOKEN,
                 anonymous = anonymous,

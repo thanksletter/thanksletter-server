@@ -85,5 +85,13 @@ interface NoteCommandRepository {
         deletedAt: LocalDateTime
     ): Long
 
+    fun reportByNoteSeqAndRecipientUserSeq(
+        noteSeq: Long,
+        recipientUserSeq: Long,
+        reportedAt: LocalDateTime
+    ): Long
+
     fun deleteBySeqs(noteSeqs: List<Long>): Long
+
+    fun deleteUnreportedBySeqs(noteSeqs: List<Long>): Long
 }
