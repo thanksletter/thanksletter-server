@@ -32,7 +32,8 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
                     state = "state",
                     stateCookie = "state",
                     error = null,
-                    errorDescription = null
+                    errorDescription = null,
+                    requestedAt = Instant.now()
                 )
 
                 command.shouldNotBeNull()
@@ -47,7 +48,8 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
                         state = "state",
                         stateCookie = "state",
                         error = null,
-                        errorDescription = null
+                        errorDescription = null,
+                        requestedAt = Instant.now()
                     )
                 }
 
@@ -63,7 +65,8 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
                         state = "state",
                         stateCookie = "state",
                         error = null,
-                        errorDescription = null
+                        errorDescription = null,
+                        requestedAt = Instant.now()
                     )
                 }
 
@@ -79,7 +82,8 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
                         state = "state",
                         stateCookie = "state",
                         error = KAKAO_ACCESS_DENIED_ERROR,
-                        errorDescription = KAKAO_UNDER_14_ERROR_DESCRIPTION
+                        errorDescription = KAKAO_UNDER_14_ERROR_DESCRIPTION,
+                        requestedAt = Instant.now()
                     )
                 }
 
@@ -95,7 +99,8 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
                         state = "",
                         stateCookie = null,
                         error = null,
-                        errorDescription = null
+                        errorDescription = null,
+                        requestedAt = Instant.now()
                     )
                 }
 

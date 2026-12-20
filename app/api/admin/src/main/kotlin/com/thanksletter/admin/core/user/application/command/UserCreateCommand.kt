@@ -4,14 +4,22 @@ import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.social.SocialProfile
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity
 import com.thanksletter.storage.rdb.core.user.entity.UserSocialAccountJpaEntity
+import java.time.Instant
 
 data class UserCreateCommand(
     val socialAccount: SocialAccount,
-    val socialProfile: SocialProfile
+    val socialProfile: SocialProfile,
+    val createdAt: Instant
 ) {
 
-    fun toUserEntity(nickname: String): UserJpaEntity {
-        return UserJpaEntity(_nickname = nickname)
+    fun toUserEntity(
+        uid: String,
+        nickname: String
+    ): UserJpaEntity {
+        return UserJpaEntity(
+            uid = uid,
+            _nickname = nickname
+        )
     }
 
     fun toUserSocialAccountEntity(userSeq: Long): UserSocialAccountJpaEntity {

@@ -18,7 +18,9 @@ import com.thanksletter.admin.core.user.external.oauth.KakaoOAuthManager
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import com.thanksletter.modules.lock.LockExecutor
+import java.time.Instant
 import java.util.UUID
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Component
 
 @Component
@@ -33,6 +35,7 @@ class UserFacade(
 
     companion object {
         private const val SOCIAL_ACCOUNT_LOCK_KEY_PREFIX = "social-account"
+        private const val USER_CREATE_MAX_ATTEMPTS = 3
     }
 
     fun createAuthorization(): AuthorizationDto {
@@ -62,27 +65,56 @@ class UserFacade(
                 )
             )
         }
-        val userSeq = activeUserSeq ?: registerUser(socialUser = socialUser)
+        val userSeq = activeUserSeq ?: registerUser(
+            socialUser = socialUser,
+            createdAt = command.requestedAt
+        )
         return tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
     }
 
-    private fun registerUser(socialUser: SocialUserDto): Long {
+    private fun registerUser(
+        socialUser: SocialUserDto,
+        createdAt: Instant
+    ): Long {
         if (userQueryService.existsDeletedUserBySocialAccount(socialAccount = socialUser.socialAccount)) {
             throw UserTypeException.from(codeAndMessage = WITHDRAWN_USER)
         }
-        return createUserWithLock(socialUser = socialUser)
+        return createUserWithLock(
+            socialUser = socialUser,
+            createdAt = createdAt
+        )
     }
 
-    private fun createUserWithLock(socialUser: SocialUserDto): Long {
+    private fun createUserWithLock(
+        socialUser: SocialUserDto,
+        createdAt: Instant
+    ): Long {
         val socialAccount = socialUser.socialAccount
         return lockExecutor.executeWithLock(key = createSocialAccountLockKey(socialAccount = socialAccount)) {
-            userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialAccount)
-                ?: userCommandService.createUser(
-                    command = UserCreateCommand(
-                        socialAccount = socialAccount,
-                        socialProfile = socialUser.socialProfile
+            retryOnUidConflict {
+                userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialAccount)
+                    ?: userCommandService.createUser(
+                        command = UserCreateCommand(
+                            socialAccount = socialAccount,
+                            socialProfile = socialUser.socialProfile,
+                            createdAt = createdAt
+                        )
                     )
-                )
+            }
+        }
+    }
+
+    private fun <T> retryOnUidConflict(create: () -> T): T {
+        var attempt = 1
+        while (true) {
+            try {
+                return create()
+            } catch (exception: DataIntegrityViolationException) {
+                if (attempt >= USER_CREATE_MAX_ATTEMPTS) {
+                    throw exception
+                }
+                attempt++
+            }
         }
     }
 

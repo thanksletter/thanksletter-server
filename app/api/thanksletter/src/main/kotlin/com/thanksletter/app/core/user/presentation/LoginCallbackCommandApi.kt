@@ -12,6 +12,7 @@ import com.thanksletter.modules.api.exception.BusinessException
 import com.thanksletter.modules.lock.exception.LockTypeException
 import com.thanksletter.support.log.ExceptionSummary.summarize
 import java.net.URI
+import java.time.Instant
 import org.springframework.http.HttpHeaders.SET_COOKIE
 import org.springframework.http.HttpStatus.FOUND
 import org.springframework.http.ResponseEntity
@@ -55,7 +56,8 @@ class LoginCallbackCommandApi(
             state = state,
             stateCookie = stateCookie,
             error = error,
-            errorDescription = errorDescription
+            errorDescription = errorDescription,
+            requestedAt = Instant.now()
         )
         val loginResult = loginFacade.login(command = command)
         val redirectPath = if (loginResult.termsAgreed) LOGIN_REDIRECT_PATH else TERMS_AGREEMENT_REDIRECT_PATH

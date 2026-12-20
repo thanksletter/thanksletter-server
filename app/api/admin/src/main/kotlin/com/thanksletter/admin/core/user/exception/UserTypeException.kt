@@ -4,6 +4,7 @@ import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_LOG
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
+import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.USER_UID_GENERATION_FAILED
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.modules.api.exception.BusinessException
 
@@ -45,6 +46,10 @@ sealed class UserTypeException(
                     cause = cause
                 )
                 WITHDRAWN_USER -> WithdrawnUserException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                USER_UID_GENERATION_FAILED -> UserUidGenerationFailedException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

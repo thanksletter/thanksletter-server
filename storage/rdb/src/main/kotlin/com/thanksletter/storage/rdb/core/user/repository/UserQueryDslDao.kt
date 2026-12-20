@@ -23,6 +23,14 @@ internal class UserQueryDslDao(
         return user != null
     }
 
+    override fun existsByUid(uid: String): Boolean {
+        val user = queryFactory.select(u.seq)
+            .from(u)
+            .where(u.uid.eq(uid))
+            .fetchFirst()
+        return user != null
+    }
+
     override fun findActiveByUserSeqForUpdate(userSeq: Long): UserJpaEntity? {
         return queryFactory.selectFrom(u)
             .where(u.seq.eq(userSeq), u._deleted.isFalse)
