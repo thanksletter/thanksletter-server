@@ -140,6 +140,32 @@ class RollingPaperValidator(
         }
     }
 
+    fun validatePostItWriter(
+        rollingPaper: RollingPaperJpaEntity,
+        tlUser: ThanksLetterUser,
+        detailMessage: String
+    ) {
+        if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            return
+        }
+        val member = rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaper.seq!!,
+            userSeq = tlUser.userSeq
+        )
+        if (!member) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = detailMessage
+            )
+        }
+        if (!rollingPaper.isGroup()) {
+            validatePersonalVisitor(
+                rollingPaper = rollingPaper,
+                tlUser = tlUser
+            )
+        }
+    }
+
     private fun validatePersonalVisitor(
         rollingPaper: RollingPaperJpaEntity,
         tlUser: ThanksLetterUser

@@ -64,7 +64,7 @@ class RollingPaperPostItCommandService(
         command: RollingPaperPostItCreateCommand
     ): String {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
-        validator.validateOwnerOrMember(
+        validator.validatePostItWriter(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
             detailMessage = "포스트잇을 작성할 권한이 없습니다."
