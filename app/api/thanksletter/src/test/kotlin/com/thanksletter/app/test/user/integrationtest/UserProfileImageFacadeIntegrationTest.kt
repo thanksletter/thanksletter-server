@@ -1,0 +1,310 @@
+package com.thanksletter.app.test.user.integrationtest
+
+import com.thanksletter.app.common.ConcurrencyExecutor
+import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
+import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
+import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
+import com.thanksletter.app.core.image.exception.ImageTypeException
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.command.ProfileImageUpdateCommand
+import com.thanksletter.app.core.user.application.command.ProfileImageUploadCommand
+import com.thanksletter.app.core.user.application.dto.ProfileImageUploadDto
+import com.thanksletter.app.core.user.facade.UserProfileImageFacade
+import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
+import com.thanksletter.domain.image.ImageType.NOTE
+import com.thanksletter.domain.image.ImageType.USER_PROFILE
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpRequest.BodyPublishers
+import java.net.http.HttpResponse.BodyHandlers
+import java.time.Instant
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+
+@DisplayName(value = "[IntegrationTest] 프로필 사진 업로드, 변경, 삭제 통합 테스트")
+internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
+
+    companion object {
+        private const val USER_SEQ = 1L
+        private const val OTHER_USER_SEQ = 2L
+        private const val CONCURRENT_USER_COUNT = 8L
+        private const val CONTENT_TYPE = "image/png"
+        private const val KAKAO_IMAGE_URL = "https://image.example.com/profile.jpg"
+        private val PHOTO_BYTES = "thanks-letter-profile".toByteArray()
+        private val ISSUED_AT: Instant = Instant.parse("2026-12-06T12:00:00Z")
+        private val httpClient: HttpClient = HttpClient.newHttpClient()
+    }
+
+    @Autowired
+    private lateinit var userProfileImageFacade: UserProfileImageFacade
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
+    private lateinit var userWithdrawalFacade: UserWithdrawalFacade
+
+    @BeforeEach
+    fun setUp() {
+        insertUserSocialAccount(
+            userSeq = USER_SEQ,
+            nickname = "지민"
+        )
+        insertUserSocialAccount(
+            userSeq = OTHER_USER_SEQ,
+            nickname = "윤기"
+        )
+        jdbcTemplate.update(
+            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
+            KAKAO_IMAGE_URL,
+            USER_SEQ
+        )
+    }
+
+    @Test
+    @DisplayName(value = "업로드를 마친 사진으로 변경하면 프로필 사진으로 저장하고 내 정보에서 사진을 열 수 있는 주소를 받는다.")
+    fun profileImageUpdateTest() {
+        val upload = issueAndPutUpload()
+
+        updateProfileImage(fileId = upload.fileId)
+
+        val userProfile = userProfileImageFacade.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+        val image = findImageRows().single()
+        assertAll(
+            { assertEquals("profiles/${upload.fileId}.png", upload.objectKey) },
+            { assertEquals(USER_PROFILE.name, image["image_type"]) },
+            { assertEquals(USER_SEQ, image["target_seq"]) },
+            { assertEquals(upload.fileId, userProfile.profileImageFileId) },
+            { assertArrayEquals(PHOTO_BYTES, getPhoto(url = userProfile.profileImageUrl!!)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "직접 등록한 사진이 없으면 카카오 프로필 사진을 응답한다.")
+    fun kakaoProfileImageTest() {
+        val userProfile = userProfileImageFacade.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertEquals(KAKAO_IMAGE_URL, userProfile.profileImageUrl) },
+            { assertNull(userProfile.profileImageFileId) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "사진을 다시 변경하면 새 사진만 남고 이전 사진은 정리 대상이 된다.")
+    fun profileImageReplaceTest() {
+        val previous = issueAndPutUpload()
+        val next = issueAndPutUpload()
+        updateProfileImage(fileId = previous.fileId)
+
+        updateProfileImage(fileId = next.fileId)
+
+        assertAll(
+            { assertEquals(listOf(next.fileId), findImageRows().map { it["file_id"] }) },
+            { assertEquals(mapOf(previous.fileId to false, next.fileId to true), findAttachedByFileId()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 사진으로 두 번 변경해도 사진이 유지된다.")
+    fun sameProfileImageUpdateTest() {
+        val upload = issueAndPutUpload()
+        updateProfileImage(fileId = upload.fileId)
+
+        updateProfileImage(fileId = upload.fileId)
+
+        assertAll(
+            { assertEquals(listOf(upload.fileId), findImageRows().map { it["file_id"] }) },
+            { assertEquals(mapOf(upload.fileId to true), findAttachedByFileId()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "사진을 삭제하면 카카오 프로필 사진을 응답하고, 같은 파일 ID로 다시 변경하면 사진이 복구된다.")
+    fun profileImageDeleteAndRestoreTest() {
+        val upload = issueAndPutUpload()
+        updateProfileImage(fileId = upload.fileId)
+
+        userCommandService.deleteProfileImage(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+        val deletedProfile = userProfileImageFacade.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+        updateProfileImage(fileId = upload.fileId)
+
+        val restoredProfile = userProfileImageFacade.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+        assertAll(
+            { assertEquals(KAKAO_IMAGE_URL, deletedProfile.profileImageUrl) },
+            { assertNull(deletedProfile.profileImageFileId) },
+            { assertEquals(upload.fileId, restoredProfile.profileImageFileId) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "파일 저장소에 올리지 않은 사진으로 변경하면 예외가 발생하고 이전 사진을 유지한다.")
+    fun notUploadedProfileImageTest() {
+        val previous = issueAndPutUpload()
+        updateProfileImage(fileId = previous.fileId)
+        val notUploaded = issueUpload(userSeq = USER_SEQ)
+
+        val exception = assertThrows<ImageTypeException> { updateProfileImage(fileId = notUploaded.fileId) }
+
+        assertAll(
+            { assertEquals(IMAGE_NOT_UPLOADED, exception.codeAndMessage) },
+            { assertEquals(listOf(previous.fileId), findImageRows().map { it["file_id"] }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "다른 사용자가 올린 사진으로 변경하면 예외가 발생한다.")
+    fun otherUserProfileImageTest() {
+        val upload = issueAndPutUpload(userSeq = OTHER_USER_SEQ)
+
+        val exception = assertThrows<ImageTypeException> { updateProfileImage(fileId = upload.fileId) }
+
+        assertEquals(IMAGE_UPLOAD_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "쪽지에 첨부한 사진으로 변경하면 예외가 발생하고 이전 사진을 유지한다.")
+    fun notePhotoProfileImageTest() {
+        val previous = issueAndPutUpload()
+        updateProfileImage(fileId = previous.fileId)
+        val notePhoto = issueAndPutUpload()
+        insertImage(
+            imageType = NOTE.name,
+            targetSeq = USER_SEQ,
+            fileId = notePhoto.fileId
+        )
+
+        val exception = assertThrows<ImageTypeException> { updateProfileImage(fileId = notePhoto.fileId) }
+
+        val userProfile = userProfileImageFacade.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+        assertAll(
+            { assertEquals(IMAGE_ALREADY_USED, exception.codeAndMessage) },
+            { assertEquals(previous.fileId, userProfile.profileImageFileId) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "사용자 번호와 같은 번호의 쪽지 사진은 프로필 사진을 삭제해도 유지된다.")
+    fun sameTargetSeqNotePhotoKeepTest() {
+        val notePhoto = issueAndPutUpload()
+        insertImage(
+            imageType = NOTE.name,
+            targetSeq = USER_SEQ,
+            fileId = notePhoto.fileId
+        )
+
+        userCommandService.deleteProfileImage(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertEquals(listOf(notePhoto.fileId), findImageRows().map { it["file_id"] })
+    }
+
+    @Test
+    @DisplayName(value = "서로 다른 사진으로 동시에 변경해도 모두 성공하고 사진은 한 장만 남는다.")
+    fun concurrentProfileImageUpdateTest() {
+        val uploads = listOf(issueAndPutUpload(), issueAndPutUpload(), issueAndPutUpload())
+
+        val results = ConcurrencyExecutor.run(tasks = uploads.map { { updateProfileImage(fileId = it.fileId) } })
+
+        assertAll(
+            { assertTrue(results.all { it.isSuccess }) },
+            { assertEquals(1, findImageRows().size) },
+            { assertEquals(1, findAttachedByFileId().values.count { it == true }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "여러 사용자가 동시에 첫 프로필 사진을 등록해도 모두 성공한다.")
+    fun concurrentFirstProfileImageTest() {
+        val userSeqs = (USER_SEQ..CONCURRENT_USER_COUNT).toList()
+        userSeqs.filter { OTHER_USER_SEQ < it }.forEach {
+            insertUserSocialAccount(
+                userSeq = it,
+                nickname = "사용자$it"
+            )
+        }
+        val uploads = userSeqs.associateWith { issueAndPutUpload(userSeq = it) }
+
+        val results = ConcurrencyExecutor.run(
+            tasks = uploads.map { (userSeq, upload) ->
+                {
+                    updateProfileImage(
+                        fileId = upload.fileId,
+                        userSeq = userSeq
+                    )
+                }
+            }
+        )
+
+        assertAll(
+            { assertTrue(results.all { it.isSuccess }) },
+            { assertEquals(uploads.values.map { it.fileId }, findImageRows().map { it["file_id"] }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴하면 프로필 사진을 삭제하고 파일은 정리 대상이 된다.")
+    fun withdrawnUserProfileImageTest() {
+        val upload = issueAndPutUpload()
+        updateProfileImage(fileId = upload.fileId)
+
+        userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertTrue(findImageRows().isEmpty()) },
+            { assertEquals(mapOf(upload.fileId to false), findAttachedByFileId()) }
+        )
+    }
+
+    private fun updateProfileImage(
+        fileId: String,
+        userSeq: Long = USER_SEQ
+    ) {
+        userProfileImageFacade.updateProfileImage(
+            tlUser = createThanksLetterUser(userSeq = userSeq),
+            command = ProfileImageUpdateCommand(fileId = fileId)
+        )
+    }
+
+    private fun findAttachedByFileId(): Map<Any?, Any?> {
+        return findImageUploadRows().associate { it["file_id"] to it["attached"] }
+    }
+
+    private fun issueUpload(userSeq: Long): ProfileImageUploadDto {
+        return userProfileImageFacade.issueProfileImageUpload(
+            tlUser = createThanksLetterUser(userSeq = userSeq),
+            command = ProfileImageUploadCommand(
+                contentType = CONTENT_TYPE,
+                fileSize = PHOTO_BYTES.size.toLong()
+            ),
+            issuedAt = ISSUED_AT
+        )
+    }
+
+    private fun issueAndPutUpload(userSeq: Long = USER_SEQ): ProfileImageUploadDto {
+        val upload = issueUpload(userSeq = userSeq)
+        val request = HttpRequest.newBuilder(URI.create(upload.uploadUrl))
+            .header("Content-Type", CONTENT_TYPE)
+            .header("If-None-Match", "*")
+            .PUT(BodyPublishers.ofByteArray(PHOTO_BYTES))
+            .build()
+        httpClient.send(request, BodyHandlers.discarding())
+        return upload
+    }
+
+    private fun getPhoto(url: String): ByteArray {
+        val request = HttpRequest.newBuilder(URI.create(url))
+            .GET()
+            .build()
+        return httpClient.send(request, BodyHandlers.ofByteArray()).body()
+    }
+}

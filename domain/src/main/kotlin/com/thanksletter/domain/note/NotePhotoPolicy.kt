@@ -1,5 +1,6 @@
 package com.thanksletter.domain.note
 
+import com.thanksletter.domain.image.ImageFilePolicy
 import java.time.Duration
 
 object NotePhotoPolicy {
@@ -7,29 +8,27 @@ object NotePhotoPolicy {
     const val MAX_COUNT = 3
     const val UPLOAD_LIMIT = 30
     val UPLOAD_LIMIT_PERIOD: Duration = Duration.ofMinutes(1)
-    const val MAX_FILE_SIZE = 10L * 1_024 * 1_024
+    const val MAX_FILE_SIZE = ImageFilePolicy.MAX_FILE_SIZE
     val UPLOAD_URL_EXPIRATION: Duration = Duration.ofMinutes(5)
     val VIEW_URL_EXPIRATION: Duration = Duration.ofMinutes(10)
     private const val OBJECT_KEY_PREFIX = "notes/"
-    private val EXTENSIONS_BY_CONTENT_TYPE = mapOf(
-        "image/jpeg" to "jpg",
-        "image/png" to "png",
-        "image/webp" to "webp"
-    )
 
     fun isAllowedContentType(contentType: String): Boolean {
-        return EXTENSIONS_BY_CONTENT_TYPE.containsKey(contentType)
+        return ImageFilePolicy.isAllowedContentType(contentType = contentType)
     }
 
     fun isAllowedFileSize(fileSize: Long): Boolean {
-        return fileSize in 1..MAX_FILE_SIZE
+        return ImageFilePolicy.isAllowedFileSize(fileSize = fileSize)
     }
 
     fun createObjectKey(
         fileId: String,
         contentType: String
     ): String {
-        val extension = EXTENSIONS_BY_CONTENT_TYPE.getValue(contentType)
-        return "$OBJECT_KEY_PREFIX$fileId.$extension"
+        return ImageFilePolicy.createObjectKey(
+            prefix = OBJECT_KEY_PREFIX,
+            fileId = fileId,
+            contentType = contentType
+        )
     }
 }

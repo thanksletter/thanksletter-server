@@ -5,11 +5,14 @@ import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
 import com.thanksletter.app.core.user.presentation.UserClientValidator
+import com.thanksletter.app.core.user.presentation.request.ProfileImageUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.ProfileImageUploadRequest
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
+import com.thanksletter.domain.image.ImageFilePolicy.MAX_FILE_SIZE
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -193,6 +196,74 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateUserInvitationAutoFriendUpdateRequest(request = UserInvitationAutoFriendUpdateRequest(invitationAutoFriend = null))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "프로필 사진 업로드 주소 발급 요청 검증") {
+        context(name = "10MB 이하 JPEG 사진이면") {
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateProfileImageUploadRequest(
+                    request = ProfileImageUploadRequest(
+                        contentType = "image/jpeg",
+                        fileSize = MAX_FILE_SIZE
+                    )
+                )
+
+                command.contentType shouldBe "image/jpeg"
+                command.fileSize shouldBe MAX_FILE_SIZE
+            }
+        }
+
+        context(name = "허용하지 않는 형식이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateProfileImageUploadRequest(
+                        request = ProfileImageUploadRequest(
+                            contentType = "image/svg+xml",
+                            fileSize = 10L
+                        )
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "10MB를 넘으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateProfileImageUploadRequest(
+                        request = ProfileImageUploadRequest(
+                            contentType = "image/png",
+                            fileSize = MAX_FILE_SIZE + 1
+                        )
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "프로필 사진 변경 요청 검증") {
+        context(name = "파일 ID가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateProfileImageUpdateRequest(request = ProfileImageUpdateRequest(fileId = null))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "파일 ID 형식이 올바르지 않으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateProfileImageUpdateRequest(request = ProfileImageUpdateRequest(fileId = "../notes/photo"))
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
