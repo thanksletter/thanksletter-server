@@ -6,6 +6,7 @@ import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.application.command.TokenIssueCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.domain.user.TermsCode
 import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -22,6 +23,7 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
         private const val USER_SEQ = 1L
+        private const val NO_KEY_EXPIRATION = -2L
         private const val SHORT_EXPIRATION_SECONDS = 60L
     }
 
@@ -209,5 +211,26 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(LOGIN_REQUIRED, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "삭제된 로그인 세션에 약관 동의 버전을 기록해도 로그인 세션이 다시 생성되지 않는다.")
+    fun deletedLoginSessionAgreedTermsVersionsUpdateTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = token.refreshToken)
+
+        tokenCommandService.updateAgreedTermsVersions(
+            tlUser = loginUser,
+            agreedTermsVersions = TermsCode.findCurrentVersions()
+        )
+
+        assertEquals(
+            NO_KEY_EXPIRATION,
+            findLoginSessionExpiration(
+                userSeq = loginUser.userSeq,
+                sessionId = loginUser.sessionId
+            )
+        )
     }
 }

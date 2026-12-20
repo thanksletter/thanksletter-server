@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
+import com.thanksletter.app.core.user.application.dto.LoginSessionDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.token.TokenProvider
@@ -15,21 +16,25 @@ class TokenQueryService(
 ) : TokenQueryUseCase {
 
     override fun findLoginUserByAccessToken(accessToken: String?): ThanksLetterUser {
+        return findLoginSessionByAccessToken(accessToken = accessToken).tlUser
+    }
+
+    override fun findLoginSessionByAccessToken(accessToken: String?): LoginSessionDto {
         if (accessToken.isNullOrBlank()) {
             throw UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
         }
         val accessTokenClaims = tokenProvider.findAccessTokenClaims(accessToken = accessToken)
             ?: throw UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
-        val loginSessionExists = loginSessionQueryRepository.existsByUserSeqAndSessionId(
+        val loginSession = loginSessionQueryRepository.findByUserSeqAndSessionId(
             userSeq = accessTokenClaims.userSeq,
             sessionId = accessTokenClaims.sessionId
-        )
-        if (!loginSessionExists) {
-            throw UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
-        }
-        return ThanksLetterUser.of(
-            userSeq = accessTokenClaims.userSeq,
-            sessionId = accessTokenClaims.sessionId
+        ) ?: throw UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
+        return LoginSessionDto(
+            tlUser = ThanksLetterUser.of(
+                userSeq = accessTokenClaims.userSeq,
+                sessionId = accessTokenClaims.sessionId
+            ),
+            agreedTermsVersions = loginSession.agreedTermsVersions
         )
     }
 

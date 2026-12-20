@@ -2,7 +2,7 @@ package com.thanksletter.app.core.notification.presentation
 
 import com.thanksletter.app.core.notification.presentation.NotificationConnectionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
 import com.thanksletter.app.core.notification.presentation.NotificationConnectionAttributes.USER_SEQ_ATTRIBUTE
-import com.thanksletter.app.core.user.application.TokenQueryUseCase
+import com.thanksletter.app.core.user.facade.LoginUserFacade
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.modules.api.exception.BusinessException
 import org.springframework.http.HttpStatusCode
@@ -16,7 +16,7 @@ import org.springframework.web.util.WebUtils
 
 @Component
 class NotificationHandshakeInterceptor(
-    private val tokenQueryUseCase: TokenQueryUseCase
+    private val loginUserFacade: LoginUserFacade
 ) : HandshakeInterceptor {
 
     override fun beforeHandshake(
@@ -28,7 +28,7 @@ class NotificationHandshakeInterceptor(
         val servletRequest = (request as ServletServerHttpRequest).servletRequest
         val accessToken = WebUtils.getCookie(servletRequest, ACCESS_TOKEN_COOKIE_NAME)?.value
         try {
-            val tlUser = tokenQueryUseCase.findLoginUserByAccessToken(accessToken = accessToken)
+            val tlUser = loginUserFacade.findTermsAgreedUserByAccessToken(accessToken = accessToken)
             attributes[USER_SEQ_ATTRIBUTE] = tlUser.userSeq
             attributes[LOGIN_SESSION_ID_ATTRIBUTE] = tlUser.sessionId
             return true

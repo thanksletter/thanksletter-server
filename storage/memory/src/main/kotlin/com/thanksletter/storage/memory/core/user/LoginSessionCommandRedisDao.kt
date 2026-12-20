@@ -1,5 +1,6 @@
 package com.thanksletter.storage.memory.core.user
 
+import com.thanksletter.storage.memory.core.user.LoginSessionKeys.AGREED_TERMS_VERSIONS
 import com.thanksletter.storage.memory.core.user.LoginSessionKeys.PREVIOUS_REFRESH_TOKEN
 import com.thanksletter.storage.memory.core.user.LoginSessionKeys.PREVIOUS_REFRESH_TOKEN_EXPIRES_AT
 import com.thanksletter.storage.memory.core.user.LoginSessionKeys.REFRESH_TOKEN
@@ -55,6 +56,16 @@ internal class LoginSessionCommandRedisDao(
             return false
             """.trimIndent(),
             String::class.java
+        )
+        private val UPDATE_AGREED_TERMS_VERSIONS_SCRIPT = DefaultRedisScript(
+            """
+            if redis.call('hexists', KEYS[1], '$REFRESH_TOKEN') == 0 then
+              return 0
+            end
+            redis.call('hset', KEYS[1], '$AGREED_TERMS_VERSIONS', ARGV[1])
+            return 1
+            """.trimIndent(),
+            Long::class.java
         )
         private val DELETE_SCRIPT = DefaultRedisScript(
             """
@@ -153,6 +164,24 @@ internal class LoginSessionCommandRedisDao(
             DELETE_ALL_SCRIPT,
             userLoginSessionsKeys,
             loginSessionKeyPrefix
+        )
+    }
+
+    override fun updateAgreedTermsVersions(
+        userSeq: Long,
+        sessionId: String,
+        agreedTermsVersions: String
+    ) {
+        val loginSessionKeys = listOf(
+            createLoginSessionKey(
+                userSeq = userSeq,
+                sessionId = sessionId
+            )
+        )
+        stringRedisTemplate.execute(
+            UPDATE_AGREED_TERMS_VERSIONS_SCRIPT,
+            loginSessionKeys,
+            agreedTermsVersions
         )
     }
 }

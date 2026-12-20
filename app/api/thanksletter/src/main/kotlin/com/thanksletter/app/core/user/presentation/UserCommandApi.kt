@@ -27,7 +27,7 @@ class UserCommandApi(
 
     @PostMapping(path = ["/me/terms-agreements"])
     fun agreeTerms(
-        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @LoginOnly(termsAgreementRequired = false) thanksLetterUser: ThanksLetterUser,
         @RequestBody request: UserTermsAgreementCreateRequest
     ): ApiResponse<Unit> {
         val command = validator.validateUserTermsAgreementCreateRequest(request = request)
@@ -40,7 +40,7 @@ class UserCommandApi(
 
     @DeleteMapping(path = ["/me/signup"])
     fun cancelSignUp(
-        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @LoginOnly(termsAgreementRequired = false) thanksLetterUser: ThanksLetterUser,
         response: HttpServletResponse
     ): ApiResponse<Unit> {
         userTermsAgreementFacade.cancelSignUp(tlUser = thanksLetterUser)

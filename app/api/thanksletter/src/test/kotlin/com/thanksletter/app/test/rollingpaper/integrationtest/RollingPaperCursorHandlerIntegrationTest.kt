@@ -98,6 +98,21 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
             rollingPaperSeq = rollingPaperSeq,
             userSeq = MEMBER_USER_SEQ
         )
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "지민"
+        )
+        insertCurrentTermsAgreements(userSeq = OWNER_USER_SEQ)
+        insertUserSocialAccount(
+            userSeq = MEMBER_USER_SEQ,
+            nickname = "민서"
+        )
+        insertCurrentTermsAgreements(userSeq = MEMBER_USER_SEQ)
+        insertUserSocialAccount(
+            userSeq = OTHER_USER_SEQ,
+            nickname = "서준"
+        )
+        insertCurrentTermsAgreements(userSeq = OTHER_USER_SEQ)
     }
 
     @AfterEach
@@ -332,6 +347,21 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CompletionException> {
             connect(
                 userSeq = OTHER_USER_SEQ,
+                listener = MessageListener()
+            )
+        }
+
+        assertEquals(FORBIDDEN_STATUS_CODE, handshakeStatusCode(exception = exception))
+    }
+
+    @Test
+    @DisplayName(value = "약관에 동의하지 않은 멤버가 연결하면 403으로 거절된다.")
+    fun termsNotAgreedMemberConnectionTest() {
+        deleteUserTermsAgreements(userSeq = MEMBER_USER_SEQ)
+
+        val exception = assertThrows<CompletionException> {
+            connect(
+                userSeq = MEMBER_USER_SEQ,
                 listener = MessageListener()
             )
         }

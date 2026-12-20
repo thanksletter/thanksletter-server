@@ -22,7 +22,7 @@ class UserQueryApi(
 ) {
 
     @GetMapping(path = ["/me"])
-    fun findUserProfile(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<UserProfileResponse> {
+    fun findUserProfile(@LoginOnly(termsAgreementRequired = false) thanksLetterUser: ThanksLetterUser): ApiResponse<UserProfileResponse> {
         val userProfile = userProfileImageFacade.findUserProfile(tlUser = thanksLetterUser)
         val payload = UserProfileResponse.from(userProfile = userProfile)
         return ApiResponse.of(

@@ -13,6 +13,10 @@ enum class TermsCode(val version: String) {
             return termsCodes.containsAll(entries)
         }
 
+        fun findCurrentVersions(): String {
+            return entries.joinToString(separator = ",") { termsCode -> "${termsCode.name}:${termsCode.version}" }
+        }
+
         fun isAllAgreed(agreedVersionsByCode: Map<String, Set<String>>): Boolean {
             return entries.all { termsCode -> termsCode.isAgreedIn(agreedVersions = agreedVersionsByCode[termsCode.name].orEmpty()) }
         }
