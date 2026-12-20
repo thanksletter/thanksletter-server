@@ -1386,6 +1386,43 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
     }
 
+    @Test
+    @DisplayName(value = "포스트잇의 수정과 삭제를 동시에 요청해도 포스트잇은 삭제 상태로 저장된다.")
+    fun concurrentPostItUpdateAndDeleteTest() {
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+        val tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ)
+
+        val results = ConcurrencyExecutor.run(
+            tasks = listOf(
+                {
+                    rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                        tlUser = tlUser,
+                        command = createPostItUpdateCommand()
+                    )
+                },
+                {
+                    rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+                        tlUser = tlUser,
+                        command = RollingPaperPostItDeleteCommand(
+                            postItId = POST_IT_ID,
+                            deletedAt = DELETED_AT
+                        )
+                    )
+                }
+            )
+        )
+
+        assertAll(
+            { assertTrue(results[1].isSuccess) },
+            { assertTrue(findPostItDeleted(postItId = POST_IT_ID)) },
+            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), findPostItDeletedAt(postItId = POST_IT_ID)) }
+        )
+    }
+
     private fun createPostItCreateCommand(
         rollingPaperId: String,
         anonymous: Boolean,

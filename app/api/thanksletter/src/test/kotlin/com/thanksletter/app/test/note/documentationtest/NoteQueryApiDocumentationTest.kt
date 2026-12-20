@@ -333,7 +333,8 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         every {
             noteFacade.findReceivedNoteDetail(
                 tlUser = any(),
-                noteSeq = any()
+                noteSeq = any(),
+                now = any()
             )
         } returns NoteReceivedDetailResultDto(
             note = RECEIVED_DETAIL,
@@ -351,7 +352,8 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         every {
             noteFacade.findReceivedNoteDetail(
                 tlUser = any(),
-                noteSeq = any()
+                noteSeq = any(),
+                now = any()
             )
         } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
 
@@ -366,7 +368,8 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         every {
             noteFacade.findSentNoteDetail(
                 tlUser = any(),
-                noteSeq = any()
+                noteSeq = any(),
+                now = any()
             )
         } returns NoteSentDetailResultDto(
             note = SENT_DETAIL,
@@ -384,7 +387,8 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         every {
             noteFacade.findSentNoteDetail(
                 tlUser = any(),
-                noteSeq = any()
+                noteSeq = any(),
+                now = any()
             )
         } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
 

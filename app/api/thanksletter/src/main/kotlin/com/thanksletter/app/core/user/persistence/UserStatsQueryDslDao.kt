@@ -10,6 +10,7 @@ import com.thanksletter.storage.rdb.core.friend.entity.QFriendJpaEntity.friendJp
 import com.thanksletter.storage.rdb.core.note.entity.QNoteJpaEntity.noteJpaEntity as n
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperJpaEntity.rollingPaperJpaEntity as rp
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperPostItJpaEntity.rollingPaperPostItJpaEntity as rpp
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.ANONYMOUS_AUTHOR_NAME
 import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
@@ -100,12 +101,18 @@ internal class UserStatsQueryDslDao(
         return JPAExpressions.select(rpp.count())
             .from(rpp)
             .join(rp).on(rp.seq.eq(rpp.rollingPaperSeq))
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(userSeq),
+                ub.blockedUserSeq.eq(rpp.authorUserSeq),
+                ub._deleted.isFalse
+            )
             .where(
                 rp.userSeq.eq(userSeq),
                 rp.paperType.eq(PERSONAL),
                 rp._deleted.isFalse,
                 rpp._deleted.isFalse,
-                rpp.hiddenAt.isNull
+                rpp.hiddenAt.isNull,
+                ub.seq.isNull.or(rpp.authorName.eq(ANONYMOUS_AUTHOR_NAME))
             )
     }
 

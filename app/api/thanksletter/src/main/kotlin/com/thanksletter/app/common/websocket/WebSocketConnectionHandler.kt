@@ -78,7 +78,13 @@ abstract class WebSocketConnectionHandler<C : WebSocketConnection>(
         joinConnection(connection = connection)
         if (checkConnection(connection = connection)) {
             closeConnections(connections = userConnections.activateConnection(connection = connection))
+            if (connection.active) {
+                afterConnectionActivated(connection = connection)
+            }
         }
+    }
+
+    protected open fun afterConnectionActivated(connection: C) {
     }
 
     protected fun sendMessage(

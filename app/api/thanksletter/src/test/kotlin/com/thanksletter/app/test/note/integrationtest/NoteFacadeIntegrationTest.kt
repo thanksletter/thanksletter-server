@@ -141,7 +141,8 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         )
         val detail = noteFacade.findReceivedNoteDetail(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = ISSUED_AT
         )
 
         val images = findImageRows()
@@ -169,7 +170,8 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         )
         val detail = noteFacade.findSentNoteDetail(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = ISSUED_AT
         )
 
         assertAll(

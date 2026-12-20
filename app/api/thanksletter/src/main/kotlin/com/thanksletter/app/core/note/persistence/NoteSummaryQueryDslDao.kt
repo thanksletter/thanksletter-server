@@ -74,7 +74,8 @@ internal class NoteSummaryQueryDslDao(
 
     override fun findReceivedDetailByNoteSeqAndRecipientUserSeq(
         noteSeq: Long,
-        recipientUserSeq: Long
+        recipientUserSeq: Long,
+        trashedAfter: LocalDateTime
     ): NoteReceivedDetailDto? {
         return queryFactory.select(
             Projections.constructor(
@@ -102,6 +103,7 @@ internal class NoteSummaryQueryDslDao(
                 n.seq.eq(noteSeq),
                 n.recipientUserSeq.eq(recipientUserSeq),
                 n._deleted.isFalse,
+                n._recipientTrashedAt.isNull.or(n._recipientTrashedAt.gt(trashedAfter)),
                 n._recipientDeletedAt.isNull,
                 n._reportedAt.isNull,
                 ub.seq.isNull
@@ -232,7 +234,8 @@ internal class NoteSummaryQueryDslDao(
 
     override fun findSentDetailByNoteSeqAndSenderUserSeq(
         noteSeq: Long,
-        senderUserSeq: Long
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime
     ): NoteSentDetailDto? {
         return queryFactory.select(
             Projections.constructor(
@@ -260,6 +263,7 @@ internal class NoteSummaryQueryDslDao(
                 n.seq.eq(noteSeq),
                 n.senderUserSeq.eq(senderUserSeq),
                 n._deleted.isFalse,
+                n._senderTrashedAt.isNull.or(n._senderTrashedAt.gt(trashedAfter)),
                 n._senderDeletedAt.isNull,
                 ub.seq.isNull
             )

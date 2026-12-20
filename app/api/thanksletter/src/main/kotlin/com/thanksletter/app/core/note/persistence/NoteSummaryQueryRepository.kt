@@ -25,7 +25,8 @@ interface NoteSummaryQueryRepository {
 
     fun findReceivedDetailByNoteSeqAndRecipientUserSeq(
         noteSeq: Long,
-        recipientUserSeq: Long
+        recipientUserSeq: Long,
+        trashedAfter: LocalDateTime
     ): NoteReceivedDetailDto?
 
     fun findVisibleReceivedSeqsByNoteSeqsAndRecipientUserSeq(
@@ -67,7 +68,8 @@ interface NoteSummaryQueryRepository {
 
     fun findSentDetailByNoteSeqAndSenderUserSeq(
         noteSeq: Long,
-        senderUserSeq: Long
+        senderUserSeq: Long,
+        trashedAfter: LocalDateTime
     ): NoteSentDetailDto?
 
     fun countTrashByRecipientUserSeqAndTrashedAfter(

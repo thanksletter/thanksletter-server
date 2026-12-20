@@ -65,11 +65,13 @@ class NoteQueryService(
     @Transactional(readOnly = true)
     override fun findReceivedNoteDetailByNoteSeq(
         tlUser: ThanksLetterUser,
-        noteSeq: Long
+        noteSeq: Long,
+        now: Instant
     ): NoteReceivedDetailDto {
         val detail = noteSummaryQueryRepository.findReceivedDetailByNoteSeqAndRecipientUserSeq(
             noteSeq = noteSeq,
-            recipientUserSeq = tlUser.userSeq
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = calculateTrashExpiredBefore(now = now)
         )
         return detail ?: throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
     }
@@ -103,11 +105,13 @@ class NoteQueryService(
     @Transactional(readOnly = true)
     override fun findSentNoteDetailByNoteSeq(
         tlUser: ThanksLetterUser,
-        noteSeq: Long
+        noteSeq: Long,
+        now: Instant
     ): NoteSentDetailDto {
         val detail = noteSummaryQueryRepository.findSentDetailByNoteSeqAndSenderUserSeq(
             noteSeq = noteSeq,
-            senderUserSeq = tlUser.userSeq
+            senderUserSeq = tlUser.userSeq,
+            trashedAfter = calculateTrashExpiredBefore(now = now)
         )
         return detail ?: throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
     }

@@ -8,6 +8,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import java.io.IOException
 import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 import org.springframework.web.socket.CloseStatus
 import org.springframework.web.socket.TextMessage
 import org.springframework.web.socket.WebSocketSession
@@ -16,6 +17,7 @@ class RollingPaperCursorConnectionUnitTest : DescribeSpec(body = {
     val connectedAt = 0L
     val sendBufferSizeLimit = 65_536
     val messageCountLimit = 20
+    val messageCount = 100
     val messageWindowMillis = 1_000L
     val pongTimeoutMillis = 60_000L
     val immediateExecutor = Executor { it.run() }
@@ -53,6 +55,30 @@ class RollingPaperCursorConnectionUnitTest : DescribeSpec(body = {
 
                 connection.send(message = TextMessage("a".repeat(sendBufferSizeLimit).toByteArray())) shouldBe true
                 connection.send(message = TextMessage("a".toByteArray())) shouldBe false
+            }
+        }
+
+        context("다음 전송 작업을 예약할 수 없으면") {
+            it("연결을 종료하지 않고 남은 메시지를 이어서 전송한다.") {
+                val session = createSession()
+                val tasks = mutableListOf<Runnable>()
+                var failed = false
+                val connection = createConnection(
+                    session = session,
+                    sendExecutor = Executor {
+                        if (tasks.isNotEmpty()) {
+                            throw RejectedExecutionException()
+                        }
+                        tasks.add(it)
+                    },
+                    onSendFailure = { failed = true }
+                )
+                repeat(times = messageCount) { connection.send(message = TextMessage("a".toByteArray())) }
+
+                tasks.first().run()
+
+                failed shouldBe false
+                verify(exactly = messageCount) { session.sendMessage(any()) }
             }
         }
 

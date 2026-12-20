@@ -59,6 +59,14 @@ class NotificationConnectionHandler(
         )
     }
 
+    override fun afterConnectionActivated(connection: NotificationConnection) {
+        val message = objectMapper.writeValueAsString(NotificationMessageResponse.ready())
+        sendMessage(
+            receivers = listOf(connection),
+            message = message
+        )
+    }
+
     override fun handleTextMessage(
         session: WebSocketSession,
         message: TextMessage

@@ -27,7 +27,8 @@ interface NoteQueryUseCase {
 
     fun findReceivedNoteDetailByNoteSeq(
         tlUser: ThanksLetterUser,
-        noteSeq: Long
+        noteSeq: Long,
+        now: Instant
     ): NoteReceivedDetailDto
 
     fun findSentNoteSummariesByCursor(
@@ -43,7 +44,8 @@ interface NoteQueryUseCase {
 
     fun findSentNoteDetailByNoteSeq(
         tlUser: ThanksLetterUser,
-        noteSeq: Long
+        noteSeq: Long,
+        now: Instant
     ): NoteSentDetailDto
 
     fun findTrashNoteSummariesByCursor(

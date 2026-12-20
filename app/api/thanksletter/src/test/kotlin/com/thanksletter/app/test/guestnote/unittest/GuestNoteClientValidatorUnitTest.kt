@@ -16,6 +16,8 @@ import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenReq
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator.FILE_ID_INVALID_MESSAGE
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator.FILE_IDS_TOO_MANY_MESSAGE
+import com.thanksletter.app.core.note.presentation.NoteClientValidator
+import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.INVALID_DRAFT_MESSAGE
 import com.thanksletter.domain.note.NotePhotoPolicy.MAX_COUNT
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
@@ -29,7 +31,7 @@ import io.kotest.matchers.shouldBe
 import java.time.Instant
 
 class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
-    val validator = GuestNoteClientValidator()
+    val validator = GuestNoteClientValidator(noteClientValidator = NoteClientValidator())
     val sentAt = Instant.parse("2026-12-19T12:00:00Z")
     val fileId = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
 
@@ -37,13 +39,15 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
         content: String? = "고마워",
         signature: String? = "지민",
         password: String? = "pass1234",
-        fileIds: List<String>? = null
+        fileIds: List<String>? = null,
+        draftId: String? = null
     ): GuestNoteSendRequest {
         return GuestNoteSendRequest(
             content = content,
             signature = signature,
             password = password,
-            fileIds = fileIds
+            fileIds = fileIds,
+            draftId = draftId
         )
     }
 
@@ -116,6 +120,7 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
                     command.password shouldBe "pass1234"
                     command.fileIds shouldBe emptyList()
                     command.sentAt shouldBe sentAt
+                    command.draftId shouldBe null
                 }
             }
         }
@@ -254,6 +259,26 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
                 shouldRejectWith(
                     request = createRequest(password = "pass\t1234"),
                     message = PASSWORD_WHITESPACE_MESSAGE
+                )
+            }
+        }
+
+        context(name = "임시 저장 식별자가 대문자 UUID이면") {
+            it(name = "소문자로 변환한 식별자로 Command를 반환한다.") {
+                val command = validator.validateGuestNoteSendRequest(
+                    request = createRequest(draftId = "615D7027-7DC2-49B7-A952-9E341FB39337"),
+                    sentAt = sentAt
+                )
+
+                command.draftId shouldBe "615d7027-7dc2-49b7-a952-9e341fb39337"
+            }
+        }
+
+        context(name = "임시 저장 식별자가 UUID 형식이 아니면") {
+            it(name = "작성 중인 쪽지 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectWith(
+                    request = createRequest(draftId = "invalid"),
+                    message = INVALID_DRAFT_MESSAGE
                 )
             }
         }
