@@ -77,7 +77,6 @@ abstract class DatabaseTestBase {
             "short_url",
             "rolling_paper",
             "rolling_paper_member",
-            "rolling_paper_hidden",
             "rolling_paper_invitation",
             "rolling_paper_post_it",
             "rolling_paper_post_it_report",
@@ -440,25 +439,6 @@ abstract class DatabaseTestBase {
             "SELECT COUNT(*) FROM rolling_paper WHERE user_seq = ?",
             Int::class.java,
             userSeq
-        )
-    }
-
-    protected fun insertRollingPaperHidden(
-        rollingPaperSeq: Long,
-        userSeq: Long
-    ) {
-        jdbcTemplate.update(
-            "INSERT INTO rolling_paper_hidden (rolling_paper_seq, user_seq) VALUES (?, ?)",
-            rollingPaperSeq,
-            userSeq
-        )
-    }
-
-    protected fun findHiddenUserSeqs(rollingPaperSeq: Long): List<Long> {
-        return jdbcTemplate.queryForList(
-            "SELECT user_seq FROM rolling_paper_hidden WHERE rolling_paper_seq = ? AND deleted = FALSE",
-            Long::class.java,
-            rollingPaperSeq
         )
     }
 

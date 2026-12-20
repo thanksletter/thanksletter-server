@@ -124,6 +124,62 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "다른 사용자의 나에게 받기에 포스트잇을 작성하면 멤버로 등록되고, 나간 뒤 다시 작성하면 다시 멤버가 된다.")
+    fun personalRollingPaperMemberPostItCreateTest() {
+        insertUserSocialAccount(
+            userSeq = AUTHOR_USER_SEQ,
+            nickname = NICKNAME
+        )
+
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            command = createSharedPostItCreateCommand(
+                anonymous = false,
+                authorName = null
+            )
+        )
+        val joinedMemberUserSeqs = findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)
+        updateRollingPaperMemberDeleted(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            command = createSharedPostItCreateCommand(
+                anonymous = false,
+                authorName = null
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(AUTHOR_USER_SEQ), joinedMemberUserSeqs) },
+            { assertEquals(listOf(AUTHOR_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "자신의 나에게 받기에 포스트잇을 작성하면 멤버로 등록되지 않는다.")
+    fun ownerPersonalRollingPaperPostItCreateTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = NICKNAME
+        )
+
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            command = createSharedPostItCreateCommand(
+                anonymous = false,
+                authorName = null
+            )
+        )
+
+        assertEquals(emptyList<Long>(), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq))
+    }
+
+    @Test
     @DisplayName(value = "이름을 입력해 포스트잇을 작성하면 입력한 이름이 작성자 이름으로 저장된다.")
     fun inputAuthorNamePostItCreateTest() {
         insertUserSocialAccount(

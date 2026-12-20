@@ -31,7 +31,7 @@ object RollingPaperPostItCommandSnippet {
         fieldWithPath("rotation").description("회전 각도 (-180~180)")
     )
     private const val SHARED_CREATE_SUMMARY = "공유 링크 포스트잇 작성 API"
-    private const val SHARED_CREATE_DESCRIPTION = "공유 링크로 들어온 사용자가 포스트잇을 작성합니다. 공유 링크를 공개 중지했거나 재발급 전의 공유 링크면 작성할 수 없습니다."
+    private const val SHARED_CREATE_DESCRIPTION = "공유 링크로 들어온 사용자가 포스트잇을 작성합니다. 다른 사용자의 나에게 받기에 작성하면 포스트잇을 저장하기 전에 멤버로 등록하고, 나갔던 사용자는 다시 멤버가 됩니다. 공유 링크를 공개 중지했거나 재발급 전의 공유 링크면 작성할 수 없습니다."
     private val SHARE_TOKEN_PATH_PARAMETER: ParameterDescriptor = parameterWithName("shareToken").description("공유 링크 토큰")
     private const val UPDATE_SUMMARY = "포스트잇 수정 API"
     private const val UPDATE_DESCRIPTION = "작성자가 포스트잇의 내용, 색, 모양, 글자 크기, 너비와 높이를 수정합니다."

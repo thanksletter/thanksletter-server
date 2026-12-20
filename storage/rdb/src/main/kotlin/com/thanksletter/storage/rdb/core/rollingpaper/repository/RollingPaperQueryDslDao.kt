@@ -4,7 +4,6 @@ import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
 import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperHiddenJpaEntity.rollingPaperHiddenJpaEntity as rph
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperJpaEntity.rollingPaperJpaEntity as rp
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperMemberJpaEntity.rollingPaperMemberJpaEntity as rpm
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperPostItJpaEntity.rollingPaperPostItJpaEntity as rpp
@@ -119,12 +118,12 @@ internal class RollingPaperQueryDslDao(
                 ub.blockerUserSeq.eq(userSeq).and(ub.blockedUserSeq.eq(rp.userSeq))
                     .or(ub.blockerUserSeq.eq(rp.userSeq).and(ub.blockedUserSeq.eq(userSeq)))
             )
-        val hidden = JPAExpressions.selectOne()
-            .from(rph)
+        val member = JPAExpressions.selectOne()
+            .from(rpm)
             .where(
-                rph.rollingPaperSeq.eq(rp.seq),
-                rph.userSeq.eq(userSeq),
-                rph._deleted.isFalse
+                rpm.rollingPaperSeq.eq(rp.seq),
+                rpm.userSeq.eq(userSeq),
+                rpm._deleted.isFalse
             )
         return queryFactory.selectFrom(rp)
             .where(
@@ -133,7 +132,7 @@ internal class RollingPaperQueryDslDao(
                 rp.userSeq.ne(userSeq),
                 rp._deleted.isFalse,
                 block.notExists(),
-                hidden.notExists(),
+                member.exists(),
                 index?.let { rp.seq.lt(it) }
             )
             .orderBy(rp.seq.desc())
