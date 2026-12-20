@@ -1,6 +1,8 @@
 package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
+import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
@@ -12,10 +14,12 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.domain.notification.NotificationType.ROLLING_PAPER_INVITED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperInvitationJpaEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationQueryRepository
@@ -35,7 +39,8 @@ class RollingPaperInvitationCommandService(
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
     private val rollingPaperQueryRepository: RollingPaperQueryRepository,
-    private val validator: RollingPaperValidator
+    private val validator: RollingPaperValidator,
+    private val notificationCommandService: NotificationCommandUseCase
 ) : RollingPaperInvitationCommandUseCase {
 
     companion object {
@@ -98,12 +103,22 @@ class RollingPaperInvitationCommandService(
                 rollingPaperSeq = rollingPaperSeq,
                 inviteeUserSeq = command.inviteeUserSeq
             )
+            notifyRollingPaperInvited(
+                tlUser = tlUser,
+                rollingPaper = rollingPaper,
+                inviteeUserSeq = command.inviteeUserSeq
+            )
             return savedInvitation!!.seq!!
         }
         if (invitation.isPending()) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_INVITATION_ALREADY_SENT)
         }
         invitation.reinvite(inviterUserSeq = tlUser.userSeq)
+        notifyRollingPaperInvited(
+            tlUser = tlUser,
+            rollingPaper = rollingPaper,
+            inviteeUserSeq = command.inviteeUserSeq
+        )
         return invitation.seq!!
     }
 
@@ -215,5 +230,21 @@ class RollingPaperInvitationCommandService(
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_INVITATION_ALREADY_HANDLED)
         }
         return invitation
+    }
+
+    private fun notifyRollingPaperInvited(
+        tlUser: ThanksLetterUser,
+        rollingPaper: RollingPaperJpaEntity,
+        inviteeUserSeq: Long
+    ) {
+        notificationCommandService.createNotification(
+            command = NotificationCreateCommand(
+                userSeq = inviteeUserSeq,
+                type = ROLLING_PAPER_INVITED,
+                actorUserSeq = tlUser.userSeq,
+                targetId = rollingPaper.rollingPaperId,
+                targetTitle = rollingPaper.title
+            )
+        )
     }
 }

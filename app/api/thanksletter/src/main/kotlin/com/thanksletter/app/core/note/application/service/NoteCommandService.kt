@@ -17,11 +17,14 @@ import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_LI
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
+import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
+import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
 import com.thanksletter.domain.note.NoteDraftPolicy
 import com.thanksletter.domain.note.NoteRetention
 import com.thanksletter.domain.note.NoteSeqs
+import com.thanksletter.domain.notification.NotificationType.NOTE_RECEIVED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -52,7 +55,8 @@ class NoteCommandService(
     private val noteDraftQueryRepository: NoteDraftQueryRepository,
     private val noteReportCommandRepository: NoteReportCommandRepository,
     private val friendQueryService: FriendQueryUseCase,
-    private val imageCommandService: ImageCommandUseCase
+    private val imageCommandService: ImageCommandUseCase,
+    private val notificationCommandService: NotificationCommandUseCase
 ) : NoteCommandUseCase {
 
     @Transactional
@@ -94,6 +98,14 @@ class NoteCommandService(
         command.draftId?.let {
             noteDraftCommandRepository.deleteByUserSeqAndDraftId(userSeq = senderUserSeq, draftId = it)
         }
+        notificationCommandService.createNotification(
+            command = NotificationCreateCommand(
+                userSeq = recipientUserSeq,
+                type = NOTE_RECEIVED,
+                actorUserSeq = senderUserSeq,
+                targetId = noteSeq.toString()
+            )
+        )
         return noteSeq
     }
 
