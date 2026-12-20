@@ -93,13 +93,18 @@ class RollingPaperPostItCommandService(
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
         }
         val postIt = postItEntity.toEntity()
-        rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
+        val rollingPaper = rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
         if (!postIt.isEditableBy(userSeq = tlUser.userSeq)) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
                 detailMessage = "포스트잇을 수정할 권한이 없습니다."
             )
         }
+        validator.validateAuthorParticipation(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "포스트잇을 수정할 권한이 없습니다."
+        )
         postItEntity.updateContent(
             content = command.content,
             colorCode = command.colorCode,
@@ -131,6 +136,11 @@ class RollingPaperPostItCommandService(
                 detailMessage = "포스트잇 배치를 변경할 권한이 없습니다."
             )
         }
+        validator.validateAuthorParticipation(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "포스트잇 배치를 변경할 권한이 없습니다."
+        )
         postItEntity.updateLayout(
             positionX = command.positionX,
             positionY = command.positionY,
