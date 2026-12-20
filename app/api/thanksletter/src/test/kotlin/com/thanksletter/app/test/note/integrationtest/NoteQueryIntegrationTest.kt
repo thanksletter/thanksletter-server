@@ -8,6 +8,7 @@ import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
+import com.thanksletter.domain.note.NoteRetention.TRASH_PERIOD
 import com.thanksletter.modules.api.paging.Cursor
 import java.time.Instant
 import java.time.LocalDateTime
@@ -276,7 +277,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
         fun findDetail() = noteSummaryQueryRepository.findReceivedDetailByNoteSeqAndRecipientUserSeq(
             noteSeq = noteSeq,
-            recipientUserSeq = RECIPIENT_USER_SEQ
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            trashedAfter = SENT_AT
         )
 
         assertEquals(noteSeq, findDetail()?.noteSeq)
@@ -1097,7 +1099,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
         val note = noteQueryService.findReceivedNoteDetailByNoteSeq(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = NOW
         )
 
         assertAll(
@@ -1125,7 +1128,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<NoteTypeException> {
             noteQueryService.findReceivedNoteDetailByNoteSeq(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                noteSeq = noteSeq
+                noteSeq = noteSeq,
+                now = NOW
             )
         }
 
@@ -1150,7 +1154,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<NoteTypeException> {
             noteQueryService.findReceivedNoteDetailByNoteSeq(
                 tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-                noteSeq = noteSeq
+                noteSeq = noteSeq,
+                now = NOW
             )
         }
 
@@ -1163,7 +1168,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<NoteTypeException> {
             noteQueryService.findReceivedNoteDetailByNoteSeq(
                 tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-                noteSeq = MISSING_NOTE_SEQ
+                noteSeq = MISSING_NOTE_SEQ,
+                now = NOW
             )
         }
 
@@ -1183,7 +1189,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
         val note = noteQueryService.findSentNoteDetailByNoteSeq(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = NOW
         )
 
         assertAll(
@@ -1211,7 +1218,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<NoteTypeException> {
             noteQueryService.findSentNoteDetailByNoteSeq(
                 tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-                noteSeq = noteSeq
+                noteSeq = noteSeq,
+                now = NOW
             )
         }
 
@@ -1243,7 +1251,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
         val note = noteQueryService.findSentNoteDetailByNoteSeq(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = NOW
         )
 
         assertEquals(noteSeq, note.noteSeq)
@@ -1263,7 +1272,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
         val note = noteQueryService.findSentNoteDetailByNoteSeq(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = NOW
         )
 
         assertNull(note.recipientNickname)
@@ -1287,7 +1297,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<NoteTypeException> {
             noteQueryService.findSentNoteDetailByNoteSeq(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                noteSeq = noteSeq
+                noteSeq = noteSeq,
+                now = NOW
             )
         }
 
@@ -1312,7 +1323,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
         val note = noteQueryService.findSentNoteDetailByNoteSeq(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = NOW
         )
 
         assertEquals(noteSeq, note.noteSeq)
@@ -1335,7 +1347,8 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
         val note = noteQueryService.findSentNoteDetailByNoteSeq(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = NOW
         )
 
         assertEquals(noteSeq, note.noteSeq)
@@ -1347,10 +1360,81 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<NoteTypeException> {
             noteQueryService.findSentNoteDetailByNoteSeq(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                noteSeq = MISSING_NOTE_SEQ
+                noteSeq = MISSING_NOTE_SEQ,
+                now = NOW
             )
         }
 
         assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "휴지통 보관 기간이 지나기 전에는 받은 쪽지를 상세 조회하고, 지나면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun expiredTrashReceivedNoteDetailRejectionTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = SENT_AT
+        )
+        val expiredAt = SENT_AT.toInstant(UTC).plus(TRASH_PERIOD)
+
+        val note = noteQueryService.findReceivedNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            noteSeq = noteSeq,
+            now = expiredAt.minusSeconds(1)
+        )
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findReceivedNoteDetailByNoteSeq(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                noteSeq = noteSeq,
+                now = expiredAt
+            )
+        }
+
+        assertAll(
+            { assertEquals(noteSeq, note.noteSeq) },
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "휴지통 보관 기간이 지나기 전에는 보낸 쪽지를 상세 조회하고, 지나면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun expiredTrashSentNoteDetailRejectionTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteSenderTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = SENT_AT
+        )
+        val expiredAt = SENT_AT.toInstant(UTC).plus(TRASH_PERIOD)
+
+        val note = noteQueryService.findSentNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            noteSeq = noteSeq,
+            now = expiredAt.minusSeconds(1)
+        )
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findSentNoteDetailByNoteSeq(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                noteSeq = noteSeq,
+                now = expiredAt
+            )
+        }
+
+        assertAll(
+            { assertEquals(noteSeq, note.noteSeq) },
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) }
+        )
     }
 }

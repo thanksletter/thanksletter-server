@@ -78,6 +78,12 @@ class GuestNoteCommandService(
             )
         )
         val guestNoteSeq = guestNote.seq!!
+        command.draftId?.let {
+            noteCommandService.deleteNoteDraft(
+                tlUser = tlUser,
+                draftId = it
+            )
+        }
         imageCommandService.attachImages(
             userSeq = senderUserSeq,
             command = ImageAttachCommand(
