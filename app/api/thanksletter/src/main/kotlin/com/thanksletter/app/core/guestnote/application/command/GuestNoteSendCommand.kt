@@ -7,5 +7,6 @@ data class GuestNoteSendCommand(
     val signature: String,
     val password: String,
     val fileIds: List<String>,
-    val sentAt: Instant
+    val sentAt: Instant,
+    val draftId: String? = null
 )
