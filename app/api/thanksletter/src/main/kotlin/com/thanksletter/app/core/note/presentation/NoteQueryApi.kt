@@ -111,16 +111,6 @@ class NoteQueryApi(
         )
     }
 
-    @GetMapping(path = ["/draft"])
-    fun findNoteDraft(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<NoteDraftResponse?> {
-        val draft = noteFacade.findNoteDraft(tlUser = thanksLetterUser, now = Instant.now())
-        val payload = draft?.let { NoteDraftResponse.from(result = it) }
-        return ApiResponse.of(
-            codeAndMessage = OK,
-            data = payload
-        )
-    }
-
     @GetMapping(path = ["/drafts"])
     fun findNoteDraftSummaries(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<List<NoteDraftSummaryResponse>> {
         val drafts = noteQueryService.findNoteDraftSummaries(
@@ -128,6 +118,24 @@ class NoteQueryApi(
             now = Instant.now()
         )
         val payload = drafts.map { NoteDraftSummaryResponse.from(draft = it) }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/drafts/{draftId}"])
+    fun findNoteDraftByDraftId(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "draftId") draftId: String
+    ): ApiResponse<NoteDraftResponse> {
+        val normalizedDraftId = validator.validateNoteDraftId(draftId = draftId)
+        val draft = noteFacade.findNoteDraftByDraftId(
+            tlUser = thanksLetterUser,
+            draftId = normalizedDraftId,
+            now = Instant.now()
+        )
+        val payload = NoteDraftResponse.from(result = draft)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
