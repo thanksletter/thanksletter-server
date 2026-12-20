@@ -11,6 +11,7 @@ import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteOpenDto
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy
 import com.thanksletter.domain.guestnote.GuestNoteLockPolicy
+import com.thanksletter.storage.rdb.core.guestnote.repository.GuestNoteQueryRepository
 import java.time.Instant
 import java.time.ZoneOffset.UTC
 import java.time.temporal.ChronoUnit.SECONDS
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class GuestNoteQueryService(
     private val guestNoteOpenQueryRepository: GuestNoteOpenQueryRepository,
+    private val guestNoteQueryRepository: GuestNoteQueryRepository,
     private val userQueryService: UserQueryUseCase
 ) : GuestNoteQueryUseCase {
 
@@ -46,6 +48,17 @@ class GuestNoteQueryService(
             throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_LOCKED)
         }
         return guestNote
+    }
+
+    @Transactional(readOnly = true)
+    override fun existsGuestNoteByGuestNoteSeqAndPasswordHash(
+        guestNoteSeq: Long,
+        passwordHash: String
+    ): Boolean {
+        return guestNoteQueryRepository.existsByGuestNoteSeqAndPasswordHash(
+            guestNoteSeq = guestNoteSeq,
+            passwordHash = passwordHash
+        )
     }
 
     @Transactional(readOnly = true)

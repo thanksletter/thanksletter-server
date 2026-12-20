@@ -10,6 +10,11 @@ interface GuestNoteQueryUseCase {
         now: Instant
     ): GuestNoteOpenDto
 
+    fun existsGuestNoteByGuestNoteSeqAndPasswordHash(
+        guestNoteSeq: Long,
+        passwordHash: String
+    ): Boolean
+
     fun findGuestNotePreviewByLinkToken(
         linkToken: String,
         now: Instant
