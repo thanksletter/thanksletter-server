@@ -24,7 +24,8 @@ internal class QueryWarmUpLifecycleTest {
 
     companion object {
         private const val WEB_SERVER_PHASE = SmartLifecycle.DEFAULT_PHASE - 2048
-        private val WARM_UP_TIMEOUT: Duration = Duration.ofSeconds(1)
+        private val WARM_UP_TIMEOUT: Duration = Duration.ofSeconds(30)
+        private val SHORT_WARM_UP_TIMEOUT: Duration = Duration.ofMillis(200)
         private val START_LIMIT: Duration = Duration.ofSeconds(5)
     }
 
@@ -35,15 +36,7 @@ internal class QueryWarmUpLifecycleTest {
     private val rollingPaperQueryService = mockk<RollingPaperQueryUseCase>(relaxed = true)
     private val rollingPaperInvitationQueryService = mockk<RollingPaperInvitationQueryUseCase>(relaxed = true)
 
-    private val queryWarmUpLifecycle = QueryWarmUpLifecycle(
-        userQueryService = userQueryService,
-        friendQueryService = friendQueryService,
-        friendRequestQueryService = friendRequestQueryService,
-        noteQueryService = noteQueryService,
-        rollingPaperQueryService = rollingPaperQueryService,
-        rollingPaperInvitationQueryService = rollingPaperInvitationQueryService,
-        warmUpTimeout = WARM_UP_TIMEOUT
-    )
+    private val queryWarmUpLifecycle = createQueryWarmUpLifecycle(warmUpTimeout = WARM_UP_TIMEOUT)
 
     @Test
     @DisplayName(value = "요청을 수신하기 전에 친구, 쪽지, 롤링 페이퍼 목록 조회를 실행한다.")
@@ -84,6 +77,7 @@ internal class QueryWarmUpLifecycleTest {
     @DisplayName(value = "조회가 응답하지 않으면 제한 시간까지만 대기하고 서버 시작을 계속한다.")
     fun queryWarmUpTimeoutTest() {
         val latch = CountDownLatch(1)
+        val queryWarmUpLifecycle = createQueryWarmUpLifecycle(warmUpTimeout = SHORT_WARM_UP_TIMEOUT)
         every { userQueryService.findNicknameByUserSeq(userSeq = any()) } answers {
             latch.await()
             null
@@ -93,5 +87,17 @@ internal class QueryWarmUpLifecycleTest {
 
         latch.countDown()
         assertTrue(queryWarmUpLifecycle.isRunning)
+    }
+
+    private fun createQueryWarmUpLifecycle(warmUpTimeout: Duration): QueryWarmUpLifecycle {
+        return QueryWarmUpLifecycle(
+            userQueryService = userQueryService,
+            friendQueryService = friendQueryService,
+            friendRequestQueryService = friendRequestQueryService,
+            noteQueryService = noteQueryService,
+            rollingPaperQueryService = rollingPaperQueryService,
+            rollingPaperInvitationQueryService = rollingPaperInvitationQueryService,
+            warmUpTimeout = warmUpTimeout
+        )
     }
 }
