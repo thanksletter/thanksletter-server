@@ -66,6 +66,18 @@ object NoteQuerySnippet {
         )
     }
 
+    fun createUnreadReceivedNoteCountHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary("안 읽은 받은 쪽지 개수 조회 API")
+                .description("받은 쪽지 목록에 표시되는 쪽지 중 아직 읽지 않은 쪽지의 전체 개수를 data.unreadCount로 반환합니다."),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
     fun createNoteDraftHandler(identifier: String): RestDocumentationResultHandler {
         return document(
             identifier,

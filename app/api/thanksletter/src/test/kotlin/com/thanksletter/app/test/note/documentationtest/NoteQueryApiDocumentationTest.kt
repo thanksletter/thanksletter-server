@@ -22,6 +22,7 @@ import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createTrashNoteCountHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createTrashNoteSummariesHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createUnreadReceivedNoteCountHandler
 import io.mockk.every
 import java.time.LocalDateTime
 import org.junit.jupiter.api.DisplayName
@@ -189,6 +190,17 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isOk)
             .andDo(createTrashNoteSummariesHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "안 읽은 받은 쪽지 개수를 조회하면 200 응답을 받는다.")
+    fun unreadReceivedNoteCountOkDocumentationTest() {
+        every { noteQueryService.countUnreadReceivedNotes(tlUser = any()) } returns 21L
+
+        mockMvc.perform(get("/api/notes/received/unread/count"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.unreadCount").value(21))
+            .andDo(createUnreadReceivedNoteCountHandler(identifier = IDENTIFIER))
     }
 
     @Test
