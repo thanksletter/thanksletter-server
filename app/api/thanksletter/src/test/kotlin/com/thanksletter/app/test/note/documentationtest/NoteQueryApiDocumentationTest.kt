@@ -6,6 +6,7 @@ import com.thanksletter.app.core.note.application.dto.NoteDraftResultDto
 import com.thanksletter.app.core.note.application.dto.NotePhotoDto
 import com.thanksletter.app.core.note.application.dto.NoteReceivedDetailResultDto
 import com.thanksletter.app.core.note.application.dto.NoteSentDetailResultDto
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.facade.NoteFacade
@@ -41,7 +42,7 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         private const val SENT_PATH = "/api/notes/sent"
         private const val DETAIL_PATH = "/api/notes/{noteSeq}"
         private const val SENT_DETAIL_PATH = "/api/notes/sent/{noteSeq}"
-        private const val DRAFT_PATH = "/api/notes/draft"
+        private const val DRAFT_PATH = "/api/notes/drafts/{draftId}"
         private const val DRAFTS_PATH = "/api/notes/drafts"
         private val NOTE_DRAFT_SUMMARIES = listOf(
             NoteDraftSummaryDto(
@@ -222,23 +223,35 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "임시 저장한 쪽지 조회에 성공하면 200 응답을 받는다.")
     fun noteDraftOkDocumentationTest() {
-        every { noteFacade.findNoteDraft(tlUser = any(), now = any()) } returns NoteDraftResultDto(
+        every {
+            noteFacade.findNoteDraftByDraftId(
+                tlUser = any(),
+                draftId = any(),
+                now = any()
+            )
+        } returns NoteDraftResultDto(
             draft = NOTE_DRAFT,
             photos = PHOTOS
         )
 
-        mockMvc.perform(get(DRAFT_PATH))
+        mockMvc.perform(get(DRAFT_PATH, NOTE_DRAFT.draftId))
             .andExpect(status().isOk)
             .andDo(createNoteDraftHandler(identifier = IDENTIFIER))
     }
 
     @Test
-    @DisplayName(value = "임시 저장이 없으면 data 없이 200 응답을 받는다.")
-    fun missingNoteDraftOkDocumentationTest() {
-        every { noteFacade.findNoteDraft(tlUser = any(), now = any()) } returns null
+    @DisplayName(value = "임시 저장한 쪽지를 찾을 수 없으면 404 응답을 받는다.")
+    fun missingNoteDraftNotFoundDocumentationTest() {
+        every {
+            noteFacade.findNoteDraftByDraftId(
+                tlUser = any(),
+                draftId = any(),
+                now = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_DRAFT_NOT_FOUND)
 
-        mockMvc.perform(get(DRAFT_PATH))
-            .andExpect(status().isOk)
+        mockMvc.perform(get(DRAFT_PATH, NOTE_DRAFT.draftId))
+            .andExpect(status().isNotFound)
             .andDo(createNoteDraftHandler(identifier = IDENTIFIER))
     }
 
