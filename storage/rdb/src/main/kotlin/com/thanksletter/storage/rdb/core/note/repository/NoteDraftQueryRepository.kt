@@ -3,7 +3,18 @@ package com.thanksletter.storage.rdb.core.note.repository
 import java.time.LocalDateTime
 
 interface NoteDraftQueryRepository {
-    fun findSeqByUserSeqForUpdate(userSeq: Long): Long?
+    fun findLatestSeqByUserSeqForUpdate(userSeq: Long): Long?
+
+    fun countByUserSeqAndSavedAfter(
+        userSeq: Long,
+        savedAfter: LocalDateTime
+    ): Long
+
+    fun existsByUserSeqAndDraftIdAndSavedAfter(
+        userSeq: Long,
+        draftId: String,
+        savedAfter: LocalDateTime
+    ): Boolean
 
     fun findSeqByUserSeqAndDraftIdForUpdate(
         userSeq: Long,

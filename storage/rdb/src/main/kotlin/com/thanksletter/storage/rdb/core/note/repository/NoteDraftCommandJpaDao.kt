@@ -17,7 +17,6 @@ internal class NoteDraftCommandJpaDao(
             INSERT INTO note_draft (user_seq, draft_id, recipient_user_seq, content, signature, saved_at)
             VALUES (:userSeq, :draftId, :recipientUserSeq, :content, :signature, :savedAt) AS draft
             ON DUPLICATE KEY UPDATE
-                draft_id = draft.draft_id,
                 recipient_user_seq = draft.recipient_user_seq,
                 content = draft.content,
                 signature = draft.signature,
@@ -25,7 +24,7 @@ internal class NoteDraftCommandJpaDao(
         """
     }
 
-    override fun upsertByUserSeq(
+    override fun upsertByUserSeqAndDraftId(
         userSeq: Long,
         draftId: String,
         recipientUserSeq: Long?,
