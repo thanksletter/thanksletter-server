@@ -24,6 +24,8 @@ object NoteQuerySnippet {
     private const val SENT_DETAIL_DESCRIPTION = "내가 보낸 쪽지 하나의 본문, 서명, 사진을 조회합니다. readAt 이 null 이면 받은 사람이 아직 읽지 않은 쪽지입니다. 받은 사람이 휴지통으로 옮기거나 삭제하거나 신고해도 계속 조회됩니다. 받은 사람이 탈퇴했으면 recipientNickname 은 null 입니다. 내가 보낸 쪽지가 아니거나 내가 차단한 사람에게 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."
     private const val DRAFT_SUMMARY = "임시 저장한 쪽지 조회 API"
     private const val DRAFT_DESCRIPTION = "쪽지 작성 화면에서 이어서 작성할 수 있도록 임시 저장한 쪽지를 조회합니다. 이어서 저장하거나 발송할 때 응답의 draftId를 사용합니다. 저장한 지 90일이 지났거나 임시 저장이 없으면 data는 null입니다. 현재 친구가 아니거나 내가 차단한 친구라면 받는 사람 번호와 이름은 null입니다."
+    private const val DRAFT_SUMMARIES_SUMMARY = "임시 저장한 쪽지 목록 조회 API"
+    private const val DRAFT_SUMMARIES_DESCRIPTION = "내가 임시 저장한 쪽지를 최근에 저장한 순서로 모두 조회합니다. 임시 저장은 회원마다 최대 20개이므로 페이지로 나누지 않습니다. 이어서 쓰거나 발송할 때 draftId를 사용합니다. 저장한 지 90일이 지난 임시 저장은 조회하지 않습니다. 현재 친구가 아니거나 내가 차단한 친구라면 받는 사람 번호와 이름은 null입니다."
     private val NOTE_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("noteSeq").description("쪽지 식별자")
     private val CURSOR_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
         parameterWithName("index").description("이전 응답 목록의 마지막 noteSeq (첫 페이지는 생략)").optional(),
@@ -73,6 +75,18 @@ object NoteQuerySnippet {
                 .tag(TAG)
                 .summary(DRAFT_SUMMARY)
                 .description(DRAFT_DESCRIPTION),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createNoteDraftSummariesHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(DRAFT_SUMMARIES_SUMMARY)
+                .description(DRAFT_SUMMARIES_DESCRIPTION),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

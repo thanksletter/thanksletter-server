@@ -806,6 +806,141 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "임시 저장 목록은 최근에 저장한 순서로 받는 사람 이름과 미리 보기를 함께 조회한다.")
+    fun noteDraftSummariesTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "먼저 저장",
+            savedAt = SENT_AT,
+            draftId = "7cd31c1b-787d-4691-9d24-7764b9a39015"
+        )
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "나중에 저장",
+            savedAt = SENT_AT.plusMinutes(1),
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        )
+
+        val drafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertAll(
+            { assertEquals(listOf("615d7027-7dc2-49b7-a952-9e341fb39337", "7cd31c1b-787d-4691-9d24-7764b9a39015"), drafts.map { it.draftId }) },
+            { assertEquals(RECIPIENT_USER_SEQ, drafts[0].recipientUserSeq) },
+            { assertEquals("민서", drafts[0].recipientNickname) },
+            { assertEquals("나중에 저장", drafts[0].contentHead) },
+            { assertEquals(SENT_AT.plusMinutes(1), drafts[0].savedAt) },
+            { assertNull(drafts[1].recipientUserSeq) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "저장 시각이 같으면 나중에 저장한 임시 저장을 먼저 조회한다.")
+    fun noteDraftSummariesSameSavedAtOrderTest() {
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "먼저 생성",
+            savedAt = SENT_AT,
+            draftId = "7cd31c1b-787d-4691-9d24-7764b9a39015"
+        )
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "나중에 생성",
+            savedAt = SENT_AT,
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        )
+
+        val drafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertEquals(listOf("나중에 생성", "먼저 생성"), drafts.map { it.contentHead })
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장 목록에는 다른 사용자의 임시 저장과 저장한 지 90일이 된 임시 저장을 포함하지 않는다.")
+    fun noteDraftSummariesExcludeOtherUserAndExpiredTest() {
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "내 임시 저장",
+            savedAt = SENT_AT.plusDays(1),
+            draftId = "7cd31c1b-787d-4691-9d24-7764b9a39015"
+        )
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "만료된 임시 저장",
+            savedAt = SENT_AT,
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        )
+        insertNoteDraft(
+            userSeq = OTHER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "다른 사람의 임시 저장",
+            savedAt = SENT_AT.plusDays(1)
+        )
+
+        val drafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.plusDays(90).toInstant(UTC)
+        )
+
+        assertEquals(listOf("내 임시 저장"), drafts.map { it.contentHead })
+    }
+
+    @Test
+    @DisplayName(value = "친구가 아니거나 차단한 받는 사람은 임시 저장 목록에서 번호와 이름을 숨긴다.")
+    fun noteDraftSummariesHiddenRecipientTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertUserBlock(blockerUserSeq = SENDER_USER_SEQ, blockedUserSeq = RECIPIENT_USER_SEQ)
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "차단한 친구",
+            savedAt = SENT_AT,
+            draftId = "7cd31c1b-787d-4691-9d24-7764b9a39015"
+        )
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = OTHER_USER_SEQ,
+            content = "친구가 아닌 사람",
+            savedAt = SENT_AT.plusMinutes(1),
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        )
+
+        val drafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertAll(
+            { assertEquals(2, drafts.size) },
+            { assertEquals(listOf(null, null), drafts.map { it.recipientUserSeq }) },
+            { assertEquals(listOf(null, null), drafts.map { it.recipientNickname }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 없으면 빈 목록을 조회한다.")
+    fun emptyNoteDraftSummariesTest() {
+        val drafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertEquals(emptyList<Any>(), drafts)
+    }
+
+    @Test
     @DisplayName(value = "받는 사람이 보낸 사람을 차단했으면 그 사람이 보낸 쪽지는 조회하지 않는다.")
     fun blockedSenderNoteSummariesTest() {
         insertNote(
