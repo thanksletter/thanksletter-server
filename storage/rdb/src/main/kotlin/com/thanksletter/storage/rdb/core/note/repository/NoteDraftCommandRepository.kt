@@ -3,7 +3,7 @@ package com.thanksletter.storage.rdb.core.note.repository
 import java.time.LocalDateTime
 
 interface NoteDraftCommandRepository {
-    fun upsertByUserSeq(
+    fun upsertByUserSeqAndDraftId(
         userSeq: Long,
         draftId: String,
         recipientUserSeq: Long?,

@@ -15,8 +15,8 @@ interface RollingPaperQueryRepository {
 
     fun findActivePersonalByUserSeq(userSeq: Long): RollingPaperJpaEntity?
 
-    fun findActiveGroupsByMemberUserSeqAndCursor(
-        memberUserSeq: Long,
+    fun findActiveParticipatedByUserSeqAndCursor(
+        userSeq: Long,
         index: Long?,
         size: Int
     ): List<RollingPaperJpaEntity>

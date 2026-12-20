@@ -36,7 +36,7 @@ class RollingPaperQueryService(
         tlUser: ThanksLetterUser
     ): RollingPaperDetailDto {
         val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
-        validator.validateOwnerOrMember(
+        validator.validateViewer(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
@@ -136,12 +136,12 @@ class RollingPaperQueryService(
         } else {
             null
         }
-        val groupRollingPapers = rollingPaperQueryRepository.findActiveGroupsByMemberUserSeqAndCursor(
-            memberUserSeq = tlUser.userSeq,
+        val participatedRollingPapers = rollingPaperQueryRepository.findActiveParticipatedByUserSeqAndCursor(
+            userSeq = tlUser.userSeq,
             index = cursor.index,
             size = cursor.limit
         )
-        val rollingPapers = listOfNotNull(personalRollingPaper) + groupRollingPapers
+        val rollingPapers = listOfNotNull(personalRollingPaper) + participatedRollingPapers
         return rollingPapers.map { RollingPaperSummaryDto.from(rollingPaper = it) }
     }
 

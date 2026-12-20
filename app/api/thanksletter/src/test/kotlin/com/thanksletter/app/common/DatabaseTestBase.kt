@@ -930,7 +930,7 @@ abstract class DatabaseTestBase {
     }
 
     protected fun findNoteDraftRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT user_seq, recipient_user_seq, content, signature, saved_at FROM note_draft ORDER BY seq")
+        return jdbcTemplate.queryForList("SELECT user_seq, draft_id, recipient_user_seq, content, signature, saved_at FROM note_draft ORDER BY seq")
     }
 
     protected fun insertNoteDraft(

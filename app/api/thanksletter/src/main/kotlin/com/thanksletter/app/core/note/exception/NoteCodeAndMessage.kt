@@ -17,5 +17,9 @@ enum class NoteCodeAndMessage(
     NOTE_ALREADY_REPORTED(
         code = 409,
         message = "이미 신고한 쪽지입니다."
+    ),
+    NOTE_DRAFT_LIMIT_EXCEEDED(
+        code = 409,
+        message = "임시 저장은 20개까지 할 수 있습니다."
     )
 }
