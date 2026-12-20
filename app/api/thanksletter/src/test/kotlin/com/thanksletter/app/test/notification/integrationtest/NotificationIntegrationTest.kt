@@ -86,6 +86,25 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "받은 사람이 보낸 사람을 차단했으면 알림을 저장하지 않는다.")
+    fun blockedActorNotificationTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        insertUserBlock(blockerUserSeq = RECIPIENT_USER_SEQ, blockedUserSeq = SENDER_USER_SEQ)
+
+        noteCommandService.sendNote(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = NoteSendCommand(
+                recipientUserSeq = RECIPIENT_USER_SEQ,
+                content = "고마워",
+                signature = "지민",
+                fileIds = emptyList()
+            )
+        )
+
+        assertTrue(findNotificationRows().isEmpty())
+    }
+
+    @Test
     @DisplayName(value = "친구 요청을 보내면 받은 사람에게, 수락하면 요청한 사람에게 알림을 저장한다.")
     fun friendNotificationTest() {
         friendRequestCommandService.createFriendRequest(
