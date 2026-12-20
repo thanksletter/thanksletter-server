@@ -6,6 +6,14 @@ import java.time.LocalDateTime
 interface GuestNoteCommandRepository {
     fun save(guestNote: GuestNoteJpaEntity): GuestNoteJpaEntity
 
+    fun changeUnacceptedByGuestNoteSeq(
+        guestNoteSeq: Long,
+        content: String,
+        signature: String,
+        passwordHash: String,
+        changedAt: LocalDateTime
+    ): Long
+
     fun increaseFailedAttemptCountByGuestNoteSeq(
         guestNoteSeq: Long,
         failedAt: LocalDateTime
@@ -23,9 +31,10 @@ interface GuestNoteCommandRepository {
         resetAt: LocalDateTime
     ): Long
 
-    fun claimByGuestNoteSeqAndAcceptedUserSeq(
+    fun claimByGuestNoteSeqAndPasswordHash(
         guestNoteSeq: Long,
         acceptedUserSeq: Long,
+        passwordHash: String,
         acceptedAt: LocalDateTime
     ): Long
 

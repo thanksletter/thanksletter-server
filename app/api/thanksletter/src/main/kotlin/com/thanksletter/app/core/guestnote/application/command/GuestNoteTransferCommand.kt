@@ -4,5 +4,6 @@ import java.time.Instant
 
 data class GuestNoteTransferCommand(
     val guestNoteSeq: Long,
+    val verifiedPasswordHash: String,
     val acceptedAt: Instant
 )

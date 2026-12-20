@@ -22,6 +22,9 @@ class GuestNoteJpaEntity(
     @Column(name = "sender_user_seq")
     val senderUserSeq: Long,
 
+    @Column(name = "draft_id")
+    val draftId: String? = null,
+
     @Column(name = "content")
     val content: String,
 

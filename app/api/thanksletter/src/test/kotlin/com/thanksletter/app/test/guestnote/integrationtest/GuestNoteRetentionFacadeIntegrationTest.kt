@@ -1,8 +1,11 @@
 package com.thanksletter.app.test.guestnote.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
 import com.thanksletter.app.core.note.facade.NoteRetentionFacade
 import com.thanksletter.app.core.note.facade.NoteRetentionFacade.Companion.BATCH_SIZE
+import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy.LINK_VALID_DURATION
 import com.thanksletter.domain.image.ImageType.GUEST_NOTE
 import com.thanksletter.domain.image.ImageType.NOTE
 import java.sql.Timestamp
@@ -11,6 +14,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -29,6 +33,9 @@ internal class GuestNoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var noteRetentionFacade: NoteRetentionFacade
+
+    @Autowired
+    private lateinit var guestNoteFacade: GuestNoteFacade
 
     private var tokenNumber = 0
 
@@ -137,6 +144,36 @@ internal class GuestNoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
         assertAll(
             { assertEquals(0, result.acceptedGuestNoteCount) },
             { assertEquals(listOf(guestNoteSeq), findGuestNoteRows().map { it["seq"] }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "만료되어 삭제된 비회원 쪽지를 같은 임시 저장 식별자로 다시 요청하면 새 링크와 새 만료 시각으로 저장한다.")
+    fun deletedGuestNoteSendRetryTest() {
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val command = GuestNoteSendCommand(
+            content = "고마워",
+            signature = "지민",
+            password = "pass1234",
+            fileIds = emptyList(),
+            sentAt = NOW.minus(LINK_VALID_DURATION),
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        )
+        val deleted = guestNoteFacade.sendGuestNote(
+            tlUser = user,
+            command = command
+        )
+        noteRetentionFacade.deleteExpiredNotes(now = NOW)
+
+        val result = guestNoteFacade.sendGuestNote(
+            tlUser = user,
+            command = command.copy(sentAt = NOW)
+        )
+
+        assertAll(
+            { assertNotEquals(deleted.linkToken, result.linkToken) },
+            { assertEquals(NOW.plus(LINK_VALID_DURATION), result.expiresAt) },
+            { assertEquals(listOf(result.guestNoteSeq), findGuestNoteRows().map { it["seq"] }) }
         )
     }
 
