@@ -1,5 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.application.service
 
+import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
+import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
@@ -16,6 +18,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -39,6 +42,7 @@ class RollingPaperPostItCommandService(
     private val rollingPaperPostItReportCommandRepository: RollingPaperPostItReportCommandRepository,
     private val rollingPaperPostItReportQueryRepository: RollingPaperPostItReportQueryRepository,
     private val userQueryService: UserQueryUseCase,
+    private val notificationCommandService: NotificationCommandUseCase,
     private val validator: RollingPaperValidator
 ) : RollingPaperPostItCommandUseCase {
 
@@ -230,16 +234,22 @@ class RollingPaperPostItCommandService(
         rollingPaper: RollingPaperJpaEntity,
         command: RollingPaperPostItCreateCommand
     ): String {
+        val authorName = findAuthorName(
+            tlUser = tlUser,
+            command = command
+        )
         val newPostIt = command.toEntity(
             postItId = generateAlphanumeric(length = ID_LENGTH),
             rollingPaperSeq = rollingPaper.seq!!,
             authorUserSeq = tlUser.userSeq,
-            authorName = findAuthorName(
-                tlUser = tlUser,
-                command = command
-            )
+            authorName = authorName
         )
         val postIt = rollingPaperPostItCommandRepository.save(postIt = newPostIt)
+        notifyPostItReceived(
+            tlUser = tlUser,
+            rollingPaper = rollingPaper,
+            authorName = authorName
+        )
         return postIt.postItId
     }
 
@@ -261,6 +271,26 @@ class RollingPaperPostItCommandService(
             )
         }
         return nickname
+    }
+
+    private fun notifyPostItReceived(
+        tlUser: ThanksLetterUser,
+        rollingPaper: RollingPaperJpaEntity,
+        authorName: String
+    ) {
+        if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            return
+        }
+        notificationCommandService.createNotification(
+            command = NotificationCreateCommand(
+                userSeq = rollingPaper.userSeq,
+                type = POST_IT_RECEIVED,
+                actorUserSeq = tlUser.userSeq,
+                actorName = authorName,
+                targetId = rollingPaper.rollingPaperId,
+                targetTitle = rollingPaper.title
+            )
+        )
     }
 
     private fun generateAlphanumeric(length: Int): String {
