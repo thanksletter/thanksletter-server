@@ -35,47 +35,26 @@ internal class NoteSummaryQueryDslDao(
         index: Long?,
         size: Int
     ): List<NoteReceivedSummaryDto> {
-        return queryFactory.select(
-            Projections.constructor(
-                NoteReceivedSummaryDto::class.java,
-                n.seq,
-                n.senderUserSeq,
-                u._nickname,
-                n.content.substring(0, CONTENT_HEAD_MAX_LENGTH),
-                JPAExpressions.selectOne()
-                    .from(i)
-                    .where(
-                        i.imageType.eq(NOTE),
-                        i.targetSeq.eq(n.seq),
-                        i._deleted.isFalse
-                    )
-                    .exists(),
-                n._createdAt,
-                n._readAt
-            )
+        return findReceivedSummaries(
+            recipientUserSeq = recipientUserSeq,
+            index = index,
+            size = size,
+            keywordCondition = null
         )
-            .from(n)
-            .leftJoin(u).on(
-                u.seq.eq(n.senderUserSeq),
-                u._deleted.isFalse
-            )
-            .leftJoin(ub).on(
-                ub.blockerUserSeq.eq(recipientUserSeq),
-                ub.blockedUserSeq.eq(n.senderUserSeq),
-                ub._deleted.isFalse
-            )
-            .where(
-                n.recipientUserSeq.eq(recipientUserSeq),
-                n._deleted.isFalse,
-                n._recipientTrashedAt.isNull,
-                n._recipientDeletedAt.isNull,
-                n._reportedAt.isNull,
-                ub.seq.isNull,
-                index?.let { n.seq.lt(it) }
-            )
-            .orderBy(n.seq.desc())
-            .limit(size.toLong())
-            .fetch()
+    }
+
+    override fun findReceivedByRecipientUserSeqAndKeywordAndCursor(
+        recipientUserSeq: Long,
+        keyword: String,
+        index: Long?,
+        size: Int
+    ): List<NoteReceivedSummaryDto> {
+        return findReceivedSummaries(
+            recipientUserSeq = recipientUserSeq,
+            index = index,
+            size = size,
+            keywordCondition = containsKeyword(keyword = keyword)
+        )
     }
 
     override fun countUnreadReceivedByRecipientUserSeq(recipientUserSeq: Long): Long {
@@ -229,38 +208,26 @@ internal class NoteSummaryQueryDslDao(
         index: Long?,
         size: Int
     ): List<NoteSentSummaryDto> {
-        return queryFactory.select(
-            Projections.constructor(
-                NoteSentSummaryDto::class.java,
-                n.seq,
-                n.recipientUserSeq,
-                u._nickname,
-                n.content.substring(0, CONTENT_HEAD_MAX_LENGTH),
-                n._createdAt,
-                n._readAt
-            )
+        return findSentSummaries(
+            senderUserSeq = senderUserSeq,
+            index = index,
+            size = size,
+            keywordCondition = null
         )
-            .from(n)
-            .leftJoin(u).on(
-                u.seq.eq(n.recipientUserSeq),
-                u._deleted.isFalse
-            )
-            .leftJoin(ub).on(
-                ub.blockerUserSeq.eq(senderUserSeq),
-                ub.blockedUserSeq.eq(n.recipientUserSeq),
-                ub._deleted.isFalse
-            )
-            .where(
-                n.senderUserSeq.eq(senderUserSeq),
-                n._deleted.isFalse,
-                n._senderTrashedAt.isNull,
-                n._senderDeletedAt.isNull,
-                ub.seq.isNull,
-                index?.let { n.seq.lt(it) }
-            )
-            .orderBy(n.seq.desc())
-            .limit(size.toLong())
-            .fetch()
+    }
+
+    override fun findSentBySenderUserSeqAndKeywordAndCursor(
+        senderUserSeq: Long,
+        keyword: String,
+        index: Long?,
+        size: Int
+    ): List<NoteSentSummaryDto> {
+        return findSentSummaries(
+            senderUserSeq = senderUserSeq,
+            index = index,
+            size = size,
+            keywordCondition = containsKeyword(keyword = keyword)
+        )
     }
 
     override fun findSentDetailByNoteSeqAndSenderUserSeq(
@@ -339,6 +306,103 @@ internal class NoteSummaryQueryDslDao(
             index = index,
             size = size
         )
+    }
+
+    private fun findReceivedSummaries(
+        recipientUserSeq: Long,
+        index: Long?,
+        size: Int,
+        keywordCondition: BooleanExpression?
+    ): List<NoteReceivedSummaryDto> {
+        return queryFactory.select(
+            Projections.constructor(
+                NoteReceivedSummaryDto::class.java,
+                n.seq,
+                n.senderUserSeq,
+                u._nickname,
+                n.content.substring(0, CONTENT_HEAD_MAX_LENGTH),
+                JPAExpressions.selectOne()
+                    .from(i)
+                    .where(
+                        i.imageType.eq(NOTE),
+                        i.targetSeq.eq(n.seq),
+                        i._deleted.isFalse
+                    )
+                    .exists(),
+                n._createdAt,
+                n._readAt
+            )
+        )
+            .from(n)
+            .leftJoin(u).on(
+                u.seq.eq(n.senderUserSeq),
+                u._deleted.isFalse
+            )
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(recipientUserSeq),
+                ub.blockedUserSeq.eq(n.senderUserSeq),
+                ub._deleted.isFalse
+            )
+            .where(
+                n.recipientUserSeq.eq(recipientUserSeq),
+                n._deleted.isFalse,
+                n._recipientTrashedAt.isNull,
+                n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull,
+                ub.seq.isNull,
+                keywordCondition,
+                index?.let { n.seq.lt(it) }
+            )
+            .orderBy(n.seq.desc())
+            .limit(size.toLong())
+            .fetch()
+    }
+
+    private fun findSentSummaries(
+        senderUserSeq: Long,
+        index: Long?,
+        size: Int,
+        keywordCondition: BooleanExpression?
+    ): List<NoteSentSummaryDto> {
+        return queryFactory.select(
+            Projections.constructor(
+                NoteSentSummaryDto::class.java,
+                n.seq,
+                n.recipientUserSeq,
+                u._nickname,
+                n.content.substring(0, CONTENT_HEAD_MAX_LENGTH),
+                n._createdAt,
+                n._readAt
+            )
+        )
+            .from(n)
+            .leftJoin(u).on(
+                u.seq.eq(n.recipientUserSeq),
+                u._deleted.isFalse
+            )
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(senderUserSeq),
+                ub.blockedUserSeq.eq(n.recipientUserSeq),
+                ub._deleted.isFalse
+            )
+            .where(
+                n.senderUserSeq.eq(senderUserSeq),
+                n._deleted.isFalse,
+                n._senderTrashedAt.isNull,
+                n._senderDeletedAt.isNull,
+                ub.seq.isNull,
+                keywordCondition,
+                index?.let { n.seq.lt(it) }
+            )
+            .orderBy(n.seq.desc())
+            .limit(size.toLong())
+            .fetch()
+    }
+
+    private fun containsKeyword(keyword: String): BooleanExpression {
+        return n.content.contains(keyword)
+            .or(u._nickname.contains(keyword))
+            .or(n.signature.contains(keyword))
     }
 
     private fun countTrash(condition: BooleanExpression): Long {

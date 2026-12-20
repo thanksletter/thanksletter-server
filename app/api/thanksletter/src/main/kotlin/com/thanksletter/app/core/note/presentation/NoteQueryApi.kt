@@ -21,6 +21,7 @@ import java.time.Instant
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -53,6 +54,30 @@ class NoteQueryApi(
         )
     }
 
+    @GetMapping(path = ["/received/search"])
+    fun findReceivedNoteSummariesByKeywordAndCursor(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestParam(name = "keyword", required = false) keyword: String?,
+        @CursorPageable cursor: Cursor
+    ): ApiResponse<List<NoteReceivedSummaryResponse>> {
+        val now = Instant.now()
+        val notes = noteQueryService.findReceivedNoteSummariesByKeywordAndCursor(
+            tlUser = thanksLetterUser,
+            keyword = validator.validateNoteSearchKeyword(keyword = keyword),
+            cursor = cursor
+        )
+        val payload = notes.map {
+            NoteReceivedSummaryResponse.of(
+                note = it,
+                now = now
+            )
+        }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
     @GetMapping(path = ["/received/unread/count"])
     fun countUnreadReceivedNotes(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<NoteUnreadCountResponse> {
         val unreadCount = noteQueryService.countUnreadReceivedNotes(tlUser = thanksLetterUser)
@@ -69,6 +94,24 @@ class NoteQueryApi(
     ): ApiResponse<List<NoteSentSummaryResponse>> {
         val notes = noteQueryService.findSentNoteSummariesByCursor(
             tlUser = thanksLetterUser,
+            cursor = cursor
+        )
+        val payload = notes.map { NoteSentSummaryResponse.from(note = it) }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/sent/search"])
+    fun findSentNoteSummariesByKeywordAndCursor(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestParam(name = "keyword", required = false) keyword: String?,
+        @CursorPageable cursor: Cursor
+    ): ApiResponse<List<NoteSentSummaryResponse>> {
+        val notes = noteQueryService.findSentNoteSummariesByKeywordAndCursor(
+            tlUser = thanksLetterUser,
+            keyword = validator.validateNoteSearchKeyword(keyword = keyword),
             cursor = cursor
         )
         val payload = notes.map { NoteSentSummaryResponse.from(note = it) }
