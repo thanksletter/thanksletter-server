@@ -19,7 +19,10 @@ abstract class WebSocketConnectionHandler<C : WebSocketConnection>(
     companion object {
         private const val PING_INTERVAL_MILLIS = 20_000L
         private const val REVALIDATION_INTERVAL_MILLIS = 60_000L
+        private const val USER_CONNECTION_COUNT_LIMIT = 10
     }
+
+    private val userConnections = WebSocketUserConnections<C>(connectionCountLimit = USER_CONNECTION_COUNT_LIMIT)
 
     protected val sendExecutor: Executor
         get() = executors.sendExecutor
@@ -46,6 +49,14 @@ abstract class WebSocketConnectionHandler<C : WebSocketConnection>(
         findConnection(session = session)?.receivePong(now = System.currentTimeMillis())
     }
 
+    override fun afterConnectionClosed(
+        session: WebSocketSession,
+        status: CloseStatus
+    ) {
+        val connection = findConnection(session = session) ?: return
+        removeConnection(connection = connection)
+    }
+
     @Scheduled(fixedDelay = PING_INTERVAL_MILLIS)
     fun pingConnections() {
         val now = System.currentTimeMillis()
@@ -66,7 +77,7 @@ abstract class WebSocketConnectionHandler<C : WebSocketConnection>(
         WebSocketSessionSettings.apply(session = session)
         joinConnection(connection = connection)
         if (checkConnection(connection = connection)) {
-            connection.activate()
+            closeConnections(connections = userConnections.activateConnection(connection = connection))
         }
     }
 
@@ -103,8 +114,13 @@ abstract class WebSocketConnectionHandler<C : WebSocketConnection>(
         connection: C,
         status: CloseStatus
     ) {
-        leaveConnection(connection = connection)
+        removeConnection(connection = connection)
         connection.close(status = status)
+    }
+
+    private fun removeConnection(connection: C) {
+        userConnections.deactivateConnection(connection = connection)
+        leaveConnection(connection = connection)
     }
 
     private fun checkConnection(connection: C): Boolean {

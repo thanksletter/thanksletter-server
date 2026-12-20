@@ -47,6 +47,7 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         private const val NOTE_SEQ = "15"
         private const val POLICY_VIOLATION_STATUS_CODE = 1_008
         private const val UNAUTHORIZED_STATUS_CODE = 401
+        private const val USER_CONNECTION_COUNT_LIMIT = 10
         private const val NOTIFICATION_CHANNEL = "notification"
         private const val OTHER_INSTANCE_ID = "other-instance"
         private const val REGISTRATION_POLL_MILLIS = 20L
@@ -182,6 +183,33 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
     }
 
     @Test
+    @DisplayName(value = "한 사용자의 연결이 허용된 개수를 초과하면 가장 먼저 활성화된 연결만 종료된다.")
+    fun exceededUserConnectionCloseTest() {
+        val token = issueToken(userSeq = RECIPIENT_USER_SEQ)
+        val listeners = List(USER_CONNECTION_COUNT_LIMIT) { MessageListener() }
+        listeners.forEach {
+            connect(
+                token = token,
+                listener = it
+            )
+        }
+        val newListener = MessageListener()
+
+        openWebSocket(
+            token = token,
+            listener = newListener
+        )
+
+        assertEquals(POLICY_VIOLATION_STATUS_CODE, listeners.first().closedStatusCode.get(RECEIVE_TIMEOUT.toSeconds(), TimeUnit.SECONDS))
+        createNoteReceivedNotification()
+        assertAll(
+            { assertNotNull(newListener.receive(timeout = RECEIVE_TIMEOUT)) },
+            { assertEquals(USER_CONNECTION_COUNT_LIMIT, countActiveConnections()) },
+            { assertFalse(listeners.drop(1).any { it.closedStatusCode.isDone }) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "로그인하지 않은 사용자가 연결하면 401로 거절된다.")
     fun anonymousConnectionTest() {
         val exception = assertThrows<CompletionException> {
@@ -224,13 +252,24 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         listener: MessageListener
     ): WebSocket {
         val connectionCount = countActiveConnections()
+        val webSocket = openWebSocket(
+            token = token,
+            listener = listener
+        )
+        awaitConnectionCount(count = connectionCount + 1)
+        return webSocket
+    }
+
+    private fun openWebSocket(
+        token: ThanksLetterToken,
+        listener: MessageListener
+    ): WebSocket {
         val webSocket = httpClient.newWebSocketBuilder()
             .header("Origin", ALLOWED_ORIGIN)
             .header("Cookie", "$ACCESS_TOKEN_COOKIE_NAME=${token.accessToken}")
             .buildAsync(notificationUri(), listener)
             .join()
         webSockets.add(webSocket)
-        awaitConnectionCount(count = connectionCount + 1)
         return webSocket
     }
 
