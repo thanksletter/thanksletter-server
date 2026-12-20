@@ -111,7 +111,7 @@ internal class RollingPaperInvitationQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "함께 쓰기 멤버는 수락을 기다리는 초대의 초대받은 사람 번호를 최신순으로 조회한다.")
+    @DisplayName(value = "함께 쓰기 멤버는 수락을 기다리는 초대의 초대받은 사람 번호만 조회한다.")
     fun pendingInviteeFindTest() {
         insertUserSocialAccount(
             userSeq = OTHER_USER_SEQ,
