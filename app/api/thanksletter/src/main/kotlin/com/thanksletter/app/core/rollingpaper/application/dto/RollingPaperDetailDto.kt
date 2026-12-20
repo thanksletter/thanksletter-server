@@ -38,7 +38,12 @@ data class RollingPaperDetailDto(
                 shareToken = shareToken,
                 owner = owner,
                 ownerNickname = ownerNickname,
-                postIts = postIts.map { RollingPaperPostItDto.from(postIt = it) }
+                postIts = postIts.map {
+                    RollingPaperPostItDto.of(
+                        postIt = it,
+                        userSeq = userSeq
+                    )
+                }
             )
         }
     }

@@ -22,6 +22,7 @@ import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.ANONYMOUS_AUTHOR_NAME
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItReportCommandRepository
@@ -43,7 +44,6 @@ class RollingPaperPostItCommandService(
 ) : RollingPaperPostItCommandUseCase {
 
     companion object {
-        private const val ANONYMOUS_AUTHOR_NAME = "익명"
         private val SECURE_RANDOM = SecureRandom()
     }
 

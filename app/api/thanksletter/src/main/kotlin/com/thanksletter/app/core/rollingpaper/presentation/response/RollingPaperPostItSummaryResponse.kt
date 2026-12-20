@@ -6,14 +6,19 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItC
 class RollingPaperPostItSummaryResponse(
     val postItId: String,
     val authorName: String,
+    val mine: Boolean,
     val colorCode: RollingPaperPostItColor
 ) {
 
     companion object {
-        fun from(postItSummary: RollingPaperPostItSummaryDto): RollingPaperPostItSummaryResponse {
+        fun of(
+            postItSummary: RollingPaperPostItSummaryDto,
+            userSeq: Long
+        ): RollingPaperPostItSummaryResponse {
             return RollingPaperPostItSummaryResponse(
                 postItId = postItSummary.postItId,
                 authorName = postItSummary.authorName,
+                mine = postItSummary.authorUserSeq == userSeq,
                 colorCode = postItSummary.colorCode
             )
         }

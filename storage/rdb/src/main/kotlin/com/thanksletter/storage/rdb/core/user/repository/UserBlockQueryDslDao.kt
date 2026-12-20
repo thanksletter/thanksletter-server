@@ -36,4 +36,14 @@ internal class UserBlockQueryDslDao(
             .fetchFirst()
         return blockSeq != null
     }
+
+    override fun findActiveBlockedUserSeqsByBlockerUserSeq(blockerUserSeq: Long): List<Long> {
+        return queryFactory.select(ub.blockedUserSeq)
+            .from(ub)
+            .where(
+                ub.blockerUserSeq.eq(blockerUserSeq),
+                ub._deleted.isFalse
+            )
+            .fetch()
+    }
 }

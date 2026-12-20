@@ -12,4 +12,6 @@ interface UserBlockQueryRepository {
         blockerUserSeq: Long,
         blockedUserSeq: Long
     ): Boolean
+
+    fun findActiveBlockedUserSeqsByBlockerUserSeq(blockerUserSeq: Long): List<Long>
 }

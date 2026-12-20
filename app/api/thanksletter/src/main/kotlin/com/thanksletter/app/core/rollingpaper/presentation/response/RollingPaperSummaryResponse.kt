@@ -19,7 +19,10 @@ class RollingPaperSummaryResponse(
 ) {
 
     companion object {
-        fun from(rollingPaperSummary: RollingPaperSummaryDto): RollingPaperSummaryResponse {
+        fun of(
+            rollingPaperSummary: RollingPaperSummaryDto,
+            userSeq: Long
+        ): RollingPaperSummaryResponse {
             return RollingPaperSummaryResponse(
                 rollingPaperSeq = rollingPaperSummary.rollingPaperSeq,
                 rollingPaperId = rollingPaperSummary.rollingPaperId,
@@ -30,7 +33,12 @@ class RollingPaperSummaryResponse(
                 backgroundPattern = rollingPaperSummary.backgroundPattern,
                 owner = rollingPaperSummary.owner,
                 ownerNickname = rollingPaperSummary.ownerNickname,
-                postIts = rollingPaperSummary.postIts.map { RollingPaperPostItSummaryResponse.from(postItSummary = it) }
+                postIts = rollingPaperSummary.postIts.map {
+                    RollingPaperPostItSummaryResponse.of(
+                        postItSummary = it,
+                        userSeq = userSeq
+                    )
+                }
             )
         }
     }

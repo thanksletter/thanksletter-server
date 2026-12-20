@@ -78,6 +78,7 @@ class RollingPaperPostItJpaEntity(
 
     companion object {
         const val AUTHOR_NAME_MAX_LENGTH = 10
+        const val ANONYMOUS_AUTHOR_NAME = "익명"
     }
 
     val content: String
@@ -109,6 +110,10 @@ class RollingPaperPostItJpaEntity(
 
     val deletedAt: LocalDateTime?
         get() = _deletedAt
+
+    fun isAnonymous(): Boolean {
+        return authorName == ANONYMOUS_AUTHOR_NAME
+    }
 
     fun isHidden(): Boolean {
         return hiddenAt != null

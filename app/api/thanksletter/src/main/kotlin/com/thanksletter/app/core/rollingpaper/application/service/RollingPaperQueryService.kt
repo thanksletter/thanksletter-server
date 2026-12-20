@@ -15,6 +15,7 @@ import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
@@ -43,7 +44,10 @@ class RollingPaperQueryService(
             tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
         )
-        val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
+        val postIts = findVisiblePostIts(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser
+        )
         return RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
             postIts = postIts,
@@ -63,13 +67,28 @@ class RollingPaperQueryService(
             tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
         )
-        val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
+        val postIts = findVisiblePostIts(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser
+        )
         return RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
             postIts = postIts,
             userSeq = tlUser.userSeq,
             ownerNickname = userQueryService.findNicknameByUserSeq(userSeq = rollingPaper.userSeq) ?: ""
         )
+    }
+
+    private fun findVisiblePostIts(
+        rollingPaper: RollingPaperJpaEntity,
+        tlUser: ThanksLetterUser
+    ): List<RollingPaperPostItJpaEntity> {
+        val postIts = rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!)
+        if (!rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            return postIts
+        }
+        val blockedUserSeqs = userQueryService.findBlockedUserSeqsByBlockerUserSeq(blockerUserSeq = tlUser.userSeq)
+        return postIts.filterNot { it.authorUserSeq in blockedUserSeqs }
     }
 
     @Transactional(readOnly = true)
@@ -148,11 +167,13 @@ class RollingPaperQueryService(
             rollingPaperSeqs = rollingPapers.map { it.seq!! }
         )
             .groupBy { it.rollingPaperSeq }
+        val blockedUserSeqs = userQueryService.findBlockedUserSeqsByBlockerUserSeq(blockerUserSeq = tlUser.userSeq)
         val ownerNicknames = userQueryService.findNicknamesByUserSeqs(userSeqs = rollingPapers.map { it.userSeq }.distinct())
         return rollingPapers.map {
+            val owner = it.isOwnedBy(userSeq = tlUser.userSeq)
             RollingPaperSummaryDto.of(
                 rollingPaper = it,
-                postIts = postIts[it.seq!!] ?: emptyList(),
+                postIts = postIts[it.seq!!].orEmpty().filterNot { postIt -> owner && postIt.authorUserSeq in blockedUserSeqs },
                 userSeq = tlUser.userSeq,
                 ownerNickname = ownerNicknames[it.userSeq] ?: ""
             )
