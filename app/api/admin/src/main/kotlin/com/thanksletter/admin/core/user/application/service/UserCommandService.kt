@@ -3,6 +3,7 @@ package com.thanksletter.admin.core.user.application.service
 import com.thanksletter.admin.core.user.application.command.SocialProfileUpdateCommand
 import com.thanksletter.admin.core.user.application.command.UserCreateCommand
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
+import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.USER_UID_GENERATION_FAILED
 import com.thanksletter.admin.core.user.exception.UserTypeException
 import com.thanksletter.domain.user.UserUidGenerator
 import com.thanksletter.storage.rdb.core.user.repository.UserCommandRepository
@@ -48,7 +49,7 @@ class UserCommandService(
     }
 
     private fun generateUniqueUid(createdAt: Instant): String {
-        return generateSequence { UserUidGenerator.generate(createdAt = createdAt) }
-            .first { uid -> !userQueryRepository.existsByUid(uid = uid) }
+        return UserUidGenerator.generateUnique(createdAt = createdAt) { uid -> userQueryRepository.existsByUid(uid = uid) }
+            ?: throw UserTypeException.from(codeAndMessage = USER_UID_GENERATION_FAILED)
     }
 }

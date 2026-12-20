@@ -19,6 +19,7 @@ import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.lock.LockExecutor
 import java.time.Instant
 import java.util.UUID
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Component
 
 @Component
@@ -33,6 +34,7 @@ class LoginFacade(
 
     companion object {
         private const val SOCIAL_ACCOUNT_LOCK_KEY_PREFIX = "social-account"
+        private const val USER_CREATE_MAX_ATTEMPTS = 3
     }
 
     fun createAuthorization(): AuthorizationDto {
@@ -80,13 +82,29 @@ class LoginFacade(
     ): Long {
         val socialAccount = socialUser.socialAccount
         return lockExecutor.executeWithLock(key = createSocialAccountLockKey(socialAccount = socialAccount)) {
-            userCommandService.createUserIfAbsent(
-                command = UserCreateCommand(
-                    socialAccount = socialAccount,
-                    socialProfile = socialUser.socialProfile,
-                    createdAt = createdAt
+            retryOnUidConflict {
+                userCommandService.createUserIfAbsent(
+                    command = UserCreateCommand(
+                        socialAccount = socialAccount,
+                        socialProfile = socialUser.socialProfile,
+                        createdAt = createdAt
+                    )
                 )
-            )
+            }
+        }
+    }
+
+    private fun <T> retryOnUidConflict(create: () -> T): T {
+        var attempt = 1
+        while (true) {
+            try {
+                return create()
+            } catch (exception: DataIntegrityViolationException) {
+                if (attempt >= USER_CREATE_MAX_ATTEMPTS) {
+                    throw exception
+                }
+                attempt++
+            }
         }
     }
 

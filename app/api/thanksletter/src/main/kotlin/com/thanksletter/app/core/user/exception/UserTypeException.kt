@@ -9,6 +9,7 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_UID_GENERATION_FAILED
 import com.thanksletter.modules.api.exception.BusinessException
 
 sealed class UserTypeException(
@@ -65,6 +66,10 @@ sealed class UserTypeException(
                     cause = cause
                 )
                 ALREADY_AGREED_TERMS_USER -> AlreadyAgreedTermsUserException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                USER_UID_GENERATION_FAILED -> UserUidGenerationFailedException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

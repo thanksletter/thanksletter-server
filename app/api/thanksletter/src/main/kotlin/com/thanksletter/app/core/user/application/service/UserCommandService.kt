@@ -10,6 +10,7 @@ import com.thanksletter.app.core.user.application.command.UserNicknameUpdateComm
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_UID_GENERATION_FAILED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.domain.user.UserUidGenerator
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -136,7 +137,7 @@ class UserCommandService(
     }
 
     private fun generateUniqueUid(createdAt: Instant): String {
-        return generateSequence { UserUidGenerator.generate(createdAt = createdAt) }
-            .first { uid -> !userQueryRepository.existsByUid(uid = uid) }
+        return UserUidGenerator.generateUnique(createdAt = createdAt) { uid -> userQueryRepository.existsByUid(uid = uid) }
+            ?: throw UserTypeException.from(codeAndMessage = USER_UID_GENERATION_FAILED)
     }
 }

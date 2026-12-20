@@ -38,6 +38,10 @@ enum class UserCodeAndMessage(
         code = 409,
         message = "이미 약관에 동의한 사용자입니다."
     ),
+    USER_UID_GENERATION_FAILED(
+        code = 503,
+        message = "가입이 잠시 몰리고 있습니다. 잠시 후 다시 시도해 주세요."
+    ),
     SOCIAL_LOGIN_UNAVAILABLE(
         code = 502,
         message = "카카오 로그인에 문제가 있습니다. 잠시 후 다시 시도해 주세요."
