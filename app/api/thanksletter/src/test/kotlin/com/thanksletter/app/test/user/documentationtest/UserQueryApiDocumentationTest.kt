@@ -47,6 +47,9 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
             profileImageFileId = FILE_ID,
             friendListPublic = true,
             invitationAutoFriend = true,
+            noteNotification = true,
+            friendRequestNotification = true,
+            postItNotification = true,
             phoneVerified = false,
             termsAgreed = true
         )

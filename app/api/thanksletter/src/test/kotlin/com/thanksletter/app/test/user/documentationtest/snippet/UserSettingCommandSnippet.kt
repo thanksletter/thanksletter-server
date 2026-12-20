@@ -24,6 +24,13 @@ object UserSettingCommandSnippet {
         fieldWithPath("invitationAutoFriend").description("초대 링크 자동 친구 여부 (true: 바로 친구 등록, false: 친구 요청으로 처리)")
     )
 
+    private const val NOTIFICATION_SUMMARY = "알림 수신 설정 API"
+    private const val NOTIFICATION_DESCRIPTION = "알림 종류마다 알림을 받을지 설정합니다. 가입하면 모두 켜져 있으며, 끄면 이후 해당 종류의 알림을 생성하지 않습니다."
+    private val NOTIFICATION_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("type").description("알림 종류 (NOTE_RECEIVED: 새 쪽지, FRIEND_REQUEST_RECEIVED: 친구 요청, POST_IT_RECEIVED: 새 포스트잇)"),
+        fieldWithPath("enabled").description("알림 수신 여부 (true: 받음, false: 받지 않음)")
+    )
+
     private const val NICKNAME_SUMMARY = "닉네임 변경 API"
     private const val NICKNAME_DESCRIPTION = "로그인한 사용자의 닉네임을 변경합니다. 앞뒤 공백은 제거하고 저장합니다."
     private val NICKNAME_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
@@ -67,6 +74,19 @@ object UserSettingCommandSnippet {
                 .summary(INVITATION_AUTO_FRIEND_SUMMARY)
                 .description(INVITATION_AUTO_FRIEND_DESCRIPTION)
                 .requestFields(INVITATION_AUTO_FRIEND_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createNotificationUpdateHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(NOTIFICATION_SUMMARY)
+                .description(NOTIFICATION_DESCRIPTION)
+                .requestFields(NOTIFICATION_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

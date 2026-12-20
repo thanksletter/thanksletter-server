@@ -6,6 +6,7 @@ data class NotificationCreateCommand(
     val userSeq: Long,
     val type: NotificationType,
     val actorUserSeq: Long,
+    val actorName: String? = null,
     val targetId: String? = null,
     val targetTitle: String? = null
 )
