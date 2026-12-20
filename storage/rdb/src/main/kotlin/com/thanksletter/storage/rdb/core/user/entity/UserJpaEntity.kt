@@ -13,6 +13,7 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import java.time.LocalDateTime
 import org.hibernate.annotations.DynamicUpdate
 
 @Entity
@@ -46,11 +47,15 @@ class UserJpaEntity(
     private var _friendRequestNotification: Boolean = true,
 
     @Column(name = "post_it_notification")
-    private var _postItNotification: Boolean = true
+    private var _postItNotification: Boolean = true,
+
+    @Column(name = "status_message")
+    private var _statusMessage: String? = null
 ) : BaseEntity() {
 
     companion object {
         const val NICKNAME_MAX_LENGTH = 10
+        const val STATUS_MESSAGE_MAX_LENGTH = 30
         const val WITHDRAWN_USER_NICKNAME = "탈퇴한 사용자"
     }
 
@@ -71,6 +76,12 @@ class UserJpaEntity(
 
     val postItNotification: Boolean
         get() = _postItNotification
+
+    val statusMessage: String?
+        get() = _statusMessage
+
+    val createdAt: LocalDateTime?
+        get() = _createdAt
 
     val phoneVerified: Boolean
         get() = _phoneNumber != null
@@ -100,6 +111,10 @@ class UserJpaEntity(
         this._nickname = nickname
     }
 
+    fun updateStatusMessage(statusMessage: String?) {
+        this._statusMessage = statusMessage
+    }
+
     fun updateInvitationAutoFriend(invitationAutoFriend: Boolean) {
         this._invitationAutoFriend = invitationAutoFriend
     }
@@ -112,5 +127,6 @@ class UserJpaEntity(
         this._deleted = true
         this._nickname = WITHDRAWN_USER_NICKNAME
         this._phoneNumber = null
+        this._statusMessage = null
     }
 }

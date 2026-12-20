@@ -23,7 +23,9 @@ internal class FriendSummaryQueryDslDao(
                 FriendSummaryDto::class.java,
                 f.seq,
                 f.target,
-                u._nickname
+                u._nickname,
+                u._statusMessage,
+                f._memo
             )
         )
             .from(f)
@@ -49,7 +51,9 @@ internal class FriendSummaryQueryDslDao(
                 FriendSummaryDto::class.java,
                 f.seq,
                 f.target,
-                u._nickname
+                u._nickname,
+                u._statusMessage,
+                f._memo
             )
         )
             .from(f)

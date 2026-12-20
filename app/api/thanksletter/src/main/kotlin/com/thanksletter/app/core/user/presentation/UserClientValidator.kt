@@ -9,6 +9,7 @@ import com.thanksletter.app.core.user.application.command.UserFriendListVisibili
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserStatusMessageUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
@@ -21,6 +22,7 @@ import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibil
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNotificationUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserStatusMessageUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
 import com.thanksletter.domain.image.ImageFilePolicy
 import com.thanksletter.domain.notification.NotificationType
@@ -28,6 +30,7 @@ import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity.Companion.NICKNAME_MAX_LENGTH
+import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity.Companion.STATUS_MESSAGE_MAX_LENGTH
 import java.time.Instant
 import org.springframework.stereotype.Component
 
@@ -133,6 +136,17 @@ class UserClientValidator {
             )
         }
         return UserNicknameUpdateCommand(nickname = nickname)
+    }
+
+    fun validateUserStatusMessageUpdateRequest(request: UserStatusMessageUpdateRequest): UserStatusMessageUpdateCommand {
+        val statusMessage = request.statusMessage?.trim()
+        if (statusMessage == null || STATUS_MESSAGE_MAX_LENGTH < statusMessage.codePointCount(0, statusMessage.length)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "상태 메시지는 ${STATUS_MESSAGE_MAX_LENGTH}자 이하로 입력해주세요."
+            )
+        }
+        return UserStatusMessageUpdateCommand(statusMessage = statusMessage.ifEmpty { null })
     }
 
     fun validateProfileImageUploadRequest(request: ProfileImageUploadRequest): ProfileImageUploadCommand {

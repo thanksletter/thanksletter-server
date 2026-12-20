@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.user.application.service
 
+import com.thanksletter.app.core.friend.application.FriendCommandUseCase
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.command.ImageAttachCommand
 import com.thanksletter.app.core.user.application.RandomNicknameGenerator
@@ -11,6 +12,7 @@ import com.thanksletter.app.core.user.application.command.UserFriendListVisibili
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserStatusMessageUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
@@ -39,7 +41,8 @@ class UserCommandService(
     private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository,
     private val userTermsAgreementCommandRepository: UserTermsAgreementCommandRepository,
     private val userTermsAgreementQueryRepository: UserTermsAgreementQueryRepository,
-    private val imageCommandService: ImageCommandUseCase
+    private val imageCommandService: ImageCommandUseCase,
+    private val friendCommandService: FriendCommandUseCase
 ) : UserCommandUseCase {
 
     companion object {
@@ -139,6 +142,21 @@ class UserCommandService(
         user.updateNickname(nickname = command.nickname)
     }
 
+    @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
+    override fun updateStatusMessage(
+        tlUser: ThanksLetterUser,
+        command: UserStatusMessageUpdateCommand
+    ) {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
+            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        user.updateStatusMessage(statusMessage = command.statusMessage)
+    }
+
     @Transactional(isolation = READ_COMMITTED)
     @DistributedLock(
         name = "user-write",
@@ -218,6 +236,7 @@ class UserCommandService(
     override fun withdrawUser(tlUser: ThanksLetterUser) {
         val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
         user.withdraw()
+        friendCommandService.deleteFriendMemosByUserSeq(userSeq = tlUser.userSeq)
         deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
         userSocialAccountCommandRepository.deleteAllByUserSeq(userSeq = tlUser.userSeq)
     }

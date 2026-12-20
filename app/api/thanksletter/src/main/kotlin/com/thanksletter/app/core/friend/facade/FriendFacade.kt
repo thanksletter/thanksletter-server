@@ -7,6 +7,7 @@ import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
 import com.thanksletter.app.core.friend.application.command.FriendInvitationAcceptCommand
+import com.thanksletter.app.core.friend.application.command.FriendMemoUpdateCommand
 import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.friend.application.dto.FriendInvitationDto
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
@@ -86,6 +87,38 @@ class FriendFacade(
             friendCommandService.deleteFriend(
                 tlUser = tlUser,
                 command = command
+            )
+        }
+    }
+
+    fun updateFriendMemo(
+        tlUser: ThanksLetterUser,
+        command: FriendMemoUpdateCommand
+    ) {
+        val lockKey = FriendLockKeyGenerator.generate(
+            source = tlUser.userSeq,
+            target = command.friendUserSeq
+        )
+        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            friendCommandService.updateFriendMemo(
+                tlUser = tlUser,
+                command = command
+            )
+        }
+    }
+
+    fun deleteFriendMemoByFriendUserSeq(
+        tlUser: ThanksLetterUser,
+        friendUserSeq: Long
+    ) {
+        val lockKey = FriendLockKeyGenerator.generate(
+            source = tlUser.userSeq,
+            target = friendUserSeq
+        )
+        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
+            friendCommandService.deleteFriendMemoByFriendUserSeq(
+                tlUser = tlUser,
+                friendUserSeq = friendUserSeq
             )
         }
     }
