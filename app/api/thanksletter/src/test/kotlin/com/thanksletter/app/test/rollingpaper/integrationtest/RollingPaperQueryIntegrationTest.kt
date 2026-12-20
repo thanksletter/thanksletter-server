@@ -835,6 +835,10 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             rollingPaperSeq = friendRollingPaperSeq,
             authorUserSeq = OWNER_USER_SEQ
         )
+        insertRollingPaperMember(
+            rollingPaperSeq = friendRollingPaperSeq,
+            userSeq = OWNER_USER_SEQ
+        )
         insertGroupRollingPaper(rollingPaperId = FIRST_GROUP_ROLLING_PAPER_ID)
 
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
@@ -849,8 +853,8 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "숨긴 다른 사용자의 나에게 받기는 참여한 롤링 페이퍼에서 제외한다.")
-    fun hiddenAuthoredRollingPaperSummariesTest() {
+    @DisplayName(value = "나간 다른 사용자의 나에게 받기는 포스트잇이 남아 있어도 참여한 롤링 페이퍼에서 제외한다.")
+    fun leftAuthoredRollingPaperSummariesTest() {
         val friendRollingPaperSeq = insertRollingPaper(
             rollingPaperId = FRIEND_ROLLING_PAPER_ID,
             userSeq = OTHER_USER_SEQ,
@@ -861,7 +865,11 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             rollingPaperSeq = friendRollingPaperSeq,
             authorUserSeq = OWNER_USER_SEQ
         )
-        insertRollingPaperHidden(
+        insertRollingPaperMember(
+            rollingPaperSeq = friendRollingPaperSeq,
+            userSeq = OWNER_USER_SEQ
+        )
+        updateRollingPaperMemberDeleted(
             rollingPaperSeq = friendRollingPaperSeq,
             userSeq = OWNER_USER_SEQ
         )
@@ -889,6 +897,10 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             postItId = FRIEND_POST_IT_ID,
             rollingPaperSeq = friendRollingPaperSeq,
             authorUserSeq = OWNER_USER_SEQ
+        )
+        insertRollingPaperMember(
+            rollingPaperSeq = friendRollingPaperSeq,
+            userSeq = OWNER_USER_SEQ
         )
         updatePostItDeletion(
             postItId = FRIEND_POST_IT_ID,
@@ -922,6 +934,10 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
                 authorUserSeq = OWNER_USER_SEQ
             )
         }
+        insertRollingPaperMember(
+            rollingPaperSeq = friendRollingPaperSeq,
+            userSeq = OWNER_USER_SEQ
+        )
         insertGroupRollingPaper(rollingPaperId = SECOND_GROUP_ROLLING_PAPER_ID)
 
         val firstPage = rollingPaperQueryService.findRollingPaperSummariesByCursor(
