@@ -3,11 +3,13 @@ package com.thanksletter.app.core.user.presentation
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.presentation.response.UserProfileResponse
 import com.thanksletter.app.core.user.presentation.response.UserStatsResponse
+import com.thanksletter.app.core.user.presentation.response.UserSummaryResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -31,6 +33,22 @@ class UserQueryApi(
     fun findUserStats(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<UserStatsResponse> {
         val userStats = userQueryService.findUserStats(tlUser = thanksLetterUser)
         val payload = UserStatsResponse.from(userStats = userStats)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/uids/{uid}"])
+    fun findUserByUid(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "uid") uid: String
+    ): ApiResponse<UserSummaryResponse> {
+        val user = userQueryService.findUserByUid(
+            tlUser = thanksLetterUser,
+            uid = uid
+        )
+        val payload = UserSummaryResponse.from(user = user)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
