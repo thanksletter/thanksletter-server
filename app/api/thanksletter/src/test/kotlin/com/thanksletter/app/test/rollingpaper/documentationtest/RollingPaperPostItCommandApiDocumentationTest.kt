@@ -252,7 +252,7 @@ internal class RollingPaperPostItCommandApiDocumentationTest : DocumentationTest
     }
 
     @Test
-    @DisplayName(value = "삭제한 지 10초가 지난 포스트잇을 복구하면 409 응답을 받는다.")
+    @DisplayName(value = "삭제한 지 30초가 지난 포스트잇을 복구하면 409 응답을 받는다.")
     fun expiredPostItRestoreDocumentationTest() {
         every {
             rollingPaperPostItCommandService.restoreRollingPaperPostIt(

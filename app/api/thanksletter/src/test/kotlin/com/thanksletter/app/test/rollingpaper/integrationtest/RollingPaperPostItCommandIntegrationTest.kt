@@ -1326,7 +1326,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "삭제한 지 10초가 되는 시각에 복구하면 포스트잇이 복구된다.")
+    @DisplayName(value = "삭제한 지 30초가 되는 시각에 복구하면 포스트잇이 복구된다.")
     fun postItRestoreWithinTimeTest() {
         insertPostIt(
             postItId = POST_IT_ID,
@@ -1377,7 +1377,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "삭제한 지 10초가 지나서 복구하면 RollingPaperTypeException이 발생한다.")
+    @DisplayName(value = "삭제한 지 30초가 지나서 복구하면 RollingPaperTypeException이 발생한다.")
     fun postItRestoreAfterTimeTest() {
         insertPostIt(
             postItId = POST_IT_ID,

@@ -293,7 +293,7 @@ internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase()
     }
 
     @Test
-    @DisplayName(value = "삭제한 지 10초가 지난 롤링 페이퍼를 복구하면 409 응답을 받는다.")
+    @DisplayName(value = "삭제한 지 30초가 지난 롤링 페이퍼를 복구하면 409 응답을 받는다.")
     fun expiredRollingPaperRestoreConflictDocumentationTest() {
         every {
             rollingPaperCommandService.restoreRollingPaper(
