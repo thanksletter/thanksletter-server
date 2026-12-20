@@ -8,11 +8,13 @@ import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItQueryRepository
 import org.springframework.stereotype.Component
 
 @Component
 class RollingPaperValidator(
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
+    private val rollingPaperPostItQueryRepository: RollingPaperPostItQueryRepository,
     private val userQueryUseCase: UserQueryUseCase
 ) {
 
@@ -52,6 +54,27 @@ class RollingPaperValidator(
                 detailMessage = detailMessage
             )
         }
+    }
+
+    fun validateViewer(
+        rollingPaper: RollingPaperJpaEntity,
+        tlUser: ThanksLetterUser,
+        detailMessage: String
+    ) {
+        val author = !rollingPaper.isGroup()
+                && !rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)
+                && rollingPaperPostItQueryRepository.existsActiveByRollingPaperSeqAndAuthorUserSeq(
+                    rollingPaperSeq = rollingPaper.seq!!,
+                    authorUserSeq = tlUser.userSeq
+                )
+        if (author && !existsBlockBetween(ownerUserSeq = rollingPaper.userSeq, visitorUserSeq = tlUser.userSeq)) {
+            return
+        }
+        validateOwnerOrMember(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = detailMessage
+        )
     }
 
     fun validateMember(

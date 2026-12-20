@@ -1,11 +1,14 @@
 package com.thanksletter.storage.rdb.core.rollingpaper.repository
 
+import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
 import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperJpaEntity.rollingPaperJpaEntity as rp
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperMemberJpaEntity.rollingPaperMemberJpaEntity as rpm
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperPostItJpaEntity.rollingPaperPostItJpaEntity as rpp
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
+import com.thanksletter.storage.rdb.core.user.entity.QUserBlockJpaEntity.userBlockJpaEntity as ub
 import jakarta.persistence.LockModeType.PESSIMISTIC_READ
 import jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
 import org.springframework.stereotype.Repository
@@ -70,18 +73,40 @@ internal class RollingPaperQueryDslDao(
             .fetchFirst()
     }
 
-    override fun findActiveGroupsByMemberUserSeqAndCursor(
-        memberUserSeq: Long,
+    override fun findActiveParticipatedByUserSeqAndCursor(
+        userSeq: Long,
         index: Long?,
         size: Int
     ): List<RollingPaperJpaEntity> {
-        return queryFactory.selectFrom(rp)
-            .join(rpm).on(rpm.rollingPaperSeq.eq(rp.seq))
+        val member = JPAExpressions.selectOne()
+            .from(rpm)
             .where(
-                rpm.userSeq.eq(memberUserSeq),
-                rpm._deleted.isFalse,
-                rp.paperType.eq(GROUP),
+                rpm.rollingPaperSeq.eq(rp.seq),
+                rpm.userSeq.eq(userSeq),
+                rpm._deleted.isFalse
+            )
+        val author = JPAExpressions.selectOne()
+            .from(rpp)
+            .where(
+                rpp.rollingPaperSeq.eq(rp.seq),
+                rpp.authorUserSeq.eq(userSeq),
+                rpp._deleted.isFalse
+            )
+        val block = JPAExpressions.selectOne()
+            .from(ub)
+            .where(
+                ub._deleted.isFalse,
+                ub.blockerUserSeq.eq(userSeq).and(ub.blockedUserSeq.eq(rp.userSeq))
+                    .or(ub.blockerUserSeq.eq(rp.userSeq).and(ub.blockedUserSeq.eq(userSeq)))
+            )
+        val authoredPersonal = rp.paperType.eq(PERSONAL)
+            .and(rp.userSeq.ne(userSeq))
+            .and(author.exists())
+            .and(block.notExists())
+        return queryFactory.selectFrom(rp)
+            .where(
                 rp._deleted.isFalse,
+                rp.paperType.eq(GROUP).and(member.exists()).or(authoredPersonal),
                 index?.let { rp.seq.lt(it) }
             )
             .orderBy(rp.seq.desc())
