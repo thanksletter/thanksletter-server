@@ -56,6 +56,7 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
                     RollingPaperPostItSummaryDto(
                         rollingPaperSeq = 3L,
                         postItId = "aB3xK9pQ2m",
+                        authorUserSeq = 2L,
                         authorName = "지민",
                         colorCode = YELLOW
                     )
@@ -116,7 +117,9 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
             postIts = listOf(
                 RollingPaperPostItDto(
                     postItId = "aB3xK9pQ2m",
+                    authorUserSeq = 2L,
                     authorName = "지민",
+                    mine = false,
                     content = "올해도 고마웠어",
                     colorCode = YELLOW,
                     displayStyle = NOTE,
