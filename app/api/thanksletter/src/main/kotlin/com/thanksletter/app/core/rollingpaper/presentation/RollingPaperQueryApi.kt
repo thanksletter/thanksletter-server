@@ -1,9 +1,11 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperDetailResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperFriendResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperMemberResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperPendingInvitationResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperShareLinkPreviewResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSharePreviewResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSummaryResponse
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping(path = ["/api/rolling-papers"])
 class RollingPaperQueryApi(
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
+    private val rollingPaperInvitationQueryService: RollingPaperInvitationQueryUseCase,
     private val validator: RollingPaperClientValidator
 ) {
 
@@ -57,6 +60,23 @@ class RollingPaperQueryApi(
             tlUser = thanksLetterUser
         )
         val payload = RollingPaperDetailResponse.from(rollingPaperDetail = rollingPaperDetail)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/{rollingPaperId}/invitations"])
+    fun findPendingRollingPaperInvitationsByRollingPaperId(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String
+    ): ApiResponse<List<RollingPaperPendingInvitationResponse>> {
+        validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
+        val inviteeUserSeqs = rollingPaperInvitationQueryService.findPendingRollingPaperInviteeUserSeqs(
+            tlUser = thanksLetterUser,
+            rollingPaperId = rollingPaperId
+        )
+        val payload = inviteeUserSeqs.map { RollingPaperPendingInvitationResponse.from(inviteeUserSeq = it) }
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

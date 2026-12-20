@@ -60,4 +60,18 @@ internal class RollingPaperInvitationSummaryQueryDslDao(
             .limit(size.toLong())
             .fetch()
     }
+
+    override fun findPendingInviteeUserSeqsByRollingPaperSeq(rollingPaperSeq: Long): List<Long> {
+        return queryFactory.select(rpi.inviteeUserSeq)
+            .from(rpi)
+            .join(u).on(u.seq.eq(rpi.inviteeUserSeq))
+            .where(
+                rpi.rollingPaperSeq.eq(rollingPaperSeq),
+                rpi._status.eq(PENDING),
+                rpi._deleted.isFalse,
+                u._deleted.isFalse
+            )
+            .orderBy(rpi.seq.desc())
+            .fetch()
+    }
 }

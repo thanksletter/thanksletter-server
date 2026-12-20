@@ -8,4 +8,6 @@ interface RollingPaperInvitationSummaryQueryRepository {
         index: Long?,
         size: Int
     ): List<RollingPaperInvitationSummaryDto>
+
+    fun findPendingInviteeUserSeqsByRollingPaperSeq(rollingPaperSeq: Long): List<Long>
 }
