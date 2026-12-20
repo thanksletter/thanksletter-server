@@ -849,6 +849,35 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "숨긴 다른 사용자의 나에게 받기는 참여한 롤링 페이퍼에서 제외한다.")
+    fun hiddenAuthoredRollingPaperSummariesTest() {
+        val friendRollingPaperSeq = insertRollingPaper(
+            rollingPaperId = FRIEND_ROLLING_PAPER_ID,
+            userSeq = OTHER_USER_SEQ,
+            deleted = false
+        )
+        insertPostIt(
+            postItId = FRIEND_POST_IT_ID,
+            rollingPaperSeq = friendRollingPaperSeq,
+            authorUserSeq = OWNER_USER_SEQ
+        )
+        insertRollingPaperHidden(
+            rollingPaperSeq = friendRollingPaperSeq,
+            userSeq = OWNER_USER_SEQ
+        )
+
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals(listOf(ROLLING_PAPER_ID), rollingPaperSummaries.map { it.rollingPaperId })
+    }
+
+    @Test
     @DisplayName(value = "다른 사용자의 나에게 받기에 쓴 포스트잇을 모두 삭제하면 참여한 롤링 페이퍼에서 제외한다.")
     fun deletedAuthoredRollingPaperSummariesTest() {
         val friendRollingPaperSeq = insertRollingPaper(
