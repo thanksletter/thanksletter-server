@@ -4,5 +4,6 @@ enum class ImageType {
     NOTE,
     NOTE_DRAFT,
     GUEST_NOTE,
-    USER_PROFILE
+    USER_PROFILE,
+    INQUIRY
 }
