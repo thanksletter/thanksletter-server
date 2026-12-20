@@ -1,12 +1,18 @@
 package com.thanksletter.app.core.user.application.service
 
+import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
+import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.app.core.user.application.dto.UserPreviewDto
 import com.thanksletter.app.core.user.application.dto.UserProfileDto
+import com.thanksletter.app.core.user.application.dto.UserProfileImageDto
 import com.thanksletter.app.core.user.application.dto.UserSummaryDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.persistence.UserStatsQueryRepository
 import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
+import com.thanksletter.domain.image.ImageType.USER_PROFILE
+import com.thanksletter.domain.user.ProfileImagePolicy.VIEW_URL_EXPIRATION
 import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -23,7 +29,9 @@ class UserQueryService(
     private val userBlockQueryRepository: UserBlockQueryRepository,
     private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository,
     private val userStatsQueryRepository: UserStatsQueryRepository,
-    private val userTermsAgreementQueryRepository: UserTermsAgreementQueryRepository
+    private val userTermsAgreementQueryRepository: UserTermsAgreementQueryRepository,
+    private val imageQueryService: ImageQueryUseCase,
+    private val imageFileStorageService: ImageFileStorageUseCase
 ) : UserQueryUseCase {
 
     @Transactional(readOnly = true)
@@ -110,6 +118,37 @@ class UserQueryService(
             user = user,
             userSocialAccount = userSocialAccount,
             termsAgreed = isAllCurrentTermsAgreed(userSeq = tlUser.userSeq)
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findUploadedProfileImageByUserSeq(userSeq: Long): UserProfileImageDto? {
+        val image = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = USER_PROFILE,
+            targetSeq = userSeq
+        ).firstOrNull() ?: return null
+        val profileImageUrl = imageFileStorageService.createViewUrl(
+            objectKey = image.objectKey,
+            expiration = VIEW_URL_EXPIRATION
+        )
+        return UserProfileImageDto(
+            fileId = image.fileId,
+            profileImageUrl = profileImageUrl
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findUserPreviewByUserSeq(userSeq: Long): UserPreviewDto {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
+            ?: return UserPreviewDto(
+                nickname = null,
+                profileImageUrl = null
+            )
+        val profileImageUrl = findUploadedProfileImageByUserSeq(userSeq = userSeq)?.profileImageUrl
+            ?: userSocialAccountQueryRepository.findActiveByUserSeq(userSeq = userSeq)?.profileImageUrl
+        return UserPreviewDto(
+            nickname = user.nickname,
+            profileImageUrl = profileImageUrl
         )
     }
 

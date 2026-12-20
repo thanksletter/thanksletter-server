@@ -13,10 +13,8 @@ import com.thanksletter.app.core.user.application.command.ProfileImageUpdateComm
 import com.thanksletter.app.core.user.application.command.ProfileImageUploadCommand
 import com.thanksletter.app.core.user.application.dto.ProfileImageUploadDto
 import com.thanksletter.app.core.user.application.dto.UserProfileDto
-import com.thanksletter.domain.image.ImageType.USER_PROFILE
 import com.thanksletter.domain.user.ProfileImagePolicy
 import com.thanksletter.domain.user.ProfileImagePolicy.UPLOAD_URL_EXPIRATION
-import com.thanksletter.domain.user.ProfileImagePolicy.VIEW_URL_EXPIRATION
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
 import org.springframework.stereotype.Component
@@ -95,17 +93,11 @@ class UserProfileImageFacade(
 
     fun findUserProfile(tlUser: ThanksLetterUser): UserProfileDto {
         val userProfile = userQueryService.findUserProfile(tlUser = tlUser)
-        val image = imageQueryService.findImagesByImageTypeAndTargetSeq(
-            imageType = USER_PROFILE,
-            targetSeq = tlUser.userSeq
-        ).firstOrNull() ?: return userProfile
-        val profileImageUrl = imageFileStorageService.createViewUrl(
-            objectKey = image.objectKey,
-            expiration = VIEW_URL_EXPIRATION
-        )
+        val profileImage = userQueryService.findUploadedProfileImageByUserSeq(userSeq = tlUser.userSeq)
+            ?: return userProfile
         return userProfile.copy(
-            profileImageUrl = profileImageUrl,
-            profileImageFileId = image.fileId
+            profileImageUrl = profileImage.profileImageUrl,
+            profileImageFileId = profileImage.fileId
         )
     }
 }

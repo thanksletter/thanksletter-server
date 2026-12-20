@@ -2,6 +2,7 @@ package com.thanksletter.app.core.friend.application.service
 
 import com.thanksletter.app.core.friend.application.FriendInvitationQueryUseCase
 import com.thanksletter.app.core.friend.application.dto.FriendInvitationInviterDto
+import com.thanksletter.app.core.friend.application.dto.FriendInvitationPreviewDto
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
@@ -56,6 +57,17 @@ class FriendInvitationQueryService(
             nickname = nickname,
             own = inviterUserSeq == tlUser.userSeq,
             friend = friend != null && !friend.deleted
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findFriendInvitationPreview(token: String): FriendInvitationPreviewDto {
+        val friendInvitation = friendInvitationQueryRepository.findActiveByToken(token = token)
+            ?: throw FriendTypeException.from(codeAndMessage = FRIEND_INVITATION_NOT_FOUND)
+        val inviter = userQueryService.findUserPreviewByUserSeq(userSeq = friendInvitation.inviterUserSeq)
+        return FriendInvitationPreviewDto(
+            inviterNickname = inviter.nickname,
+            inviterProfileImageUrl = inviter.profileImageUrl
         )
     }
 }
