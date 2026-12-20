@@ -81,13 +81,25 @@ class NoteQueryService(
         cursor: Cursor,
         now: Instant
     ): List<NoteTrashSummaryDto> {
-        val expiredBefore = NoteRetention.calculateTrashExpiredBefore(now = now)
         return noteSummaryQueryRepository.findTrashByRecipientUserSeqAndTrashedAfterAndCursor(
             recipientUserSeq = tlUser.userSeq,
-            trashedAfter = LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC),
+            trashedAfter = calculateTrashExpiredBefore(now = now),
             index = cursor.index,
             size = cursor.limit
         )
+    }
+
+    @Transactional(readOnly = true)
+    override fun countTrashNotes(tlUser: ThanksLetterUser, now: Instant): Long {
+        return noteSummaryQueryRepository.countTrashByRecipientUserSeqAndTrashedAfter(
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = calculateTrashExpiredBefore(now = now)
+        )
+    }
+
+    private fun calculateTrashExpiredBefore(now: Instant): LocalDateTime {
+        val expiredBefore = NoteRetention.calculateTrashExpiredBefore(now = now)
+        return LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
     }
 
     @Transactional(readOnly = true)

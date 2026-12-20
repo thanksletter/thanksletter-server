@@ -7,6 +7,7 @@ import com.thanksletter.app.core.note.presentation.response.NoteReceivedDetailRe
 import com.thanksletter.app.core.note.presentation.response.NoteReceivedSummaryResponse
 import com.thanksletter.app.core.note.presentation.response.NoteSentDetailResponse
 import com.thanksletter.app.core.note.presentation.response.NoteSentSummaryResponse
+import com.thanksletter.app.core.note.presentation.response.NoteTrashCountResponse
 import com.thanksletter.app.core.note.presentation.response.NoteTrashSummaryResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.paging.Cursor
@@ -97,6 +98,15 @@ class NoteQueryApi(
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
+        )
+    }
+
+    @GetMapping(path = ["/trash/count"])
+    fun countTrashNotes(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<NoteTrashCountResponse> {
+        val count = noteQueryService.countTrashNotes(tlUser = thanksLetterUser, now = Instant.now())
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = NoteTrashCountResponse(totalCount = count)
         )
     }
 
