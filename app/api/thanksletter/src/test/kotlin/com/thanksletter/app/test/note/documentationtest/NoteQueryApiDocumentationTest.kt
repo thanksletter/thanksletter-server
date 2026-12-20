@@ -118,6 +118,8 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
                 noteSeq = 9L,
                 senderUserSeq = 2L,
                 senderNickname = "민서",
+                recipientUserSeq = 1L,
+                recipientNickname = "지민",
                 contentHead = "늘 도와줘서 고마워",
                 receivedAt = LocalDateTime.of(2026, 11, 5, 9, 0),
                 trashedAt = LocalDateTime.of(2026, 12, 1, 9, 0)

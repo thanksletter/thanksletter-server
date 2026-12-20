@@ -903,6 +903,33 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findNoteSenderTrashedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT sender_trashed_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
+    protected fun updateNoteSenderTrashedAt(
+        noteSeq: Long,
+        trashedAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE note SET sender_trashed_at = ? WHERE seq = ?",
+            Timestamp.valueOf(trashedAt),
+            noteSeq
+        )
+    }
+
+    protected fun findNoteSenderDeletedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT sender_deleted_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
     protected fun findNoteRecipientDeletedAt(noteSeq: Long): LocalDateTime? {
         return jdbcTemplate.queryForObject(
             "SELECT recipient_deleted_at FROM note WHERE seq = ?",

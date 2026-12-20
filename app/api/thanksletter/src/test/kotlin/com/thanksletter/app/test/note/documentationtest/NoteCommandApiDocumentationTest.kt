@@ -29,6 +29,7 @@ import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnipp
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteReadHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteRemoveHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteUnreadHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createSentNoteRemoveHandler
 import com.thanksletter.domain.note.NoteReportReason.ETC
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -91,6 +92,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
             fileIds = listOf(FILE_ID)
         )
         private const val REMOVE_PATH = "/api/notes/received"
+        private const val SENT_REMOVE_PATH = "/api/notes/sent"
         private val NOTE_SEQS_REQUEST = NoteSeqsRequest(noteSeqs = listOf(10L, 11L))
         private const val RESTORE_PATH = "/api/notes/trash/restore"
         private const val DELETE_PATH = "/api/notes/trash"
@@ -287,6 +289,25 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isNoContent)
             .andDo(createReceivedNoteRemoveHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "보낸 쪽지를 삭제하면 204 응답을 받는다.")
+    fun sentNoteRemoveNoContentDocumentationTest() {
+        justRun {
+            noteCommandService.removeSentNotes(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            delete(SENT_REMOVE_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(NOTE_SEQS_REQUEST))
+        )
+            .andExpect(status().isNoContent)
+            .andDo(createSentNoteRemoveHandler(identifier = IDENTIFIER))
     }
 
     @Test
