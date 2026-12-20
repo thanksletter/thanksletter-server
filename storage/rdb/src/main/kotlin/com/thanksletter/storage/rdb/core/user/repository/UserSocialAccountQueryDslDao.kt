@@ -32,4 +32,17 @@ internal class UserSocialAccountQueryDslDao(
             .orderBy(usa.seq.asc())
             .fetchFirst()
     }
+
+    override fun findActiveByUserSeqs(userSeqs: List<Long>): List<UserSocialAccountJpaEntity> {
+        if (userSeqs.isEmpty()) {
+            return emptyList()
+        }
+        return queryFactory.selectFrom(usa)
+            .where(
+                usa.userSeq.`in`(userSeqs),
+                usa._deleted.isFalse
+            )
+            .orderBy(usa.seq.asc())
+            .fetch()
+    }
 }
