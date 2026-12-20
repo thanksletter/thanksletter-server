@@ -18,8 +18,15 @@ class NoteRetentionFacade(
     }
 
     fun deleteExpiredNotes(now: Instant): NoteRetentionResultDto {
-        val trashNoteCount = repeatBatches {
+        val receivedTrashNoteCount = repeatBatches {
             noteRetentionCommandService.deleteExpiredTrashNotes(
+                trashedBefore = NoteRetention.calculateTrashExpiredBefore(now = now),
+                deletedAt = now,
+                size = BATCH_SIZE
+            )
+        }
+        val sentTrashNoteCount = repeatBatches {
+            noteRetentionCommandService.deleteExpiredSentTrashNotes(
                 trashedBefore = NoteRetention.calculateTrashExpiredBefore(now = now),
                 deletedAt = now,
                 size = BATCH_SIZE
@@ -50,7 +57,7 @@ class NoteRetentionFacade(
             )
         }
         return NoteRetentionResultDto(
-            trashNoteCount = trashNoteCount,
+            trashNoteCount = receivedTrashNoteCount + sentTrashNoteCount,
             noteDraftCount = noteDraftCount,
             sentNoteCount = sentNoteCount,
             unacceptedGuestNoteCount = unacceptedGuestNoteCount,

@@ -94,7 +94,12 @@ class NoteQueryApi(
             cursor = cursor,
             now = Instant.now()
         )
-        val payload = notes.map { NoteTrashSummaryResponse.from(note = it) }
+        val payload = notes.map {
+            NoteTrashSummaryResponse.of(
+                note = it,
+                userSeq = thanksLetterUser.userSeq
+            )
+        }
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
