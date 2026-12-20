@@ -69,6 +69,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
         )
         private const val NOTE_SEQ = 10L
         private const val DRAFT_PATH = "/api/notes/draft"
+        private const val DRAFT_DELETE_PATH = "/api/notes/drafts/{draftId}"
         private const val REPORT_PATH = "/api/notes/{noteSeq}/reports"
         private val REPORT_REQUEST = NoteReportRequest(
             reasonCode = ETC,
@@ -368,9 +369,14 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "임시 저장 쪽지를 삭제하면 204 응답을 받는다.")
     fun noteDraftDeleteNoContentDocumentationTest() {
-        justRun { noteCommandService.deleteNoteDraft(tlUser = any()) }
+        justRun {
+            noteCommandService.deleteNoteDraft(
+                tlUser = any(),
+                draftId = any()
+            )
+        }
 
-        mockMvc.perform(delete(DRAFT_PATH))
+        mockMvc.perform(delete(DRAFT_DELETE_PATH, DRAFT_SAVE_REQUEST.draftId))
             .andExpect(status().isNoContent)
             .andDo(createNoteDraftDeleteHandler(identifier = IDENTIFIER))
     }
