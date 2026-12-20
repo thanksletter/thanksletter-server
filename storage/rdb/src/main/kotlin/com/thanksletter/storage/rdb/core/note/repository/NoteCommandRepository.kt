@@ -16,6 +16,11 @@ interface NoteCommandRepository {
         readAt: LocalDateTime
     ): Long
 
+    fun markUnreadByNoteSeq(
+        noteSeq: Long,
+        unreadAt: LocalDateTime
+    ): Long
+
     fun moveToTrashByNoteSeqsAndRecipientUserSeq(
         noteSeqs: List<Long>,
         recipientUserSeq: Long,
