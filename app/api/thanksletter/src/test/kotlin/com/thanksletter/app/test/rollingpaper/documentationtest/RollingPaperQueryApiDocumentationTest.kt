@@ -10,6 +10,7 @@ import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummar
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.FRIEND_ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.rollingpaper.persistence.dto.RollingPaperPostItSummaryDto
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createFriendRollingPaperHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperDetailHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperQuerySnippet.createRollingPaperMembersHandler
@@ -46,16 +47,31 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
                 rollingPaperId = "psAbc12345",
                 paperType = PERSONAL,
                 title = "생일",
+                description = null,
                 backgroundColor = CREAM,
-                backgroundPattern = DOTS
+                backgroundPattern = DOTS,
+                owner = true,
+                ownerNickname = "가람",
+                postIts = listOf(
+                    RollingPaperPostItSummaryDto(
+                        rollingPaperSeq = 3L,
+                        postItId = "aB3xK9pQ2m",
+                        authorName = "지민",
+                        colorCode = YELLOW
+                    )
+                )
             ),
             RollingPaperSummaryDto(
                 rollingPaperSeq = 2L,
                 rollingPaperId = "rpAbc12345",
                 paperType = GROUP,
                 title = "개발팀 송년회",
+                description = "한 해 고마웠어요",
                 backgroundColor = MINT,
-                backgroundPattern = GRID
+                backgroundPattern = GRID,
+                owner = false,
+                ownerNickname = "나래",
+                postIts = emptyList()
             )
         )
         private const val DETAIL_PATH = "/api/rolling-papers/{rollingPaperId}"
