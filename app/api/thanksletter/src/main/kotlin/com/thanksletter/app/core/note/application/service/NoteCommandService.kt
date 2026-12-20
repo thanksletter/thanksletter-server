@@ -13,11 +13,13 @@ import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_LIMIT_EXCEEDED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
+import com.thanksletter.domain.note.NoteDraftPolicy
 import com.thanksletter.domain.note.NoteRetention
 import com.thanksletter.domain.note.NoteSeqs
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -212,7 +214,7 @@ class NoteCommandService(
     override fun deleteNoteDraft(tlUser: ThanksLetterUser) {
         val userSeq = tlUser.userSeq
         lockDraftOwner(userSeq = userSeq)
-        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqForUpdate(userSeq = userSeq) ?: return
+        val noteDraftSeq = noteDraftQueryRepository.findLatestSeqByUserSeqForUpdate(userSeq = userSeq) ?: return
         imageCommandService.deleteImagesByImageTypeAndTargetSeq(
             imageType = NOTE_DRAFT,
             targetSeq = noteDraftSeq
@@ -229,7 +231,12 @@ class NoteCommandService(
         command.recipientUserSeq?.let {
             validateRecipient(senderUserSeq = tlUser.userSeq, recipientUserSeq = it)
         }
-        noteDraftCommandRepository.upsertByUserSeq(
+        validateDraftLimit(
+            userSeq = tlUser.userSeq,
+            draftId = command.draftId,
+            savedAt = command.savedAt
+        )
+        noteDraftCommandRepository.upsertByUserSeqAndDraftId(
             draftId = command.draftId,
             userSeq = tlUser.userSeq,
             recipientUserSeq = command.recipientUserSeq,
@@ -237,7 +244,10 @@ class NoteCommandService(
             signature = command.signature,
             savedAt = LocalDateTime.ofInstant(command.savedAt.truncatedTo(SECONDS), UTC)
         )
-        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqForUpdate(userSeq = tlUser.userSeq)!!
+        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqAndDraftIdForUpdate(
+            userSeq = tlUser.userSeq,
+            draftId = command.draftId
+        )!!
         imageCommandService.deleteImagesByImageTypeAndTargetSeq(
             imageType = NOTE_DRAFT,
             targetSeq = noteDraftSeq
@@ -265,6 +275,30 @@ class NoteCommandService(
         lockDraftOwner(userSeq = userSeq)
         if (noteQueryRepository.existsBySenderUserSeqAndDraftId(senderUserSeq = userSeq, draftId = draftId)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_ALREADY_SENT)
+        }
+    }
+
+    private fun validateDraftLimit(
+        userSeq: Long,
+        draftId: String,
+        savedAt: Instant
+    ) {
+        val expiredBefore = NoteRetention.calculateDraftExpiredBefore(now = savedAt)
+        val savedAfter = LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
+        val savedDraft = noteDraftQueryRepository.existsByUserSeqAndDraftIdAndSavedAfter(
+            userSeq = userSeq,
+            draftId = draftId,
+            savedAfter = savedAfter
+        )
+        if (savedDraft) {
+            return
+        }
+        val savedCount = noteDraftQueryRepository.countByUserSeqAndSavedAfter(
+            userSeq = userSeq,
+            savedAfter = savedAfter
+        )
+        if (NoteDraftPolicy.isSaveLimitReached(savedCount = savedCount)) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_DRAFT_LIMIT_EXCEEDED)
         }
     }
 

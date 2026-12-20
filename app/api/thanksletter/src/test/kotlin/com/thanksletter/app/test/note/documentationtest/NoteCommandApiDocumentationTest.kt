@@ -8,6 +8,7 @@ import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_LIMIT_EXCEEDED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.facade.NoteFacade
@@ -390,6 +391,25 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
                 .content(objectMapper.writeValueAsString(DRAFT_SAVE_REQUEST))
         )
             .andExpect(status().isNoContent)
+            .andDo(createNoteDraftSaveHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 20개인데 새 쪽지를 임시 저장하면 409 응답을 받는다.")
+    fun noteDraftSaveLimitExceededConflictDocumentationTest() {
+        every {
+            noteFacade.saveNoteDraft(
+                tlUser = any(),
+                command = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_DRAFT_LIMIT_EXCEEDED)
+
+        mockMvc.perform(
+            put(DRAFT_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(DRAFT_SAVE_REQUEST))
+        )
+            .andExpect(status().isConflict)
             .andDo(createNoteDraftSaveHandler(identifier = IDENTIFIER))
     }
 
