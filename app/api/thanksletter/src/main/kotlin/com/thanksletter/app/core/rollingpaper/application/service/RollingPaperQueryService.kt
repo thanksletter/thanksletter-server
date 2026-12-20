@@ -234,15 +234,9 @@ class RollingPaperQueryService(
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 
-    @Transactional
-    override fun findRollingPaperEntityByShareTokenForShare(shareToken: String): RollingPaperJpaEntity {
-        return rollingPaperQueryRepository.findActiveByShareTokenForShare(shareToken = shareToken)
-            ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
-    }
-
-    @Transactional
-    override fun findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId: String): RollingPaperJpaEntity {
-        return rollingPaperQueryRepository.findByRollingPaperIdForUpdate(rollingPaperId = rollingPaperId)
+    @Transactional(readOnly = true)
+    override fun findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity {
+        return rollingPaperQueryRepository.findByRollingPaperId(rollingPaperId = rollingPaperId)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 }

@@ -14,13 +14,15 @@ interface NoteDraftQueryRepository {
         savedAfter: LocalDateTime
     ): Boolean
 
-    fun findSeqByUserSeqAndDraftIdForUpdate(
+    fun findSeqByUserSeqAndDraftId(
         userSeq: Long,
         draftId: String
     ): Long?
 
-    fun findSeqsSavedBeforeForUpdate(
+    fun findSeqsSavedBefore(
         savedBefore: LocalDateTime,
         size: Int
     ): List<Long>
+
+    fun findSeqsBySeqs(noteDraftSeqs: List<Long>): List<Long>
 }

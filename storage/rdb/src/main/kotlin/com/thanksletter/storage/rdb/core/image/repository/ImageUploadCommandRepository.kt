@@ -8,4 +8,8 @@ interface ImageUploadCommandRepository {
     fun deleteBySeqs(imageUploadSeqs: List<Long>): Long
 
     fun detachByFileIds(fileIds: List<String>): Long
+
+    fun attachBySeqs(imageUploadSeqs: List<Long>): Long
+
+    fun markForDeletionBySeqs(imageUploadSeqs: List<Long>): Long
 }

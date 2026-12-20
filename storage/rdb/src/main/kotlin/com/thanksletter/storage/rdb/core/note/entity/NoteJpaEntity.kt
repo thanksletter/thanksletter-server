@@ -67,8 +67,4 @@ class NoteJpaEntity(
     fun isReportedBy(userSeq: Long): Boolean {
         return recipientUserSeq == userSeq && _reportedAt != null
     }
-
-    fun report(reportedAt: LocalDateTime) {
-        this._reportedAt = reportedAt
-    }
 }

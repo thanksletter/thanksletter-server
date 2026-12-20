@@ -4,7 +4,6 @@ import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.domain.image.ImageType
 import com.thanksletter.storage.rdb.core.image.entity.ImageJpaEntity
 import com.thanksletter.storage.rdb.core.image.entity.QImageJpaEntity.imageJpaEntity as i
-import jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -12,14 +11,13 @@ internal class ImageQueryDslDao(
     private val queryFactory: JPAQueryFactory
 ) : ImageQueryRepository {
 
-    override fun existsByFileIdsForUpdate(fileIds: List<String>): Boolean {
+    override fun existsByFileIds(fileIds: List<String>): Boolean {
         if (fileIds.isEmpty()) {
             return false
         }
-        // 업로드 잠금을 기다리기 전에 만들어진 스냅샷 대신 직전에 커밋된 첨부를 확인한다.
-        return queryFactory.selectFrom(i)
+        return queryFactory.selectOne()
+            .from(i)
             .where(i.fileId.`in`(fileIds))
-            .setLockMode(PESSIMISTIC_WRITE)
             .fetchFirst() != null
     }
 

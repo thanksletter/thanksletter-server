@@ -56,4 +56,13 @@ internal class NoteDraftCommandJpaDao(
             .where(nd.seq.`in`(noteDraftSeqs))
             .execute()
     }
+
+    override fun deleteBySeqsAndSavedBefore(
+        noteDraftSeqs: List<Long>,
+        savedBefore: LocalDateTime
+    ): Long {
+        return queryFactory.delete(nd)
+            .where(nd.seq.`in`(noteDraftSeqs), nd.savedAt.loe(savedBefore))
+            .execute()
+    }
 }

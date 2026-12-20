@@ -104,4 +104,17 @@ internal class GuestNoteCommandJpaDao(
             .where(g.seq.`in`(guestNoteSeqs))
             .execute()
     }
+
+    override fun deleteUnacceptedBySeqsAndExpiredBefore(
+        guestNoteSeqs: List<Long>,
+        expiredBefore: LocalDateTime
+    ): Long {
+        return queryFactory.delete(g)
+            .where(
+                g.seq.`in`(guestNoteSeqs),
+                g._acceptedAt.isNull,
+                g.expiresAt.loe(expiredBefore)
+            )
+            .execute()
+    }
 }

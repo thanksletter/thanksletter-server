@@ -32,4 +32,25 @@ internal class ImageUploadCommandJpaDao(
             .where(iu.fileId.`in`(fileIds))
             .execute()
     }
+
+    override fun attachBySeqs(imageUploadSeqs: List<Long>): Long {
+        return queryFactory.update(iu)
+            .set(iu._attached, true)
+            .where(
+                iu.seq.`in`(imageUploadSeqs),
+                iu._attached.isFalse,
+                iu._deleted.isFalse
+            )
+            .execute()
+    }
+
+    override fun markForDeletionBySeqs(imageUploadSeqs: List<Long>): Long {
+        return queryFactory.update(iu)
+            .set(iu._deleted, true)
+            .where(
+                iu.seq.`in`(imageUploadSeqs),
+                iu._attached.isFalse
+            )
+            .execute()
+    }
 }

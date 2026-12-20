@@ -29,6 +29,7 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQU
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity
 import com.thanksletter.storage.rdb.core.note.entity.NoteReportJpaEntity
 import com.thanksletter.storage.rdb.core.note.repository.NoteCommandRepository
@@ -42,7 +43,6 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
 import java.time.temporal.ChronoUnit.SECONDS
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Isolation.READ_COMMITTED
 import org.springframework.transaction.annotation.Transactional
 
 @Service
@@ -60,13 +60,18 @@ class NoteCommandService(
 ) : NoteCommandUseCase {
 
     @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun sendNote(
         tlUser: ThanksLetterUser,
         command: NoteSendCommand
     ): Long {
         val senderUserSeq = tlUser.userSeq
         val recipientUserSeq = command.recipientUserSeq
-        command.draftId?.let { lockUnsentDraft(userSeq = senderUserSeq, draftId = it) }
+        command.draftId?.let { validateUnsentDraft(userSeq = senderUserSeq, draftId = it) }
         validateRecipient(senderUserSeq = senderUserSeq, recipientUserSeq = recipientUserSeq)
         val note = noteCommandRepository.save(
             note = NoteJpaEntity(
@@ -80,7 +85,7 @@ class NoteCommandService(
         val noteSeq = note.seq!!
         // 같은 작성 건의 임시 저장 사진을 먼저 떼어 내야 발송한 쪽지에 다시 연결할 수 있다.
         command.draftId?.let {
-            noteDraftQueryRepository.findSeqByUserSeqAndDraftIdForUpdate(userSeq = senderUserSeq, draftId = it)
+            noteDraftQueryRepository.findSeqByUserSeqAndDraftId(userSeq = senderUserSeq, draftId = it)
         }?.let {
             imageCommandService.deleteImagesByImageTypeAndTargetSeq(
                 imageType = NOTE_DRAFT,
@@ -293,13 +298,18 @@ class NoteCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun deleteNoteDraft(
         tlUser: ThanksLetterUser,
         draftId: String
     ) {
         val userSeq = tlUser.userSeq
-        lockDraftOwner(userSeq = userSeq)
-        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqAndDraftIdForUpdate(
+        validateDraftOwner(userSeq = userSeq)
+        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqAndDraftId(
             userSeq = userSeq,
             draftId = draftId
         ) ?: return
@@ -311,11 +321,16 @@ class NoteCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun saveNoteDraft(
         tlUser: ThanksLetterUser,
         command: NoteDraftSaveCommand
     ) {
-        lockUnsentDraft(userSeq = tlUser.userSeq, draftId = command.draftId)
+        validateUnsentDraft(userSeq = tlUser.userSeq, draftId = command.draftId)
         command.recipientUserSeq?.let {
             validateRecipient(senderUserSeq = tlUser.userSeq, recipientUserSeq = it)
         }
@@ -332,7 +347,7 @@ class NoteCommandService(
             signature = command.signature,
             savedAt = LocalDateTime.ofInstant(command.savedAt.truncatedTo(SECONDS), UTC)
         )
-        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqAndDraftIdForUpdate(
+        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqAndDraftId(
             userSeq = tlUser.userSeq,
             draftId = command.draftId
         )!!
@@ -355,12 +370,11 @@ class NoteCommandService(
         return LocalDateTime.ofInstant(expiredBefore.truncatedTo(SECONDS), UTC)
     }
 
-    private fun lockUnsentDraft(
+    private fun validateUnsentDraft(
         userSeq: Long,
         draftId: String
     ) {
-        // 첫 저장 전에도 잠글 수 있는 작성자 행을 먼저 잠근 뒤 발송 여부를 확인한다.
-        lockDraftOwner(userSeq = userSeq)
+        validateDraftOwner(userSeq = userSeq)
         if (noteQueryRepository.existsBySenderUserSeqAndDraftId(senderUserSeq = userSeq, draftId = draftId)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_ALREADY_SENT)
         }
@@ -390,9 +404,10 @@ class NoteCommandService(
         }
     }
 
-    private fun lockDraftOwner(userSeq: Long) {
-        userQueryRepository.findActiveByUserSeqForUpdate(userSeq = userSeq)
-            ?: throw CommonException.of(codeAndMessage = FORBIDDEN, detailMessage = "쪽지를 작성할 수 없습니다.")
+    private fun validateDraftOwner(userSeq: Long) {
+        if (!userQueryRepository.existsActiveByUserSeq(userSeq = userSeq)) {
+            throw CommonException.of(codeAndMessage = FORBIDDEN, detailMessage = "쪽지를 작성할 수 없습니다.")
+        }
     }
 
     private fun validateRecipient(
@@ -417,20 +432,31 @@ class NoteCommandService(
         }
     }
 
-    // 없는 쪽지 번호에 대한 잠금 조회가 새 쪽지 삽입을 막지 않도록 한다.
-    @Transactional(isolation = READ_COMMITTED)
+    @Transactional
+    @DistributedLock(
+        name = "note-report",
+        keys = ["#tlUser.userSeq + ':' + #command.noteSeq"],
+        waitTime = 3
+    )
     override fun reportReceivedNote(
         tlUser: ThanksLetterUser,
         command: NoteReportCommand
     ) {
-        val note = noteQueryRepository.findReportTargetForUpdate(
+        val note = noteQueryRepository.findReportTarget(
             noteSeq = command.noteSeq,
             recipientUserSeq = tlUser.userSeq
         ) ?: throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
         if (note.isReportedBy(userSeq = tlUser.userSeq)) {
             throw NoteTypeException.from(codeAndMessage = NOTE_ALREADY_REPORTED)
         }
-        note.report(reportedAt = LocalDateTime.ofInstant(command.reportedAt.truncatedTo(SECONDS), UTC))
+        val reported = noteCommandRepository.reportByNoteSeqAndRecipientUserSeq(
+            noteSeq = command.noteSeq,
+            recipientUserSeq = tlUser.userSeq,
+            reportedAt = LocalDateTime.ofInstant(command.reportedAt.truncatedTo(SECONDS), UTC)
+        )
+        if (reported == 0L) {
+            throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+        }
         noteReportCommandRepository.save(
             noteReport = NoteReportJpaEntity(
                 noteSeq = command.noteSeq,

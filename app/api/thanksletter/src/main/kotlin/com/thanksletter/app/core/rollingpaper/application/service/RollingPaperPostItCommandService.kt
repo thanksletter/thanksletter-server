@@ -14,12 +14,14 @@ import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaper
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
@@ -66,11 +68,20 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-write",
+        keys = ["#rollingPaperId"],
+        waitTime = 3
+    )
     override fun createSharedRollingPaperPostIt(
         tlUser: ThanksLetterUser,
+        rollingPaperId: String,
         command: RollingPaperSharedPostItCreateCommand
     ): String {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareTokenForShare(shareToken = command.shareToken)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
+        if (rollingPaper.rollingPaperId != rollingPaperId) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
         validator.validateParticipant(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -111,11 +122,16 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-post-it-write",
+        keys = ["#command.postItId"],
+        waitTime = 3
+    )
     override fun updateRollingPaperPostItLayout(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItLayoutUpdateCommand
     ) {
-        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItIdForUpdate(postItId = command.postItId)
+        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
         if (postItEntity.deleted || postItEntity.isHidden()) {
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
         }
@@ -196,11 +212,16 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-post-it-write",
+        keys = ["#command.postItId"],
+        waitTime = 3
+    )
     override fun reportRollingPaperPostIt(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItReportCommand
     ) {
-        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItIdForUpdate(postItId = command.postItId)
+        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
         if (postItEntity.deleted || postItEntity.isHidden()) {
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
         }

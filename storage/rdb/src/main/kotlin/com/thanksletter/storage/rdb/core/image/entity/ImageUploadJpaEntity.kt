@@ -37,12 +37,4 @@ class ImageUploadJpaEntity(
 
     val attached: Boolean
         get() = _attached
-
-    fun attach() {
-        _attached = true
-    }
-
-    fun markForDeletion() {
-        _deleted = true
-    }
 }

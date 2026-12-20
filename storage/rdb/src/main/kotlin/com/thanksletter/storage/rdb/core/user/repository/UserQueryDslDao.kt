@@ -4,7 +4,6 @@ import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.storage.rdb.core.user.entity.QUserJpaEntity.userJpaEntity as u
 import com.thanksletter.storage.rdb.core.user.entity.QUserSocialAccountJpaEntity.userSocialAccountJpaEntity as usa
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity
-import jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -37,13 +36,6 @@ internal class UserQueryDslDao(
                 u.uid.eq(uid),
                 u._deleted.isFalse
             )
-            .fetchOne()
-    }
-
-    override fun findActiveByUserSeqForUpdate(userSeq: Long): UserJpaEntity? {
-        return queryFactory.selectFrom(u)
-            .where(u.seq.eq(userSeq), u._deleted.isFalse)
-            .setLockMode(PESSIMISTIC_WRITE)
             .fetchOne()
     }
 

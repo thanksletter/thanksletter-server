@@ -3,6 +3,7 @@ package com.thanksletter.app.core.guestnote.application.service
 import com.thanksletter.app.core.guestnote.application.GuestNoteRetentionCommandUseCase
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.domain.image.ImageType.GUEST_NOTE
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.guestnote.repository.GuestNoteCommandRepository
 import com.thanksletter.storage.rdb.core.guestnote.repository.GuestNoteQueryRepository
 import java.time.Instant
@@ -21,30 +22,47 @@ class GuestNoteRetentionCommandService(
 ) : GuestNoteRetentionCommandUseCase {
 
     @Transactional(isolation = READ_COMMITTED)
+    @DistributedLock(
+        name = "guest-note-retention",
+        keys = ["'unaccepted'"],
+        leaseTime = 60
+    )
     override fun deleteExpiredUnacceptedGuestNotes(
         expiredBefore: Instant,
         size: Int
     ): Int {
-        val guestNoteSeqs = guestNoteQueryRepository.findUnacceptedSeqsExpiredBeforeForUpdate(
+        val guestNoteSeqs = guestNoteQueryRepository.findUnacceptedSeqsExpiredBefore(
             expiredBefore = toLocalDateTime(instant = expiredBefore),
             size = size
         )
         if (guestNoteSeqs.isEmpty()) {
             return 0
         }
-        imageCommandService.deleteImagesByImageTypeAndTargetSeqs(
-            imageType = GUEST_NOTE,
-            targetSeqs = guestNoteSeqs
+        guestNoteCommandRepository.deleteUnacceptedBySeqsAndExpiredBefore(
+            guestNoteSeqs = guestNoteSeqs,
+            expiredBefore = toLocalDateTime(instant = expiredBefore)
         )
-        return guestNoteCommandRepository.deleteBySeqs(guestNoteSeqs = guestNoteSeqs).toInt()
+        val deletedSeqs = guestNoteSeqs - guestNoteQueryRepository.findSeqsBySeqs(guestNoteSeqs = guestNoteSeqs).toSet()
+        if (deletedSeqs.isNotEmpty()) {
+            imageCommandService.deleteImagesByImageTypeAndTargetSeqs(
+                imageType = GUEST_NOTE,
+                targetSeqs = deletedSeqs
+            )
+        }
+        return deletedSeqs.size
     }
 
     @Transactional(isolation = READ_COMMITTED)
+    @DistributedLock(
+        name = "guest-note-retention",
+        keys = ["'accepted'"],
+        leaseTime = 60
+    )
     override fun deleteExpiredAcceptedGuestNotes(
         expiredBefore: Instant,
         size: Int
     ): Int {
-        val guestNoteSeqs = guestNoteQueryRepository.findAcceptedSeqsExpiredBeforeForUpdate(
+        val guestNoteSeqs = guestNoteQueryRepository.findAcceptedSeqsExpiredBefore(
             expiredBefore = toLocalDateTime(instant = expiredBefore),
             size = size
         )
