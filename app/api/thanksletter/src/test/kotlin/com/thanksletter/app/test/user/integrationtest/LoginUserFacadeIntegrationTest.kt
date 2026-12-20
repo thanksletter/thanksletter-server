@@ -2,9 +2,11 @@ package com.thanksletter.app.test.user.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
+import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.application.command.TokenIssueCommand
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.REFRESH_TOKEN_COOKIE_NAME
+import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.auth.token.ThanksLetterToken
@@ -13,6 +15,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
+import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -37,6 +40,7 @@ internal class LoginUserFacadeIntegrationTest : DatabaseTestBase() {
         private const val NO_CONTENT_STATUS_CODE = 204
         private const val UNAUTHORIZED_STATUS_CODE = 401
         private const val FORBIDDEN_STATUS_CODE = 403
+        private const val OLD_AGREED_TERMS_VERSIONS = "SERVICE:1.0,PRIVACY:0.9"
     }
 
     @LocalServerPort
@@ -44,6 +48,9 @@ internal class LoginUserFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var tokenCommandService: TokenCommandUseCase
+
+    @Autowired
+    private lateinit var tokenQueryService: TokenQueryUseCase
 
     private val httpClient = HttpClient.newHttpClient()
 
@@ -118,6 +125,55 @@ internal class LoginUserFacadeIntegrationTest : DatabaseTestBase() {
         insertCurrentTermsAgreements(userSeq = USER_SEQ)
 
         assertEquals(OK_STATUS_CODE, request(path = FRIENDS_PATH))
+    }
+
+    @Test
+    @DisplayName(value = "약관 동의를 한 번 확인한 로그인 세션은 토큰을 재발급해도 약관 동의 기록을 다시 조회하지 않는다.")
+    fun termsAgreedLoginSessionReuseTest() {
+        insertCurrentTermsAgreements(userSeq = USER_SEQ)
+        assertEquals(OK_STATUS_CODE, request(path = FRIENDS_PATH))
+        deleteUserTermsAgreements(userSeq = USER_SEQ)
+
+        val reissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
+        token = reissuedToken
+
+        assertEquals(OK_STATUS_CODE, request(path = FRIENDS_PATH))
+    }
+
+    @Test
+    @DisplayName(value = "로그인 세션에 이전 버전 약관 동의가 기록돼 있고 현재 버전에 동의하지 않았으면 403으로 거절된다.")
+    fun oldVersionLoginSessionRejectionTest() {
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        updateLoginSessionAgreedTermsVersions(
+            userSeq = loginUser.userSeq,
+            sessionId = loginUser.sessionId,
+            agreedTermsVersions = OLD_AGREED_TERMS_VERSIONS
+        )
+
+        assertEquals(FORBIDDEN_STATUS_CODE, request(path = FRIENDS_PATH))
+    }
+
+    @Test
+    @DisplayName(value = "로그인 세션에 이전 버전 약관 동의가 기록돼 있어도 현재 버전에 동의했으면 이용할 수 있고 기록을 현재 버전으로 변경한다.")
+    fun oldVersionLoginSessionRecheckTest() {
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        updateLoginSessionAgreedTermsVersions(
+            userSeq = loginUser.userSeq,
+            sessionId = loginUser.sessionId,
+            agreedTermsVersions = OLD_AGREED_TERMS_VERSIONS
+        )
+        insertCurrentTermsAgreements(userSeq = USER_SEQ)
+
+        val statusCode = request(path = FRIENDS_PATH)
+
+        val agreedTermsVersions = findLoginSessionAgreedTermsVersions(
+            userSeq = loginUser.userSeq,
+            sessionId = loginUser.sessionId
+        )
+        assertAll(
+            { assertEquals(OK_STATUS_CODE, statusCode) },
+            { assertEquals(TermsCode.findCurrentVersions(), agreedTermsVersions) }
+        )
     }
 
     @Test
