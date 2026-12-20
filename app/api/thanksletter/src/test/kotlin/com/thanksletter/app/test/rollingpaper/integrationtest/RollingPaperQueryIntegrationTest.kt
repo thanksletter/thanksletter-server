@@ -187,6 +187,41 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "주인이 차단한 사용자의 익명 포스트잇은 작성자를 알 수 없도록 상세와 목록 조회에 포함한다.")
+    fun blockedAnonymousAuthorPostItTest() {
+        insertPostIt(
+            postItId = VISIBLE_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        jdbcTemplate.update(
+            "UPDATE rolling_paper_post_it SET author_name = '익명' WHERE id = ?",
+            VISIBLE_POST_IT_ID
+        )
+        insertUserBlock(
+            blockerUserSeq = OWNER_USER_SEQ,
+            blockedUserSeq = OTHER_USER_SEQ
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+        )
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(VISIBLE_POST_IT_ID), rollingPaperDetail.postIts.map { it.postItId }) },
+            { assertEquals(listOf(VISIBLE_POST_IT_ID), rollingPaperSummaries[0].postIts.map { it.postItId }) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "다른 사용자는 공유 링크로 나에게 받기를 조회할 수 있고 공유 링크 토큰은 응답받지 않는다.")
     fun otherUserSharedRollingPaperDetailTest() {
         insertUserSocialAccount(
