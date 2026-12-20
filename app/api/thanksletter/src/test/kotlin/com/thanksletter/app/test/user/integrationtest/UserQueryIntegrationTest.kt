@@ -23,6 +23,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
 
     companion object {
         private const val USER_SEQ = 1L
+        private const val ABSENT_USER_SEQ = 999L
         private const val UID = "A1B2C3"
         private const val NICKNAME = "지민"
         private const val SEARCHED_NICKNAME = "가람"
@@ -320,6 +321,20 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "쪽지, 친구, 포스트잇이 없으면 모든 개수가 0이다.")
     fun emptyStatsTest() {
         val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertEquals(0L, userStats.receivedNoteCount) },
+            { assertEquals(0L, userStats.sentNoteCount) },
+            { assertEquals(0L, userStats.friendCount) },
+            { assertEquals(0L, userStats.postItCount) },
+            { assertEquals(0L, userStats.rollingPaperCount) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "존재하지 않는 사용자의 통계를 조회하면 모든 개수가 0이다.")
+    fun absentUserStatsTest() {
+        val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = ABSENT_USER_SEQ))
 
         assertAll(
             { assertEquals(0L, userStats.receivedNoteCount) },
