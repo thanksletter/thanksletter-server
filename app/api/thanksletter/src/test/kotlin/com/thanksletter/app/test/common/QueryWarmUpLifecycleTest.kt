@@ -10,7 +10,10 @@ import com.thanksletter.app.core.user.application.UserQueryUseCase
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
 import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -21,6 +24,8 @@ internal class QueryWarmUpLifecycleTest {
 
     companion object {
         private const val WEB_SERVER_PHASE = SmartLifecycle.DEFAULT_PHASE - 2048
+        private val WARM_UP_TIMEOUT: Duration = Duration.ofSeconds(1)
+        private val START_LIMIT: Duration = Duration.ofSeconds(5)
     }
 
     private val userQueryService = mockk<UserQueryUseCase>(relaxed = true)
@@ -36,7 +41,8 @@ internal class QueryWarmUpLifecycleTest {
         friendRequestQueryService = friendRequestQueryService,
         noteQueryService = noteQueryService,
         rollingPaperQueryService = rollingPaperQueryService,
-        rollingPaperInvitationQueryService = rollingPaperInvitationQueryService
+        rollingPaperInvitationQueryService = rollingPaperInvitationQueryService,
+        warmUpTimeout = WARM_UP_TIMEOUT
     )
 
     @Test
@@ -71,6 +77,21 @@ internal class QueryWarmUpLifecycleTest {
 
         queryWarmUpLifecycle.start()
 
+        assertTrue(queryWarmUpLifecycle.isRunning)
+    }
+
+    @Test
+    @DisplayName(value = "조회가 응답하지 않으면 제한 시간까지만 대기하고 서버 시작을 계속한다.")
+    fun queryWarmUpTimeoutTest() {
+        val latch = CountDownLatch(1)
+        every { userQueryService.findNicknameByUserSeq(userSeq = any()) } answers {
+            latch.await()
+            null
+        }
+
+        assertTimeoutPreemptively(START_LIMIT) { queryWarmUpLifecycle.start() }
+
+        latch.countDown()
         assertTrue(queryWarmUpLifecycle.isRunning)
     }
 }
