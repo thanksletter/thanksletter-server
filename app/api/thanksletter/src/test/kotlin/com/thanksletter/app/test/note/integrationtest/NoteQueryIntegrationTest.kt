@@ -913,4 +913,188 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
         assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
     }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 보낸 쪽지를 상세 조회하면 본문, 서명, 받는 사람 이름, 읽은 시각을 응답하고 읽은 시각은 저장하지 않는다.")
+    fun sentNoteDetailTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "늘 도와줘서 고마워",
+            createdAt = SENT_AT,
+            readAt = SENT_AT.plusHours(1)
+        )
+
+        val note = noteQueryService.findSentNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            noteSeq = noteSeq
+        )
+
+        assertAll(
+            { assertEquals(noteSeq, note.noteSeq) },
+            { assertEquals(RECIPIENT_USER_SEQ, note.recipientUserSeq) },
+            { assertEquals("민서", note.recipientNickname) },
+            { assertEquals("늘 도와줘서 고마워", note.content) },
+            { assertEquals("지민", note.signature) },
+            { assertEquals(SENT_AT, note.sentAt) },
+            { assertEquals(SENT_AT.plusHours(1), note.readAt) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 보낸 쪽지 상세 조회를 하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun recipientSentNoteDetailRejectionTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findSentNoteDetailByNoteSeq(
+                tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+                noteSeq = noteSeq
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 휴지통으로 옮기고 영구 삭제하고 신고한 쪽지도 보낸 사람은 상세 조회한다.")
+    fun recipientRemovedSentNoteDetailTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = noteSeq,
+            trashedAt = SENT_AT.plusDays(1)
+        )
+        updateNoteRecipientDeletedAt(
+            noteSeq = noteSeq,
+            deletedAt = SENT_AT.plusDays(2)
+        )
+        updateNoteReportedAt(
+            noteSeq = noteSeq,
+            reportedAt = SENT_AT.plusDays(3)
+        )
+
+        val note = noteQueryService.findSentNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            noteSeq = noteSeq
+        )
+
+        assertEquals(noteSeq, note.noteSeq)
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 탈퇴했으면 받는 사람 이름 없이 보낸 쪽지를 상세 조회한다.")
+    fun withdrawnRecipientSentNoteDetailTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateUserDeleted(userSeq = RECIPIENT_USER_SEQ)
+
+        val note = noteQueryService.findSentNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            noteSeq = noteSeq
+        )
+
+        assertNull(note.recipientNickname)
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 받은 사람을 차단했으면 그 사람에게 보낸 쪽지를 상세 조회할 때 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun blockedRecipientSentNoteDetailRejectionTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertUserBlock(
+            blockerUserSeq = SENDER_USER_SEQ,
+            blockedUserSeq = RECIPIENT_USER_SEQ
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findSentNoteDetailByNoteSeq(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                noteSeq = noteSeq
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 받은 사람의 차단을 해제했으면 그 사람에게 보낸 쪽지를 다시 상세 조회한다.")
+    fun unblockedRecipientSentNoteDetailTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertUserBlock(
+            blockerUserSeq = SENDER_USER_SEQ,
+            blockedUserSeq = RECIPIENT_USER_SEQ
+        )
+        updateUserBlockDeleted()
+
+        val note = noteQueryService.findSentNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            noteSeq = noteSeq
+        )
+
+        assertEquals(noteSeq, note.noteSeq)
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 보낸 사람을 차단했으면 보낸 사람은 보낸 쪽지를 그대로 상세 조회한다.")
+    fun recipientBlockedSenderSentNoteDetailTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertUserBlock(
+            blockerUserSeq = RECIPIENT_USER_SEQ,
+            blockedUserSeq = SENDER_USER_SEQ
+        )
+
+        val note = noteQueryService.findSentNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            noteSeq = noteSeq
+        )
+
+        assertEquals(noteSeq, note.noteSeq)
+    }
+
+    @Test
+    @DisplayName(value = "없는 쪽지를 보낸 쪽지 상세 조회하면 NOTE_NOT_FOUND 예외가 발생한다.")
+    fun missingSentNoteDetailRejectionTest() {
+        val exception = assertThrows<NoteTypeException> {
+            noteQueryService.findSentNoteDetailByNoteSeq(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                noteSeq = MISSING_NOTE_SEQ
+            )
+        }
+
+        assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage)
+    }
 }

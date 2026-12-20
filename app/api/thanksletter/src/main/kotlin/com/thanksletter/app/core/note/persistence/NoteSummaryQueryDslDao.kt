@@ -5,6 +5,7 @@ import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteSentDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.domain.image.ImageType.NOTE
@@ -189,6 +190,41 @@ internal class NoteSummaryQueryDslDao(
             .orderBy(n.seq.desc())
             .limit(size.toLong())
             .fetch()
+    }
+
+    override fun findSentDetailByNoteSeqAndSenderUserSeq(
+        noteSeq: Long,
+        senderUserSeq: Long
+    ): NoteSentDetailDto? {
+        return queryFactory.select(
+            Projections.constructor(
+                NoteSentDetailDto::class.java,
+                n.seq,
+                n.recipientUserSeq,
+                u._nickname,
+                n.content,
+                n.signature,
+                n._createdAt,
+                n._readAt
+            )
+        )
+            .from(n)
+            .leftJoin(u).on(
+                u.seq.eq(n.recipientUserSeq),
+                u._deleted.isFalse
+            )
+            .leftJoin(ub).on(
+                ub.blockerUserSeq.eq(senderUserSeq),
+                ub.blockedUserSeq.eq(n.recipientUserSeq),
+                ub._deleted.isFalse
+            )
+            .where(
+                n.seq.eq(noteSeq),
+                n.senderUserSeq.eq(senderUserSeq),
+                n._deleted.isFalse,
+                ub.seq.isNull
+            )
+            .fetchOne()
     }
 
     override fun findTrashByRecipientUserSeqAndTrashedAfterAndCursor(

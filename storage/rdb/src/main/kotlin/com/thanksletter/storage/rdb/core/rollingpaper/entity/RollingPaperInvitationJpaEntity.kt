@@ -1,6 +1,9 @@
 package com.thanksletter.storage.rdb.core.rollingpaper.entity
 
 import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.ACCEPTED
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.CANCELED
+import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.DECLINED
 import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.PENDING
 import com.thanksletter.storage.rdb.core.BaseEntity
 import jakarta.persistence.Column
@@ -47,5 +50,25 @@ class RollingPaperInvitationJpaEntity(
     fun reinvite(inviterUserSeq: Long) {
         this._inviterUserSeq = inviterUserSeq
         this._status = PENDING
+    }
+
+    fun isInvitee(userSeq: Long): Boolean {
+        return inviteeUserSeq == userSeq
+    }
+
+    fun accept() {
+        this._status = ACCEPTED
+    }
+
+    fun decline() {
+        this._status = DECLINED
+    }
+
+    fun isInviter(userSeq: Long): Boolean {
+        return _inviterUserSeq == userSeq
+    }
+
+    fun cancel() {
+        this._status = CANCELED
     }
 }

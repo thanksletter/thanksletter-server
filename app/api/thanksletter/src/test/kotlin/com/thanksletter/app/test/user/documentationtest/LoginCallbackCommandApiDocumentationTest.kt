@@ -2,6 +2,7 @@ package com.thanksletter.app.test.user.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.common.exception.LockCodeAndMessage.REQUEST_IN_PROGRESS
+import com.thanksletter.app.core.user.application.dto.LoginResultDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
@@ -16,6 +17,7 @@ import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Compa
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.LOGIN_ERROR_PARAMETER_NAME
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.LOGIN_REDIRECT_PATH
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.TERMS_AGREEMENT_REDIRECT_PATH
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.LOGIN_STATE_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.REFRESH_TOKEN_COOKIE_NAME
@@ -50,15 +52,23 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
             accessTokenExpiresInSeconds = 1_800,
             refreshTokenExpiresInSeconds = 1_209_600
         )
+        private val TERMS_AGREED_LOGIN_RESULT = LoginResultDto(
+            token = TOKEN,
+            termsAgreed = true
+        )
+        private val TERMS_NOT_AGREED_LOGIN_RESULT = LoginResultDto(
+            token = TOKEN,
+            termsAgreed = false
+        )
     }
 
     @Autowired
     private lateinit var loginFacade: LoginFacade
 
     @Test
-    @DisplayName(value = "카카오 로그인에 성공하면 토큰 쿠키를 받고 첫 화면으로 이동한다.")
+    @DisplayName(value = "약관에 동의한 사용자가 카카오 로그인에 성공하면 토큰 쿠키를 받고 첫 화면으로 이동한다.")
     fun loginRedirectDocumentationTest() {
-        every { loginFacade.login(command = any()) } returns TOKEN
+        every { loginFacade.login(command = any()) } returns TERMS_AGREED_LOGIN_RESULT
 
         performLogin()
             .andExpect(status().isFound)
@@ -71,6 +81,20 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
             .andExpect(cookie().httpOnly(REFRESH_TOKEN_COOKIE_NAME, true))
             .andExpect(cookie().path(REFRESH_TOKEN_COOKIE_NAME, "/api/auth"))
             .andExpect(cookie().maxAge(REFRESH_TOKEN_COOKIE_NAME, TOKEN.refreshTokenExpiresInSeconds))
+            .andExpect(cookie().maxAge(LOGIN_STATE_COOKIE_NAME, 0))
+            .andDo(createLoginSuccessHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "약관에 동의하지 않은 사용자가 카카오 로그인에 성공하면 토큰 쿠키를 받고 약관 동의 화면으로 이동한다.")
+    fun termsNotAgreedLoginRedirectDocumentationTest() {
+        every { loginFacade.login(command = any()) } returns TERMS_NOT_AGREED_LOGIN_RESULT
+
+        performLogin()
+            .andExpect(status().isFound)
+            .andExpect(redirectedUrl(TERMS_AGREEMENT_REDIRECT_PATH))
+            .andExpect(cookie().value(ACCESS_TOKEN_COOKIE_NAME, TOKEN.accessToken))
+            .andExpect(cookie().value(REFRESH_TOKEN_COOKIE_NAME, TOKEN.refreshToken))
             .andExpect(cookie().maxAge(LOGIN_STATE_COOKIE_NAME, 0))
             .andDo(createLoginSuccessHandler(identifier = IDENTIFIER))
     }

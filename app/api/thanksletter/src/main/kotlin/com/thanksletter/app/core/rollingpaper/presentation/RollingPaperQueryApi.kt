@@ -2,6 +2,9 @@ package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperDetailResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperFriendResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperMemberResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSharePreviewResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperSummaryResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.paging.Cursor
@@ -54,6 +57,40 @@ class RollingPaperQueryApi(
         )
     }
 
+    @GetMapping(path = ["/{rollingPaperId}/members"])
+    fun findRollingPaperMembersByRollingPaperId(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "rollingPaperId") rollingPaperId: String
+    ): ApiResponse<List<RollingPaperMemberResponse>> {
+        validator.validateRollingPaperId(rollingPaperId = rollingPaperId)
+        val members = rollingPaperQueryService.findRollingPaperMembersByRollingPaperIdAndUser(
+            rollingPaperId = rollingPaperId,
+            tlUser = thanksLetterUser
+        )
+        val payload = members.map { RollingPaperMemberResponse.from(member = it) }
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/friends/{friendUserSeq}"])
+    fun findFriendRollingPaperByFriendUserSeq(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "friendUserSeq") friendUserSeq: Long
+    ): ApiResponse<RollingPaperFriendResponse> {
+        validator.validateFriendUserSeq(friendUserSeq = friendUserSeq)
+        val shareToken = rollingPaperQueryService.findFriendShareTokenByFriendUserSeqAndUser(
+            friendUserSeq = friendUserSeq,
+            tlUser = thanksLetterUser
+        )
+        val payload = RollingPaperFriendResponse.from(shareToken = shareToken)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
     @GetMapping(path = ["/shared/{shareToken}"])
     fun findRollingPaperDetailByShareToken(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
@@ -65,6 +102,23 @@ class RollingPaperQueryApi(
             tlUser = thanksLetterUser
         )
         val payload = RollingPaperDetailResponse.from(rollingPaperDetail = rollingPaperDetail)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @GetMapping(path = ["/shared/{shareToken}/preview"])
+    fun findRollingPaperSharePreviewByShareToken(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "shareToken") shareToken: String
+    ): ApiResponse<RollingPaperSharePreviewResponse> {
+        validator.validateShareToken(shareToken = shareToken)
+        val preview = rollingPaperQueryService.findRollingPaperSharePreviewByShareTokenAndUser(
+            shareToken = shareToken,
+            tlUser = thanksLetterUser
+        )
+        val payload = RollingPaperSharePreviewResponse.from(preview = preview)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

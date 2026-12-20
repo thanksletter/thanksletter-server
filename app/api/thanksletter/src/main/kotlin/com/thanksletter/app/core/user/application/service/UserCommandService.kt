@@ -7,6 +7,8 @@ import com.thanksletter.app.core.user.application.command.UserCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -14,6 +16,8 @@ import com.thanksletter.storage.rdb.core.user.repository.UserCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountQueryRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserTermsAgreementCommandRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserTermsAgreementQueryRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -22,7 +26,9 @@ class UserCommandService(
     private val userCommandRepository: UserCommandRepository,
     private val userQueryRepository: UserQueryRepository,
     private val userSocialAccountCommandRepository: UserSocialAccountCommandRepository,
-    private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository
+    private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository,
+    private val userTermsAgreementCommandRepository: UserTermsAgreementCommandRepository,
+    private val userTermsAgreementQueryRepository: UserTermsAgreementQueryRepository
 ) : UserCommandUseCase {
 
     companion object {
@@ -82,6 +88,37 @@ class UserCommandService(
         val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
             ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
         user.updateNickname(nickname = command.nickname)
+    }
+
+    @Transactional
+    override fun agreeTerms(
+        tlUser: ThanksLetterUser,
+        command: UserTermsAgreementCreateCommand
+    ) {
+        if (!userQueryRepository.existsActiveByUserSeq(userSeq = tlUser.userSeq)) {
+            throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        }
+        val agreedVersionsByCode = userTermsAgreementQueryRepository.findAllByUserSeq(userSeq = tlUser.userSeq)
+            .groupBy(
+                keySelector = { userTermsAgreement -> userTermsAgreement.termsCode },
+                valueTransform = { userTermsAgreement -> userTermsAgreement.termsVersion }
+            )
+            .mapValues { (_, termsVersions) -> termsVersions.toSet() }
+        val userTermsAgreements = command.toEntities(
+            userSeq = tlUser.userSeq,
+            agreedVersionsByCode = agreedVersionsByCode
+        )
+        userTermsAgreementCommandRepository.saveAll(userTermsAgreements = userTermsAgreements)
+    }
+
+    @Transactional
+    override fun cancelSignUp(tlUser: ThanksLetterUser) {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
+        if (userTermsAgreementQueryRepository.existsByUserSeq(userSeq = tlUser.userSeq)) {
+            throw UserTypeException.from(codeAndMessage = ALREADY_AGREED_TERMS_USER)
+        }
+        userSocialAccountCommandRepository.deleteAllByUserSeq(userSeq = tlUser.userSeq)
+        userCommandRepository.delete(user = user)
     }
 
     @Transactional

@@ -3,6 +3,7 @@ package com.thanksletter.app.test.rollingpaper.unittest
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperClientValidator
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperInvitationCreateRequest
+import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperJoinRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItLayoutUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperPostItReportRequest
@@ -147,6 +148,45 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                     validator.validateRollingPaperMemberRemoveRequest(
                         rollingPaperId = "rpAbc12345",
                         memberUserSeq = 0L
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "롤링 페이퍼 그룹 초대 취소 요청 검증") {
+        context(name = "롤링 페이퍼 아이디가 영문 대소문자와 숫자 10자이고 초대받은 사용자 식별자가 1 이상이면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperInvitationCancelRequest(
+                        rollingPaperId = "rpAbc12345",
+                        inviteeUserSeq = 1L
+                    )
+                }
+            }
+        }
+
+        context(name = "롤링 페이퍼 아이디가 10자가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperInvitationCancelRequest(
+                        rollingPaperId = "rpAbc1234",
+                        inviteeUserSeq = 1L
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "초대받은 사용자 식별자가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperInvitationCancelRequest(
+                        rollingPaperId = "rpAbc12345",
+                        inviteeUserSeq = 0L
                     )
                 }
 
@@ -703,6 +743,72 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateShareToken(shareToken = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1d")
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "롤링 페이퍼 초대 식별자 검증") {
+        context(name = "양수면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateRollingPaperInvitationSeq(invitationSeq = 1L)
+                }
+            }
+        }
+
+        context(name = "0 이하면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperInvitationSeq(invitationSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "친구 사용자 식별자 검증") {
+        context(name = "양수면") {
+            it(name = "예외가 발생하지 않는다.") {
+                shouldNotThrowAny {
+                    validator.validateFriendUserSeq(friendUserSeq = 1L)
+                }
+            }
+        }
+
+        context(name = "0 이하면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendUserSeq(friendUserSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "공유 링크 참여 요청 검증") {
+        context(name = "비밀번호가 없거나 숫자 4자리면") {
+            it(name = "참여 명령을 반환한다.") {
+                val command = validator.validateRollingPaperJoinRequest(
+                    shareToken = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF",
+                    request = RollingPaperJoinRequest(password = "1234")
+                )
+
+                command.password shouldBe "1234"
+            }
+        }
+
+        context(name = "비밀번호가 숫자 4자리가 아니면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateRollingPaperJoinRequest(
+                        shareToken = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF",
+                        request = RollingPaperJoinRequest(password = "12a4")
+                    )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

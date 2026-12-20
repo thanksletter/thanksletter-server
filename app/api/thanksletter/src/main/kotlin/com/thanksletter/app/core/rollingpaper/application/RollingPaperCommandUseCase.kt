@@ -3,6 +3,7 @@ package com.thanksletter.app.core.rollingpaper.application
 import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
@@ -37,6 +38,11 @@ interface RollingPaperCommandUseCase {
         tlUser: ThanksLetterUser,
         command: RollingPaperRestoreCommand
     )
+
+    fun joinRollingPaperByShareToken(
+        tlUser: ThanksLetterUser,
+        command: RollingPaperJoinCommand
+    ): String
 
     fun leaveRollingPaper(
         tlUser: ThanksLetterUser,

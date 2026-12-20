@@ -12,4 +12,13 @@ interface RollingPaperMemberQueryRepository {
         rollingPaperSeq: Long,
         userSeq: Long
     ): RollingPaperMemberJpaEntity?
+
+    fun countActiveByRollingPaperSeq(rollingPaperSeq: Long): Long
+
+    fun findActiveByRollingPaperSeq(rollingPaperSeq: Long): List<RollingPaperMemberJpaEntity>
+
+    fun findByRollingPaperSeqAndUserSeq(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ): RollingPaperMemberJpaEntity?
 }

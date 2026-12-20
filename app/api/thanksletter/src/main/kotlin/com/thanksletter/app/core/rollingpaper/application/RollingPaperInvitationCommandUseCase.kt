@@ -8,4 +8,30 @@ interface RollingPaperInvitationCommandUseCase {
         tlUser: ThanksLetterUser,
         command: RollingPaperInvitationCreateCommand
     ): Long
+
+    fun acceptRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        invitationSeq: Long
+    )
+
+    fun declineRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        invitationSeq: Long
+    )
+
+    fun findRollingPaperInvitationSeqByRollingPaperIdAndInviteeUserSeq(
+        rollingPaperId: String,
+        inviteeUserSeq: Long
+    ): Long?
+
+    fun findRollingPaperInvitationSeqByShareTokenAndInviteeUserSeq(
+        shareToken: String,
+        inviteeUserSeq: Long
+    ): Long?
+
+    fun cancelRollingPaperInvitation(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String,
+        invitationSeq: Long?
+    )
 }

@@ -32,6 +32,7 @@ class LoginCallbackCommandApi(
 
     companion object {
         const val LOGIN_REDIRECT_PATH = "/"
+        const val TERMS_AGREEMENT_REDIRECT_PATH = "/login/terms"
         const val LOGIN_ERROR_PARAMETER_NAME = "loginError"
         const val KAKAO_ERROR_PARAMETER_NAME = "error"
         const val KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME = "error_description"
@@ -56,13 +57,14 @@ class LoginCallbackCommandApi(
             error = error,
             errorDescription = errorDescription
         )
-        val token = loginFacade.login(command = command)
+        val loginResult = loginFacade.login(command = command)
+        val redirectPath = if (loginResult.termsAgreed) LOGIN_REDIRECT_PATH else TERMS_AGREEMENT_REDIRECT_PATH
         return ResponseEntity.status(FOUND)
-            .location(URI.create(LOGIN_REDIRECT_PATH))
+            .location(URI.create(redirectPath))
             .header(
                 SET_COOKIE,
-                createAccessTokenCookie(thanksLetterToken = token).toString(),
-                createRefreshTokenCookie(thanksLetterToken = token).toString(),
+                createAccessTokenCookie(thanksLetterToken = loginResult.token).toString(),
+                createRefreshTokenCookie(thanksLetterToken = loginResult.token).toString(),
                 createExpiredLoginStateCookie().toString()
             )
             .build()

@@ -8,6 +8,7 @@ import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
 import com.thanksletter.app.core.note.persistence.dto.NoteDraftDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteReceivedSummaryDto
+import com.thanksletter.app.core.note.persistence.dto.NoteSentDetailDto
 import com.thanksletter.app.core.note.persistence.dto.NoteSentSummaryDto
 import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.domain.note.NoteRetention
@@ -60,6 +61,18 @@ class NoteQueryService(
             index = cursor.index,
             size = cursor.limit
         )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findSentNoteDetailByNoteSeq(
+        tlUser: ThanksLetterUser,
+        noteSeq: Long
+    ): NoteSentDetailDto {
+        val detail = noteSummaryQueryRepository.findSentDetailByNoteSeqAndSenderUserSeq(
+            noteSeq = noteSeq,
+            senderUserSeq = tlUser.userSeq
+        )
+        return detail ?: throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
     }
 
     @Transactional(readOnly = true)

@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.note.presentation
 
+import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator
 import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
@@ -36,7 +37,6 @@ class NoteClientValidator {
         const val NOTE_SEQS_MAX_SIZE = 50
         const val NOTE_SEQ_INVALID_MESSAGE = "쪽지가 올바르지 않습니다."
         const val NOTE_SEQS_SIZE_MESSAGE = "쪽지는 한 번에 1개에서 ${NOTE_SEQS_MAX_SIZE}개까지 선택할 수 있습니다."
-        private val FILE_ID_PATTERN = Regex(pattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
     }
 
     fun validateNoteSendRequest(request: NoteSendRequest): NoteSendCommand {
@@ -73,7 +73,7 @@ class NoteClientValidator {
                 detailMessage = SIGNATURE_TOO_LONG_MESSAGE
             )
         }
-        val fileIds = validateFileIds(fileIds = request.fileIds)
+        val fileIds = PhotoFileIdsValidator.validateFileIds(fileIds = request.fileIds)
         return NoteSendCommand(
             draftId = request.draftId?.let { validateDraftId(draftId = it) },
             recipientUserSeq = recipientUserSeq,
@@ -150,7 +150,7 @@ class NoteClientValidator {
                 detailMessage = SIGNATURE_TOO_LONG_MESSAGE
             )
         }
-        val fileIds = validateFileIds(fileIds = request.fileIds)
+        val fileIds = PhotoFileIdsValidator.validateFileIds(fileIds = request.fileIds)
         return NoteDraftSaveCommand(
             draftId = validateDraftId(draftId = request.draftId),
             recipientUserSeq = recipientUserSeq,
@@ -231,23 +231,6 @@ class NoteClientValidator {
                 fileSize = fileSize
             )
         }
-    }
-
-    private fun validateFileIds(fileIds: List<String>?): List<String> {
-        val distinctFileIds = fileIds.orEmpty().distinct()
-        if (MAX_COUNT < distinctFileIds.size) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "사진은 ${MAX_COUNT}장까지 첨부할 수 있습니다."
-            )
-        }
-        if (distinctFileIds.any { !FILE_ID_PATTERN.matches(input = it) }) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "사진 파일 ID 형식이 올바르지 않습니다."
-            )
-        }
-        return distinctFileIds
     }
 
     private fun validateNoteSeqs(noteSeqs: List<Long>?): List<Long> {

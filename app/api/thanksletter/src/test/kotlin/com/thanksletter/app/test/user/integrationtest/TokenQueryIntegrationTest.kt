@@ -10,6 +10,7 @@ import com.thanksletter.modules.auth.JwtProperties
 import com.thanksletter.modules.auth.cipher.TokenClaimCipher
 import com.thanksletter.modules.auth.token.AccessTokenClaims
 import com.thanksletter.modules.auth.token.TokenProvider
+import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -110,6 +111,37 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
 
         val exception = assertThrows<UserTypeException> {
             tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        }
+
+        assertEquals(LOGIN_REQUIRED, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "로그인 세션이 있으면 로그인 세션 확인을 통과한다.")
+    fun loginSessionValidationTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+
+        assertDoesNotThrow {
+            tokenQueryService.validateLoginSession(
+                userSeq = loginUser.userSeq,
+                sessionId = loginUser.sessionId
+            )
+        }
+    }
+
+    @Test
+    @DisplayName(value = "로그아웃한 로그인 세션을 확인하면 LoginRequiredException이 발생한다.")
+    fun loggedOutLoginSessionValidationTest() {
+        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = token.refreshToken)
+
+        val exception = assertThrows<UserTypeException> {
+            tokenQueryService.validateLoginSession(
+                userSeq = loginUser.userSeq,
+                sessionId = loginUser.sessionId
+            )
         }
 
         assertEquals(LOGIN_REQUIRED, exception.codeAndMessage)

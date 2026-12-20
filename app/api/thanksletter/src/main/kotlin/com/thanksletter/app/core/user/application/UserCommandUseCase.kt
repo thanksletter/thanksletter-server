@@ -5,6 +5,7 @@ import com.thanksletter.app.core.user.application.command.UserCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface UserCommandUseCase {
@@ -26,6 +27,13 @@ interface UserCommandUseCase {
         tlUser: ThanksLetterUser,
         command: UserNicknameUpdateCommand
     )
+
+    fun agreeTerms(
+        tlUser: ThanksLetterUser,
+        command: UserTermsAgreementCreateCommand
+    )
+
+    fun cancelSignUp(tlUser: ThanksLetterUser)
 
     fun withdrawUser(tlUser: ThanksLetterUser)
 }

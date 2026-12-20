@@ -6,11 +6,13 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUN
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.persistence.UserStatsQueryRepository
 import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
+import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.user.repository.UserBlockQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountQueryRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserTermsAgreementQueryRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -19,7 +21,8 @@ class UserQueryService(
     private val userQueryRepository: UserQueryRepository,
     private val userBlockQueryRepository: UserBlockQueryRepository,
     private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository,
-    private val userStatsQueryRepository: UserStatsQueryRepository
+    private val userStatsQueryRepository: UserStatsQueryRepository,
+    private val userTermsAgreementQueryRepository: UserTermsAgreementQueryRepository
 ) : UserQueryUseCase {
 
     @Transactional(readOnly = true)
@@ -66,18 +69,40 @@ class UserQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun findNicknamesByUserSeqs(userSeqs: Collection<Long>): Map<Long, String> {
+        val users = userQueryRepository.findActiveByUserSeqs(userSeqs = userSeqs)
+        return users.associate { it.seq!! to it.nickname }
+    }
+
+    @Transactional(readOnly = true)
+    override fun existsAllCurrentTermsAgreementByUserSeq(userSeq: Long): Boolean {
+        return isAllCurrentTermsAgreed(userSeq = userSeq)
+    }
+
+    @Transactional(readOnly = true)
     override fun findUserProfile(tlUser: ThanksLetterUser): UserProfileDto {
         val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
             ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
         val userSocialAccount = userSocialAccountQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
         return UserProfileDto.of(
             user = user,
-            userSocialAccount = userSocialAccount
+            userSocialAccount = userSocialAccount,
+            termsAgreed = isAllCurrentTermsAgreed(userSeq = tlUser.userSeq)
         )
     }
 
     @Transactional(readOnly = true)
     override fun findUserStats(tlUser: ThanksLetterUser): UserStatsDto {
         return userStatsQueryRepository.findByUserSeq(userSeq = tlUser.userSeq)
+    }
+
+    private fun isAllCurrentTermsAgreed(userSeq: Long): Boolean {
+        val agreedVersionsByCode = userTermsAgreementQueryRepository.findAllByUserSeq(userSeq = userSeq)
+            .groupBy(
+                keySelector = { userTermsAgreement -> userTermsAgreement.termsCode },
+                valueTransform = { userTermsAgreement -> userTermsAgreement.termsVersion }
+            )
+            .mapValues { (_, termsVersions) -> termsVersions.toSet() }
+        return TermsCode.isAllAgreed(agreedVersionsByCode = agreedVersionsByCode)
     }
 }

@@ -26,6 +26,13 @@ interface ImageCommandUseCase {
         targetSeqs: List<Long>
     )
 
+    fun changeImageTargetByImageTypeAndTargetSeq(
+        fromImageType: ImageType,
+        fromTargetSeq: Long,
+        toImageType: ImageType,
+        toTargetSeq: Long
+    )
+
     fun claimUnattachedImageUploads(imageUploadSeqs: List<Long>): List<ImageUploadCleanupDto>
 
     fun deleteImageUploadsBySeqs(imageUploadSeqs: List<Long>): Long

@@ -21,6 +21,10 @@ interface UserQueryUseCase {
 
     fun findNicknameByUserSeq(userSeq: Long): String?
 
+    fun findNicknamesByUserSeqs(userSeqs: Collection<Long>): Map<Long, String>
+
+    fun existsAllCurrentTermsAgreementByUserSeq(userSeq: Long): Boolean
+
     fun findUserProfile(tlUser: ThanksLetterUser): UserProfileDto
 
     fun findUserStats(tlUser: ThanksLetterUser): UserStatsDto

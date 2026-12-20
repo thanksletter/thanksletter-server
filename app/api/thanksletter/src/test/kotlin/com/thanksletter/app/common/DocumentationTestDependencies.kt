@@ -7,11 +7,14 @@ import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.FriendClientValidator
+import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
+import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.presentation.NoteClientValidator
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
@@ -25,6 +28,7 @@ import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.facade.UserBlockFacade
+import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.app.core.user.presentation.UserClientValidator
 import org.springframework.boot.test.context.TestConfiguration
@@ -34,6 +38,7 @@ import org.springframework.context.annotation.Import
 @Import(
     value = [
         FriendClientValidator::class,
+        GuestNoteClientValidator::class,
         NoteClientValidator::class,
         RollingPaperClientValidator::class,
         SecurityConfiguration::class,
@@ -47,12 +52,14 @@ import org.springframework.context.annotation.Import
         FriendInvitationQueryUseCase::class,
         FriendQueryUseCase::class,
         FriendRequestQueryUseCase::class,
+        GuestNoteFacade::class,
         LoginFacade::class,
         NoteCommandUseCase::class,
         NoteFacade::class,
         NoteQueryUseCase::class,
         RollingPaperCommandUseCase::class,
         RollingPaperFacade::class,
+        RollingPaperInvitationQueryUseCase::class,
         RollingPaperPostItCommandUseCase::class,
         RollingPaperQueryUseCase::class,
         ShortUrlQueryUseCase::class,
@@ -62,6 +69,7 @@ import org.springframework.context.annotation.Import
         UserBlockQueryUseCase::class,
         UserCommandUseCase::class,
         UserQueryUseCase::class,
+        UserTermsAgreementFacade::class,
         UserWithdrawalFacade::class
     ]
 )

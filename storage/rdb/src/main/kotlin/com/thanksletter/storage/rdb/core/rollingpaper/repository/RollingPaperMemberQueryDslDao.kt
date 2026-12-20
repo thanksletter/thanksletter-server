@@ -37,4 +37,36 @@ internal class RollingPaperMemberQueryDslDao(
             )
             .fetchOne()
     }
+
+    override fun countActiveByRollingPaperSeq(rollingPaperSeq: Long): Long {
+        return queryFactory.select(rpm.count())
+            .from(rpm)
+            .where(
+                rpm.rollingPaperSeq.eq(rollingPaperSeq),
+                rpm._deleted.isFalse
+            )
+            .fetchOne() ?: 0L
+    }
+
+    override fun findActiveByRollingPaperSeq(rollingPaperSeq: Long): List<RollingPaperMemberJpaEntity> {
+        return queryFactory.selectFrom(rpm)
+            .where(
+                rpm.rollingPaperSeq.eq(rollingPaperSeq),
+                rpm._deleted.isFalse
+            )
+            .orderBy(rpm.seq.asc())
+            .fetch()
+    }
+
+    override fun findByRollingPaperSeqAndUserSeq(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ): RollingPaperMemberJpaEntity? {
+        return queryFactory.selectFrom(rpm)
+            .where(
+                rpm.rollingPaperSeq.eq(rollingPaperSeq),
+                rpm.userSeq.eq(userSeq)
+            )
+            .fetchOne()
+    }
 }

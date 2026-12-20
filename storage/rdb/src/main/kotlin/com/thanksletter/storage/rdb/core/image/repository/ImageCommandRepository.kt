@@ -10,4 +10,11 @@ interface ImageCommandRepository {
         imageType: ImageType,
         targetSeqs: List<Long>
     ): Long
+
+    fun changeTargetByImageTypeAndTargetSeq(
+        fromImageType: ImageType,
+        fromTargetSeq: Long,
+        toImageType: ImageType,
+        toTargetSeq: Long
+    ): Long
 }

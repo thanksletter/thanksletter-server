@@ -7,6 +7,7 @@ import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.FRIEND
 import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.REQUESTED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
+import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_HANDLED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_SENT
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE_REQUEST_WAITING
@@ -126,16 +127,10 @@ class FriendRequestCommandService(
                 )
             )
         }
-        val blocked = userQueryService.existsBlockByBlockerAndBlocked(
-            blockerUserSeq = tlUser.userSeq,
-            blockedUserSeq = inviterUserSeq
+        rejectBlockedTarget(
+            tlUser = tlUser,
+            targetUserSeq = inviterUserSeq
         )
-        if (blocked) {
-            throw CommonException.of(
-                codeAndMessage = FORBIDDEN,
-                detailMessage = "차단한 사람과는 친구를 맺을 수 없습니다."
-            )
-        }
         val friend = friendQueryRepository.findBySourceAndTarget(
             source = tlUser.userSeq,
             target = inviterUserSeq
@@ -143,19 +138,40 @@ class FriendRequestCommandService(
         if (friend != null && !friend.deleted) {
             throw FriendTypeException.from(codeAndMessage = ALREADY_FRIEND)
         }
-        saveFriends(
+        saveFriendsAndAcceptPendingRequests(
             source = tlUser.userSeq,
             target = inviterUserSeq
         )
-        acceptPendingRequest(
-            requesterUserSeq = tlUser.userSeq,
-            receiverUserSeq = inviterUserSeq
-        )
-        acceptPendingRequest(
-            requesterUserSeq = inviterUserSeq,
-            receiverUserSeq = tlUser.userSeq
-        )
         return FRIEND
+    }
+
+    @Transactional
+    override fun createFriendDirectly(
+        tlUser: ThanksLetterUser,
+        targetUserSeq: Long
+    ) {
+        val blockedByTarget = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = targetUserSeq,
+            blockedUserSeq = tlUser.userSeq
+        )
+        if (blockedByTarget || !userQueryService.existsActiveUserByUserSeq(userSeq = targetUserSeq)) {
+            throw FriendTypeException.from(codeAndMessage = FRIEND_INVITATION_NOT_FOUND)
+        }
+        rejectBlockedTarget(
+            tlUser = tlUser,
+            targetUserSeq = targetUserSeq
+        )
+        val friend = friendQueryRepository.findBySourceAndTarget(
+            source = tlUser.userSeq,
+            target = targetUserSeq
+        )
+        if (friend != null && !friend.deleted) {
+            return
+        }
+        saveFriendsAndAcceptPendingRequests(
+            source = tlUser.userSeq,
+            target = targetUserSeq
+        )
     }
 
     @Transactional
@@ -214,6 +230,40 @@ class FriendRequestCommandService(
             throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_ALREADY_HANDLED)
         }
         return friendRequest
+    }
+
+    private fun rejectBlockedTarget(
+        tlUser: ThanksLetterUser,
+        targetUserSeq: Long
+    ) {
+        val blocked = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = tlUser.userSeq,
+            blockedUserSeq = targetUserSeq
+        )
+        if (blocked) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "차단한 사람과는 친구를 맺을 수 없습니다."
+            )
+        }
+    }
+
+    private fun saveFriendsAndAcceptPendingRequests(
+        source: Long,
+        target: Long
+    ) {
+        saveFriends(
+            source = source,
+            target = target
+        )
+        acceptPendingRequest(
+            requesterUserSeq = source,
+            receiverUserSeq = target
+        )
+        acceptPendingRequest(
+            requesterUserSeq = target,
+            receiverUserSeq = source
+        )
     }
 
     private fun acceptPendingRequest(

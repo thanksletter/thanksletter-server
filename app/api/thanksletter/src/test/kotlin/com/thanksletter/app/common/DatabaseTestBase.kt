@@ -42,7 +42,7 @@ import software.amazon.awssdk.services.s3.model.CreateBucketRequest
 abstract class DatabaseTestBase {
 
     companion object {
-        private const val ALLOWED_ORIGIN = "https://thanksletter.example.com"
+        const val ALLOWED_ORIGIN = "https://thanksletter.example.com"
         const val SHORT_URL_BASE_URL = "https://tl.example"
         const val SHORT_URL_REDIRECT_BASE_URL = "https://client.example"
         private const val SHARE_TOKEN_LENGTH = 32
@@ -69,6 +69,7 @@ abstract class DatabaseTestBase {
         private val CREATE_ORDER_TABLE_NAMES = listOf(
             "user",
             "user_social_account",
+            "user_terms_agreement",
             "user_block",
             "friend",
             "friend_request",
@@ -80,6 +81,7 @@ abstract class DatabaseTestBase {
             "rolling_paper_post_it",
             "rolling_paper_post_it_report",
             "note",
+            "guest_note",
             "note_draft",
             "note_report",
             "image",
@@ -244,6 +246,17 @@ abstract class DatabaseTestBase {
     protected fun updateRollingPaperTypeToGroup(rollingPaperId: String) {
         jdbcTemplate.update(
             "UPDATE rolling_paper SET paper_type = 'GROUP' WHERE id = ?",
+            rollingPaperId
+        )
+    }
+
+    protected fun updateRollingPaperPasswordHash(
+        rollingPaperId: String,
+        passwordHash: String
+    ) {
+        jdbcTemplate.update(
+            "UPDATE rolling_paper SET password_hash = ? WHERE id = ?",
+            passwordHash,
             rollingPaperId
         )
     }
@@ -569,6 +582,72 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findGuestNoteRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT seq, sender_user_seq, content, signature, password_hash, link_token, expires_at FROM guest_note ORDER BY seq")
+    }
+
+    protected fun findGuestNoteLockRow(guestNoteSeq: Long): Map<String, Any?> {
+        return jdbcTemplate.queryForMap(
+            "SELECT failed_attempt_count, locked_until FROM guest_note WHERE seq = ?",
+            guestNoteSeq
+        )
+    }
+
+    protected fun updateGuestNoteFailedAttemptCount(
+        guestNoteSeq: Long,
+        failedAttemptCount: Int
+    ) {
+        jdbcTemplate.update(
+            "UPDATE guest_note SET failed_attempt_count = ? WHERE seq = ?",
+            failedAttemptCount,
+            guestNoteSeq
+        )
+    }
+
+    protected fun updateGuestNoteExpiresAt(
+        guestNoteSeq: Long,
+        expiresAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE guest_note SET expires_at = ? WHERE seq = ?",
+            Timestamp.valueOf(expiresAt),
+            guestNoteSeq
+        )
+    }
+
+    protected fun updateGuestNoteCreatedAt(
+        guestNoteSeq: Long,
+        createdAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE guest_note SET created_at = ? WHERE seq = ?",
+            Timestamp.valueOf(createdAt),
+            guestNoteSeq
+        )
+    }
+
+    protected fun updateGuestNoteDeleted(guestNoteSeq: Long) {
+        jdbcTemplate.update(
+            "UPDATE guest_note SET deleted = TRUE WHERE seq = ?",
+            guestNoteSeq
+        )
+    }
+
+    protected fun findGuestNoteAcceptRow(guestNoteSeq: Long): Map<String, Any?> {
+        return jdbcTemplate.queryForMap(
+            "SELECT accepted_user_seq, accepted_note_seq, accepted_at FROM guest_note WHERE seq = ?",
+            guestNoteSeq
+        )
+    }
+
+    protected fun findNoteCreatedAt(noteSeq: Long): LocalDateTime? {
+        return jdbcTemplate.queryForObject(
+            "SELECT created_at FROM note WHERE seq = ?",
+            LocalDateTime::class.java,
+            noteSeq
+        )
+    }
+
     protected fun findShortUrlRows(): List<Map<String, Any?>> {
         return jdbcTemplate.queryForList("SELECT code, target_type, target_token FROM short_url")
     }
@@ -698,6 +777,34 @@ abstract class DatabaseTestBase {
     protected fun findUserRow(userSeq: Long): Map<String, Any?> {
         return jdbcTemplate.queryForMap(
             "SELECT nickname, phone_number, deleted FROM user WHERE seq = ?",
+            userSeq
+        )
+    }
+
+    protected fun countUsersByUserSeq(userSeq: Long): Long? {
+        return jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM user WHERE seq = ?",
+            Long::class.java,
+            userSeq
+        )
+    }
+
+    protected fun insertUserTermsAgreement(
+        userSeq: Long,
+        termsCode: String,
+        termsVersion: String
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO user_terms_agreement (user_seq, terms_code, terms_version) VALUES (?, ?, ?)",
+            userSeq,
+            termsCode,
+            termsVersion
+        )
+    }
+
+    protected fun findUserTermsAgreementRows(userSeq: Long): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList(
+            "SELECT terms_code, terms_version, created_at FROM user_terms_agreement WHERE user_seq = ? ORDER BY terms_code",
             userSeq
         )
     }

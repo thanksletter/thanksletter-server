@@ -5,6 +5,7 @@ import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
@@ -13,6 +14,8 @@ import com.thanksletter.app.core.user.presentation.request.UserBlockCreateReques
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
+import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity.Companion.NICKNAME_MAX_LENGTH
@@ -102,5 +105,18 @@ class UserClientValidator {
             )
         }
         return UserNicknameUpdateCommand(nickname = nickname)
+    }
+
+    fun validateUserTermsAgreementCreateRequest(request: UserTermsAgreementCreateRequest): UserTermsAgreementCreateCommand {
+        val termsCodes = request.termsCodes.orEmpty()
+            .mapNotNull { termsCode -> TermsCode.findByName(name = termsCode) }
+            .toSet()
+        if (termsCodes.size != request.termsCodes.orEmpty().size || !TermsCode.isAllIncluded(termsCodes = termsCodes)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "필수 약관에 모두 동의해주세요."
+            )
+        }
+        return UserTermsAgreementCreateCommand(termsCodes = termsCodes)
     }
 }

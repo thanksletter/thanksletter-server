@@ -1,6 +1,8 @@
 package com.thanksletter.app.core.rollingpaper.application
 
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -17,6 +19,16 @@ interface RollingPaperQueryUseCase {
         tlUser: ThanksLetterUser
     ): RollingPaperDetailDto
 
+    fun findRollingPaperSharePreviewByShareTokenAndUser(
+        shareToken: String,
+        tlUser: ThanksLetterUser
+    ): RollingPaperSharePreviewDto
+
+    fun findRollingPaperMembersByRollingPaperIdAndUser(
+        rollingPaperId: String,
+        tlUser: ThanksLetterUser
+    ): List<RollingPaperMemberDto>
+
     fun findRollingPaperSummariesByCursor(
         tlUser: ThanksLetterUser,
         cursor: Cursor
@@ -26,6 +38,16 @@ interface RollingPaperQueryUseCase {
         rollingPaperId: String,
         tlUser: ThanksLetterUser
     ): String
+
+    fun findFriendShareTokenByFriendUserSeqAndUser(
+        friendUserSeq: Long,
+        tlUser: ThanksLetterUser
+    ): String
+
+    fun validateRollingPaperCursorMember(
+        rollingPaperId: String,
+        tlUser: ThanksLetterUser
+    )
 
     fun findRollingPaperEntityByShareToken(shareToken: String): RollingPaperJpaEntity
 
