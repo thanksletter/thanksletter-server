@@ -25,15 +25,11 @@ import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.SHARE_TOKEN_LENGTH
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperHiddenJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperCommandRepository
-import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperHiddenCommandRepository
-import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperHiddenQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperInvitationQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
-import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
 import java.security.SecureRandom
 import org.apache.commons.lang3.RandomStringUtils
@@ -50,9 +46,6 @@ class RollingPaperCommandService(
     private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
     private val rollingPaperInvitationQueryRepository: RollingPaperInvitationQueryRepository,
-    private val rollingPaperPostItQueryRepository: RollingPaperPostItQueryRepository,
-    private val rollingPaperHiddenCommandRepository: RollingPaperHiddenCommandRepository,
-    private val rollingPaperHiddenQueryRepository: RollingPaperHiddenQueryRepository,
     private val passwordEncoder: PasswordEncoder,
     private val validator: RollingPaperValidator,
     private val eventPublisher: ApplicationEventPublisher
@@ -250,48 +243,15 @@ class RollingPaperCommandService(
         val member = rollingPaperMemberQueryRepository.findActiveByRollingPaperSeqAndUserSeq(
             rollingPaperSeq = rollingPaper.seq!!,
             userSeq = tlUser.userSeq
+        ) ?: throw CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "롤링 페이퍼를 나갈 권한이 없습니다."
         )
-        if (member != null) {
-            member.leave()
-            eventPublisher.publishEvent(
-                RollingPaperMemberLeftDto(
-                    rollingPaperId = rollingPaper.rollingPaperId,
-                    userSeq = tlUser.userSeq
-                )
-            )
-            return
-        }
-        val authored = !rollingPaper.isGroup() && rollingPaperPostItQueryRepository.existsActiveByRollingPaperSeqAndAuthorUserSeq(
-            rollingPaperSeq = rollingPaper.seq!!,
-            authorUserSeq = tlUser.userSeq
-        )
-        if (!authored) {
-            throw CommonException.of(
-                codeAndMessage = FORBIDDEN,
-                detailMessage = "롤링 페이퍼를 나갈 권한이 없습니다."
-            )
-        }
-        hideRollingPaper(
-            rollingPaperSeq = rollingPaper.seq!!,
-            userSeq = tlUser.userSeq
-        )
-    }
-
-    private fun hideRollingPaper(
-        rollingPaperSeq: Long,
-        userSeq: Long
-    ) {
-        val hidden = rollingPaperHiddenQueryRepository.findByRollingPaperSeqAndUserSeq(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = userSeq
-        )
-        if (hidden != null) {
-            return
-        }
-        rollingPaperHiddenCommandRepository.save(
-            rollingPaperHidden = RollingPaperHiddenJpaEntity(
-                rollingPaperSeq = rollingPaperSeq,
-                userSeq = userSeq
+        member.leave()
+        eventPublisher.publishEvent(
+            RollingPaperMemberLeftDto(
+                rollingPaperId = rollingPaper.rollingPaperId,
+                userSeq = tlUser.userSeq
             )
         )
     }
