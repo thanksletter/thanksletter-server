@@ -97,6 +97,44 @@ internal class GuestNoteCommandApiDocumentationTest : DocumentationTestBase() {
     }
 
     @Test
+    @DisplayName(value = "이미 받은 사람이 답장하기를 한 쪽지를 다시 작성하면 409 응답을 받는다.")
+    fun guestNoteSendAlreadyAcceptedDocumentationTest() {
+        every {
+            guestNoteFacade.sendGuestNote(
+                tlUser = any(),
+                command = any()
+            )
+        } throws GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_ALREADY_ACCEPTED)
+
+        mockMvc.perform(
+            post(SEND_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(SEND_REQUEST))
+        )
+            .andExpect(status().isConflict)
+            .andDo(createGuestNoteSendHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "만료된 쪽지를 같은 임시 저장 식별자로 다시 작성하면 410 응답을 받는다.")
+    fun guestNoteSendExpiredDocumentationTest() {
+        every {
+            guestNoteFacade.sendGuestNote(
+                tlUser = any(),
+                command = any()
+            )
+        } throws GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_EXPIRED)
+
+        mockMvc.perform(
+            post(SEND_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(SEND_REQUEST))
+        )
+            .andExpect(status().isGone)
+            .andDo(createGuestNoteSendHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
     @DisplayName(value = "비회원 쪽지 열람에 성공하면 200 응답을 받는다.")
     fun guestNoteOpenOkDocumentationTest() {
         every { guestNoteFacade.openGuestNote(command = any()) } returns GuestNoteOpenResultDto(
