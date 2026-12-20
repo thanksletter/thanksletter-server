@@ -188,12 +188,12 @@ class RollingPaperQueryService(
     }
 
     @Transactional(readOnly = true)
-    override fun validateRollingPaperCursorMember(
+    override fun validateRollingPaperCursorParticipant(
         rollingPaperId: String,
         tlUser: ThanksLetterUser
     ) {
         val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
-        validator.validateMember(
+        validator.validateParticipant(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
             detailMessage = "롤링 페이퍼 커서 공유에 참여할 권한이 없습니다."

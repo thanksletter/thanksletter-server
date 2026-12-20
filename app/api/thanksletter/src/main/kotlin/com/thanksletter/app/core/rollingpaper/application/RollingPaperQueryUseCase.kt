@@ -44,7 +44,7 @@ interface RollingPaperQueryUseCase {
         tlUser: ThanksLetterUser
     ): String
 
-    fun validateRollingPaperCursorMember(
+    fun validateRollingPaperCursorParticipant(
         rollingPaperId: String,
         tlUser: ThanksLetterUser
     )
