@@ -1,6 +1,8 @@
 package com.thanksletter.app.core.user.presentation.response
 
 import com.thanksletter.app.core.user.application.dto.UserProfileDto
+import java.time.Instant
+import java.time.ZoneOffset.UTC
 
 class UserProfileResponse(
     val userSeq: Long,
@@ -15,7 +17,9 @@ class UserProfileResponse(
     val friendRequestNotification: Boolean,
     val postItNotification: Boolean,
     val phoneVerified: Boolean,
-    val termsAgreed: Boolean
+    val termsAgreed: Boolean,
+    val statusMessage: String?,
+    val joinedAt: Instant
 ) {
 
     companion object {
@@ -33,7 +37,9 @@ class UserProfileResponse(
                 friendRequestNotification = userProfile.friendRequestNotification,
                 postItNotification = userProfile.postItNotification,
                 phoneVerified = userProfile.phoneVerified,
-                termsAgreed = userProfile.termsAgreed
+                termsAgreed = userProfile.termsAgreed,
+                statusMessage = userProfile.statusMessage,
+                joinedAt = userProfile.joinedAt.toInstant(UTC)
             )
         }
     }

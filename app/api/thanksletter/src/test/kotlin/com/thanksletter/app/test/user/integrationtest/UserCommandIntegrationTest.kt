@@ -5,10 +5,12 @@ import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserStatusMessageUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -129,6 +131,48 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
             userCommandService.updateNickname(
                 tlUser = createThanksLetterUser(userSeq = USER_SEQ),
                 command = UserNicknameUpdateCommand(nickname = "새 닉네임")
+            )
+        }
+
+        assertEquals(USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "상태 메시지를 변경하면 변경한 상태 메시지가 저장된다.")
+    fun statusMessageUpdateTest() {
+        userCommandService.updateStatusMessage(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserStatusMessageUpdateCommand(statusMessage = "요즘 감사한 일이 많아요")
+        )
+
+        assertEquals("요즘 감사한 일이 많아요", findUserRow(userSeq = USER_SEQ)["status_message"])
+    }
+
+    @Test
+    @DisplayName(value = "상태 메시지를 비우면 저장된 상태 메시지가 삭제된다.")
+    fun statusMessageDeleteTest() {
+        updateUserStatusMessage(
+            userSeq = USER_SEQ,
+            statusMessage = "요즘 감사한 일이 많아요"
+        )
+
+        userCommandService.updateStatusMessage(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserStatusMessageUpdateCommand(statusMessage = null)
+        )
+
+        assertNull(findUserRow(userSeq = USER_SEQ)["status_message"])
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴한 사용자가 상태 메시지를 변경하면 UserTypeException이 발생한다.")
+    fun withdrawnUserStatusMessageUpdateTest() {
+        updateUserDeleted(userSeq = USER_SEQ)
+
+        val exception = assertThrows<UserTypeException> {
+            userCommandService.updateStatusMessage(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                command = UserStatusMessageUpdateCommand(statusMessage = "요즘 감사한 일이 많아요")
             )
         }
 

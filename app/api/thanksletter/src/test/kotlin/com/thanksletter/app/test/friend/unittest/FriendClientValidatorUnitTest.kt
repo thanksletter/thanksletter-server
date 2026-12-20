@@ -1,6 +1,8 @@
 package com.thanksletter.app.test.friend.unittest
 
+import com.thanksletter.app.core.friend.application.command.FriendMemoUpdateCommand
 import com.thanksletter.app.core.friend.presentation.FriendClientValidator
+import com.thanksletter.app.core.friend.presentation.request.FriendMemoUpdateRequest
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
@@ -86,6 +88,87 @@ class FriendClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateFriendUserSeq(friendUserSeq = 0L)
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "친구 메모 저장 요청 검증") {
+        context(name = "앞뒤에 공백이 있으면") {
+            it(name = "공백을 제거한 Command를 반환한다.") {
+                val command = validator.validateFriendMemoUpdateRequest(
+                    friendUserSeq = 2L,
+                    request = FriendMemoUpdateRequest(memo = " 대학 동기 ")
+                )
+
+                command shouldBe FriendMemoUpdateCommand(
+                    friendUserSeq = 2L,
+                    memo = "대학 동기"
+                )
+            }
+        }
+
+        context(name = "이모지를 포함해 30자이면") {
+            it(name = "Command를 반환한다.") {
+                val memo = "😀".repeat(n = 30)
+
+                val command = validator.validateFriendMemoUpdateRequest(
+                    friendUserSeq = 2L,
+                    request = FriendMemoUpdateRequest(memo = memo)
+                )
+
+                command.memo shouldBe memo
+            }
+        }
+
+        context(name = "메모가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendMemoUpdateRequest(
+                        friendUserSeq = 2L,
+                        request = FriendMemoUpdateRequest(memo = null)
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "공백만 있으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendMemoUpdateRequest(
+                        friendUserSeq = 2L,
+                        request = FriendMemoUpdateRequest(memo = " ")
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "30자를 초과하면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendMemoUpdateRequest(
+                        friendUserSeq = 2L,
+                        request = FriendMemoUpdateRequest(memo = "가".repeat(n = 31))
+                    )
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "친구 사용자 식별자가 0이면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateFriendMemoUpdateRequest(
+                        friendUserSeq = 0L,
+                        request = FriendMemoUpdateRequest(memo = "대학 동기")
+                    )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

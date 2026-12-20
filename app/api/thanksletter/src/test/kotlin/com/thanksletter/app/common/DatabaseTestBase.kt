@@ -505,6 +505,42 @@ abstract class DatabaseTestBase {
         }
     }
 
+    protected fun updateFriendMemo(
+        source: Long,
+        target: Long,
+        memo: String
+    ) {
+        jdbcTemplate.update(
+            "UPDATE friend SET memo = ? WHERE source_seq = ? AND target_seq = ?",
+            memo,
+            source,
+            target
+        )
+    }
+
+    protected fun findFriendMemo(
+        source: Long,
+        target: Long
+    ): String? {
+        return jdbcTemplate.queryForObject(
+            "SELECT memo FROM friend WHERE source_seq = ? AND target_seq = ?",
+            String::class.java,
+            source,
+            target
+        )
+    }
+
+    protected fun updateUserStatusMessage(
+        userSeq: Long,
+        statusMessage: String
+    ) {
+        jdbcTemplate.update(
+            "UPDATE user SET status_message = ? WHERE seq = ?",
+            statusMessage,
+            userSeq
+        )
+    }
+
     protected fun updateFriendDeletedAt(deletedAt: LocalDateTime) {
         jdbcTemplate.update(
             "UPDATE friend SET deleted = TRUE, deleted_at = ?",
@@ -810,7 +846,7 @@ abstract class DatabaseTestBase {
 
     protected fun findUserRow(userSeq: Long): Map<String, Any?> {
         return jdbcTemplate.queryForMap(
-            "SELECT nickname, phone_number, deleted FROM user WHERE seq = ?",
+            "SELECT nickname, phone_number, status_message, deleted FROM user WHERE seq = ?",
             userSeq
         )
     }

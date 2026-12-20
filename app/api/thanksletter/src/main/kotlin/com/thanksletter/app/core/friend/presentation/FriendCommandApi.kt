@@ -2,6 +2,7 @@ package com.thanksletter.app.core.friend.presentation
 
 import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
 import com.thanksletter.app.core.friend.facade.FriendFacade
+import com.thanksletter.app.core.friend.presentation.request.FriendMemoUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
@@ -9,6 +10,8 @@ import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -32,6 +35,36 @@ class FriendCommandApi(
         friendFacade.deleteFriend(
             tlUser = thanksLetterUser,
             command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PutMapping(path = ["/{friendUserSeq}/memo"])
+    fun updateFriendMemoByFriendUserSeq(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "friendUserSeq") friendUserSeq: Long,
+        @RequestBody request: FriendMemoUpdateRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateFriendMemoUpdateRequest(
+            friendUserSeq = friendUserSeq,
+            request = request
+        )
+        friendFacade.updateFriendMemo(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @DeleteMapping(path = ["/{friendUserSeq}/memo"])
+    fun deleteFriendMemoByFriendUserSeq(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "friendUserSeq") friendUserSeq: Long
+    ): ApiResponse<Unit> {
+        validator.validateFriendUserSeq(friendUserSeq = friendUserSeq)
+        friendFacade.deleteFriendMemoByFriendUserSeq(
+            tlUser = thanksLetterUser,
+            friendUserSeq = friendUserSeq
         )
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }

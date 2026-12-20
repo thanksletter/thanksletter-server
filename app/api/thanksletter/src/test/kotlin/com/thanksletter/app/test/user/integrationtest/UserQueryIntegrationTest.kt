@@ -561,4 +561,25 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             userSeq
         )
     }
+
+    @Test
+    @DisplayName(value = "내 정보를 조회하면 상태 메시지와 가입 시각을 응답한다.")
+    fun statusMessageAndJoinedAtTest() {
+        updateUserStatusMessage(
+            userSeq = USER_SEQ,
+            statusMessage = "요즘 감사한 일이 많아요"
+        )
+        jdbcTemplate.update(
+            "UPDATE user SET created_at = ? WHERE seq = ?",
+            CREATED_AT,
+            USER_SEQ
+        )
+
+        val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertEquals("요즘 감사한 일이 많아요", userProfile.statusMessage) },
+            { assertEquals(CREATED_AT, userProfile.joinedAt) }
+        )
+    }
 }

@@ -8,6 +8,7 @@ import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibil
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNotificationUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserStatusMessageUpdateRequest
 import com.thanksletter.app.core.user.presentation.response.ProfileImageUploadResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
@@ -76,6 +77,19 @@ class UserSettingCommandApi(
     ): ApiResponse<Unit> {
         val command = validator.validateUserNicknameUpdateRequest(request = request)
         userCommandService.updateNickname(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PutMapping(path = ["/status-message"])
+    fun updateStatusMessage(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestBody request: UserStatusMessageUpdateRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateUserStatusMessageUpdateRequest(request = request)
+        userCommandService.updateStatusMessage(
             tlUser = thanksLetterUser,
             command = command
         )
