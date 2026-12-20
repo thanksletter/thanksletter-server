@@ -433,11 +433,31 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "카카오 닉네임이 10자보다 긴 사용자가 이름 없이 포스트잇을 작성하면 CommonException이 발생한다.")
+    @DisplayName(value = "닉네임이 10자보다 긴 사용자가 이름 없이 포스트잇을 작성하면 닉네임의 앞 10자가 작성자 이름으로 저장된다.")
     fun longNicknamePostItCreateTest() {
         insertUserSocialAccount(
             userSeq = AUTHOR_USER_SEQ,
-            nickname = "가".repeat(n = 51)
+            nickname = "가나다라마바사아자😀카타"
+        )
+
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            command = createSharedPostItCreateCommand(
+                anonymous = false,
+                authorName = null
+            )
+        )
+
+        assertEquals("가나다라마바사아자😀", findPostItRow(postItId = postItId)["author_name"])
+    }
+
+    @Test
+    @DisplayName(value = "닉네임이 공백인 사용자가 이름 없이 포스트잇을 작성하면 CommonException이 발생한다.")
+    fun blankNicknamePostItCreateTest() {
+        insertUserSocialAccount(
+            userSeq = AUTHOR_USER_SEQ,
+            nickname = " "
         )
 
         val exception = assertThrows<CommonException> {

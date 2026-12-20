@@ -5,7 +5,9 @@ import com.thanksletter.admin.core.user.application.command.UserCreateCommand
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.USER_UID_GENERATION_FAILED
 import com.thanksletter.admin.core.user.exception.UserTypeException
+import com.thanksletter.domain.user.NicknameShortener
 import com.thanksletter.domain.user.UserUidGenerator
+import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity.Companion.NICKNAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.user.repository.UserCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountCommandRepository
@@ -31,7 +33,10 @@ class UserCommandService(
         val user = userCommandRepository.save(
             user = command.toUserEntity(
                 uid = generateUniqueUid(createdAt = command.createdAt),
-                nickname = nickname
+                nickname = NicknameShortener.shorten(
+                    nickname = nickname,
+                    maxLength = NICKNAME_MAX_LENGTH
+                )
             )
         )
         val userSeq = user.seq!!

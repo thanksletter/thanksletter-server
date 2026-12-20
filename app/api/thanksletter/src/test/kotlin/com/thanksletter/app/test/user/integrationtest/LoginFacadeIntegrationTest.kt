@@ -34,6 +34,7 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     companion object {
         private const val SUBJECT = "1001"
         private const val OTHER_SUBJECT = "1002"
+        private const val LONG_NICKNAME_SUBJECT = "1234567890"
         private const val CONCURRENT_LOGIN_COUNT = 3
         private val REQUESTED_AT: Instant = Instant.parse("2026-12-20T12:00:00Z")
     }
@@ -95,6 +96,14 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         login(subject = SUBJECT)
 
         assertEquals(createFakeNickname(subject = SUBJECT), findNicknameByProviderSubject(providerSubject = SUBJECT))
+    }
+
+    @Test
+    @DisplayName(value = "카카오 닉네임이 10자보다 길면 앞 10자를 사용자 닉네임으로 저장한다.")
+    fun firstLoginLongNicknameSavingTest() {
+        login(subject = LONG_NICKNAME_SUBJECT)
+
+        assertEquals("카카오1234567", findNicknameByProviderSubject(providerSubject = LONG_NICKNAME_SUBJECT))
     }
 
     @Test
