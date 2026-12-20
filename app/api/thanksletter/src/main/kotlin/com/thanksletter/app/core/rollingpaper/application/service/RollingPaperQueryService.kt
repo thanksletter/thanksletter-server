@@ -88,7 +88,7 @@ class RollingPaperQueryService(
             return postIts
         }
         val blockedUserSeqs = userQueryService.findBlockedUserSeqsByBlockerUserSeq(blockerUserSeq = tlUser.userSeq)
-        return postIts.filterNot { it.authorUserSeq in blockedUserSeqs }
+        return postIts.filterNot { !it.isAnonymous() && it.authorUserSeq in blockedUserSeqs }
     }
 
     @Transactional(readOnly = true)
@@ -173,7 +173,11 @@ class RollingPaperQueryService(
             val owner = it.isOwnedBy(userSeq = tlUser.userSeq)
             RollingPaperSummaryDto.of(
                 rollingPaper = it,
-                postIts = postIts[it.seq!!].orEmpty().filterNot { postIt -> owner && postIt.authorUserSeq in blockedUserSeqs },
+                postIts = postIts[it.seq!!].orEmpty().filterNot { postIt ->
+                    owner
+                        && !postIt.isAnonymous()
+                        && postIt.authorUserSeq in blockedUserSeqs
+                },
                 userSeq = tlUser.userSeq,
                 ownerNickname = ownerNicknames[it.userSeq] ?: ""
             )
