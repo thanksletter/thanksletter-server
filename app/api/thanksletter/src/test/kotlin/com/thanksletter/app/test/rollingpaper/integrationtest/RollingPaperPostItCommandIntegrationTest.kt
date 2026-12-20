@@ -133,6 +133,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
             command = createSharedPostItCreateCommand(
                 anonymous = false,
                 authorName = null
@@ -145,6 +146,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
         rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
             command = createSharedPostItCreateCommand(
                 anonymous = false,
                 authorName = null
@@ -167,6 +169,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
             command = createSharedPostItCreateCommand(
                 anonymous = false,
                 authorName = null
