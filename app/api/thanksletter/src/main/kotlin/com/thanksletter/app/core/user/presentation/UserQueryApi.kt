@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.user.presentation
 
 import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.app.core.user.presentation.response.UserProfileResponse
 import com.thanksletter.app.core.user.presentation.response.UserStatsResponse
 import com.thanksletter.app.core.user.presentation.response.UserSummaryResponse
@@ -16,12 +17,13 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping(path = ["/api/users"])
 class UserQueryApi(
-    private val userQueryService: UserQueryUseCase
+    private val userQueryService: UserQueryUseCase,
+    private val userProfileImageFacade: UserProfileImageFacade
 ) {
 
     @GetMapping(path = ["/me"])
     fun findUserProfile(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<UserProfileResponse> {
-        val userProfile = userQueryService.findUserProfile(tlUser = thanksLetterUser)
+        val userProfile = userProfileImageFacade.findUserProfile(tlUser = thanksLetterUser)
         val payload = UserProfileResponse.from(userProfile = userProfile)
         return ApiResponse.of(
             codeAndMessage = OK,
