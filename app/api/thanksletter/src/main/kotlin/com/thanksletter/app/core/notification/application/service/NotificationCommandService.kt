@@ -30,6 +30,13 @@ class NotificationCommandService(
 
     @Transactional
     override fun createNotification(command: NotificationCreateCommand) {
+        val blockedByRecipient = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = command.userSeq,
+            blockedUserSeq = command.actorUserSeq
+        )
+        if (blockedByRecipient) {
+            return
+        }
         val message = NotificationMessage.create(
             type = command.type,
             actorNickname = userQueryService.findNicknameByUserSeq(userSeq = command.actorUserSeq),
