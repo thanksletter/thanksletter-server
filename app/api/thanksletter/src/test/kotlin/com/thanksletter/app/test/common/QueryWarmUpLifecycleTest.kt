@@ -1,0 +1,76 @@
+package com.thanksletter.app.test.common
+
+import com.thanksletter.app.common.configuration.web.QueryWarmUpLifecycle
+import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
+import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.context.SmartLifecycle
+
+@DisplayName(value = "[UnitTest] 서버 시작 전 조회 사전 실행 테스트")
+internal class QueryWarmUpLifecycleTest {
+
+    companion object {
+        private const val WEB_SERVER_PHASE = SmartLifecycle.DEFAULT_PHASE - 2048
+    }
+
+    private val userQueryService = mockk<UserQueryUseCase>(relaxed = true)
+    private val friendQueryService = mockk<FriendQueryUseCase>(relaxed = true)
+    private val friendRequestQueryService = mockk<FriendRequestQueryUseCase>(relaxed = true)
+    private val noteQueryService = mockk<NoteQueryUseCase>(relaxed = true)
+    private val rollingPaperQueryService = mockk<RollingPaperQueryUseCase>(relaxed = true)
+    private val rollingPaperInvitationQueryService = mockk<RollingPaperInvitationQueryUseCase>(relaxed = true)
+
+    private val queryWarmUpLifecycle = QueryWarmUpLifecycle(
+        userQueryService = userQueryService,
+        friendQueryService = friendQueryService,
+        friendRequestQueryService = friendRequestQueryService,
+        noteQueryService = noteQueryService,
+        rollingPaperQueryService = rollingPaperQueryService,
+        rollingPaperInvitationQueryService = rollingPaperInvitationQueryService
+    )
+
+    @Test
+    @DisplayName(value = "요청을 수신하기 전에 친구, 쪽지, 롤링 페이퍼 목록 조회를 실행한다.")
+    fun queryWarmUpTest() {
+        queryWarmUpLifecycle.start()
+
+        verify(exactly = 1) {
+            friendQueryService.findFriendSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+            noteQueryService.findReceivedNoteSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+            rollingPaperQueryService.findRollingPaperSummariesByCursor(
+                tlUser = any(),
+                cursor = any()
+            )
+        }
+        assertAll(
+            { assertTrue(queryWarmUpLifecycle.isRunning) },
+            { assertTrue(queryWarmUpLifecycle.phase < WEB_SERVER_PHASE) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "조회 사전 실행에 실패해도 서버 시작을 계속한다.")
+    fun queryWarmUpFailureTest() {
+        every { userQueryService.findNicknameByUserSeq(userSeq = any()) } throws IllegalStateException()
+
+        queryWarmUpLifecycle.start()
+
+        assertTrue(queryWarmUpLifecycle.isRunning)
+    }
+}
