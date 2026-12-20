@@ -24,6 +24,7 @@ import org.springframework.data.redis.core.RedisCallback
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.support.GeneratedKeyHolder
 import org.springframework.security.crypto.keygen.KeyGenerators
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -86,7 +87,8 @@ abstract class DatabaseTestBase {
             "note_report",
             "image",
             "image_upload",
-            "notification"
+            "notification",
+            "inquiry"
         )
         private val secureRandom = SecureRandom()
         private val jwtSecretKey = createRandomSecret()
@@ -999,6 +1001,43 @@ abstract class DatabaseTestBase {
             "UPDATE note SET reported_at = ? WHERE seq = ?",
             Timestamp.valueOf(reportedAt),
             noteSeq
+        )
+    }
+
+    protected fun findInquiryRows(): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList("SELECT seq, user_seq, inquiry_type, title, content FROM inquiry ORDER BY seq")
+    }
+
+    protected fun insertInquiry(
+        userSeq: Long,
+        title: String
+    ): Long {
+        val keyHolder = GeneratedKeyHolder()
+        jdbcTemplate.update(
+            { connection ->
+                connection.prepareStatement(
+                    "INSERT INTO inquiry (user_seq, inquiry_type, title, content) VALUES (?, 'USAGE', ?, '문의 내용을 열 글자 넘게 적습니다.')",
+                    arrayOf("seq")
+                ).apply {
+                    setLong(1, userSeq)
+                    setString(2, title)
+                }
+            },
+            keyHolder
+        )
+        return keyHolder.key!!.toLong()
+    }
+
+    protected fun updateInquiryAnswer(
+        inquirySeq: Long,
+        answerContent: String,
+        answeredAt: LocalDateTime
+    ) {
+        jdbcTemplate.update(
+            "UPDATE inquiry SET answer_content = ?, answered_at = ? WHERE seq = ?",
+            answerContent,
+            Timestamp.valueOf(answeredAt),
+            inquirySeq
         )
     }
 
