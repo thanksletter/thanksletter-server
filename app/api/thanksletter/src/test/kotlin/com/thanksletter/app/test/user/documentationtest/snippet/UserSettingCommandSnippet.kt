@@ -37,6 +37,11 @@ object UserSettingCommandSnippet {
         fieldWithPath("nickname").description("변경할 닉네임 (1자 이상 10자 이하)")
     )
 
+    private const val STATUS_MESSAGE_SUMMARY = "상태 메시지 변경 API"
+    private const val STATUS_MESSAGE_DESCRIPTION = "로그인한 사용자의 상태 메시지를 변경합니다. 앞뒤 공백은 제거하고 저장하며, 빈 값을 전달하면 상태 메시지를 삭제합니다."
+    private val STATUS_MESSAGE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("statusMessage").description("변경할 상태 메시지 (30자 이하, 빈 문자열이면 삭제)")
+    )
     private const val PROFILE_IMAGE_UPLOAD_SUMMARY = "프로필 사진 업로드 주소 발급 API"
     private const val PROFILE_IMAGE_UPLOAD_DESCRIPTION = "프로필 사진을 파일 저장소에 직접 올릴 수 있는 업로드 주소를 발급합니다. 발급 한도는 쪽지 사진과 합산해 사용자별 첫 발급부터 1분 동안 최대 30장이며 초과 시 429를 반환합니다. 주소는 5분 동안 유효합니다. 브라우저는 uploadUrl 로 PUT 요청을 보내고, If-None-Match: * 헤더를 반드시 포함합니다. Content-Type 과 파일 크기는 발급할 때 보낸 값과 같아야 합니다. 업로드한 뒤 프로필 사진 변경에 fileId 를 보냅니다."
     private val PROFILE_IMAGE_UPLOAD_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
@@ -100,6 +105,19 @@ object UserSettingCommandSnippet {
                 .summary(NICKNAME_SUMMARY)
                 .description(NICKNAME_DESCRIPTION)
                 .requestFields(NICKNAME_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createStatusMessageUpdateHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(STATUS_MESSAGE_SUMMARY)
+                .description(STATUS_MESSAGE_DESCRIPTION)
+                .requestFields(STATUS_MESSAGE_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

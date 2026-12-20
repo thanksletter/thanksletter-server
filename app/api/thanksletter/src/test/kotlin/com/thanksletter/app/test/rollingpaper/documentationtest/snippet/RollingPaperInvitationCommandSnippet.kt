@@ -15,7 +15,7 @@ object RollingPaperInvitationCommandSnippet {
 
     private const val TAG = "롤링 페이퍼"
     private const val CREATE_SUMMARY = "롤링 페이퍼 그룹 초대 API"
-    private const val CREATE_DESCRIPTION = "함께 쓰기 멤버가 친구에게 참여 요청을 보냅니다. 초대받은 친구가 승인해야 멤버로 참여합니다. 내가 차단한 친구는 초대할 수 없습니다. 거절하거나 취소된 친구와 나간 멤버는 다시 초대할 수 있습니다."
+    private const val CREATE_DESCRIPTION = "함께 쓰기 멤버가 친구에게 참여 요청을 보냅니다. 초대받은 친구가 승인해야 멤버로 참여합니다. 내가 차단한 친구는 초대할 수 없습니다. 거절하거나 취소된 친구와 나간 멤버는 다시 초대할 수 있습니다. 내보낸 멤버는 함께 쓰기를 만든 사용자만 다시 초대할 수 있습니다."
     private const val ACCEPT_SUMMARY = "롤링 페이퍼 그룹 초대 승인 API"
     private const val ACCEPT_DESCRIPTION = "내가 받은 대기 중인 참여 요청을 승인합니다. 승인하면 함께 쓰기 멤버로 참여합니다. 나갔던 함께 쓰기라면 다시 멤버로 참여합니다."
     private const val DECLINE_SUMMARY = "롤링 페이퍼 그룹 초대 거절 API"

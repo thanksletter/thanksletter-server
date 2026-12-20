@@ -71,7 +71,7 @@ class RollingPaperJpaEntity(
     companion object {
         const val ID_LENGTH = 10
         const val SHARE_TOKEN_LENGTH = 32
-        val RESTORABLE_DURATION: Duration = Duration.ofSeconds(10)
+        val RESTORABLE_DURATION: Duration = Duration.ofSeconds(30)
     }
 
     val deletedAt: LocalDateTime?

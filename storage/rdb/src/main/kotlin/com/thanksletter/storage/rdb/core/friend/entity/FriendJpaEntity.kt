@@ -27,13 +27,20 @@ class FriendJpaEntity(
     @Column(name = "target_seq")
     val target: Long,
 
+    @Column(name = "memo")
+    private var _memo: String? = null,
+
     @Column(name = "deleted_at")
     private var _deletedAt: LocalDateTime? = null
 ) : BaseEntity() {
 
     companion object {
+        const val MEMO_MAX_LENGTH = 30
         val RE_REQUEST_WAITING_DURATION: Duration = Duration.ofMinutes(30)
     }
+
+    val memo: String?
+        get() = _memo
 
     val deletedAt: LocalDateTime?
         get() = _deletedAt
@@ -44,13 +51,25 @@ class FriendJpaEntity(
         return !requestedAt.truncatedTo(MICROS).isBefore(reRequestableAt)
     }
 
+    fun updateMemo(memo: String) {
+        this._memo = memo
+    }
+
+    fun deleteMemo() {
+        this._memo = null
+    }
+
     fun restore() {
+        if (_deleted) {
+            this._memo = null
+        }
         this._deleted = false
         this._deletedAt = null
     }
 
     fun delete(deletedAt: Instant) {
         this._deleted = true
+        this._memo = null
         this._deletedAt = LocalDateTime.ofInstant(deletedAt.truncatedTo(MICROS), UTC)
     }
 }

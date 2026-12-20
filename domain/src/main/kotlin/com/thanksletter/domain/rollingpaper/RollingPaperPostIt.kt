@@ -12,7 +12,7 @@ class RollingPaperPostIt(
 ) {
 
     companion object {
-        val RESTORABLE_DURATION: Duration = Duration.ofSeconds(10)
+        val RESTORABLE_DURATION: Duration = Duration.ofSeconds(30)
     }
 
     fun isEditableBy(userSeq: Long): Boolean {

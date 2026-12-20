@@ -24,12 +24,16 @@ internal class FriendQueryApiDocumentationTest : DocumentationTestBase() {
             FriendSummaryDto(
                 friendSeq = 12L,
                 userSeq = 2L,
-                nickname = "민서"
+                nickname = "민서",
+                statusMessage = "요즘 감사한 일이 많아요",
+                memo = "대학 동기"
             ),
             FriendSummaryDto(
                 friendSeq = 11L,
                 userSeq = 3L,
-                nickname = "서준"
+                nickname = "서준",
+                statusMessage = null,
+                memo = null
             )
         )
     }

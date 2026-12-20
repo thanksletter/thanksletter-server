@@ -124,9 +124,10 @@ class RollingPaperFacade(
         tlUser: ThanksLetterUser,
         command: RollingPaperJoinCommand
     ): String {
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
         val lockKey = createJoinLockKey(
             userSeq = tlUser.userSeq,
-            shareToken = command.shareToken
+            rollingPaperId = rollingPaper.rollingPaperId
         )
         return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
             val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByShareTokenAndInviteeUserSeq(
@@ -239,9 +240,9 @@ class RollingPaperFacade(
 
     private fun createJoinLockKey(
         userSeq: Long,
-        shareToken: String
+        rollingPaperId: String
     ): String {
-        return "$JOIN_LOCK_KEY_PREFIX:$userSeq:$shareToken"
+        return "$JOIN_LOCK_KEY_PREFIX:$userSeq:$rollingPaperId"
     }
 
     private fun createInvitationAnswerLockKey(invitationSeq: Long): String {

@@ -44,6 +44,20 @@ class NoteQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun findReceivedNoteSummariesByKeywordAndCursor(
+        tlUser: ThanksLetterUser,
+        keyword: String,
+        cursor: Cursor
+    ): List<NoteReceivedSummaryDto> {
+        return noteSummaryQueryRepository.findReceivedByRecipientUserSeqAndKeywordAndCursor(
+            recipientUserSeq = tlUser.userSeq,
+            keyword = keyword,
+            index = cursor.index,
+            size = cursor.limit
+        )
+    }
+
+    @Transactional(readOnly = true)
     override fun countUnreadReceivedNotes(tlUser: ThanksLetterUser): Long {
         return noteSummaryQueryRepository.countUnreadReceivedByRecipientUserSeq(recipientUserSeq = tlUser.userSeq)
     }
@@ -69,6 +83,20 @@ class NoteQueryService(
     ): List<NoteSentSummaryDto> {
         return noteSummaryQueryRepository.findSentBySenderUserSeqAndCursor(
             senderUserSeq = tlUser.userSeq,
+            index = cursor.index,
+            size = cursor.limit
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findSentNoteSummariesByKeywordAndCursor(
+        tlUser: ThanksLetterUser,
+        keyword: String,
+        cursor: Cursor
+    ): List<NoteSentSummaryDto> {
+        return noteSummaryQueryRepository.findSentBySenderUserSeqAndKeywordAndCursor(
+            senderUserSeq = tlUser.userSeq,
+            keyword = keyword,
             index = cursor.index,
             size = cursor.limit
         )

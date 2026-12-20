@@ -14,6 +14,7 @@ import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibil
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNotificationUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserStatusMessageUpdateRequest
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createFriendListVisibilityUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createInvitationAutoFriendUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createNicknameUpdateHandler
@@ -21,6 +22,7 @@ import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingComma
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createProfileImageDeleteHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createProfileImageUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createProfileImageUploadHandler
+import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createStatusMessageUpdateHandler
 import io.mockk.every
 import io.mockk.justRun
 import java.time.Instant
@@ -48,6 +50,8 @@ internal class UserSettingCommandApiDocumentationTest : DocumentationTestBase() 
         )
         private const val NICKNAME_PATH = "/api/users/settings/nickname"
         private val NICKNAME_REQUEST = UserNicknameUpdateRequest(nickname = "지민")
+        private const val STATUS_MESSAGE_PATH = "/api/users/settings/status-message"
+        private val STATUS_MESSAGE_REQUEST = UserStatusMessageUpdateRequest(statusMessage = "요즘 감사한 일이 많아요")
         private const val PROFILE_IMAGE_PATH = "/api/users/settings/profile-image"
         private const val PROFILE_IMAGE_UPLOAD_PATH = "/api/users/settings/profile-image/upload-url"
         private const val FILE_ID = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
@@ -147,6 +151,25 @@ internal class UserSettingCommandApiDocumentationTest : DocumentationTestBase() 
         )
             .andExpect(status().isNoContent)
             .andDo(createNicknameUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "상태 메시지 변경에 성공하면 204 응답을 받는다.")
+    fun statusMessageUpdateNoContentDocumentationTest() {
+        justRun {
+            userCommandService.updateStatusMessage(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            put(STATUS_MESSAGE_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(STATUS_MESSAGE_REQUEST))
+        )
+            .andExpect(status().isNoContent)
+            .andDo(createStatusMessageUpdateHandler(identifier = IDENTIFIER))
     }
 
     @Test

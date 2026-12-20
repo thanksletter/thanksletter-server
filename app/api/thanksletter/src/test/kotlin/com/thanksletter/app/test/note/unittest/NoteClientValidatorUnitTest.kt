@@ -368,6 +368,46 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         }
     }
 
+    describe(name = "쪽지 검색어 검증") {
+        context(name = "앞뒤에 공백이 있으면") {
+            it(name = "공백을 제거한 검색어를 반환한다.") {
+                validator.validateNoteSearchKeyword(keyword = "  늘 고마워  ") shouldBe "늘 고마워"
+            }
+        }
+
+        context(name = "검색어가 이모지 50개이면") {
+            it(name = "검색어를 그대로 반환한다.") {
+                val keyword = "😀".repeat(n = NoteClientValidator.KEYWORD_MAX_LENGTH)
+
+                validator.validateNoteSearchKeyword(keyword = keyword) shouldBe keyword
+            }
+        }
+
+        context(name = "검색어가 없거나 공백뿐이면") {
+            it(name = "검색어 입력 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                listOf(null, "", "   ").forEach { keyword ->
+                    val exception = shouldThrow<CommonException> {
+                        validator.validateNoteSearchKeyword(keyword = keyword)
+                    }
+
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                    exception.detailMessage shouldBe NoteClientValidator.KEYWORD_EMPTY_MESSAGE
+                }
+            }
+        }
+
+        context(name = "검색어가 51자이면") {
+            it(name = "검색어 길이 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteSearchKeyword(keyword = "가".repeat(n = NoteClientValidator.KEYWORD_MAX_LENGTH + 1))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+                exception.detailMessage shouldBe NoteClientValidator.KEYWORD_TOO_LONG_MESSAGE
+            }
+        }
+    }
+
     describe(name = "임시 저장한 쪽지 식별자 검증") {
         context(name = "UUID 형식이 아니면") {
             it(name = "BAD_REQUEST 예외가 발생한다.") {

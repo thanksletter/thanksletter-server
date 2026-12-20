@@ -23,6 +23,7 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQU
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItReportJpaEntity.Companion.DETAIL_MAX_LENGTH
+import java.time.Instant
 import org.springframework.stereotype.Component
 
 @Component
@@ -145,7 +146,8 @@ class RollingPaperClientValidator {
 
     fun validateRollingPaperJoinRequest(
         shareToken: String,
-        request: RollingPaperJoinRequest
+        request: RollingPaperJoinRequest,
+        joinedAt: Instant
     ): RollingPaperJoinCommand {
         validateShareToken(shareToken = shareToken)
         if (request.password != null && !PASSWORD_PATTERN.matches(input = request.password)) {
@@ -156,7 +158,8 @@ class RollingPaperClientValidator {
         }
         return RollingPaperJoinCommand(
             shareToken = shareToken,
-            password = request.password
+            password = request.password,
+            joinedAt = joinedAt
         )
     }
 

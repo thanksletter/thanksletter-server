@@ -24,6 +24,8 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
     companion object {
         private const val USER_SEQ = 1L
         private const val OTHER_USER_SEQ = 2L
+        private const val THIRD_USER_SEQ = 3L
+        private const val MEMO = "대학 동기"
         private const val PHONE_NUMBER = "encrypted-phone-number"
     }
 
@@ -132,5 +134,56 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
             tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
         }
         assertEquals(LOGIN_REQUIRED, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴하면 상태 메시지를 삭제한다.")
+    fun statusMessageDeletionTest() {
+        updateUserStatusMessage(
+            userSeq = USER_SEQ,
+            statusMessage = "요즘 감사한 일이 많아요"
+        )
+
+        userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertNull(findUserRow(userSeq = USER_SEQ)["status_message"])
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴하면 내가 작성한 메모와 나에 대한 메모를 삭제하고 다른 사용자 사이의 메모는 유지한다.")
+    fun friendMemoDeletionTest() {
+        insertFriends(
+            source = USER_SEQ,
+            target = OTHER_USER_SEQ,
+            deleted = false
+        )
+        insertFriends(
+            source = OTHER_USER_SEQ,
+            target = THIRD_USER_SEQ,
+            deleted = false
+        )
+        updateFriendMemo(
+            source = USER_SEQ,
+            target = OTHER_USER_SEQ,
+            memo = MEMO
+        )
+        updateFriendMemo(
+            source = OTHER_USER_SEQ,
+            target = USER_SEQ,
+            memo = MEMO
+        )
+        updateFriendMemo(
+            source = OTHER_USER_SEQ,
+            target = THIRD_USER_SEQ,
+            memo = MEMO
+        )
+
+        userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertNull(findFriendMemo(source = USER_SEQ, target = OTHER_USER_SEQ)) },
+            { assertNull(findFriendMemo(source = OTHER_USER_SEQ, target = USER_SEQ)) },
+            { assertEquals(MEMO, findFriendMemo(source = OTHER_USER_SEQ, target = THIRD_USER_SEQ)) }
+        )
     }
 }

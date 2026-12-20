@@ -24,6 +24,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import java.time.Instant
 
 class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
     val validator = RollingPaperClientValidator()
@@ -795,7 +796,8 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "참여 명령을 반환한다.") {
                 val command = validator.validateRollingPaperJoinRequest(
                     shareToken = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF",
-                    request = RollingPaperJoinRequest(password = "1234")
+                    request = RollingPaperJoinRequest(password = "1234"),
+                    joinedAt = Instant.parse("2026-12-21T12:00:00Z")
                 )
 
                 command.password shouldBe "1234"
@@ -807,7 +809,8 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                 val exception = shouldThrow<CommonException> {
                     validator.validateRollingPaperJoinRequest(
                         shareToken = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF",
-                        request = RollingPaperJoinRequest(password = "12a4")
+                        request = RollingPaperJoinRequest(password = "12a4"),
+                        joinedAt = Instant.parse("2026-12-21T12:00:00Z")
                     )
                 }
 

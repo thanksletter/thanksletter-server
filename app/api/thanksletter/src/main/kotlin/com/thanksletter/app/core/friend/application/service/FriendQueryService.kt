@@ -54,11 +54,20 @@ class FriendQueryService(
                 detailMessage = "친구 목록을 공개하지 않은 사용자입니다."
             )
         }
-        return friendSummaryQueryRepository.findActiveBySourceAndCursor(
+        val friendSummaries = friendSummaryQueryRepository.findActiveBySourceAndCursor(
             source = userSeq,
             index = cursor.index,
             size = cursor.limit
         )
+        if (tlUser.userSeq == userSeq) {
+            return friendSummaries
+        }
+        return friendSummaries.map {
+            it.copy(
+                statusMessage = null,
+                memo = null
+            )
+        }
     }
 
     @Transactional(readOnly = true)

@@ -6,7 +6,9 @@ class FriendSummaryResponse(
     val friendSeq: Long,
     val userSeq: Long,
     val nickname: String,
-    val profileImageUrl: String?
+    val profileImageUrl: String?,
+    val statusMessage: String?,
+    val memo: String?
 ) {
 
     companion object {
@@ -18,7 +20,9 @@ class FriendSummaryResponse(
                 friendSeq = friend.friendSeq,
                 userSeq = friend.userSeq,
                 nickname = friend.nickname,
-                profileImageUrl = profileImageUrl
+                profileImageUrl = profileImageUrl,
+                statusMessage = friend.statusMessage,
+                memo = friend.memo
             )
         }
     }

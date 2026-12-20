@@ -15,7 +15,7 @@ object RollingPaperPostItCommandSnippet {
 
     private const val TAG = "롤링 페이퍼 포스트잇"
     private const val CREATE_SUMMARY = "포스트잇 작성 API"
-    private const val CREATE_DESCRIPTION = "나에게 받기 주인과 함께 쓰기 멤버가 롤링 페이퍼 아이디로 포스트잇을 작성합니다. 익명으로 작성하면 작성자 이름을 익명으로 표시합니다."
+    private const val CREATE_DESCRIPTION = "롤링 페이퍼 주인과 멤버가 롤링 페이퍼 아이디로 포스트잇을 작성합니다. 다른 사용자의 나에게 받기는 포스트잇을 작성해 멤버로 등록된 사용자만 작성할 수 있고, 주인이 공유 링크를 공개 중지했거나 서로 차단한 사이면 작성할 수 없습니다. 익명으로 작성하면 작성자 이름을 익명으로 표시합니다."
     private val ROLLING_PAPER_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("rollingPaperId").description("롤링 페이퍼 아이디")
     private val CREATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("anonymous").description("익명 작성 여부"),
@@ -59,7 +59,7 @@ object RollingPaperPostItCommandSnippet {
     private const val DELETE_SUMMARY = "포스트잇 삭제 API"
     private const val DELETE_DESCRIPTION = "작성자나 롤링 페이퍼 주인이 포스트잇을 삭제합니다."
     private const val RESTORE_SUMMARY = "포스트잇 복구 API"
-    private const val RESTORE_DESCRIPTION = "삭제한 지 10초 안에 포스트잇을 복구합니다."
+    private const val RESTORE_DESCRIPTION = "삭제한 지 30초 안에 포스트잇을 복구합니다."
     private val POST_IT_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("postItId").description("포스트잇 아이디")
 
     fun createPostItCreateHandler(identifier: String): RestDocumentationResultHandler {

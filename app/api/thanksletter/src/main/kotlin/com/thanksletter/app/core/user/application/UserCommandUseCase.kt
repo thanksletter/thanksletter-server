@@ -7,6 +7,7 @@ import com.thanksletter.app.core.user.application.command.UserFriendListVisibili
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserStatusMessageUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 
@@ -33,6 +34,11 @@ interface UserCommandUseCase {
     fun updateNickname(
         tlUser: ThanksLetterUser,
         command: UserNicknameUpdateCommand
+    )
+
+    fun updateStatusMessage(
+        tlUser: ThanksLetterUser,
+        command: UserStatusMessageUpdateCommand
     )
 
     fun updateProfileImage(

@@ -1,5 +1,6 @@
 package com.thanksletter.app.test.rollingpaper.integrationtest
 
+import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
@@ -12,6 +13,7 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRe
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_JOIN_LOCKED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_PASSWORD_MISMATCH
@@ -20,10 +22,15 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeExceptio
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.ACCEPTED
 import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.PENDING
+import com.thanksletter.domain.rollingpaper.RollingPaperJoinLockPolicy.LOCK_DURATION
+import com.thanksletter.domain.rollingpaper.RollingPaperJoinLockPolicy.MAX_FAILED_ATTEMPTS
 import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.CLOSED
 import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.OPEN
+import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.lock.LockExecutor
+import com.thanksletter.modules.lock.exception.LockTypeException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.MINT
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.GRID
@@ -31,9 +38,14 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEnti
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPasswordFailureCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPasswordFailureQueryRepository
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
+import java.util.concurrent.CompletableFuture
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -45,6 +57,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.transaction.support.TransactionTemplate
 
 @DisplayName(value = "[IntegrationTest] 롤링 페이퍼 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 공유 링크 참여, 삭제, 복구, 나가기, 멤버 내보내기 통합 테스트")
 internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
@@ -57,6 +70,11 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         private const val ROLLING_PAPER_ID = "rpAbc12345"
         private const val JOIN_SHARE_TOKEN = "rpAbc12345xxxxxxxxxxxxxxxxxxxxxx"
         private const val JOIN_PASSWORD = "1234"
+        private const val WRONG_JOIN_PASSWORD = "9999"
+        private const val JOIN_LOCK_KEY_PREFIX = "rolling-paper-join:"
+        private const val CONCURRENT_REQUEST_COUNT = 5
+        private const val CONCURRENT_ROUND_COUNT = 5
+        private val JOINED_AT: Instant = Instant.parse("2026-12-21T12:00:00Z")
         private const val MISSING_ROLLING_PAPER_ID = "zZ9yY8xX7w"
         private val SHARE_TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{32}$")
         private const val UPDATED_TITLE = "개발팀 송년회"
@@ -79,6 +97,24 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var passwordEncoder: PasswordEncoder
+
+    @Autowired
+    private lateinit var lockExecutor: LockExecutor
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    private lateinit var rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository
+
+    @Autowired
+    private lateinit var rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository
+
+    @Autowired
+    private lateinit var rollingPaperPasswordFailureQueryRepository: RollingPaperPasswordFailureQueryRepository
+
+    @Autowired
+    private lateinit var rollingPaperPasswordFailureCommandRepository: RollingPaperPasswordFailureCommandRepository
 
     @Test
     @DisplayName(value = "롤링 페이퍼를 만든 사용자가 수정하면 제목, 설명, 배경이 변경된다.")
@@ -489,7 +525,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "삭제한 지 10초가 되는 시각에 복구하면 함께 쓰기가 복구된다.")
+    @DisplayName(value = "삭제한 지 30초가 되는 시각에 복구하면 함께 쓰기가 복구된다.")
     fun rollingPaperRestoreTest() {
         insertGroupRollingPaper()
         updateRollingPaperDeletion(
@@ -512,7 +548,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "나노초까지 있는 시각으로 삭제하고 정확히 10초 뒤에 복구해도 함께 쓰기가 복구된다.")
+    @DisplayName(value = "나노초까지 있는 시각으로 삭제하고 정확히 30초 뒤에 복구해도 함께 쓰기가 복구된다.")
     fun nanosecondDeletedAtRollingPaperRestoreTest() {
         insertGroupRollingPaper()
         val deletedAt = DELETED_AT.plusNanos(100)
@@ -536,7 +572,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "삭제한 지 10초가 지나서 복구하면 RollingPaperTypeException이 발생한다.")
+    @DisplayName(value = "삭제한 지 30초가 지나서 복구하면 RollingPaperTypeException이 발생한다.")
     fun expiredRollingPaperRestoreTest() {
         insertGroupRollingPaper()
         updateRollingPaperDeletion(
@@ -1032,7 +1068,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
-                password = null
+                password = null,
+                joinedAt = JOINED_AT
             )
         )
 
@@ -1061,7 +1098,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
-                password = JOIN_PASSWORD
+                password = JOIN_PASSWORD,
+                joinedAt = JOINED_AT
             )
         )
 
@@ -1093,7 +1131,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
-                    password = "9999"
+                    password = WRONG_JOIN_PASSWORD,
+                    joinedAt = JOINED_AT
                 )
             )
         }
@@ -1115,7 +1154,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
-                    password = null
+                    password = null,
+                    joinedAt = JOINED_AT
                 )
             )
         }
@@ -1137,7 +1177,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
-                    password = null
+                    password = null,
+                    joinedAt = JOINED_AT
                 )
             )
         }
@@ -1155,7 +1196,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
-                password = null
+                password = null,
+                joinedAt = JOINED_AT
             )
         )
 
@@ -1182,11 +1224,409 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
-                password = null
+                password = null,
+                joinedAt = JOINED_AT
             )
         )
 
         assertEquals(1, findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).count { it == OTHER_USER_SEQ })
+    }
+
+    @Test
+    @DisplayName(value = "내보낸 멤버가 공유 링크로 다시 참여하면 CommonException이 발생하고 멤버로 변경되지 않는다.")
+    fun removedMemberShareLinkJoinTest() {
+        val rollingPaperSeq = insertJoinableGroupRollingPaper()
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OTHER_USER_SEQ
+        )
+        rollingPaperCommandService.removeRollingPaperMember(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            memberUserSeq = OTHER_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperCommandService.joinRollingPaperByShareToken(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = createJoinCommand(
+                    password = null,
+                    joinedAt = JOINED_AT
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(listOf(OWNER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "스스로 나간 멤버는 공유 링크로 다시 참여할 수 있다.")
+    fun leaveAndShareLinkJoinTest() {
+        val rollingPaperSeq = insertJoinableGroupRollingPaper()
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OTHER_USER_SEQ
+        )
+        rollingPaperCommandService.leaveRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
+
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = createJoinCommand(
+                password = null,
+                joinedAt = JOINED_AT
+            )
+        )
+
+        assertEquals(listOf(OWNER_USER_SEQ, OTHER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq))
+    }
+
+    @Test
+    @DisplayName(value = "나가기와 내보내기를 동시에 요청해도 내보내기에 성공하면 내보낸 상태로 저장된다.")
+    fun concurrentLeaveAndRemoveTest() {
+        val rollingPaperSeq = insertGroupMembers()
+
+        val results = ConcurrencyExecutor.run(
+            tasks = listOf(
+                {
+                    rollingPaperCommandService.leaveRollingPaper(
+                        tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                        rollingPaperId = ROLLING_PAPER_ID
+                    )
+                },
+                {
+                    rollingPaperCommandService.removeRollingPaperMember(
+                        tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                        rollingPaperId = ROLLING_PAPER_ID,
+                        memberUserSeq = MEMBER_USER_SEQ
+                    )
+                }
+            )
+        )
+
+        val removedByOwner = findRollingPaperMemberRemovedByOwner(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = MEMBER_USER_SEQ
+        )
+        assertAll(
+            { assertEquals(1, results.count { it.isSuccess }) },
+            { assertEquals(results[1].isSuccess, removedByOwner) },
+            { assertEquals(listOf(OWNER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기에서 내보낸 멤버는 공유 링크로 포스트잇을 작성하면 다시 멤버가 된다.")
+    fun removedPersonalMemberSharedPostItCreateTest() {
+        val rollingPaperSeq = insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OTHER_USER_SEQ
+        )
+        rollingPaperCommandService.removeRollingPaperMember(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            memberUserSeq = OTHER_USER_SEQ
+        )
+        val removedByOwner = findRollingPaperMemberRemovedByOwner(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OTHER_USER_SEQ
+        )
+
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            command = RollingPaperSharedPostItCreateCommand(
+                shareToken = JOIN_SHARE_TOKEN,
+                anonymous = false,
+                authorName = "민서",
+                content = "올해도 고마웠어",
+                colorCode = PINK,
+                displayStyle = NOTE,
+                textSize = L,
+                positionX = 120,
+                positionY = 80,
+                width = 220,
+                height = 140,
+                rotation = -5
+            )
+        )
+
+        assertAll(
+            { assertFalse(removedByOwner) },
+            { assertEquals(listOf(OTHER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호를 3번 틀리면 3번째까지 ROLLING_PAPER_PASSWORD_MISMATCH 예외가 발생하고 30분 동안 잠그며 틀린 횟수를 0으로 초기화한다.")
+    fun thirdWrongPasswordLockTest() {
+        val rollingPaperSeq = insertPasswordGroupRollingPaper()
+
+        val codes = (1..MAX_FAILED_ATTEMPTS).map { joinWithWrongPasswordAndFindCode(userSeq = OTHER_USER_SEQ) }
+
+        val failure = findRollingPaperPasswordFailureRows(rollingPaperSeq = rollingPaperSeq).single()
+        val expectedLockedUntil = LocalDateTime.ofInstant(JOINED_AT.plus(LOCK_DURATION), UTC)
+        assertAll(
+            { assertEquals(List(MAX_FAILED_ATTEMPTS) { ROLLING_PAPER_PASSWORD_MISMATCH }, codes) },
+            { assertEquals(OTHER_USER_SEQ, failure["user_seq"]) },
+            { assertEquals(0, failure["failed_attempt_count"]) },
+            { assertEquals(expectedLockedUntil, failure["locked_until"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호를 틀려 잠긴 사용자가 30분 안에 맞는 비밀번호로 참여하면 ROLLING_PAPER_JOIN_LOCKED 예외가 발생한다.")
+    fun lockedShareLinkJoinTest() {
+        val rollingPaperSeq = insertPasswordGroupRollingPaper()
+        repeat(times = MAX_FAILED_ATTEMPTS) { joinWithWrongPasswordAndFindCode(userSeq = OTHER_USER_SEQ) }
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.joinRollingPaperByShareToken(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = createJoinCommand(
+                    password = JOIN_PASSWORD,
+                    joinedAt = JOINED_AT.plus(LOCK_DURATION).minusSeconds(1)
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_JOIN_LOCKED, exception.codeAndMessage) },
+            { assertEquals(listOf(OWNER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "잠금 시간이 지나면 맞는 비밀번호로 참여할 수 있다.")
+    fun unlockedShareLinkJoinTest() {
+        val rollingPaperSeq = insertPasswordGroupRollingPaper()
+        repeat(times = MAX_FAILED_ATTEMPTS) { joinWithWrongPasswordAndFindCode(userSeq = OTHER_USER_SEQ) }
+
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = createJoinCommand(
+                password = JOIN_PASSWORD,
+                joinedAt = JOINED_AT.plus(LOCK_DURATION)
+            )
+        )
+
+        assertEquals(listOf(OWNER_USER_SEQ, OTHER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq))
+    }
+
+    @Test
+    @DisplayName(value = "한 사용자가 잠겨도 다른 사용자는 맞는 비밀번호로 참여할 수 있다.")
+    fun otherUserLockedShareLinkJoinTest() {
+        val rollingPaperSeq = insertPasswordGroupRollingPaper()
+        repeat(times = MAX_FAILED_ATTEMPTS) { joinWithWrongPasswordAndFindCode(userSeq = MEMBER_USER_SEQ) }
+
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = createJoinCommand(
+                password = JOIN_PASSWORD,
+                joinedAt = JOINED_AT
+            )
+        )
+
+        assertEquals(listOf(OWNER_USER_SEQ, OTHER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq))
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호를 2번 틀린 뒤 맞는 비밀번호로 참여하면 틀린 횟수를 0으로 초기화한다.")
+    fun passwordFailureResetTest() {
+        val rollingPaperSeq = insertPasswordGroupRollingPaper()
+        repeat(times = MAX_FAILED_ATTEMPTS - 1) { joinWithWrongPasswordAndFindCode(userSeq = OTHER_USER_SEQ) }
+        val failedAttemptCount = findRollingPaperPasswordFailureRows(rollingPaperSeq = rollingPaperSeq).single()["failed_attempt_count"]
+
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = createJoinCommand(
+                password = JOIN_PASSWORD,
+                joinedAt = JOINED_AT
+            )
+        )
+
+        val failure = findRollingPaperPasswordFailureRows(rollingPaperSeq = rollingPaperSeq).single()
+        assertAll(
+            { assertEquals(MAX_FAILED_ATTEMPTS - 1, failedAttemptCount) },
+            { assertEquals(0, failure["failed_attempt_count"]) },
+            { assertNull(failure["locked_until"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호를 입력하지 않고 참여하면 ROLLING_PAPER_PASSWORD_MISMATCH 예외가 발생하고 틀린 횟수를 올리지 않는다.")
+    fun missingPasswordShareLinkJoinTest() {
+        val rollingPaperSeq = insertPasswordGroupRollingPaper()
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.joinRollingPaperByShareToken(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = createJoinCommand(
+                    password = null,
+                    joinedAt = JOINED_AT
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_PASSWORD_MISMATCH, exception.codeAndMessage) },
+            { assertTrue(findRollingPaperPasswordFailureRows(rollingPaperSeq = rollingPaperSeq).isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "틀린 비밀번호로 동시에 여러 번 참여해도 3번까지만 비밀번호를 확인한다.")
+    fun concurrentWrongPasswordLockTest() {
+        val rollingPaperSeq = insertPasswordGroupRollingPaper()
+
+        val results = (1..CONCURRENT_ROUND_COUNT).flatMap {
+            ConcurrencyExecutor.run(
+                tasks = List(size = CONCURRENT_REQUEST_COUNT) {
+                    {
+                        rollingPaperFacade.joinRollingPaperByShareToken(
+                            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                            command = createJoinCommand(
+                                password = WRONG_JOIN_PASSWORD,
+                                joinedAt = JOINED_AT
+                            )
+                        )
+                    }
+                }
+            )
+        }
+
+        val exceptions = results.map { it.exceptionOrNull() }
+        val mismatchCount = exceptions.count { it is RollingPaperTypeException && it.codeAndMessage == ROLLING_PAPER_PASSWORD_MISMATCH }
+        val failure = findRollingPaperPasswordFailureRows(rollingPaperSeq = rollingPaperSeq).single()
+        assertAll(
+            { assertEquals(MAX_FAILED_ATTEMPTS, mismatchCount) },
+            { assertTrue(exceptions.all { it is RollingPaperTypeException || it is LockTypeException }) },
+            { assertEquals(LocalDateTime.ofInstant(JOINED_AT.plus(LOCK_DURATION), UTC), failure["locked_until"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "같은 함께 쓰기의 참여 요청을 처리하는 동안 재발급한 공유 링크로 참여하면 LockTypeException이 발생한다.")
+    fun reissuedShareLinkJoinLockTest() {
+        insertPasswordGroupRollingPaper()
+        val shareToken = rollingPaperCommandService.reissueRollingPaperShareToken(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
+
+        lockExecutor.executeWithLockWithoutWait(key = "$JOIN_LOCK_KEY_PREFIX$OTHER_USER_SEQ:$ROLLING_PAPER_ID") {
+            assertThrows<LockTypeException> {
+                rollingPaperFacade.joinRollingPaperByShareToken(
+                    tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                    command = createJoinCommand(
+                        password = JOIN_PASSWORD,
+                        joinedAt = JOINED_AT
+                    ).copy(shareToken = shareToken)
+                )
+            }
+        }
+    }
+
+    @Test
+    @DisplayName(value = "다른 요청이 커밋한 참여 잠금은 같은 트랜잭션에서 먼저 조회한 뒤에도 최신 값으로 확인한다.")
+    fun committedJoinLockCheckTest() {
+        val rollingPaperSeq = insertPasswordGroupRollingPaper()
+
+        val lockedAttemptCount = transactionTemplate.execute {
+            rollingPaperPasswordFailureQueryRepository.findLockedUntilByRollingPaperSeqAndUserSeq(
+                rollingPaperSeq = rollingPaperSeq,
+                userSeq = OTHER_USER_SEQ
+            )
+            CompletableFuture.runAsync {
+                repeat(times = MAX_FAILED_ATTEMPTS) { joinWithWrongPasswordAndFindCode(userSeq = OTHER_USER_SEQ) }
+            }.get()
+            rollingPaperPasswordFailureCommandRepository.updateLockedAttemptAtByRollingPaperSeqAndUserSeq(
+                rollingPaperSeq = rollingPaperSeq,
+                userSeq = OTHER_USER_SEQ,
+                attemptedAt = LocalDateTime.ofInstant(JOINED_AT, UTC)
+            )
+        }
+
+        assertEquals(1L, lockedAttemptCount)
+    }
+
+    @Test
+    @DisplayName(value = "다른 요청이 멤버를 내보낸 뒤에는 먼저 조회한 나간 멤버 정보로 다시 참여할 수 없다.")
+    fun committedRemoveRejoinTest() {
+        val rollingPaperSeq = insertJoinableGroupRollingPaper()
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = OTHER_USER_SEQ
+        )
+        rollingPaperCommandService.leaveRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
+
+        val rejoinedCount = transactionTemplate.execute {
+            rollingPaperMemberQueryRepository.findByRollingPaperSeqAndUserSeq(
+                rollingPaperSeq = rollingPaperSeq,
+                userSeq = OTHER_USER_SEQ
+            )
+            CompletableFuture.runAsync {
+                updateRollingPaperMemberRemovedByOwner(
+                    rollingPaperSeq = rollingPaperSeq,
+                    userSeq = OTHER_USER_SEQ
+                )
+            }.get()
+            rollingPaperMemberCommandRepository.rejoinLeftMemberByRollingPaperSeqAndUserSeq(
+                rollingPaperSeq = rollingPaperSeq,
+                userSeq = OTHER_USER_SEQ
+            )
+        }
+
+        assertAll(
+            { assertEquals(0L, rejoinedCount) },
+            { assertEquals(listOf(OWNER_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+        )
+    }
+
+    private fun joinWithWrongPasswordAndFindCode(userSeq: Long): CodeAndMessage {
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.joinRollingPaperByShareToken(
+                tlUser = createThanksLetterUser(userSeq = userSeq),
+                command = createJoinCommand(
+                    password = WRONG_JOIN_PASSWORD,
+                    joinedAt = JOINED_AT
+                )
+            )
+        }
+        return exception.codeAndMessage
+    }
+
+    private fun createJoinCommand(
+        password: String?,
+        joinedAt: Instant
+    ): RollingPaperJoinCommand {
+        return RollingPaperJoinCommand(
+            shareToken = JOIN_SHARE_TOKEN,
+            password = password,
+            joinedAt = joinedAt
+        )
+    }
+
+    private fun insertPasswordGroupRollingPaper(): Long {
+        val rollingPaperSeq = insertJoinableGroupRollingPaper()
+        updateRollingPaperPasswordHash(
+            rollingPaperId = ROLLING_PAPER_ID,
+            passwordHash = passwordEncoder.encode(JOIN_PASSWORD)!!
+        )
+        return rollingPaperSeq
     }
 
     private fun insertJoinableGroupRollingPaper(): Long {

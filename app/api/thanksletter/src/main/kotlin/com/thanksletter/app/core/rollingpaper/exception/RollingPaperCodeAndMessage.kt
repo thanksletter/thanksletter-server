@@ -1,5 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.exception
 
+import com.thanksletter.domain.rollingpaper.RollingPaperJoinLockPolicy.LOCK_DURATION
+import com.thanksletter.domain.rollingpaper.RollingPaperJoinLockPolicy.MAX_FAILED_ATTEMPTS
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 
 enum class RollingPaperCodeAndMessage(
@@ -61,5 +63,9 @@ enum class RollingPaperCodeAndMessage(
     ROLLING_PAPER_INVITATION_ALREADY_HANDLED(
         code = 409,
         message = "이미 처리한 롤링 페이퍼 초대입니다."
+    ),
+    ROLLING_PAPER_JOIN_LOCKED(
+        code = 429,
+        message = "비밀번호를 ${MAX_FAILED_ATTEMPTS}번 틀려 ${LOCK_DURATION.toMinutes()}분 동안 참여할 수 없습니다."
     )
 }

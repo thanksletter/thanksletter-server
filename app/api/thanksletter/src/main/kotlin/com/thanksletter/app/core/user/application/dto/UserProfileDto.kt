@@ -3,6 +3,7 @@ package com.thanksletter.app.core.user.application.dto
 import com.thanksletter.app.core.user.application.RandomNicknameGenerator
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity
 import com.thanksletter.storage.rdb.core.user.entity.UserSocialAccountJpaEntity
+import java.time.LocalDateTime
 
 data class UserProfileDto(
     val userSeq: Long,
@@ -17,7 +18,9 @@ data class UserProfileDto(
     val friendRequestNotification: Boolean,
     val postItNotification: Boolean,
     val phoneVerified: Boolean,
-    val termsAgreed: Boolean
+    val termsAgreed: Boolean,
+    val statusMessage: String?,
+    val joinedAt: LocalDateTime
 ) {
 
     companion object {
@@ -39,7 +42,9 @@ data class UserProfileDto(
                 friendRequestNotification = user.friendRequestNotification,
                 postItNotification = user.postItNotification,
                 phoneVerified = user.phoneVerified,
-                termsAgreed = termsAgreed
+                termsAgreed = termsAgreed,
+                statusMessage = user.statusMessage,
+                joinedAt = user.createdAt!!
             )
         }
     }
