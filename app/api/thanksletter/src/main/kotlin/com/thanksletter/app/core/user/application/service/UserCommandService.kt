@@ -2,6 +2,8 @@ package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.command.ImageAttachCommand
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
 import com.thanksletter.app.core.user.application.RandomNicknameGenerator
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.ProfileImageUpdateCommand
@@ -40,7 +42,8 @@ class UserCommandService(
     private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository,
     private val userTermsAgreementCommandRepository: UserTermsAgreementCommandRepository,
     private val userTermsAgreementQueryRepository: UserTermsAgreementQueryRepository,
-    private val imageCommandService: ImageCommandUseCase
+    private val imageCommandService: ImageCommandUseCase,
+    private val rollingPaperCommandService: RollingPaperCommandUseCase
 ) : UserCommandUseCase {
 
     companion object {
@@ -207,6 +210,9 @@ class UserCommandService(
             agreedVersionsByCode = agreedVersionsByCode
         )
         userTermsAgreementCommandRepository.saveAll(userTermsAgreements = userTermsAgreements)
+        rollingPaperCommandService.createPersonalRollingPaperIfAbsent(
+            command = PersonalRollingPaperCreateCommand(userSeq = tlUser.userSeq)
+        )
     }
 
     @Transactional

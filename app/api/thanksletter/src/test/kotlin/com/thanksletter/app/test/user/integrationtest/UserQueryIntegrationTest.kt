@@ -267,6 +267,11 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             authorUserSeq = null
         )
         updatePostItHidden(postItId = "postit0001")
+        insertPostIt(
+            postItId = "postit0003",
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = BLOCKED_USER_SEQ
+        )
         val groupRollingPaperSeq = insertRollingPaper(
             rollingPaperId = "group00001",
             userSeq = USER_SEQ,
@@ -513,6 +518,33 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             { assertNull(userPreview.nickname) },
             { assertNull(userPreview.profileImageUrl) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "차단한 사용자의 익명 포스트잇은 작성자를 알 수 없도록 개수에 포함한다.")
+    fun blockedAnonymousPostItStatsTest() {
+        insertUserBlock(
+            blockerUserSeq = USER_SEQ,
+            blockedUserSeq = BLOCKED_USER_SEQ
+        )
+        val rollingPaperSeq = insertRollingPaper(
+            rollingPaperId = "mine000001",
+            userSeq = USER_SEQ,
+            deleted = false
+        )
+        insertPostIt(
+            postItId = "postit0001",
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = BLOCKED_USER_SEQ
+        )
+        jdbcTemplate.update(
+            "UPDATE rolling_paper_post_it SET author_name = '익명' WHERE id = ?",
+            "postit0001"
+        )
+
+        val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertEquals(1L, userStats.postItCount)
     }
 
     private fun insertUserWithUid(

@@ -48,7 +48,8 @@ internal class GuestNoteCommandApiDocumentationTest : DocumentationTestBase() {
             content = "늘 도와줘서 고마워",
             signature = "지민",
             password = "pass1234",
-            fileIds = listOf("0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b")
+            fileIds = listOf("0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"),
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
         )
     }
 

@@ -115,11 +115,13 @@ class NoteFacade(
 
     fun findReceivedNoteDetail(
         tlUser: ThanksLetterUser,
-        noteSeq: Long
+        noteSeq: Long,
+        now: Instant
     ): NoteReceivedDetailResultDto {
         val note = noteQueryService.findReceivedNoteDetailByNoteSeq(
             tlUser = tlUser,
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = now
         )
         val photos = findPhotos(
             imageType = NOTE,
@@ -133,11 +135,13 @@ class NoteFacade(
 
     fun findSentNoteDetail(
         tlUser: ThanksLetterUser,
-        noteSeq: Long
+        noteSeq: Long,
+        now: Instant
     ): NoteSentDetailResultDto {
         val note = noteQueryService.findSentNoteDetailByNoteSeq(
             tlUser = tlUser,
-            noteSeq = noteSeq
+            noteSeq = noteSeq,
+            now = now
         )
         val photos = findPhotos(
             imageType = NOTE,
