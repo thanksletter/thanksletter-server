@@ -897,6 +897,80 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
     }
 
+    @Test
+    @DisplayName(value = "목록을 조회하면 롤링 페이퍼마다 주인 여부, 주인 닉네임, 삭제되거나 숨김 처리되지 않은 포스트잇을 작성 순서대로 응답한다.")
+    fun rollingPaperSummariesPostItsTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
+        insertUserSocialAccount(
+            userSeq = OTHER_USER_SEQ,
+            nickname = "나래"
+        )
+        val groupRollingPaperSeq = insertGroupRollingPaper(rollingPaperId = FIRST_GROUP_ROLLING_PAPER_ID)
+        insertPostIt(
+            postItId = FRIEND_POST_IT_ID,
+            rollingPaperSeq = groupRollingPaperSeq,
+            authorUserSeq = OWNER_USER_SEQ
+        )
+        insertPostIt(
+            postItId = VISIBLE_POST_IT_ID,
+            rollingPaperSeq = groupRollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        insertPostIt(
+            postItId = DELETED_POST_IT_ID,
+            rollingPaperSeq = groupRollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        updatePostItDeletion(
+            postItId = DELETED_POST_IT_ID,
+            deletedAt = DELETED_AT
+        )
+        insertPostIt(
+            postItId = HIDDEN_POST_IT_ID,
+            rollingPaperSeq = groupRollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        updatePostItHidden(postItId = HIDDEN_POST_IT_ID)
+
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(true, false), rollingPaperSummaries.map { it.owner }) },
+            { assertEquals(listOf("가람", "나래"), rollingPaperSummaries.map { it.ownerNickname }) },
+            { assertEquals(listOf(emptyList(), listOf(FRIEND_POST_IT_ID, VISIBLE_POST_IT_ID)), rollingPaperSummaries.map { summary -> summary.postIts.map { it.postItId } }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴한 사용자의 롤링 페이퍼는 목록에서 주인 닉네임을 빈 값으로 응답한다.")
+    fun withdrawnOwnerRollingPaperSummariesTest() {
+        insertUserSocialAccount(
+            userSeq = OTHER_USER_SEQ,
+            nickname = "나래"
+        )
+        updateUserDeleted(userSeq = OTHER_USER_SEQ)
+        insertGroupRollingPaper(rollingPaperId = FIRST_GROUP_ROLLING_PAPER_ID)
+
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertEquals("", rollingPaperSummaries.last().ownerNickname)
+    }
+
     private fun insertGroupRollingPaper(rollingPaperId: String): Long {
         val groupRollingPaperSeq = insertRollingPaper(
             rollingPaperId = rollingPaperId,
