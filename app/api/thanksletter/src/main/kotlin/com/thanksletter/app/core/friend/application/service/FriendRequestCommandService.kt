@@ -255,6 +255,7 @@ class FriendRequestCommandService(
                 detailMessage = "친구 요청을 처리할 권한이 없습니다."
             )
         }
+        friendRequestCommandRepository.refreshWithLock(friendRequest = friendRequest)
         if (!friendRequest.isPending()) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_ALREADY_HANDLED)
         }

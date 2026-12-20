@@ -7,6 +7,7 @@ import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteAcceptR
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator
+import com.thanksletter.app.core.note.presentation.NoteClientValidator
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.CONTENT_MAX_LENGTH
@@ -16,7 +17,9 @@ import java.time.Instant
 import org.springframework.stereotype.Component
 
 @Component
-class GuestNoteClientValidator {
+class GuestNoteClientValidator(
+    private val noteClientValidator: NoteClientValidator
+) {
 
     companion object {
         const val CONTENT_EMPTY_MESSAGE = "쪽지 본문을 입력해 주세요."
@@ -69,7 +72,8 @@ class GuestNoteClientValidator {
             signature = signature,
             password = password,
             fileIds = fileIds,
-            sentAt = sentAt
+            sentAt = sentAt,
+            draftId = request.draftId?.let { noteClientValidator.validateNoteDraftId(draftId = it) }
         )
     }
 

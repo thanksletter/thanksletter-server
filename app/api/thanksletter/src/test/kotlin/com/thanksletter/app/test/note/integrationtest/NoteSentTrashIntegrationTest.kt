@@ -174,7 +174,8 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
                 assertThrows(NoteNotFoundException::class.java) {
                     noteQueryService.findSentNoteDetailByNoteSeq(
                         tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                        noteSeq = noteSeq
+                        noteSeq = noteSeq,
+                        now = NOW
                     )
                 }
             }

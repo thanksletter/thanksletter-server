@@ -224,7 +224,8 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
 
         val detail = noteFacade.findReceivedNoteDetail(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            noteSeq = result.noteSeq
+            noteSeq = result.noteSeq,
+            now = ACCEPTED_AT
         )
 
         assertAll(

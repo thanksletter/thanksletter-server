@@ -18,6 +18,28 @@ internal class GuestNoteCommandJpaDao(
         return guestNote
     }
 
+    override fun changeUnacceptedByGuestNoteSeq(
+        guestNoteSeq: Long,
+        content: String,
+        signature: String,
+        passwordHash: String,
+        changedAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(g)
+            .set(g.content, content)
+            .set(g.signature, signature)
+            .set(g.passwordHash, passwordHash)
+            .set(g._failedAttemptCount, 0)
+            .setNull(g._lockedUntil)
+            .set(g._lastModifiedAt, changedAt)
+            .where(
+                g.seq.eq(guestNoteSeq),
+                g._deleted.isFalse,
+                g._acceptedUserSeq.isNull
+            )
+            .execute()
+    }
+
     override fun increaseFailedAttemptCountByGuestNoteSeq(
         guestNoteSeq: Long,
         failedAt: LocalDateTime
@@ -66,9 +88,10 @@ internal class GuestNoteCommandJpaDao(
             .execute()
     }
 
-    override fun claimByGuestNoteSeqAndAcceptedUserSeq(
+    override fun claimByGuestNoteSeqAndPasswordHash(
         guestNoteSeq: Long,
         acceptedUserSeq: Long,
+        passwordHash: String,
         acceptedAt: LocalDateTime
     ): Long {
         return queryFactory.update(g)
@@ -78,6 +101,7 @@ internal class GuestNoteCommandJpaDao(
             .where(
                 g.seq.eq(guestNoteSeq),
                 g._deleted.isFalse,
+                g.passwordHash.eq(passwordHash),
                 g._acceptedUserSeq.isNull
             )
             .execute()

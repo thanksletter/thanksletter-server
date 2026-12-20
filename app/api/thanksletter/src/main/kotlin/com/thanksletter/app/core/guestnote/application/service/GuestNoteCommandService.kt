@@ -8,7 +8,9 @@ import com.thanksletter.app.core.guestnote.application.command.GuestNoteTransfer
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteAcceptResultDto
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_ALREADY_ACCEPTED
+import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_EXPIRED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_NOT_FOUND
+import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_SENDER_SELF
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.GuestNoteTransferQueryRepository
@@ -28,6 +30,7 @@ import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.LINK_TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.guestnote.repository.GuestNoteCommandRepository
+import com.thanksletter.storage.rdb.core.guestnote.repository.GuestNoteQueryRepository
 import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDateTime
@@ -42,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class GuestNoteCommandService(
     private val guestNoteCommandRepository: GuestNoteCommandRepository,
+    private val guestNoteQueryRepository: GuestNoteQueryRepository,
     private val guestNoteTransferQueryRepository: GuestNoteTransferQueryRepository,
     private val imageCommandService: ImageCommandUseCase,
     private val friendRequestCommandService: FriendRequestCommandUseCase,
@@ -65,19 +69,31 @@ class GuestNoteCommandService(
         command: GuestNoteSendCommand
     ): GuestNoteSendResultDto {
         val senderUserSeq = tlUser.userSeq
-        val expiresAt = GuestNoteLinkPolicy.calculateExpiresAt(now = command.sentAt).truncatedTo(SECONDS)
-        val passwordHash = passwordEncoder.encode(command.password)
-        val guestNote = guestNoteCommandRepository.save(
-            guestNote = GuestNoteJpaEntity(
+        val savedGuestNote = command.draftId?.let {
+            guestNoteQueryRepository.findBySenderUserSeqAndDraftId(
                 senderUserSeq = senderUserSeq,
-                content = command.content,
-                signature = command.signature,
-                passwordHash = passwordHash,
-                linkToken = generateLinkToken(),
-                expiresAt = LocalDateTime.ofInstant(expiresAt, UTC)
+                draftId = it
             )
-        )
+        }
+        val guestNote = if (savedGuestNote == null) {
+            createGuestNote(
+                senderUserSeq = senderUserSeq,
+                command = command
+            )
+        } else {
+            changeGuestNote(
+                guestNote = savedGuestNote,
+                command = command
+            )
+            savedGuestNote
+        }
         val guestNoteSeq = guestNote.seq!!
+        command.draftId?.let {
+            noteCommandService.deleteNoteDraft(
+                tlUser = tlUser,
+                draftId = it
+            )
+        }
         imageCommandService.attachImages(
             userSeq = senderUserSeq,
             command = ImageAttachCommand(
@@ -89,7 +105,7 @@ class GuestNoteCommandService(
         return GuestNoteSendResultDto(
             guestNoteSeq = guestNoteSeq,
             linkToken = guestNote.linkToken,
-            expiresAt = expiresAt
+            expiresAt = guestNote.expiresAt.toInstant(UTC)
         )
     }
 
@@ -110,13 +126,17 @@ class GuestNoteCommandService(
         if (guestNote.isSentBy(userSeq = recipientUserSeq)) {
             throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_SENDER_SELF)
         }
-        val claimed = guestNoteCommandRepository.claimByGuestNoteSeqAndAcceptedUserSeq(
+        val claimed = guestNoteCommandRepository.claimByGuestNoteSeqAndPasswordHash(
             guestNoteSeq = guestNoteSeq,
             acceptedUserSeq = recipientUserSeq,
+            passwordHash = command.verifiedPasswordHash,
             acceptedAt = LocalDateTime.ofInstant(command.acceptedAt.truncatedTo(SECONDS), UTC)
         )
         if (claimed == 0L) {
             val latestGuestNote = findGuestNoteByGuestNoteSeq(guestNoteSeq = guestNoteSeq)
+            if (!latestGuestNote.isAccepted()) {
+                throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_PASSWORD_MISMATCH)
+            }
             return createAcceptedResult(
                 guestNote = latestGuestNote,
                 recipientUserSeq = recipientUserSeq
@@ -177,6 +197,53 @@ class GuestNoteCommandService(
         guestNoteCommandRepository.resetFailedAttemptCountByGuestNoteSeq(
             guestNoteSeq = guestNoteSeq,
             resetAt = LocalDateTime.ofInstant(resetAt.truncatedTo(SECONDS), UTC)
+        )
+    }
+
+    private fun createGuestNote(
+        senderUserSeq: Long,
+        command: GuestNoteSendCommand
+    ): GuestNoteJpaEntity {
+        val expiresAt = GuestNoteLinkPolicy.calculateExpiresAt(now = command.sentAt).truncatedTo(SECONDS)
+        return guestNoteCommandRepository.save(
+            guestNote = GuestNoteJpaEntity(
+                senderUserSeq = senderUserSeq,
+                draftId = command.draftId,
+                content = command.content,
+                signature = command.signature,
+                passwordHash = passwordEncoder.encode(command.password),
+                linkToken = generateLinkToken(),
+                expiresAt = LocalDateTime.ofInstant(expiresAt, UTC)
+            )
+        )
+    }
+
+    private fun changeGuestNote(
+        guestNote: GuestNoteJpaEntity,
+        command: GuestNoteSendCommand
+    ) {
+        val guestNoteSeq = guestNote.seq!!
+        val changedAt = command.sentAt.truncatedTo(SECONDS)
+        val expired = GuestNoteLinkPolicy.isExpired(
+            expiresAt = guestNote.expiresAt.toInstant(UTC),
+            now = changedAt
+        )
+        if (expired) {
+            throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_EXPIRED)
+        }
+        val changed = guestNoteCommandRepository.changeUnacceptedByGuestNoteSeq(
+            guestNoteSeq = guestNoteSeq,
+            content = command.content,
+            signature = command.signature,
+            passwordHash = passwordEncoder.encode(command.password),
+            changedAt = LocalDateTime.ofInstant(changedAt, UTC)
+        )
+        if (changed == 0L) {
+            throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_ALREADY_ACCEPTED)
+        }
+        imageCommandService.deleteImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = guestNoteSeq
         )
     }
 
