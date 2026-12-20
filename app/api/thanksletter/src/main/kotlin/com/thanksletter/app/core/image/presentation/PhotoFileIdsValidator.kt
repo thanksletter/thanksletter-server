@@ -11,11 +11,23 @@ object PhotoFileIdsValidator {
     private val FILE_ID_PATTERN = Regex(pattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
     fun validateFileIds(fileIds: List<String>?): List<String> {
+        return validateFileIds(
+            fileIds = fileIds,
+            maxCount = MAX_COUNT,
+            tooManyMessage = FILE_IDS_TOO_MANY_MESSAGE
+        )
+    }
+
+    fun validateFileIds(
+        fileIds: List<String>?,
+        maxCount: Int,
+        tooManyMessage: String
+    ): List<String> {
         val distinctFileIds = fileIds.orEmpty().distinct()
-        if (MAX_COUNT < distinctFileIds.size) {
+        if (maxCount < distinctFileIds.size) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
-                detailMessage = FILE_IDS_TOO_MANY_MESSAGE
+                detailMessage = tooManyMessage
             )
         }
         if (distinctFileIds.any { !FILE_ID_PATTERN.matches(input = it) }) {
