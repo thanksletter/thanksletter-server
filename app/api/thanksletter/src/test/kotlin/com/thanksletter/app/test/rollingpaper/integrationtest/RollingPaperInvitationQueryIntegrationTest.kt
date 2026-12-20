@@ -5,6 +5,8 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitation
 import com.thanksletter.app.core.rollingpaper.persistence.dto.RollingPaperInvitationSummaryDto
 import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.DECLINED
 import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.PENDING
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
+import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertAll
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
 @DisplayName(value = "[IntegrationTest] 롤링 페이퍼 받은 초대 조회 통합 테스트")
@@ -21,6 +24,7 @@ internal class RollingPaperInvitationQueryIntegrationTest : DatabaseTestBase() {
         private const val INVITER_USER_SEQ = 1L
         private const val INVITEE_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
+        private const val DECLINED_USER_SEQ = 4L
         private const val FIRST_ROLLING_PAPER_ID = "rpFir12345"
         private const val SECOND_ROLLING_PAPER_ID = "rpSec12345"
         private const val INVITER_NICKNAME = "초대한 사람"
@@ -104,6 +108,49 @@ internal class RollingPaperInvitationQueryIntegrationTest : DatabaseTestBase() {
         val invitations = findReceivedInvitations()
 
         assertEquals(0, invitations.size)
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버는 수락을 기다리는 초대의 초대받은 사람 번호를 최신순으로 조회한다.")
+    fun pendingInviteeFindTest() {
+        insertUserSocialAccount(
+            userSeq = OTHER_USER_SEQ,
+            nickname = "다른 사람"
+        )
+        insertInvitation(
+            rollingPaperSeq = firstRollingPaperSeq,
+            status = PENDING.name
+        )
+        insertRollingPaperInvitation(
+            rollingPaperSeq = firstRollingPaperSeq,
+            inviterUserSeq = INVITER_USER_SEQ,
+            inviteeUserSeq = DECLINED_USER_SEQ,
+            status = DECLINED.name
+        )
+        insertInvitation(
+            rollingPaperSeq = secondRollingPaperSeq,
+            status = PENDING.name
+        )
+
+        val inviteeUserSeqs = rollingPaperInvitationQueryService.findPendingRollingPaperInviteeUserSeqs(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = FIRST_ROLLING_PAPER_ID
+        )
+
+        assertEquals(listOf(INVITEE_USER_SEQ), inviteeUserSeqs)
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 초대 목록을 조회하면 예외가 발생한다.")
+    fun pendingInviteeForbiddenTest() {
+        val exception = assertThrows<CommonException> {
+            rollingPaperInvitationQueryService.findPendingRollingPaperInviteeUserSeqs(
+                tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ),
+                rollingPaperId = FIRST_ROLLING_PAPER_ID
+            )
+        }
+
+        assertEquals(FORBIDDEN, exception.codeAndMessage)
     }
 
     private fun insertGroupRollingPaper(rollingPaperId: String): Long {
