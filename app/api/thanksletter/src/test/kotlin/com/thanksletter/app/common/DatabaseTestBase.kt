@@ -77,6 +77,7 @@ abstract class DatabaseTestBase {
             "short_url",
             "rolling_paper",
             "rolling_paper_member",
+            "rolling_paper_password_failure",
             "rolling_paper_invitation",
             "rolling_paper_post_it",
             "rolling_paper_post_it_report",
@@ -288,6 +289,36 @@ abstract class DatabaseTestBase {
             "UPDATE rolling_paper_member SET deleted = TRUE WHERE rolling_paper_seq = ? AND user_seq = ?",
             rollingPaperSeq,
             userSeq
+        )
+    }
+
+    protected fun updateRollingPaperMemberRemovedByOwner(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ) {
+        jdbcTemplate.update(
+            "UPDATE rolling_paper_member SET deleted = TRUE, removed_by_owner = TRUE WHERE rolling_paper_seq = ? AND user_seq = ?",
+            rollingPaperSeq,
+            userSeq
+        )
+    }
+
+    protected fun findRollingPaperMemberRemovedByOwner(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ): Boolean {
+        return jdbcTemplate.queryForObject(
+            "SELECT removed_by_owner FROM rolling_paper_member WHERE rolling_paper_seq = ? AND user_seq = ?",
+            Boolean::class.java,
+            rollingPaperSeq,
+            userSeq
+        )!!
+    }
+
+    protected fun findRollingPaperPasswordFailureRows(rollingPaperSeq: Long): List<Map<String, Any?>> {
+        return jdbcTemplate.queryForList(
+            "SELECT * FROM rolling_paper_password_failure WHERE rolling_paper_seq = ? ORDER BY user_seq",
+            rollingPaperSeq
         )
     }
 
