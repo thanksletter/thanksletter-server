@@ -44,7 +44,10 @@ interface NoteCommandUseCase {
         deletedAt: Instant
     )
 
-    fun deleteNoteDraft(tlUser: ThanksLetterUser)
+    fun deleteNoteDraft(
+        tlUser: ThanksLetterUser,
+        draftId: String
+    )
 
     fun saveNoteDraft(
         tlUser: ThanksLetterUser,
