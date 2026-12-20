@@ -7,6 +7,7 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUN
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.persistence.UserStatsQueryRepository
 import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
+import com.thanksletter.domain.notification.NotificationType
 import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -53,6 +54,15 @@ class UserQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun isNotificationDisabledByUserSeqAndType(
+        userSeq: Long,
+        type: NotificationType
+    ): Boolean {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
+        return user?.isNotificationEnabled(type = type) == false
+    }
+
+    @Transactional(readOnly = true)
     override fun existsBlockByBlockerAndBlocked(
         blockerUserSeq: Long,
         blockedUserSeq: Long
@@ -61,6 +71,11 @@ class UserQueryService(
             blockerUserSeq = blockerUserSeq,
             blockedUserSeq = blockedUserSeq
         )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findBlockedUserSeqsByBlockerUserSeq(blockerUserSeq: Long): Set<Long> {
+        return userBlockQueryRepository.findActiveBlockedUserSeqsByBlockerUserSeq(blockerUserSeq = blockerUserSeq).toSet()
     }
 
     @Transactional(readOnly = true)

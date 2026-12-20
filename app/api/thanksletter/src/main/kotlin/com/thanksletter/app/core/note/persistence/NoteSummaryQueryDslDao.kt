@@ -78,6 +78,21 @@ internal class NoteSummaryQueryDslDao(
             .fetch()
     }
 
+    override fun countUnreadReceivedByRecipientUserSeq(recipientUserSeq: Long): Long {
+        return queryFactory.select(n.seq.count())
+            .from(n)
+            .where(
+                n.recipientUserSeq.eq(recipientUserSeq),
+                n._deleted.isFalse,
+                n._recipientTrashedAt.isNull,
+                n._recipientDeletedAt.isNull,
+                n._reportedAt.isNull,
+                n._readAt.isNull,
+                existsBlock(blockerUserSeq = recipientUserSeq, blockedUserSeq = n.senderUserSeq).not()
+            )
+            .fetchOne() ?: 0L
+    }
+
     override fun findReceivedDetailByNoteSeqAndRecipientUserSeq(
         noteSeq: Long,
         recipientUserSeq: Long

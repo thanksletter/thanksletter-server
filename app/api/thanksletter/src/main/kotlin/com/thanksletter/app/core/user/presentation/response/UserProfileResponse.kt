@@ -11,6 +11,9 @@ class UserProfileResponse(
     val profileImageFileId: String?,
     val friendListPublic: Boolean,
     val invitationAutoFriend: Boolean,
+    val noteNotification: Boolean,
+    val friendRequestNotification: Boolean,
+    val postItNotification: Boolean,
     val phoneVerified: Boolean,
     val termsAgreed: Boolean
 ) {
@@ -26,6 +29,9 @@ class UserProfileResponse(
                 profileImageFileId = userProfile.profileImageFileId,
                 friendListPublic = userProfile.friendListPublic,
                 invitationAutoFriend = userProfile.invitationAutoFriend,
+                noteNotification = userProfile.noteNotification,
+                friendRequestNotification = userProfile.friendRequestNotification,
+                postItNotification = userProfile.postItNotification,
                 phoneVerified = userProfile.phoneVerified,
                 termsAgreed = userProfile.termsAgreed
             )

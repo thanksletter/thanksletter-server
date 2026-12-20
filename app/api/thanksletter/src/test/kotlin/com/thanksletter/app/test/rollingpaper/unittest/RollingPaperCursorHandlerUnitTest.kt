@@ -20,11 +20,13 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.verify
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.springframework.web.socket.CloseStatus
 import org.springframework.web.socket.TextMessage
@@ -36,16 +38,18 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
     val objectMapper = jacksonObjectMapper()
     val sendTimeoutMillis = 1_000L
     val messageCountLimit = 20
+    val userConnectionCountLimit = 10
 
     fun createSession(
         sessionId: String,
-        userSeq: Long
+        userSeq: Long,
+        connectedRollingPaperId: String = rollingPaperId
     ): WebSocketSession {
         val session = mockk<WebSocketSession>(relaxed = true)
         every { session.id } returns sessionId
         every { session.isOpen } returns true
         every { session.attributes } returns mutableMapOf<String, Any>(
-            ROLLING_PAPER_ID_ATTRIBUTE to rollingPaperId,
+            ROLLING_PAPER_ID_ATTRIBUTE to connectedRollingPaperId,
             USER_SEQ_ATTRIBUTE to userSeq,
             LOGIN_SESSION_ID_ATTRIBUTE to "login-$sessionId"
         )
@@ -198,6 +202,179 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
                         sessionId = "login-member"
                     )
                 }
+            }
+        }
+    }
+
+    describe("롤링 페이퍼 커서 공유 연결 개수 제한") {
+        context("한 사용자의 연결이 허용된 개수를 초과하면") {
+            it("롤링 페이퍼가 달라도 가장 먼저 활성화된 연결만 종료한다.") {
+                val sessions = (1..userConnectionCountLimit + 1).map {
+                    createSession(
+                        sessionId = "session-$it",
+                        userSeq = 1L,
+                        connectedRollingPaperId = "rollingPaper-$it"
+                    )
+                }
+
+                sessions.forEach { handler.afterConnectionEstablished(it) }
+
+                verify(exactly = 1) { sessions.first().close(CloseStatus.POLICY_VIOLATION) }
+                sessionRegistry.findAllConnections().map { it.id } shouldContainExactlyInAnyOrder sessions.drop(1).map { it.id }
+            }
+
+            it("다른 사용자의 연결은 유지한다.") {
+                val otherSession = createSession(
+                    sessionId = "other",
+                    userSeq = 2L
+                )
+                handler.afterConnectionEstablished(otherSession)
+
+                repeat(userConnectionCountLimit + 1) {
+                    handler.afterConnectionEstablished(
+                        createSession(
+                            sessionId = "session-$it",
+                            userSeq = 1L
+                        )
+                    )
+                }
+
+                verify(exactly = 0) { otherSession.close(any()) }
+            }
+        }
+
+        context("한 사용자가 허용된 개수보다 많은 연결을 동시에 등록하면") {
+            it("허용된 개수만 유지한다.") {
+                val sessions = (1..userConnectionCountLimit * 5).map {
+                    createSession(
+                        sessionId = "session-$it",
+                        userSeq = 1L
+                    )
+                }
+                val executor = Executors.newFixedThreadPool(sessions.size)
+                val ready = CountDownLatch(1)
+
+                try {
+                    val registrations = sessions.map {
+                        executor.submit {
+                            ready.await()
+                            handler.afterConnectionEstablished(it)
+                        }
+                    }
+                    ready.countDown()
+                    registrations.forEach { it.get(sendTimeoutMillis * 10, TimeUnit.MILLISECONDS) }
+                } finally {
+                    executor.shutdownNow()
+                }
+
+                sessionRegistry.findAllConnections().size shouldBe userConnectionCountLimit
+            }
+        }
+
+        context("로그인 상태를 확인하고 있는 연결이 있으면") {
+            it("그 연결을 개수에 포함하지 않는다.") {
+                val sessions = (1..userConnectionCountLimit).map {
+                    createSession(
+                        sessionId = "session-$it",
+                        userSeq = 1L
+                    )
+                }
+                sessions.dropLast(1).forEach { handler.afterConnectionEstablished(it) }
+                every {
+                    tokenQueryUseCase.validateLoginSession(
+                        userSeq = 1L,
+                        sessionId = "login-rejected"
+                    )
+                } answers {
+                    handler.afterConnectionEstablished(sessions.last())
+                    throw UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
+                }
+
+                handler.afterConnectionEstablished(
+                    createSession(
+                        sessionId = "rejected",
+                        userSeq = 1L
+                    )
+                )
+
+                sessionRegistry.findAllConnections().map { it.id } shouldContainExactlyInAnyOrder sessions.map { it.id }
+            }
+        }
+
+        context("로그인 상태를 확인하는 동안 새 연결이 종료되면") {
+            it("기존 연결을 종료하지 않는다.") {
+                val sessions = (1..userConnectionCountLimit).map {
+                    createSession(
+                        sessionId = "session-$it",
+                        userSeq = 1L
+                    )
+                }
+                sessions.forEach { handler.afterConnectionEstablished(it) }
+                every {
+                    tokenQueryUseCase.validateLoginSession(
+                        userSeq = 1L,
+                        sessionId = "login-closed"
+                    )
+                } answers {
+                    handler.closeLoginSessionSessions(
+                        userSeq = 1L,
+                        loginSessionId = "login-closed"
+                    )
+                }
+
+                handler.afterConnectionEstablished(
+                    createSession(
+                        sessionId = "closed",
+                        userSeq = 1L
+                    )
+                )
+
+                sessionRegistry.findAllConnections().map { it.id } shouldContainExactlyInAnyOrder sessions.map { it.id }
+            }
+        }
+
+        context("기존 연결을 종료하는 동안 새 연결을 등록하면") {
+            it("종료 중인 연결을 개수에 포함하지 않는다.") {
+                val sessions = (1..userConnectionCountLimit + 1).map {
+                    createSession(
+                        sessionId = "session-$it",
+                        userSeq = 1L
+                    )
+                }
+                sessions.dropLast(1).forEach { handler.afterConnectionEstablished(it) }
+                mockkObject(sessionRegistry)
+                every {
+                    sessionRegistry.leaveConnection(
+                        rollingPaperId = rollingPaperId,
+                        connectionId = "session-2"
+                    )
+                } answers {
+                    callOriginal()
+                    handler.afterConnectionEstablished(sessions.last())
+                }
+
+                handler.afterConnectionClosed(sessions[1], CloseStatus.NORMAL)
+
+                sessions.forEach { verify(exactly = 0) { it.close(any()) } }
+                sessionRegistry.findAllConnections().size shouldBe userConnectionCountLimit
+            }
+        }
+
+        context("허용된 개수만큼 연결한 뒤 연결 하나가 종료되면") {
+            it("새 연결을 등록해도 기존 연결을 종료하지 않는다.") {
+                val sessions = (1..userConnectionCountLimit + 1).map {
+                    createSession(
+                        sessionId = "session-$it",
+                        userSeq = 1L
+                    )
+                }
+                sessions.dropLast(1).forEach { handler.afterConnectionEstablished(it) }
+                handler.afterConnectionClosed(sessions[1], CloseStatus.NORMAL)
+
+                handler.afterConnectionEstablished(sessions.last())
+
+                sessions.forEach { verify(exactly = 0) { it.close(any()) } }
+                sessionRegistry.findAllConnections().size shouldBe userConnectionCountLimit
             }
         }
     }

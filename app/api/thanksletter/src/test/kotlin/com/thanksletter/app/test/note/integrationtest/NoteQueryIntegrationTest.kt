@@ -101,6 +101,51 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "받은 쪽지 목록에 표시되는 안 읽은 쪽지만 개수에 포함한다.")
+    fun unreadReceivedNoteCountTest() {
+        insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "안 읽은 쪽지",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "읽은 쪽지",
+            createdAt = SENT_AT,
+            readAt = SENT_AT.plusHours(1)
+        )
+        val trashedNoteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "휴지통 쪽지",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        updateNoteRecipientTrashedAt(
+            noteSeq = trashedNoteSeq,
+            trashedAt = SENT_AT.plusDays(1)
+        )
+        insertNote(
+            senderUserSeq = OTHER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "차단한 사람이 보낸 쪽지",
+            createdAt = SENT_AT,
+            readAt = null
+        )
+        insertUserBlock(
+            blockerUserSeq = RECIPIENT_USER_SEQ,
+            blockedUserSeq = OTHER_USER_SEQ
+        )
+
+        val unreadCount = noteQueryService.countUnreadReceivedNotes(tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ))
+
+        assertEquals(1L, unreadCount)
+    }
+
+    @Test
     @DisplayName(value = "사진을 첨부한 받은 쪽지는 사진이 있다고 조회한다.")
     fun photoNoteSummaryTest() {
         val photoNoteSeq = insertNote(

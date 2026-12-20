@@ -7,7 +7,9 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItT
 
 data class RollingPaperPostItDto(
     val postItId: String,
+    val authorUserSeq: Long?,
     val authorName: String,
+    val mine: Boolean,
     val content: String,
     val colorCode: RollingPaperPostItColor,
     val displayStyle: RollingPaperPostItDisplayStyle,
@@ -20,10 +22,15 @@ data class RollingPaperPostItDto(
 ) {
 
     companion object {
-        fun from(postIt: RollingPaperPostItJpaEntity): RollingPaperPostItDto {
+        fun of(
+            postIt: RollingPaperPostItJpaEntity,
+            userSeq: Long
+        ): RollingPaperPostItDto {
             return RollingPaperPostItDto(
                 postItId = postIt.postItId,
+                authorUserSeq = if (postIt.isAnonymous()) null else postIt.authorUserSeq,
                 authorName = postIt.authorName,
+                mine = postIt.authorUserSeq == userSeq,
                 content = postIt.content,
                 colorCode = postIt.colorCode,
                 displayStyle = postIt.displayStyle,

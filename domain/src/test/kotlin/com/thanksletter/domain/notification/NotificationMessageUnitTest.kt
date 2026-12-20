@@ -3,6 +3,7 @@ package com.thanksletter.domain.notification
 import com.thanksletter.domain.notification.NotificationType.FRIEND_ADDED
 import com.thanksletter.domain.notification.NotificationType.FRIEND_REQUEST_RECEIVED
 import com.thanksletter.domain.notification.NotificationType.NOTE_RECEIVED
+import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
 import com.thanksletter.domain.notification.NotificationType.ROLLING_PAPER_INVITED
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -22,6 +23,11 @@ class NotificationMessageUnitTest : DescribeSpec(body = {
                     actorNickname = "지민",
                     targetTitle = "졸업 축하해"
                 ) shouldBe "지민 님이 '졸업 축하해' 롤링 페이퍼에 초대했어요."
+                NotificationMessage.create(
+                    type = POST_IT_RECEIVED,
+                    actorNickname = "지민",
+                    targetTitle = "졸업 축하해"
+                ) shouldBe "지민 님이 '졸업 축하해' 롤링 페이퍼에 포스트잇을 붙였어요."
             }
         }
 

@@ -1,5 +1,6 @@
 package com.thanksletter.app.test.user.unittest
 
+import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
@@ -11,8 +12,10 @@ import com.thanksletter.app.core.user.presentation.request.UserBlockCreateReques
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserNotificationUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
 import com.thanksletter.domain.image.ImageFilePolicy.MAX_FILE_SIZE
+import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -196,6 +199,56 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateUserInvitationAutoFriendUpdateRequest(request = UserInvitationAutoFriendUpdateRequest(invitationAutoFriend = null))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "알림 수신 설정 요청 검증") {
+        context(name = "설정할 수 있는 알림 종류이면") {
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateUserNotificationUpdateRequest(
+                    request = UserNotificationUpdateRequest(
+                        type = "POST_IT_RECEIVED",
+                        enabled = false
+                    )
+                )
+
+                command shouldBe UserNotificationUpdateCommand(
+                    type = POST_IT_RECEIVED,
+                    enabled = false
+                )
+            }
+        }
+
+        listOf(null, "UNKNOWN", "FRIEND_ADDED", "ROLLING_PAPER_INVITED").forEach { type ->
+            context(name = "알림 종류가 ${type}이면") {
+                it(name = "CommonException이 발생한다.") {
+                    val exception = shouldThrow<CommonException> {
+                        validator.validateUserNotificationUpdateRequest(
+                            request = UserNotificationUpdateRequest(
+                                type = type,
+                                enabled = true
+                            )
+                        )
+                    }
+
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                }
+            }
+        }
+
+        context(name = "수신 여부가 없으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserNotificationUpdateRequest(
+                        request = UserNotificationUpdateRequest(
+                            type = "NOTE_RECEIVED",
+                            enabled = null
+                        )
+                    )
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

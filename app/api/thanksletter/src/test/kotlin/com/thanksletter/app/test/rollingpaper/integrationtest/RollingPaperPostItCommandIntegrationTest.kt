@@ -366,6 +366,59 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "함께 쓰기 멤버는 자신의 포스트잇을 수정할 수 있다.")
+    fun memberPostItUpdateTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+
+        rollingPaperPostItCommandService.updateRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = createPostItUpdateCommand()
+        )
+
+        assertEquals(UPDATED_CONTENT, findPostItRow(postItId = POST_IT_ID)["content"])
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기에서 내보낸 작성자가 포스트잇을 수정하면 CommonException이 발생한다.")
+    fun removedMemberPostItUpdateTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+        updateRollingPaperMemberDeleted(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = createPostItUpdateCommand()
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "삭제된 포스트잇을 수정하면 RollingPaperTypeException이 발생한다.")
     fun deletedPostItUpdateTest() {
         insertPostIt(
@@ -500,6 +553,37 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
                 tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                command = createPostItLayoutUpdateCommand()
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(100, findPostItRow(postItId = POST_IT_ID)["position_x"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기에서 내보낸 작성자가 포스트잇 배치를 변경하면 CommonException이 발생한다.")
+    fun removedMemberPostItLayoutUpdateTest() {
+        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+        updateRollingPaperMemberDeleted(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = AUTHOR_USER_SEQ
+        )
+        insertPostIt(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
                 command = createPostItLayoutUpdateCommand()
             )
         }

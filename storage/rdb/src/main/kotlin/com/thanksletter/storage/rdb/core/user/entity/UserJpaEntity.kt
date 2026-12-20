@@ -1,5 +1,11 @@
 package com.thanksletter.storage.rdb.core.user.entity
 
+import com.thanksletter.domain.notification.NotificationType
+import com.thanksletter.domain.notification.NotificationType.FRIEND_ADDED
+import com.thanksletter.domain.notification.NotificationType.FRIEND_REQUEST_RECEIVED
+import com.thanksletter.domain.notification.NotificationType.NOTE_RECEIVED
+import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
+import com.thanksletter.domain.notification.NotificationType.ROLLING_PAPER_INVITED
 import com.thanksletter.storage.rdb.core.BaseEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -7,8 +13,10 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import org.hibernate.annotations.DynamicUpdate
 
 @Entity
+@DynamicUpdate
 @Table(name = "user")
 class UserJpaEntity(
     @Id
@@ -29,7 +37,16 @@ class UserJpaEntity(
     private var _phoneNumber: String? = null,
 
     @Column(name = "invitation_auto_friend")
-    private var _invitationAutoFriend: Boolean = true
+    private var _invitationAutoFriend: Boolean = true,
+
+    @Column(name = "note_notification")
+    private var _noteNotification: Boolean = true,
+
+    @Column(name = "friend_request_notification")
+    private var _friendRequestNotification: Boolean = true,
+
+    @Column(name = "post_it_notification")
+    private var _postItNotification: Boolean = true
 ) : BaseEntity() {
 
     companion object {
@@ -46,8 +63,38 @@ class UserJpaEntity(
     val invitationAutoFriend: Boolean
         get() = _invitationAutoFriend
 
+    val noteNotification: Boolean
+        get() = _noteNotification
+
+    val friendRequestNotification: Boolean
+        get() = _friendRequestNotification
+
+    val postItNotification: Boolean
+        get() = _postItNotification
+
     val phoneVerified: Boolean
         get() = _phoneNumber != null
+
+    fun isNotificationEnabled(type: NotificationType): Boolean {
+        return when (type) {
+            NOTE_RECEIVED -> _noteNotification
+            FRIEND_REQUEST_RECEIVED -> _friendRequestNotification
+            POST_IT_RECEIVED -> _postItNotification
+            FRIEND_ADDED, ROLLING_PAPER_INVITED -> true
+        }
+    }
+
+    fun updateNotificationEnabled(
+        type: NotificationType,
+        enabled: Boolean
+    ) {
+        when (type) {
+            NOTE_RECEIVED -> this._noteNotification = enabled
+            FRIEND_REQUEST_RECEIVED -> this._friendRequestNotification = enabled
+            POST_IT_RECEIVED -> this._postItNotification = enabled
+            FRIEND_ADDED, ROLLING_PAPER_INVITED -> Unit
+        }
+    }
 
     fun updateNickname(nickname: String) {
         this._nickname = nickname

@@ -10,6 +10,7 @@ import com.thanksletter.app.core.note.presentation.response.NoteSentDetailRespon
 import com.thanksletter.app.core.note.presentation.response.NoteSentSummaryResponse
 import com.thanksletter.app.core.note.presentation.response.NoteTrashCountResponse
 import com.thanksletter.app.core.note.presentation.response.NoteTrashSummaryResponse
+import com.thanksletter.app.core.note.presentation.response.NoteUnreadCountResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.api.paging.CursorPageable
@@ -49,6 +50,15 @@ class NoteQueryApi(
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
+        )
+    }
+
+    @GetMapping(path = ["/received/unread/count"])
+    fun countUnreadReceivedNotes(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<NoteUnreadCountResponse> {
+        val unreadCount = noteQueryService.countUnreadReceivedNotes(tlUser = thanksLetterUser)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = NoteUnreadCountResponse(unreadCount = unreadCount)
         )
     }
 

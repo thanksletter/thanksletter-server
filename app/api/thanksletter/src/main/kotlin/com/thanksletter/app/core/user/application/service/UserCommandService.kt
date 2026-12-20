@@ -10,6 +10,7 @@ import com.thanksletter.app.core.user.application.command.UserCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
@@ -103,6 +104,24 @@ class UserCommandService(
         val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
             ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
         user.updateInvitationAutoFriend(invitationAutoFriend = command.invitationAutoFriend)
+    }
+
+    @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
+    override fun updateNotification(
+        tlUser: ThanksLetterUser,
+        command: UserNotificationUpdateCommand
+    ) {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
+            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        user.updateNotificationEnabled(
+            type = command.type,
+            enabled = command.enabled
+        )
     }
 
     @Transactional
