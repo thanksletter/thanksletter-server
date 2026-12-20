@@ -51,6 +51,8 @@ internal class NoteDraftDetailQueryDslDao(
                 nd.userSeq.eq(userSeq),
                 nd.savedAt.gt(savedAfter)
             )
+            .orderBy(nd.savedAt.desc(), nd.seq.desc())
+            .limit(1)
             .fetchOne()
     }
 }

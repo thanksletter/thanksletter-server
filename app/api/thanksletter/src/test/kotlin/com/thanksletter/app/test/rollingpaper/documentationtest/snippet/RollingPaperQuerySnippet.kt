@@ -13,7 +13,7 @@ object RollingPaperQuerySnippet {
 
     private const val TAG = "롤링 페이퍼"
     private const val DETAIL_SUMMARY = "롤링 페이퍼 조회 API"
-    private const val DETAIL_DESCRIPTION = "주인과 함께 쓰기 멤버가 롤링 페이퍼 정보와 삭제되거나 숨김 처리되지 않은 포스트잇을 조회합니다. 공유 링크 토큰은 나에게 받기는 주인에게만, 함께 쓰기는 모든 멤버에게 응답합니다. owner 는 내가 만든 롤링 페이퍼인지 여부입니다."
+    private const val DETAIL_DESCRIPTION = "주인과 함께 쓰기 멤버가 롤링 페이퍼 정보와 삭제되거나 숨김 처리되지 않은 포스트잇을 조회합니다. 공유 링크 토큰은 나에게 받기는 주인에게만, 함께 쓰기는 모든 멤버에게 응답합니다. owner 는 내가 만든 롤링 페이퍼인지 여부이고, ownerNickname 은 롤링 페이퍼 주인의 닉네임입니다."
     private const val SHARED_DETAIL_SUMMARY = "공유 링크 롤링 페이퍼 조회 API"
     private const val SHARED_DETAIL_DESCRIPTION = "공유 링크로 들어온 사용자가 롤링 페이퍼를 조회합니다. 공유 링크를 공개 중지한 나에게 받기는 주인만 조회할 수 있고, 함께 쓰기는 멤버만 조회할 수 있습니다. 재발급 전의 공유 링크로는 조회할 수 없습니다."
     private const val SHARE_PREVIEW_SUMMARY = "공유 링크 함께 쓰기 미리보기 API"
@@ -23,7 +23,7 @@ object RollingPaperQuerySnippet {
     private const val FRIEND_SUMMARY = "친구 나에게 받기 공유 링크 토큰 조회 API"
     private const val FRIEND_DESCRIPTION = "친구 목록에서 친구의 나에게 받기 롤링 페이퍼를 열 수 있도록 공유 링크 토큰을 조회합니다. 친구가 아니거나, 어느 한쪽이 차단했거나, 친구의 나에게 받기가 없거나 공유 링크를 공개 중지했으면 조회할 수 없습니다."
     private const val SUMMARIES_SUMMARY = "내 롤링 페이퍼 목록 조회 API"
-    private const val SUMMARIES_DESCRIPTION = "첫 페이지는 맨 앞에 내 나에게 받기 롤링 페이퍼를 두고, 이어서 참여한 함께 쓰기 롤링 페이퍼를 최근에 생성된 순서로 조회합니다. limit 는 함께 쓰기에만 적용합니다. 응답 목록의 마지막 rollingPaperSeq 를 index 로 전달하면 다음 페이지를 조회하고, 함께 쓰기 개수가 limit 보다 적으면 마지막 페이지입니다."
+    private const val SUMMARIES_DESCRIPTION = "첫 페이지는 맨 앞에 내 나에게 받기 롤링 페이퍼를 두고, 이어서 참여한 함께 쓰기 롤링 페이퍼를 최근에 생성된 순서로 조회합니다. limit 는 함께 쓰기에만 적용합니다. 응답 목록의 마지막 rollingPaperSeq 를 index 로 전달하면 다음 페이지를 조회하고, 함께 쓰기 개수가 limit 보다 적으면 마지막 페이지입니다. owner 는 내가 만든 롤링 페이퍼인지 여부이고, ownerNickname 은 롤링 페이퍼 주인의 닉네임입니다. 탈퇴한 주인의 닉네임은 빈 값입니다. postIts 는 삭제되거나 숨김 처리되지 않은 포스트잇의 아이디, 작성자 이름, 색입니다."
     private val SUMMARIES_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
         parameterWithName("index").description("이전 응답 목록의 마지막 rollingPaperSeq (첫 페이지는 생략)").optional(),
         parameterWithName("limit").description("한 번에 조회할 함께 쓰기 롤링 페이퍼 수 (1~50, 기본 20)").optional()

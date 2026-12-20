@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.user.application
 
+import com.thanksletter.app.core.user.application.command.ProfileImageUpdateCommand
 import com.thanksletter.app.core.user.application.command.SocialProfileUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
@@ -27,6 +28,13 @@ interface UserCommandUseCase {
         tlUser: ThanksLetterUser,
         command: UserNicknameUpdateCommand
     )
+
+    fun updateProfileImage(
+        tlUser: ThanksLetterUser,
+        command: ProfileImageUpdateCommand
+    )
+
+    fun deleteProfileImage(tlUser: ThanksLetterUser)
 
     fun agreeTerms(
         tlUser: ThanksLetterUser,

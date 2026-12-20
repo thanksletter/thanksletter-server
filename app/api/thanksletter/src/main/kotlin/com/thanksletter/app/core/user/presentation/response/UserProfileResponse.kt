@@ -4,9 +4,11 @@ import com.thanksletter.app.core.user.application.dto.UserProfileDto
 
 class UserProfileResponse(
     val userSeq: Long,
+    val uid: String,
     val nickname: String,
     val randomNickname: Boolean,
     val profileImageUrl: String?,
+    val profileImageFileId: String?,
     val friendListPublic: Boolean,
     val invitationAutoFriend: Boolean,
     val phoneVerified: Boolean,
@@ -17,9 +19,11 @@ class UserProfileResponse(
         fun from(userProfile: UserProfileDto): UserProfileResponse {
             return UserProfileResponse(
                 userSeq = userProfile.userSeq,
+                uid = userProfile.uid,
                 nickname = userProfile.nickname,
                 randomNickname = userProfile.randomNickname,
                 profileImageUrl = userProfile.profileImageUrl,
+                profileImageFileId = userProfile.profileImageFileId,
                 friendListPublic = userProfile.friendListPublic,
                 invitationAutoFriend = userProfile.invitationAutoFriend,
                 phoneVerified = userProfile.phoneVerified,

@@ -6,9 +6,11 @@ import com.thanksletter.storage.rdb.core.user.entity.UserSocialAccountJpaEntity
 
 data class UserProfileDto(
     val userSeq: Long,
+    val uid: String,
     val nickname: String,
     val randomNickname: Boolean,
     val profileImageUrl: String?,
+    val profileImageFileId: String?,
     val friendListPublic: Boolean,
     val invitationAutoFriend: Boolean,
     val phoneVerified: Boolean,
@@ -23,9 +25,11 @@ data class UserProfileDto(
         ): UserProfileDto {
             return UserProfileDto(
                 userSeq = user.seq!!,
+                uid = user.uid,
                 nickname = user.nickname,
                 randomNickname = RandomNicknameGenerator.isRandomNickname(nickname = user.nickname),
                 profileImageUrl = userSocialAccount?.profileImageUrl,
+                profileImageFileId = null,
                 friendListPublic = user.friendListPublic,
                 invitationAutoFriend = user.invitationAutoFriend,
                 phoneVerified = user.phoneVerified,

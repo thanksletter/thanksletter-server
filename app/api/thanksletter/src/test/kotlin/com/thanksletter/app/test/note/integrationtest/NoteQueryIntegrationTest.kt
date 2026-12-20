@@ -769,6 +769,32 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "임시 저장이 여러 개이면 가장 최근에 저장한 쪽지를 조회한다.")
+    fun latestNoteDraftTest() {
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "먼저 저장",
+            savedAt = SENT_AT,
+            draftId = "7cd31c1b-787d-4691-9d24-7764b9a39015"
+        )
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "나중에 저장",
+            savedAt = SENT_AT.plusMinutes(1),
+            draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        )
+
+        val draft = noteQueryService.findNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT.toInstant(UTC)
+        )
+
+        assertEquals("나중에 저장", draft?.content)
+    }
+
+    @Test
     @DisplayName(value = "임시 저장이 없으면 null을 조회한다.")
     fun missingNoteDraftTest() {
         val draft = noteQueryService.findNoteDraft(

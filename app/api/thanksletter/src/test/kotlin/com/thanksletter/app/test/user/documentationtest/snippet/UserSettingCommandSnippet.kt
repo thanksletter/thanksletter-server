@@ -30,6 +30,22 @@ object UserSettingCommandSnippet {
         fieldWithPath("nickname").description("변경할 닉네임 (1자 이상 10자 이하)")
     )
 
+    private const val PROFILE_IMAGE_UPLOAD_SUMMARY = "프로필 사진 업로드 주소 발급 API"
+    private const val PROFILE_IMAGE_UPLOAD_DESCRIPTION = "프로필 사진을 파일 저장소에 직접 올릴 수 있는 업로드 주소를 발급합니다. 발급 한도는 쪽지 사진과 합산해 사용자별 첫 발급부터 1분 동안 최대 30장이며 초과 시 429를 반환합니다. 주소는 5분 동안 유효합니다. 브라우저는 uploadUrl 로 PUT 요청을 보내고, If-None-Match: * 헤더를 반드시 포함합니다. Content-Type 과 파일 크기는 발급할 때 보낸 값과 같아야 합니다. 업로드한 뒤 프로필 사진 변경에 fileId 를 보냅니다."
+    private val PROFILE_IMAGE_UPLOAD_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("contentType").description("사진 형식 (image/jpeg, image/png, image/webp)"),
+        fieldWithPath("fileSize").description("사진 크기, 바이트 (1~10,485,760)")
+    )
+
+    private const val PROFILE_IMAGE_UPDATE_SUMMARY = "프로필 사진 변경 API"
+    private const val PROFILE_IMAGE_UPDATE_DESCRIPTION = "업로드를 마친 사진을 프로필 사진으로 등록합니다. 이미 등록한 사진이 있으면 새 사진으로 교체하고 이전 사진은 삭제합니다."
+    private val PROFILE_IMAGE_UPDATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("fileId").description("업로드 주소를 발급할 때 받은 파일 ID")
+    )
+
+    private const val PROFILE_IMAGE_DELETE_SUMMARY = "프로필 사진 삭제 API"
+    private const val PROFILE_IMAGE_DELETE_DESCRIPTION = "직접 등록한 프로필 사진을 삭제합니다. 삭제하면 내 정보 조회에서 카카오 프로필 사진을 응답합니다. 등록한 사진이 없어도 성공으로 응답합니다."
+
     fun createFriendListVisibilityUpdateHandler(identifier: String): RestDocumentationResultHandler {
         return document(
             identifier,
@@ -64,6 +80,44 @@ object UserSettingCommandSnippet {
                 .summary(NICKNAME_SUMMARY)
                 .description(NICKNAME_DESCRIPTION)
                 .requestFields(NICKNAME_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createProfileImageUploadHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(PROFILE_IMAGE_UPLOAD_SUMMARY)
+                .description(PROFILE_IMAGE_UPLOAD_DESCRIPTION)
+                .requestFields(PROFILE_IMAGE_UPLOAD_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createProfileImageUpdateHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(PROFILE_IMAGE_UPDATE_SUMMARY)
+                .description(PROFILE_IMAGE_UPDATE_DESCRIPTION)
+                .requestFields(PROFILE_IMAGE_UPDATE_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createProfileImageDeleteHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(PROFILE_IMAGE_DELETE_SUMMARY)
+                .description(PROFILE_IMAGE_DELETE_DESCRIPTION),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

@@ -62,6 +62,20 @@ class NoteCommandApi(
         return ApiResponse.from(codeAndMessage = NO_CONTENT)
     }
 
+    @PostMapping(path = ["/{noteSeq}/unread"])
+    fun unreadReceivedNote(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "noteSeq") noteSeq: Long
+    ): ApiResponse<Unit> {
+        validator.validateNoteSeq(noteSeq = noteSeq)
+        noteCommandService.unreadReceivedNote(
+            tlUser = thanksLetterUser,
+            noteSeq = noteSeq,
+            unreadAt = Instant.now()
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
     @PostMapping(path = ["/photos/upload-urls"])
     fun issueNotePhotoUploads(
         @LoginOnly thanksLetterUser: ThanksLetterUser,

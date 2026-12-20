@@ -8,6 +8,7 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.response.ApiResponse
 import jakarta.servlet.http.HttpServletResponse
 import java.time.Duration
+import java.time.Instant
 import org.springframework.http.HttpHeaders.SET_COOKIE
 import org.springframework.http.ResponseCookie
 import org.springframework.web.bind.annotation.CookieValue
@@ -61,7 +62,8 @@ class LoginCommandApi(
             command = LoginCommand(
                 code = code,
                 state = state,
-                stateCookie = stateCookie
+                stateCookie = stateCookie,
+                requestedAt = Instant.now()
             )
         )
         response.addHeader(

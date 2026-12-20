@@ -8,6 +8,7 @@ import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_LIMIT_EXCEEDED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.facade.NoteFacade
@@ -27,6 +28,7 @@ import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnipp
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createNoteSendHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteReadHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteRemoveHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteCommandSnippet.createReceivedNoteUnreadHandler
 import com.thanksletter.domain.note.NoteReportReason.ETC
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -48,6 +50,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     companion object {
         private const val SEND_PATH = "/api/notes"
         private const val READ_PATH = "/api/notes/{noteSeq}/read"
+        private const val UNREAD_PATH = "/api/notes/{noteSeq}/unread"
         private const val PHOTO_UPLOAD_PATH = "/api/notes/photos/upload-urls"
         private const val FILE_ID = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
         private val PHOTO_UPLOADS_REQUEST = NotePhotoUploadsRequest(
@@ -236,6 +239,38 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     }
 
     @Test
+    @DisplayName(value = "받은 쪽지 안 읽음 처리에 성공하면 204 응답을 받는다.")
+    fun receivedNoteUnreadNoContentDocumentationTest() {
+        justRun {
+            noteCommandService.unreadReceivedNote(
+                tlUser = any(),
+                noteSeq = any(),
+                unreadAt = any()
+            )
+        }
+
+        mockMvc.perform(post(UNREAD_PATH, NOTE_SEQ))
+            .andExpect(status().isNoContent)
+            .andDo(createReceivedNoteUnreadHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 아닌 사용자가 쪽지를 안 읽음 처리하면 404 응답을 받는다.")
+    fun notRecipientNoteUnreadNotFoundDocumentationTest() {
+        every {
+            noteCommandService.unreadReceivedNote(
+                tlUser = any(),
+                noteSeq = any(),
+                unreadAt = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
+
+        mockMvc.perform(post(UNREAD_PATH, NOTE_SEQ))
+            .andExpect(status().isNotFound)
+            .andDo(createReceivedNoteUnreadHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
     @DisplayName(value = "받은 쪽지를 삭제하면 204 응답을 받는다.")
     fun receivedNoteRemoveNoContentDocumentationTest() {
         justRun {
@@ -390,6 +425,25 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
                 .content(objectMapper.writeValueAsString(DRAFT_SAVE_REQUEST))
         )
             .andExpect(status().isNoContent)
+            .andDo(createNoteDraftSaveHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 20개인데 새 쪽지를 임시 저장하면 409 응답을 받는다.")
+    fun noteDraftSaveLimitExceededConflictDocumentationTest() {
+        every {
+            noteFacade.saveNoteDraft(
+                tlUser = any(),
+                command = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_DRAFT_LIMIT_EXCEEDED)
+
+        mockMvc.perform(
+            put(DRAFT_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(DRAFT_SAVE_REQUEST))
+        )
+            .andExpect(status().isConflict)
             .andDo(createNoteDraftSaveHandler(identifier = IDENTIFIER))
     }
 

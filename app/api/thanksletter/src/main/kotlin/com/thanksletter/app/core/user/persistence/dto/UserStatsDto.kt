@@ -4,5 +4,6 @@ data class UserStatsDto(
     val receivedNoteCount: Long,
     val sentNoteCount: Long,
     val friendCount: Long,
-    val postItCount: Long
+    val postItCount: Long,
+    val rollingPaperCount: Long
 )

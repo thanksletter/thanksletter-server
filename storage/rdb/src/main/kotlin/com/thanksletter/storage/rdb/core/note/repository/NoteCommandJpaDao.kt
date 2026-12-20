@@ -44,6 +44,20 @@ internal class NoteCommandJpaDao(
             .execute()
     }
 
+    override fun markUnreadByNoteSeq(
+        noteSeq: Long,
+        unreadAt: LocalDateTime
+    ): Long {
+        return queryFactory.update(n)
+            .setNull(n._readAt)
+            .set(n._lastModifiedAt, unreadAt)
+            .where(
+                n.seq.eq(noteSeq),
+                n._readAt.isNotNull
+            )
+            .execute()
+    }
+
     override fun moveToTrashByNoteSeqsAndRecipientUserSeq(
         noteSeqs: List<Long>,
         recipientUserSeq: Long,

@@ -13,7 +13,11 @@ import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE_REQUEST_WAITING
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
+import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
+import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
 import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.domain.notification.NotificationType.FRIEND_ADDED
+import com.thanksletter.domain.notification.NotificationType.FRIEND_REQUEST_RECEIVED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -35,7 +39,8 @@ class FriendRequestCommandService(
     private val friendRequestQueryRepository: FriendRequestQueryRepository,
     private val friendRequestCommandRepository: FriendRequestCommandRepository,
     private val friendRequestQueryService: FriendRequestQueryUseCase,
-    private val userQueryService: UserQueryUseCase
+    private val userQueryService: UserQueryUseCase,
+    private val notificationCommandService: NotificationCommandUseCase
 ) : FriendRequestCommandUseCase {
 
     @Transactional
@@ -84,6 +89,10 @@ class FriendRequestCommandService(
                 source = requesterUserSeq,
                 target = receiverUserSeq
             )
+            notifyFriendAdded(
+                actorUserSeq = requesterUserSeq,
+                userSeq = receiverUserSeq
+            )
             return FRIEND
         }
         val sentRequest = friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
@@ -92,6 +101,10 @@ class FriendRequestCommandService(
         )
         if (sentRequest != null && sentRequest.isAccepted()) {
             sentRequest.resend()
+            notifyFriendRequestReceived(
+                requesterUserSeq = requesterUserSeq,
+                receiverUserSeq = receiverUserSeq
+            )
             return REQUESTED
         }
         if (sentRequest != null) {
@@ -102,6 +115,10 @@ class FriendRequestCommandService(
                 requesterUserSeq = requesterUserSeq,
                 receiverUserSeq = receiverUserSeq
             )
+        )
+        notifyFriendRequestReceived(
+            requesterUserSeq = requesterUserSeq,
+            receiverUserSeq = receiverUserSeq
         )
         return REQUESTED
     }
@@ -142,6 +159,10 @@ class FriendRequestCommandService(
             source = tlUser.userSeq,
             target = inviterUserSeq
         )
+        notifyFriendAdded(
+            actorUserSeq = tlUser.userSeq,
+            userSeq = inviterUserSeq
+        )
         return FRIEND
     }
 
@@ -172,6 +193,10 @@ class FriendRequestCommandService(
             source = tlUser.userSeq,
             target = targetUserSeq
         )
+        notifyFriendAdded(
+            actorUserSeq = tlUser.userSeq,
+            userSeq = targetUserSeq
+        )
     }
 
     @Transactional
@@ -200,6 +225,10 @@ class FriendRequestCommandService(
         saveFriends(
             source = friendRequest.receiverUserSeq,
             target = friendRequest.requesterUserSeq
+        )
+        notifyFriendAdded(
+            actorUserSeq = friendRequest.receiverUserSeq,
+            userSeq = friendRequest.requesterUserSeq
         )
     }
 
@@ -230,6 +259,32 @@ class FriendRequestCommandService(
             throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_ALREADY_HANDLED)
         }
         return friendRequest
+    }
+
+    private fun notifyFriendRequestReceived(
+        requesterUserSeq: Long,
+        receiverUserSeq: Long
+    ) {
+        notificationCommandService.createNotification(
+            command = NotificationCreateCommand(
+                userSeq = receiverUserSeq,
+                type = FRIEND_REQUEST_RECEIVED,
+                actorUserSeq = requesterUserSeq
+            )
+        )
+    }
+
+    private fun notifyFriendAdded(
+        actorUserSeq: Long,
+        userSeq: Long
+    ) {
+        notificationCommandService.createNotification(
+            command = NotificationCreateCommand(
+                userSeq = userSeq,
+                type = FRIEND_ADDED,
+                actorUserSeq = actorUserSeq
+            )
+        )
     }
 
     private fun rejectBlockedTarget(

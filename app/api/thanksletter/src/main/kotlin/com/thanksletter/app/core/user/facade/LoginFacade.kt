@@ -17,7 +17,9 @@ import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.external.oauth.KakaoOAuthManager
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.lock.LockExecutor
+import java.time.Instant
 import java.util.UUID
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Component
 
 @Component
@@ -32,6 +34,7 @@ class LoginFacade(
 
     companion object {
         private const val SOCIAL_ACCOUNT_LOCK_KEY_PREFIX = "social-account"
+        private const val USER_CREATE_MAX_ATTEMPTS = 3
     }
 
     fun createAuthorization(): AuthorizationDto {
@@ -61,7 +64,10 @@ class LoginFacade(
                 )
             )
         }
-        val userSeq = activeUserSeq ?: createUserWithLock(socialUser = socialUser)
+        val userSeq = activeUserSeq ?: createUserWithLock(
+            socialUser = socialUser,
+            createdAt = command.requestedAt
+        )
         val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
         val termsAgreed = userQueryService.existsAllCurrentTermsAgreementByUserSeq(userSeq = userSeq)
         return LoginResultDto(
@@ -70,15 +76,35 @@ class LoginFacade(
         )
     }
 
-    private fun createUserWithLock(socialUser: SocialUserDto): Long {
+    private fun createUserWithLock(
+        socialUser: SocialUserDto,
+        createdAt: Instant
+    ): Long {
         val socialAccount = socialUser.socialAccount
         return lockExecutor.executeWithLock(key = createSocialAccountLockKey(socialAccount = socialAccount)) {
-            userCommandService.createUserIfAbsent(
-                command = UserCreateCommand(
-                    socialAccount = socialAccount,
-                    socialProfile = socialUser.socialProfile
+            retryOnUidConflict {
+                userCommandService.createUserIfAbsent(
+                    command = UserCreateCommand(
+                        socialAccount = socialAccount,
+                        socialProfile = socialUser.socialProfile,
+                        createdAt = createdAt
+                    )
                 )
-            )
+            }
+        }
+    }
+
+    private fun <T> retryOnUidConflict(create: () -> T): T {
+        var attempt = 1
+        while (true) {
+            try {
+                return create()
+            } catch (exception: DataIntegrityViolationException) {
+                if (attempt >= USER_CREATE_MAX_ATTEMPTS) {
+                    throw exception
+                }
+                attempt++
+            }
         }
     }
 

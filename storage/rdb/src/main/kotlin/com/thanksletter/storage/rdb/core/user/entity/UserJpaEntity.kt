@@ -16,6 +16,9 @@ class UserJpaEntity(
     @Column(name = "seq")
     val seq: Long? = null,
 
+    @Column(name = "uid")
+    val uid: String,
+
     @Column(name = "nickname")
     private var _nickname: String,
 

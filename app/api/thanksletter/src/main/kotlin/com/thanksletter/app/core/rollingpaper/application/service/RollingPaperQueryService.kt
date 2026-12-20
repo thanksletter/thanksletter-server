@@ -10,6 +10,7 @@ import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaper
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.FRIEND_ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.rollingpaper.persistence.RollingPaperPostItSummaryQueryRepository
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional
 class RollingPaperQueryService(
     private val rollingPaperQueryRepository: RollingPaperQueryRepository,
     private val rollingPaperPostItQueryRepository: RollingPaperPostItQueryRepository,
+    private val rollingPaperPostItSummaryQueryRepository: RollingPaperPostItSummaryQueryRepository,
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
     private val friendQueryService: FriendQueryUseCase,
     private val userQueryService: UserQueryUseCase,
@@ -36,7 +38,7 @@ class RollingPaperQueryService(
         tlUser: ThanksLetterUser
     ): RollingPaperDetailDto {
         val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
-        validator.validateOwnerOrMember(
+        validator.validateViewer(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
             detailMessage = "롤링 페이퍼를 조회할 권한이 없습니다."
@@ -45,7 +47,8 @@ class RollingPaperQueryService(
         return RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
             postIts = postIts,
-            userSeq = tlUser.userSeq
+            userSeq = tlUser.userSeq,
+            ownerNickname = userQueryService.findNicknameByUserSeq(userSeq = rollingPaper.userSeq) ?: ""
         )
     }
 
@@ -64,7 +67,8 @@ class RollingPaperQueryService(
         return RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
             postIts = postIts,
-            userSeq = tlUser.userSeq
+            userSeq = tlUser.userSeq,
+            ownerNickname = userQueryService.findNicknameByUserSeq(userSeq = rollingPaper.userSeq) ?: ""
         )
     }
 
@@ -134,13 +138,25 @@ class RollingPaperQueryService(
         } else {
             null
         }
-        val groupRollingPapers = rollingPaperQueryRepository.findActiveGroupsByMemberUserSeqAndCursor(
-            memberUserSeq = tlUser.userSeq,
+        val participatedRollingPapers = rollingPaperQueryRepository.findActiveParticipatedByUserSeqAndCursor(
+            userSeq = tlUser.userSeq,
             index = cursor.index,
             size = cursor.limit
         )
-        val rollingPapers = listOfNotNull(personalRollingPaper) + groupRollingPapers
-        return rollingPapers.map { RollingPaperSummaryDto.from(rollingPaper = it) }
+        val rollingPapers = listOfNotNull(personalRollingPaper) + participatedRollingPapers
+        val postIts = rollingPaperPostItSummaryQueryRepository.findVisibleByRollingPaperSeqs(
+            rollingPaperSeqs = rollingPapers.map { it.seq!! }
+        )
+            .groupBy { it.rollingPaperSeq }
+        val ownerNicknames = userQueryService.findNicknamesByUserSeqs(userSeqs = rollingPapers.map { it.userSeq }.distinct())
+        return rollingPapers.map {
+            RollingPaperSummaryDto.of(
+                rollingPaper = it,
+                postIts = postIts[it.seq!!] ?: emptyList(),
+                userSeq = tlUser.userSeq,
+                ownerNickname = ownerNicknames[it.userSeq] ?: ""
+            )
+        }
     }
 
     @Transactional(readOnly = true)
@@ -188,12 +204,12 @@ class RollingPaperQueryService(
     }
 
     @Transactional(readOnly = true)
-    override fun validateRollingPaperCursorMember(
+    override fun validateRollingPaperCursorParticipant(
         rollingPaperId: String,
         tlUser: ThanksLetterUser
     ) {
         val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
-        validator.validateMember(
+        validator.validateParticipant(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
             detailMessage = "롤링 페이퍼 커서 공유에 참여할 권한이 없습니다."

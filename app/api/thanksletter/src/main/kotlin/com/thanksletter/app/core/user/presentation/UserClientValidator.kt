@@ -1,6 +1,9 @@
 package com.thanksletter.app.core.user.presentation
 
+import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator
 import com.thanksletter.app.core.user.application.command.LoginCommand
+import com.thanksletter.app.core.user.application.command.ProfileImageUpdateCommand
+import com.thanksletter.app.core.user.application.command.ProfileImageUploadCommand
 import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
@@ -10,11 +13,14 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
+import com.thanksletter.app.core.user.presentation.request.ProfileImageUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.ProfileImageUploadRequest
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
+import com.thanksletter.domain.image.ImageFilePolicy
 import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
@@ -30,7 +36,8 @@ class UserClientValidator {
         state: String?,
         stateCookie: String?,
         error: String?,
-        errorDescription: String?
+        errorDescription: String?,
+        requestedAt: Instant
     ): LoginCommand {
         if (error == KAKAO_ACCESS_DENIED_ERROR && errorDescription == KAKAO_UNDER_14_ERROR_DESCRIPTION) {
             throw UserTypeException.from(codeAndMessage = UNDER_14_USER)
@@ -44,7 +51,8 @@ class UserClientValidator {
         return LoginCommand(
             code = code,
             state = state,
-            stateCookie = stateCookie
+            stateCookie = stateCookie,
+            requestedAt = requestedAt
         )
     }
 
@@ -105,6 +113,37 @@ class UserClientValidator {
             )
         }
         return UserNicknameUpdateCommand(nickname = nickname)
+    }
+
+    fun validateProfileImageUploadRequest(request: ProfileImageUploadRequest): ProfileImageUploadCommand {
+        val contentType = request.contentType
+        if (contentType == null || !ImageFilePolicy.isAllowedContentType(contentType = contentType)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "JPEG, PNG, WebP 사진만 올릴 수 있습니다."
+            )
+        }
+        val fileSize = request.fileSize
+        if (fileSize == null || !ImageFilePolicy.isAllowedFileSize(fileSize = fileSize)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "프로필 사진은 10MB까지 올릴 수 있습니다."
+            )
+        }
+        return ProfileImageUploadCommand(
+            contentType = contentType,
+            fileSize = fileSize
+        )
+    }
+
+    fun validateProfileImageUpdateRequest(request: ProfileImageUpdateRequest): ProfileImageUpdateCommand {
+        val fileId = PhotoFileIdsValidator.validateFileIds(fileIds = listOfNotNull(request.fileId))
+            .firstOrNull()
+            ?: throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "프로필 사진 파일 ID를 입력해주세요."
+            )
+        return ProfileImageUpdateCommand(fileId = fileId)
     }
 
     fun validateUserTermsAgreementCreateRequest(request: UserTermsAgreementCreateRequest): UserTermsAgreementCreateCommand {

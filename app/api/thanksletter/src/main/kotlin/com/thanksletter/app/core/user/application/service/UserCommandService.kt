@@ -1,7 +1,10 @@
 package com.thanksletter.app.core.user.application.service
 
+import com.thanksletter.app.core.image.application.ImageCommandUseCase
+import com.thanksletter.app.core.image.application.command.ImageAttachCommand
 import com.thanksletter.app.core.user.application.RandomNicknameGenerator
 import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.command.ProfileImageUpdateCommand
 import com.thanksletter.app.core.user.application.command.SocialProfileUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
@@ -10,7 +13,10 @@ import com.thanksletter.app.core.user.application.command.UserNicknameUpdateComm
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_UID_GENERATION_FAILED
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.domain.image.ImageType.USER_PROFILE
+import com.thanksletter.domain.user.UserUidGenerator
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.user.repository.UserCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
@@ -18,7 +24,9 @@ import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountComman
 import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserTermsAgreementCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserTermsAgreementQueryRepository
+import java.time.Instant
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation.READ_COMMITTED
 import org.springframework.transaction.annotation.Transactional
 
 @Service
@@ -28,7 +36,8 @@ class UserCommandService(
     private val userSocialAccountCommandRepository: UserSocialAccountCommandRepository,
     private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository,
     private val userTermsAgreementCommandRepository: UserTermsAgreementCommandRepository,
-    private val userTermsAgreementQueryRepository: UserTermsAgreementQueryRepository
+    private val userTermsAgreementQueryRepository: UserTermsAgreementQueryRepository,
+    private val imageCommandService: ImageCommandUseCase
 ) : UserCommandUseCase {
 
     companion object {
@@ -45,7 +54,12 @@ class UserCommandService(
             return existingUser.seq!!
         }
         val nickname = command.nickname()?.ifBlank { null } ?: RandomNicknameGenerator.generate()
-        val user = userCommandRepository.save(user = command.toUserEntity(nickname = nickname))
+        val user = userCommandRepository.save(
+            user = command.toUserEntity(
+                uid = generateUniqueUid(createdAt = command.createdAt),
+                nickname = nickname
+            )
+        )
         val userSeq = user.seq!!
         userSocialAccountCommandRepository.save(userSocialAccount = command.toUserSocialAccountEntity(userSeq = userSeq))
         return userSeq
@@ -90,6 +104,33 @@ class UserCommandService(
         user.updateNickname(nickname = command.nickname)
     }
 
+    @Transactional(isolation = READ_COMMITTED)
+    override fun updateProfileImage(
+        tlUser: ThanksLetterUser,
+        command: ProfileImageUpdateCommand
+    ) {
+        // 사용자마다 다른 사진을 동시에 등록할 때 갭 잠금으로 교착되지 않도록 READ_COMMITTED로 실행한다.
+        // 같은 사용자의 프로필 사진 변경과 탈퇴가 동시에 실행되지 않도록 사용자 행을 잠근다.
+        userQueryRepository.findActiveByUserSeqForUpdate(userSeq = tlUser.userSeq)
+            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
+        imageCommandService.attachImages(
+            userSeq = tlUser.userSeq,
+            command = ImageAttachCommand(
+                imageType = USER_PROFILE,
+                targetSeq = tlUser.userSeq,
+                fileIds = listOf(command.fileId)
+            )
+        )
+    }
+
+    @Transactional(isolation = READ_COMMITTED)
+    override fun deleteProfileImage(tlUser: ThanksLetterUser) {
+        userQueryRepository.findActiveByUserSeqForUpdate(userSeq = tlUser.userSeq)
+            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
+    }
+
     @Transactional
     override fun agreeTerms(
         tlUser: ThanksLetterUser,
@@ -113,18 +154,32 @@ class UserCommandService(
 
     @Transactional
     override fun cancelSignUp(tlUser: ThanksLetterUser) {
-        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
+        val user = userQueryRepository.findActiveByUserSeqForUpdate(userSeq = tlUser.userSeq) ?: return
         if (userTermsAgreementQueryRepository.existsByUserSeq(userSeq = tlUser.userSeq)) {
             throw UserTypeException.from(codeAndMessage = ALREADY_AGREED_TERMS_USER)
         }
         userSocialAccountCommandRepository.deleteAllByUserSeq(userSeq = tlUser.userSeq)
+        deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
         userCommandRepository.delete(user = user)
     }
 
     @Transactional
     override fun withdrawUser(tlUser: ThanksLetterUser) {
-        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
+        val user = userQueryRepository.findActiveByUserSeqForUpdate(userSeq = tlUser.userSeq) ?: return
         user.withdraw()
+        deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
         userSocialAccountCommandRepository.deleteAllByUserSeq(userSeq = tlUser.userSeq)
+    }
+
+    private fun deleteProfileImageByUserSeq(userSeq: Long) {
+        imageCommandService.deleteImagesByImageTypeAndTargetSeq(
+            imageType = USER_PROFILE,
+            targetSeq = userSeq
+        )
+    }
+
+    private fun generateUniqueUid(createdAt: Instant): String {
+        return UserUidGenerator.generateUnique(createdAt = createdAt) { uid -> userQueryRepository.existsByUid(uid = uid) }
+            ?: throw UserTypeException.from(codeAndMessage = USER_UID_GENERATION_FAILED)
     }
 }

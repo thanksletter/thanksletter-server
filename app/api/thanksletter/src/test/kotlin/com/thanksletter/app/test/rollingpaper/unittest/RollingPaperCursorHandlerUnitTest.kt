@@ -79,7 +79,7 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
     }
 
     afterEach {
-        handler.shutdownSendExecutor()
+        handler.shutdownExecutors()
     }
 
     describe("롤링 페이퍼 커서 공유 연결 등록") {
@@ -115,7 +115,7 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
                 )
                 handler.afterConnectionEstablished(sender)
                 every {
-                    rollingPaperQueryUseCase.validateRollingPaperCursorMember(
+                    rollingPaperQueryUseCase.validateRollingPaperCursorParticipant(
                         rollingPaperId = rollingPaperId,
                         tlUser = match { it.userSeq == 2L }
                     )

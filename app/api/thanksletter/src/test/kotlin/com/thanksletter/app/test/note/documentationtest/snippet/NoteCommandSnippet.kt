@@ -17,6 +17,8 @@ object NoteCommandSnippet {
     private const val SEND_SUMMARY = "쪽지 발송 API"
     private const val SEND_DESCRIPTION = "친구에게 쪽지를 보냅니다. 친구가 아니면 보낼 수 없고, 차단하면 친구 관계가 삭제되어 보낼 수 없습니다. 사진은 업로드 주소로 업로드를 마친 fileId 를 최대 3개까지 보낸 순서대로 첨부합니다."
     private const val READ_SUMMARY = "받은 쪽지 읽음 처리 API"
+    private const val UNREAD_SUMMARY = "받은 쪽지 안 읽음 처리 API"
+    private const val UNREAD_DESCRIPTION = "받은 쪽지를 읽지 않은 상태로 되돌립니다. 이미 읽지 않은 쪽지는 그대로 둡니다. 받은 사람이 아니거나 내가 차단한 사람이 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."
     private const val READ_DESCRIPTION = "받은 쪽지를 화면에 보여 준 뒤 읽음으로 처리합니다. 처음 읽은 시각만 초 단위로 저장하고, 이미 읽은 쪽지는 처음 읽은 시각을 유지합니다. 받은 사람이 아니거나 내가 차단한 사람이 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."
     private val NOTE_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("noteSeq").description("쪽지 식별자")
     private const val REMOVE_SUMMARY = "받은 쪽지 삭제 API"
@@ -35,7 +37,7 @@ object NoteCommandSnippet {
     private const val EMPTY_TRASH_SUMMARY = "휴지통 비우기 API"
     private const val EMPTY_TRASH_DESCRIPTION = "휴지통 목록에 보이는 쪽지를 모두 영구 삭제합니다. 내가 차단한 사람이 보낸 쪽지는 휴지통 목록에 보이지 않으므로 삭제하지 않습니다. 휴지통이 비어 있어도 성공으로 응답합니다."
     private const val DRAFT_SAVE_SUMMARY = "쪽지 임시 저장 API"
-    private const val DRAFT_SAVE_DESCRIPTION = "작성 중인 쪽지를 임시 저장합니다. 임시 저장은 사용자마다 1개이며 다시 저장하면 덮어씁니다. 받는 사람과 본문 없이도 저장할 수 있고, 같은 draftId로 발송하면 삭제됩니다. 이미 발송한 draftId로 저장하거나 다시 보내면 409로 응답합니다. 마지막으로 저장한 지 90일이 지나면 삭제됩니다."
+    private const val DRAFT_SAVE_DESCRIPTION = "작성 중인 쪽지를 임시 저장합니다. 임시 저장은 회원마다 20개까지 할 수 있고, 같은 draftId로 다시 저장하면 덮어씁니다. 새 draftId로 21번째를 저장하면 409로 응답합니다. 받는 사람과 본문 없이도 저장할 수 있고, 같은 draftId로 발송하면 삭제됩니다. 이미 발송한 draftId로 저장하거나 다시 보내면 409로 응답합니다. 마지막으로 저장한 지 90일이 지나면 삭제됩니다."
     private val DRAFT_SAVE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("draftId").description("작성 시작 시 생성한 UUID. 이어 쓰거나 발송할 때 같은 값을 사용합니다."),
         fieldWithPath("recipientUserSeq").description("받을 친구의 사용자 식별자 (고르기 전에는 null)").optional(),
@@ -94,6 +96,19 @@ object NoteCommandSnippet {
                 .tag(TAG)
                 .summary(READ_SUMMARY)
                 .description(READ_DESCRIPTION)
+                .pathParameters(NOTE_SEQ_PATH_PARAMETER),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createReceivedNoteUnreadHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(UNREAD_SUMMARY)
+                .description(UNREAD_DESCRIPTION)
                 .pathParameters(NOTE_SEQ_PATH_PARAMETER),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())

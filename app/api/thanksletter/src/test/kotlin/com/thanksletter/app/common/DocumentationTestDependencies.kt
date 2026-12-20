@@ -13,6 +13,9 @@ import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.presentation.NoteClientValidator
+import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
+import com.thanksletter.app.core.notification.application.NotificationQueryUseCase
+import com.thanksletter.app.core.notification.presentation.NotificationClientValidator
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
@@ -28,6 +31,7 @@ import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.facade.UserBlockFacade
+import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.app.core.user.presentation.UserClientValidator
@@ -40,6 +44,7 @@ import org.springframework.context.annotation.Import
         FriendClientValidator::class,
         GuestNoteClientValidator::class,
         NoteClientValidator::class,
+        NotificationClientValidator::class,
         RollingPaperClientValidator::class,
         SecurityConfiguration::class,
         ShortUrlClientValidator::class,
@@ -57,6 +62,8 @@ import org.springframework.context.annotation.Import
         NoteCommandUseCase::class,
         NoteFacade::class,
         NoteQueryUseCase::class,
+        NotificationCommandUseCase::class,
+        NotificationQueryUseCase::class,
         RollingPaperCommandUseCase::class,
         RollingPaperFacade::class,
         RollingPaperInvitationQueryUseCase::class,
@@ -68,6 +75,7 @@ import org.springframework.context.annotation.Import
         UserBlockFacade::class,
         UserBlockQueryUseCase::class,
         UserCommandUseCase::class,
+        UserProfileImageFacade::class,
         UserQueryUseCase::class,
         UserTermsAgreementFacade::class,
         UserWithdrawalFacade::class

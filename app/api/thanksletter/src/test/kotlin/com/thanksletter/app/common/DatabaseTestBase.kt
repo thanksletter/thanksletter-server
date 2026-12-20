@@ -85,7 +85,8 @@ abstract class DatabaseTestBase {
             "note_draft",
             "note_report",
             "image",
-            "image_upload"
+            "image_upload",
+            "notification"
         )
         private val secureRandom = SecureRandom()
         private val jwtSecretKey = createRandomSecret()
@@ -930,7 +931,7 @@ abstract class DatabaseTestBase {
     }
 
     protected fun findNoteDraftRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT user_seq, recipient_user_seq, content, signature, saved_at FROM note_draft ORDER BY seq")
+        return jdbcTemplate.queryForList("SELECT user_seq, draft_id, recipient_user_seq, content, signature, saved_at FROM note_draft ORDER BY seq")
     }
 
     protected fun insertNoteDraft(

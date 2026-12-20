@@ -12,8 +12,10 @@ import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.application.command.NoteSendCommand
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_LIMIT_EXCEEDED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException
+import com.thanksletter.domain.note.NoteDraftPolicy.MAX_COUNT
 import com.thanksletter.domain.note.NoteReportReason
 import com.thanksletter.domain.note.NoteReportReason.ETC
 import com.thanksletter.domain.note.NoteReportReason.HARASSMENT
@@ -42,6 +44,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
         private const val DRAFT_ID = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        private const val OTHER_DRAFT_ID = "7cd31c1b-787d-4691-9d24-7764b9a39015"
         private const val SENDER_USER_SEQ = 1L
         private const val RECIPIENT_USER_SEQ = 2L
         private const val CONTENT = "늘 도와줘서 고마워"
@@ -265,6 +268,77 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(STORED_READ_AT, findNoteReadAt(noteSeq = noteSeq))
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 읽은 쪽지를 안 읽음 처리하면 읽은 시각을 지운다.")
+    fun receivedNoteUnreadTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = CONTENT,
+            createdAt = SENT_AT,
+            readAt = STORED_READ_AT
+        )
+
+        noteCommandService.unreadReceivedNote(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            noteSeq = noteSeq,
+            unreadAt = READ_AT.plus(Duration.ofHours(1))
+        )
+
+        assertNull(findNoteReadAt(noteSeq = noteSeq))
+    }
+
+    @Test
+    @DisplayName(value = "안 읽음 처리한 쪽지를 다시 읽음 처리하면 다시 읽은 시각을 저장한다.")
+    fun receivedNoteReadAfterUnreadTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = CONTENT,
+            createdAt = SENT_AT,
+            readAt = STORED_READ_AT
+        )
+        val tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ)
+
+        noteCommandService.unreadReceivedNote(
+            tlUser = tlUser,
+            noteSeq = noteSeq,
+            unreadAt = READ_AT
+        )
+        noteCommandService.readReceivedNote(
+            tlUser = tlUser,
+            noteSeq = noteSeq,
+            readAt = READ_AT.plus(Duration.ofHours(1))
+        )
+
+        assertEquals(STORED_READ_AT.plusHours(1), findNoteReadAt(noteSeq = noteSeq))
+    }
+
+    @Test
+    @DisplayName(value = "보낸 사람이 안 읽음 처리하면 NOTE_NOT_FOUND 예외가 발생하고 읽은 시각을 유지한다.")
+    fun senderReceivedNoteUnreadRejectionTest() {
+        val noteSeq = insertNote(
+            senderUserSeq = SENDER_USER_SEQ,
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = CONTENT,
+            createdAt = SENT_AT,
+            readAt = STORED_READ_AT
+        )
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.unreadReceivedNote(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                noteSeq = noteSeq,
+                unreadAt = READ_AT
+            )
+        }
+
+        assertAll(
+            { assertEquals(NOTE_NOT_FOUND, exception.codeAndMessage) },
+            { assertEquals(STORED_READ_AT, findNoteReadAt(noteSeq = noteSeq)) }
+        )
     }
 
     @Test
@@ -807,7 +881,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "임시 저장이 있는 사용자가 다시 저장하면 기존 내용을 덮어쓰고 1개만 남는다.")
+    @DisplayName(value = "같은 쪽지를 다시 임시 저장하면 기존 내용을 덮어쓰고 1개만 남는다.")
     fun noteDraftOverwriteTest() {
         insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
         insertNoteDraft(
@@ -837,6 +911,101 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
             { assertEquals(null, drafts[0]["signature"]) },
             { assertEquals(LocalDateTime.ofInstant(SAVED_AT.plus(Duration.ofMinutes(1)), UTC), drafts[0]["saved_at"]) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "한 사용자가 다른 쪽지를 임시 저장하면 두 개 모두 남는다.")
+    fun noteDraftMultipleSaveTest() {
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+
+        listOf(DRAFT_ID, OTHER_DRAFT_ID).forEach {
+            noteCommandService.saveNoteDraft(
+                tlUser = user,
+                command = NoteDraftSaveCommand(
+                    draftId = it,
+                    recipientUserSeq = null,
+                    content = CONTENT,
+                    signature = SIGNATURE,
+                    fileIds = emptyList(),
+                    savedAt = SAVED_AT
+                )
+            )
+        }
+
+        assertEquals(listOf(DRAFT_ID, OTHER_DRAFT_ID), findNoteDraftRows().map { it["draft_id"] })
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 20개인 사용자가 새 쪽지를 저장하면 NOTE_DRAFT_LIMIT_EXCEEDED 예외가 발생한다.")
+    fun noteDraftLimitExceededTest() {
+        insertNoteDrafts(userSeq = SENDER_USER_SEQ, count = MAX_COUNT.toInt(), savedAt = LocalDateTime.ofInstant(SAVED_AT, UTC))
+
+        val exception = assertThrows<NoteTypeException> {
+            noteCommandService.saveNoteDraft(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                command = createDraftSaveCommand(draftId = DRAFT_ID)
+            )
+        }
+
+        assertEquals(NOTE_DRAFT_LIMIT_EXCEEDED, exception.codeAndMessage)
+        assertEquals(MAX_COUNT.toInt(), findNoteDraftRows().size)
+    }
+
+    @Test
+    @DisplayName(value = "임시 저장이 20개인 사용자가 저장한 쪽지를 다시 저장하면 덮어쓴다.")
+    fun noteDraftOverwriteAtLimitTest() {
+        insertNoteDrafts(userSeq = SENDER_USER_SEQ, count = MAX_COUNT.toInt() - 1, savedAt = LocalDateTime.ofInstant(SAVED_AT, UTC))
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "이전 본문",
+            savedAt = LocalDateTime.ofInstant(SAVED_AT, UTC),
+            draftId = DRAFT_ID
+        )
+
+        noteCommandService.saveNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = createDraftSaveCommand(draftId = DRAFT_ID)
+        )
+
+        val drafts = findNoteDraftRows()
+        assertAll(
+            { assertEquals(MAX_COUNT.toInt(), drafts.size) },
+            { assertEquals(CONTENT, drafts.single { it["draft_id"] == DRAFT_ID }["content"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "저장한 지 90일이 지난 임시 저장은 개수에 포함하지 않는다.")
+    fun expiredNoteDraftNotCountedTest() {
+        insertNoteDrafts(userSeq = SENDER_USER_SEQ, count = MAX_COUNT.toInt() - 1, savedAt = LocalDateTime.ofInstant(SAVED_AT, UTC))
+        insertNoteDraft(
+            userSeq = SENDER_USER_SEQ,
+            recipientUserSeq = null,
+            content = "만료된 본문",
+            savedAt = LocalDateTime.ofInstant(SAVED_AT.minus(Duration.ofDays(90)), UTC),
+            draftId = OTHER_DRAFT_ID
+        )
+
+        noteCommandService.saveNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = createDraftSaveCommand(draftId = DRAFT_ID)
+        )
+
+        assertEquals(MAX_COUNT.toInt() + 1, findNoteDraftRows().size)
+    }
+
+    @Test
+    @DisplayName(value = "다른 사용자의 임시 저장은 개수에 포함하지 않는다.")
+    fun otherUserNoteDraftNotCountedTest() {
+        insertNoteDrafts(userSeq = RECIPIENT_USER_SEQ, count = MAX_COUNT.toInt(), savedAt = LocalDateTime.ofInstant(SAVED_AT, UTC))
+
+        noteCommandService.saveNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = createDraftSaveCommand(draftId = DRAFT_ID)
+        )
+
+        assertEquals(MAX_COUNT.toInt() + 1, findNoteDraftRows().size)
     }
 
     @Test
@@ -1293,6 +1462,33 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
             detail = detail,
             reportedAt = REPORTED_AT
         )
+    }
+
+    private fun createDraftSaveCommand(draftId: String): NoteDraftSaveCommand {
+        return NoteDraftSaveCommand(
+            draftId = draftId,
+            recipientUserSeq = null,
+            content = CONTENT,
+            signature = SIGNATURE,
+            fileIds = emptyList(),
+            savedAt = SAVED_AT
+        )
+    }
+
+    private fun insertNoteDrafts(
+        userSeq: Long,
+        count: Int,
+        savedAt: LocalDateTime
+    ) {
+        repeat(times = count) {
+            insertNoteDraft(
+                userSeq = userSeq,
+                recipientUserSeq = null,
+                content = CONTENT,
+                savedAt = savedAt,
+                draftId = "00000000-0000-4000-8000-%012d".format(it + 1)
+            )
+        }
     }
 
     private fun createSendCommand(recipientUserSeq: Long): NoteSendCommand {

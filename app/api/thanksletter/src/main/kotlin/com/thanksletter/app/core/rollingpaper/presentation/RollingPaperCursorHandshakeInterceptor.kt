@@ -40,7 +40,7 @@ class RollingPaperCursorHandshakeInterceptor(
             .getValue(ROLLING_PAPER_ID_ATTRIBUTE)
         try {
             val tlUser = tokenQueryUseCase.findLoginUserByAccessToken(accessToken = accessToken)
-            rollingPaperQueryUseCase.validateRollingPaperCursorMember(
+            rollingPaperQueryUseCase.validateRollingPaperCursorParticipant(
                 rollingPaperId = rollingPaperId,
                 tlUser = tlUser
             )
