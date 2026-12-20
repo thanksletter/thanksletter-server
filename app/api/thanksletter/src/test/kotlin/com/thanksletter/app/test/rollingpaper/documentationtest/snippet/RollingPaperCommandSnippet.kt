@@ -40,7 +40,7 @@ object RollingPaperCommandSnippet {
     private const val RESTORE_SUMMARY = "롤링 페이퍼 복구 API"
     private const val RESTORE_DESCRIPTION = "삭제한 지 10초 안에 롤링 페이퍼를 복구합니다. 포스트잇과 멤버도 그대로 복구됩니다."
     private const val JOIN_SUMMARY = "공유 링크 함께 쓰기 참여 API"
-    private const val JOIN_DESCRIPTION = "함께 쓰기 공유 링크로 들어온 사용자가 멤버로 참여하고 롤링 페이퍼 아이디를 응답받습니다. 비밀번호가 있는 함께 쓰기는 같은 비밀번호를 보내야 합니다. 이미 멤버면 그대로 롤링 페이퍼 아이디를 응답하고, 나갔던 멤버는 다시 참여합니다. 받은 참여 요청이 있으면 수락 상태로 바뀝니다."
+    private const val JOIN_DESCRIPTION = "함께 쓰기 공유 링크로 들어온 사용자가 멤버로 참여하고 롤링 페이퍼 아이디를 응답받습니다. 비밀번호가 있는 함께 쓰기는 같은 비밀번호를 보내야 합니다. 이미 멤버면 그대로 롤링 페이퍼 아이디를 응답하고, 나갔던 멤버는 다시 참여합니다. 내보낸 멤버는 함께 쓰기를 만든 사용자가 다시 초대해야 참여할 수 있습니다. 비밀번호를 3번 틀리면 30분 동안 참여할 수 없습니다. 받은 참여 요청이 있으면 수락 상태로 바뀝니다."
     private val SHARE_TOKEN_PATH_PARAMETER: ParameterDescriptor = parameterWithName("shareToken").description("공유 링크 토큰")
     private val JOIN_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("password").description("함께 쓰기 비밀번호 (숫자 4자리, 비밀번호가 없으면 생략)").optional()
@@ -48,7 +48,7 @@ object RollingPaperCommandSnippet {
     private const val LEAVE_SUMMARY = "롤링 페이퍼 나가기 API"
     private const val LEAVE_DESCRIPTION = "함께 쓰기 멤버와 다른 사용자의 나에게 받기에 포스트잇을 작성한 멤버가 롤링 페이퍼에서 나갑니다. 나에게 받기는 포스트잇을 다시 작성하면 다시 멤버가 됩니다. 나간 롤링 페이퍼는 내 롤링 페이퍼 목록에 표시되지 않고, 작성한 포스트잇은 그대로 유지됩니다. 롤링 페이퍼를 만든 사용자는 나갈 수 없습니다."
     private const val MEMBER_REMOVE_SUMMARY = "롤링 페이퍼 멤버 내보내기 API"
-    private const val MEMBER_REMOVE_DESCRIPTION = "함께 쓰기를 만든 사용자가 멤버를 내보냅니다. 내보낸 멤버는 롤링 페이퍼를 조회하거나 포스트잇을 작성할 수 없고, 이미 작성한 포스트잇은 그대로 유지됩니다. 함께 쓰기를 만든 사용자는 자신을 내보낼 수 없습니다."
+    private const val MEMBER_REMOVE_DESCRIPTION = "함께 쓰기를 만든 사용자가 멤버를 내보냅니다. 내보낸 멤버는 공유 링크로 다시 참여할 수 없습니다. 롤링 페이퍼를 조회하거나 포스트잇을 작성할 수 없고, 이미 작성한 포스트잇은 그대로 유지됩니다. 함께 쓰기를 만든 사용자는 자신을 내보낼 수 없습니다."
     private val ROLLING_PAPER_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("rollingPaperId").description("롤링 페이퍼 아이디")
     private val MEMBER_USER_SEQ_PATH_PARAMETER: ParameterDescriptor = parameterWithName("memberUserSeq").description("내보낼 멤버의 사용자 식별자")
     private val UPDATE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(

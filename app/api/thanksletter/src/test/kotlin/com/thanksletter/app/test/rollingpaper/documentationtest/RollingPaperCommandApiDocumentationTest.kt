@@ -6,6 +6,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUse
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_JOIN_LOCKED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_PASSWORD_MISMATCH
@@ -599,6 +600,47 @@ internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase()
                 .content(objectMapper.writeValueAsString(JOIN_REQUEST))
         )
             .andExpect(status().isForbidden)
+            .andDo(createRollingPaperJoinHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "내보낸 멤버가 공유 링크로 참여하면 403 응답을 받는다.")
+    fun removedMemberRollingPaperJoinForbiddenDocumentationTest() {
+        every {
+            rollingPaperFacade.joinRollingPaperByShareToken(
+                tlUser = any(),
+                command = any()
+            )
+        } throws CommonException.of(
+            codeAndMessage = FORBIDDEN,
+            detailMessage = "내보낸 멤버는 롤링 페이퍼를 만든 사용자의 초대를 받아야 다시 참여할 수 있습니다."
+        )
+
+        mockMvc.perform(
+            post(JOIN_PATH, JOIN_SHARE_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(JOIN_REQUEST))
+        )
+            .andExpect(status().isForbidden)
+            .andDo(createRollingPaperJoinHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호를 여러 번 틀려 참여가 잠겼으면 429 응답을 받는다.")
+    fun lockedRollingPaperJoinTooManyRequestsDocumentationTest() {
+        every {
+            rollingPaperFacade.joinRollingPaperByShareToken(
+                tlUser = any(),
+                command = any()
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_JOIN_LOCKED)
+
+        mockMvc.perform(
+            post(JOIN_PATH, JOIN_SHARE_TOKEN)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(JOIN_REQUEST))
+        )
+            .andExpect(status().isTooManyRequests)
             .andDo(createRollingPaperJoinHandler(identifier = IDENTIFIER))
     }
 

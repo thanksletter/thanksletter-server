@@ -4,4 +4,9 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJ
 
 interface RollingPaperMemberCommandRepository {
     fun save(rollingPaperMember: RollingPaperMemberJpaEntity): RollingPaperMemberJpaEntity
+
+    fun rejoinLeftMemberByRollingPaperSeqAndUserSeq(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ): Long
 }

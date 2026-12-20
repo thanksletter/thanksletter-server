@@ -18,6 +18,7 @@ import com.thanksletter.domain.notification.NotificationType.ROLLING_PAPER_INVIT
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperInvitationJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
@@ -48,6 +49,11 @@ class RollingPaperInvitationCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-member-write",
+        keys = ["#command.rollingPaperId + ':' + #command.inviteeUserSeq"],
+        waitTime = 3
+    )
     override fun createRollingPaperInvitation(
         tlUser: ThanksLetterUser,
         command: RollingPaperInvitationCreateCommand
@@ -79,12 +85,18 @@ class RollingPaperInvitationCommandService(
             )
         }
         val rollingPaperSeq = rollingPaper.seq!!
-        val member = rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
+        val member = rollingPaperMemberQueryRepository.findByRollingPaperSeqAndUserSeq(
             rollingPaperSeq = rollingPaperSeq,
             userSeq = command.inviteeUserSeq
         )
-        if (member) {
+        if (member != null && !member.deleted) {
             throw RollingPaperTypeException.from(codeAndMessage = ALREADY_ROLLING_PAPER_MEMBER)
+        }
+        if (member != null && member.removedByOwner && !rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "내보낸 멤버는 롤링 페이퍼를 만든 사용자만 다시 초대할 수 있습니다."
+            )
         }
         val invitation = rollingPaperInvitationQueryRepository.findByRollingPaperSeqAndInviteeUserSeq(
             rollingPaperSeq = rollingPaperSeq,
@@ -131,15 +143,28 @@ class RollingPaperInvitationCommandService(
             tlUser = tlUser,
             invitationSeq = invitationSeq
         )
-        rollingPaperQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = invitation.rollingPaperSeq)
+        val rollingPaper = rollingPaperQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = invitation.rollingPaperSeq)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
-        invitation.accept()
         val member = rollingPaperMemberQueryRepository.findByRollingPaperSeqAndUserSeq(
             rollingPaperSeq = invitation.rollingPaperSeq,
             userSeq = tlUser.userSeq
         )
-        if (member != null) {
+        if (member != null && member.removedByOwner && !invitation.isInviter(userSeq = rollingPaper.userSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "내보낸 멤버는 롤링 페이퍼를 만든 사용자의 초대를 받아야 다시 참여할 수 있습니다."
+            )
+        }
+        invitation.accept()
+        if (member != null && invitation.isInviter(userSeq = rollingPaper.userSeq)) {
             member.rejoin()
+            return
+        }
+        if (member != null) {
+            rejoinLeftMember(
+                rollingPaperSeq = invitation.rollingPaperSeq,
+                userSeq = tlUser.userSeq
+            )
             return
         }
         rollingPaperMemberCommandRepository.save(
@@ -246,5 +271,21 @@ class RollingPaperInvitationCommandService(
                 targetTitle = rollingPaper.title
             )
         )
+    }
+
+    private fun rejoinLeftMember(
+        rollingPaperSeq: Long,
+        userSeq: Long
+    ) {
+        val rejoinedCount = rollingPaperMemberCommandRepository.rejoinLeftMemberByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = userSeq
+        )
+        if (rejoinedCount == 0L) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "내보낸 멤버는 롤링 페이퍼를 만든 사용자의 초대를 받아야 다시 참여할 수 있습니다."
+            )
+        }
     }
 }

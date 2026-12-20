@@ -160,7 +160,8 @@ class RollingPaperCommandApi(
     ): ApiResponse<RollingPaperCreateResponse> {
         val command = validator.validateRollingPaperJoinRequest(
             shareToken = shareToken,
-            request = request
+            request = request,
+            joinedAt = Instant.now()
         )
         val rollingPaperId = rollingPaperFacade.joinRollingPaperByShareToken(
             tlUser = thanksLetterUser,
