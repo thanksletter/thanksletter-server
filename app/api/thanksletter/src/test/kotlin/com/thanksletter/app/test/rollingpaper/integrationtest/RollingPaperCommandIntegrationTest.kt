@@ -697,8 +697,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "포스트잇을 쓴 사용자가 다른 사용자의 나에게 받기에서 나가면 숨김으로 저장되고 포스트잇은 유지된다.")
-    fun authoredPersonalRollingPaperLeaveTest() {
+    @DisplayName(value = "나에게 받기 멤버가 나가면 멤버에서 제외되고 작성한 포스트잇은 유지된다.")
+    fun personalMemberRollingPaperLeaveTest() {
         val rollingPaperSeq = insertRollingPaper(
             rollingPaperId = ROLLING_PAPER_ID,
             userSeq = OWNER_USER_SEQ,
@@ -709,16 +709,18 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperSeq = rollingPaperSeq,
             authorUserSeq = MEMBER_USER_SEQ
         )
+        insertRollingPaperMember(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = MEMBER_USER_SEQ
+        )
 
-        repeat(times = 2) {
-            rollingPaperCommandService.leaveRollingPaper(
-                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
-                rollingPaperId = ROLLING_PAPER_ID
-            )
-        }
+        rollingPaperCommandService.leaveRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID
+        )
 
         assertAll(
-            { assertEquals(listOf(MEMBER_USER_SEQ), findHiddenUserSeqs(rollingPaperSeq = rollingPaperSeq)) },
+            { assertEquals(emptyList<Long>(), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) },
             { assertFalse(findPostItDeleted(postItId = MEMBER_POST_IT_ID)) }
         )
     }

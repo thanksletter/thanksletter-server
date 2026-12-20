@@ -29,6 +29,9 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEnti
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.ANONYMOUS_AUTHOR_NAME
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItReportCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItReportQueryRepository
@@ -42,6 +45,8 @@ class RollingPaperPostItCommandService(
     private val rollingPaperPostItQueryService: RollingPaperPostItQueryUseCase,
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val rollingPaperPostItCommandRepository: RollingPaperPostItCommandRepository,
+    private val rollingPaperMemberCommandRepository: RollingPaperMemberCommandRepository,
+    private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
     private val rollingPaperPostItReportCommandRepository: RollingPaperPostItReportCommandRepository,
     private val rollingPaperPostItReportQueryRepository: RollingPaperPostItReportQueryRepository,
     private val userQueryService: UserQueryUseCase,
@@ -265,6 +270,10 @@ class RollingPaperPostItCommandService(
         rollingPaper: RollingPaperJpaEntity,
         command: RollingPaperPostItCreateCommand
     ): String {
+        joinPersonalRollingPaper(
+            tlUser = tlUser,
+            rollingPaper = rollingPaper
+        )
         val authorName = findAuthorName(
             tlUser = tlUser,
             command = command
@@ -282,6 +291,31 @@ class RollingPaperPostItCommandService(
             authorName = authorName
         )
         return postIt.postItId
+    }
+
+    private fun joinPersonalRollingPaper(
+        tlUser: ThanksLetterUser,
+        rollingPaper: RollingPaperJpaEntity
+    ) {
+        if (rollingPaper.isGroup() || rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+            return
+        }
+        val member = rollingPaperMemberQueryRepository.findByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaper.seq!!,
+            userSeq = tlUser.userSeq
+        )
+        if (member == null) {
+            rollingPaperMemberCommandRepository.save(
+                rollingPaperMember = RollingPaperMemberJpaEntity(
+                    rollingPaperSeq = rollingPaper.seq!!,
+                    userSeq = tlUser.userSeq
+                )
+            )
+            return
+        }
+        if (member.deleted) {
+            member.rejoin()
+        }
     }
 
     private fun findAuthorName(
