@@ -293,10 +293,16 @@ class NoteCommandService(
     }
 
     @Transactional
-    override fun deleteNoteDraft(tlUser: ThanksLetterUser) {
+    override fun deleteNoteDraft(
+        tlUser: ThanksLetterUser,
+        draftId: String
+    ) {
         val userSeq = tlUser.userSeq
         lockDraftOwner(userSeq = userSeq)
-        val noteDraftSeq = noteDraftQueryRepository.findLatestSeqByUserSeqForUpdate(userSeq = userSeq) ?: return
+        val noteDraftSeq = noteDraftQueryRepository.findSeqByUserSeqAndDraftIdForUpdate(
+            userSeq = userSeq,
+            draftId = draftId
+        ) ?: return
         imageCommandService.deleteImagesByImageTypeAndTargetSeq(
             imageType = NOTE_DRAFT,
             targetSeq = noteDraftSeq

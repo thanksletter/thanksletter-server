@@ -13,9 +13,11 @@ import com.thanksletter.app.core.user.presentation.request.ProfileImageUploadReq
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserNotificationUpdateRequest
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createFriendListVisibilityUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createInvitationAutoFriendUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createNicknameUpdateHandler
+import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createNotificationUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createProfileImageDeleteHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createProfileImageUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createProfileImageUploadHandler
@@ -39,6 +41,11 @@ internal class UserSettingCommandApiDocumentationTest : DocumentationTestBase() 
         private val FRIEND_LIST_VISIBILITY_REQUEST = UserFriendListVisibilityUpdateRequest(friendListPublic = true)
         private const val INVITATION_AUTO_FRIEND_PATH = "/api/users/settings/invitation-auto-friend"
         private val INVITATION_AUTO_FRIEND_REQUEST = UserInvitationAutoFriendUpdateRequest(invitationAutoFriend = false)
+        private const val NOTIFICATION_PATH = "/api/users/settings/notification"
+        private val NOTIFICATION_REQUEST = UserNotificationUpdateRequest(
+            type = "NOTE_RECEIVED",
+            enabled = false
+        )
         private const val NICKNAME_PATH = "/api/users/settings/nickname"
         private val NICKNAME_REQUEST = UserNicknameUpdateRequest(nickname = "지민")
         private const val PROFILE_IMAGE_PATH = "/api/users/settings/profile-image"
@@ -102,6 +109,25 @@ internal class UserSettingCommandApiDocumentationTest : DocumentationTestBase() 
         )
             .andExpect(status().isNoContent)
             .andDo(createInvitationAutoFriendUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "알림 수신 설정에 성공하면 204 응답을 받는다.")
+    fun notificationUpdateNoContentDocumentationTest() {
+        justRun {
+            userCommandService.updateNotification(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            put(NOTIFICATION_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(NOTIFICATION_REQUEST))
+        )
+            .andExpect(status().isNoContent)
+            .andDo(createNotificationUpdateHandler(identifier = IDENTIFIER))
     }
 
     @Test

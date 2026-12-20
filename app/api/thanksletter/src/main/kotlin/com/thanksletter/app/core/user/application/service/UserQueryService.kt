@@ -12,6 +12,7 @@ import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.persistence.UserStatsQueryRepository
 import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
 import com.thanksletter.domain.image.ImageType.USER_PROFILE
+import com.thanksletter.domain.notification.NotificationType
 import com.thanksletter.domain.user.ProfileImagePolicy.VIEW_URL_EXPIRATION
 import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.auth.social.SocialAccount
@@ -58,6 +59,15 @@ class UserQueryService(
     override fun findInvitationAutoFriendByUserSeq(userSeq: Long): Boolean? {
         val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
         return user?.invitationAutoFriend
+    }
+
+    @Transactional(readOnly = true)
+    override fun isNotificationDisabledByUserSeqAndType(
+        userSeq: Long,
+        type: NotificationType
+    ): Boolean {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
+        return user?.isNotificationEnabled(type = type) == false
     }
 
     @Transactional(readOnly = true)

@@ -368,6 +368,27 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         }
     }
 
+    describe(name = "임시 저장한 쪽지 식별자 검증") {
+        context(name = "UUID 형식이 아니면") {
+            it(name = "BAD_REQUEST 예외가 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateNoteDraftId(draftId = "invalid")
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+                exception.detailMessage shouldBe NoteClientValidator.INVALID_DRAFT_MESSAGE
+            }
+        }
+
+        context(name = "대문자 UUID이면") {
+            it(name = "소문자로 변환한다.") {
+                val draftId = validator.validateNoteDraftId(draftId = "615D7027-7DC2-49B7-A952-9E341FB39337")
+
+                draftId shouldBe "615d7027-7dc2-49b7-a952-9e341fb39337"
+            }
+        }
+    }
+
     describe(name = "쪽지 임시 저장 요청 검증") {
         val savedAt = Instant.parse("2026-12-05T12:00:00Z")
         val draftId = "615d7027-7dc2-49b7-a952-9e341fb39337"

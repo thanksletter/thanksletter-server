@@ -277,13 +277,17 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = createDraftSaveCommand(fileIds = listOf(upload.fileId))
         )
-        val draft = noteFacade.findNoteDraft(tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ), now = ISSUED_AT)
+        val draft = noteFacade.findNoteDraftByDraftId(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            draftId = DRAFT_ID,
+            now = ISSUED_AT
+        )
 
         val images = findImageRows()
         assertAll(
             { assertEquals(listOf(NOTE_DRAFT.name), images.map { it["image_type"] }) },
-            { assertEquals(listOf(upload.fileId), draft?.photos?.map { it.fileId }) },
-            { assertArrayEquals(PHOTO_BYTES, getPhoto(url = draft!!.photos[0].url)) }
+            { assertEquals(listOf(upload.fileId), draft.photos.map { it.fileId }) },
+            { assertArrayEquals(PHOTO_BYTES, getPhoto(url = draft.photos[0].url)) }
         )
     }
 

@@ -8,6 +8,7 @@ import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
@@ -19,8 +20,10 @@ import com.thanksletter.app.core.user.presentation.request.UserBlockCreateReques
 import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibilityUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserNotificationUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
 import com.thanksletter.domain.image.ImageFilePolicy
+import com.thanksletter.domain.notification.NotificationType
 import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
@@ -102,6 +105,23 @@ class UserClientValidator {
             )
         }
         return UserInvitationAutoFriendUpdateCommand(invitationAutoFriend = invitationAutoFriend)
+    }
+
+    fun validateUserNotificationUpdateRequest(request: UserNotificationUpdateRequest): UserNotificationUpdateCommand {
+        val type = NotificationType.findConfigurableByName(name = request.type)
+            ?: throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "설정할 알림 종류가 올바르지 않습니다."
+            )
+        val enabled = request.enabled
+            ?: throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "알림 수신 여부를 입력해주세요."
+            )
+        return UserNotificationUpdateCommand(
+            type = type,
+            enabled = enabled
+        )
     }
 
     fun validateUserNicknameUpdateRequest(request: UserNicknameUpdateRequest): UserNicknameUpdateCommand {

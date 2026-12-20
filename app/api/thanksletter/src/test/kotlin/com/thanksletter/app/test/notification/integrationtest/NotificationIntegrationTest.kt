@@ -10,8 +10,19 @@ import com.thanksletter.app.core.notification.application.NotificationQueryUseCa
 import com.thanksletter.app.core.notification.exception.NotificationCodeAndMessage.NOTIFICATION_NOT_FOUND
 import com.thanksletter.app.core.notification.exception.NotificationTypeException
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
+import com.thanksletter.domain.notification.NotificationType
+import com.thanksletter.domain.notification.NotificationType.FRIEND_REQUEST_RECEIVED
+import com.thanksletter.domain.notification.NotificationType.NOTE_RECEIVED
+import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
 import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.M
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,6 +45,7 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
         private const val RECIPIENT_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val SHARE_TOKEN = "rpAbc12345xxxxxxxxxxxxxxxxxxxxxx"
         private val READ_AT: Instant = Instant.parse("2026-12-20T12:00:00Z")
     }
 
@@ -51,6 +63,12 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var rollingPaperInvitationCommandService: RollingPaperInvitationCommandUseCase
+
+    @Autowired
+    private lateinit var rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
 
     @BeforeEach
     fun setUp() {
@@ -100,6 +118,86 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
                 fileIds = emptyList()
             )
         )
+
+        assertTrue(findNotificationRows().isEmpty())
+    }
+
+    @Test
+    @DisplayName(value = "새 쪽지 알림을 끄면 쪽지는 저장하고 알림은 저장하지 않으며, 다시 켜면 알림을 저장한다.")
+    fun noteNotificationSettingTest() {
+        insertFriends(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        val command = NoteSendCommand(
+            recipientUserSeq = RECIPIENT_USER_SEQ,
+            content = "고마워",
+            signature = "지민",
+            fileIds = emptyList()
+        )
+        updateNotification(type = NOTE_RECEIVED, enabled = false)
+
+        noteCommandService.sendNote(tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ), command = command)
+        val notificationsAfterOff = findNotificationRows()
+        updateNotification(type = NOTE_RECEIVED, enabled = true)
+        noteCommandService.sendNote(tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ), command = command)
+
+        assertAll(
+            { assertTrue(notificationsAfterOff.isEmpty()) },
+            { assertEquals(listOf("NOTE_RECEIVED"), findNotificationRows().map { it["notification_type"] }) },
+            { assertEquals(2, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM note", Int::class.java)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "친구 요청 알림을 끄면 친구 요청 알림을 저장하지 않고, 다른 종류의 알림은 저장한다.")
+    fun friendRequestNotificationSettingTest() {
+        insertFriends(source = OTHER_USER_SEQ, target = RECIPIENT_USER_SEQ, deleted = false)
+        updateNotification(type = FRIEND_REQUEST_RECEIVED, enabled = false)
+
+        friendRequestCommandService.createFriendRequest(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = FriendRequestCreateCommand(
+                receiverUserSeq = RECIPIENT_USER_SEQ,
+                requestedAt = READ_AT
+            )
+        )
+        noteCommandService.sendNote(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = NoteSendCommand(
+                recipientUserSeq = RECIPIENT_USER_SEQ,
+                content = "고마워",
+                signature = "서준",
+                fileIds = emptyList()
+            )
+        )
+
+        assertEquals(listOf("NOTE_RECEIVED"), findNotificationRows().map { it["notification_type"] })
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼에 포스트잇을 붙이면 주인에게 알림을 저장하고, 익명이면 닉네임을 표시하지 않는다.")
+    fun postItReceivedNotificationTest() {
+        insertRollingPaper(rollingPaperId = ROLLING_PAPER_ID, userSeq = RECIPIENT_USER_SEQ, deleted = false)
+
+        createPostIt(userSeq = SENDER_USER_SEQ, anonymous = false)
+        createPostIt(userSeq = SENDER_USER_SEQ, anonymous = true)
+
+        val notifications = findNotificationRows()
+        assertAll(
+            { assertEquals(listOf(RECIPIENT_USER_SEQ, RECIPIENT_USER_SEQ), notifications.map { it["user_seq"] }) },
+            { assertEquals(listOf("POST_IT_RECEIVED", "POST_IT_RECEIVED"), notifications.map { it["notification_type"] }) },
+            { assertEquals("지민 님이 '생일' 롤링 페이퍼에 포스트잇을 붙였어요.", notifications.first()["message"]) },
+            { assertEquals("익명 님이 '생일' 롤링 페이퍼에 포스트잇을 붙였어요.", notifications.last()["message"]) },
+            { assertEquals(ROLLING_PAPER_ID, notifications.first()["target_id"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "새 포스트잇 알림을 끄거나 주인이 직접 포스트잇을 붙이면 알림을 저장하지 않는다.")
+    fun postItNotificationSettingTest() {
+        insertRollingPaper(rollingPaperId = ROLLING_PAPER_ID, userSeq = RECIPIENT_USER_SEQ, deleted = false)
+
+        createPostIt(userSeq = RECIPIENT_USER_SEQ, anonymous = false)
+        updateNotification(type = POST_IT_RECEIVED, enabled = false)
+        createPostIt(userSeq = SENDER_USER_SEQ, anonymous = false)
 
         assertTrue(findNotificationRows().isEmpty())
     }
@@ -229,6 +327,42 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
         val readAt = findNotificationRows().single()["read_at"]
         assertNotNull(readAt)
         assertEquals("2026-12-20T12:00", readAt.toString())
+    }
+
+    private fun updateNotification(
+        type: NotificationType,
+        enabled: Boolean
+    ) {
+        userCommandService.updateNotification(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = UserNotificationUpdateCommand(
+                type = type,
+                enabled = enabled
+            )
+        )
+    }
+
+    private fun createPostIt(
+        userSeq: Long,
+        anonymous: Boolean
+    ) {
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = userSeq),
+            command = RollingPaperSharedPostItCreateCommand(
+                shareToken = SHARE_TOKEN,
+                anonymous = anonymous,
+                authorName = null,
+                content = "고마워",
+                colorCode = PINK,
+                displayStyle = NOTE,
+                textSize = M,
+                positionX = 100,
+                positionY = 100,
+                width = 220,
+                height = 140,
+                rotation = 0
+            )
+        )
     }
 
     private fun insertNotification(
