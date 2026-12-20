@@ -20,6 +20,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
+import com.thanksletter.domain.user.NicknameShortener
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -339,13 +340,16 @@ class RollingPaperPostItCommandService(
             return command.authorName
         }
         val nickname = userQueryService.findNicknameByUserSeq(userSeq = tlUser.userSeq)
-        if (nickname == null || nickname.isBlank() || AUTHOR_NAME_MAX_LENGTH < nickname.codePointCount(0, nickname.length)) {
+        if (nickname == null || nickname.isBlank()) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "포스트잇 작성자 이름을 입력해야 합니다."
             )
         }
-        return nickname
+        return NicknameShortener.shorten(
+            nickname = nickname,
+            maxLength = AUTHOR_NAME_MAX_LENGTH
+        )
     }
 
     private fun notifyPostItReceived(
