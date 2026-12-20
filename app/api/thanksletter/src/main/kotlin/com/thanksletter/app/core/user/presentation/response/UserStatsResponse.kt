@@ -6,7 +6,8 @@ class UserStatsResponse(
     val receivedNoteCount: Long,
     val sentNoteCount: Long,
     val friendCount: Long,
-    val postItCount: Long
+    val postItCount: Long,
+    val rollingPaperCount: Long
 ) {
 
     companion object {
@@ -15,7 +16,8 @@ class UserStatsResponse(
                 receivedNoteCount = userStats.receivedNoteCount,
                 sentNoteCount = userStats.sentNoteCount,
                 friendCount = userStats.friendCount,
-                postItCount = userStats.postItCount
+                postItCount = userStats.postItCount,
+                rollingPaperCount = userStats.rollingPaperCount
             )
         }
     }

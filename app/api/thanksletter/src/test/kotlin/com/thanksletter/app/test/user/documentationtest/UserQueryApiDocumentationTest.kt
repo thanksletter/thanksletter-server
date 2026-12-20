@@ -33,7 +33,8 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
             receivedNoteCount = 5L,
             sentNoteCount = 9L,
             friendCount = 6L,
-            postItCount = 6L
+            postItCount = 6L,
+            rollingPaperCount = 2L
         )
         private val USER_PROFILE = UserProfileDto(
             userSeq = 1L,

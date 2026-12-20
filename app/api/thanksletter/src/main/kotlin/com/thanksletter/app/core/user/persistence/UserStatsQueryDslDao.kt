@@ -21,7 +21,8 @@ internal class UserStatsQueryDslDao(
             receivedNoteCount = countReceivedNotes(userSeq = userSeq),
             sentNoteCount = countSentNotes(userSeq = userSeq),
             friendCount = countFriends(userSeq = userSeq),
-            postItCount = countPersonalRollingPaperPostIts(userSeq = userSeq)
+            postItCount = countPersonalRollingPaperPostIts(userSeq = userSeq),
+            rollingPaperCount = countOwnedRollingPapers(userSeq = userSeq)
         )
     }
 
@@ -88,6 +89,16 @@ internal class UserStatsQueryDslDao(
                 rp._deleted.isFalse,
                 rpp._deleted.isFalse,
                 rpp.hiddenAt.isNull
+            )
+            .fetchOne() ?: 0L
+    }
+
+    private fun countOwnedRollingPapers(userSeq: Long): Long {
+        return queryFactory.select(rp.count())
+            .from(rp)
+            .where(
+                rp.userSeq.eq(userSeq),
+                rp._deleted.isFalse
             )
             .fetchOne() ?: 0L
     }
