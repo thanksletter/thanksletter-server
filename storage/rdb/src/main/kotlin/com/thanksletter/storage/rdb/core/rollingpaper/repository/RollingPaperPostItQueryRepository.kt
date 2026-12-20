@@ -8,4 +8,9 @@ interface RollingPaperPostItQueryRepository {
     fun findByPostItIdForUpdate(postItId: String): RollingPaperPostItJpaEntity?
 
     fun findVisibleByRollingPaperSeq(rollingPaperSeq: Long): List<RollingPaperPostItJpaEntity>
+
+    fun existsActiveByRollingPaperSeqAndAuthorUserSeq(
+        rollingPaperSeq: Long,
+        authorUserSeq: Long
+    ): Boolean
 }

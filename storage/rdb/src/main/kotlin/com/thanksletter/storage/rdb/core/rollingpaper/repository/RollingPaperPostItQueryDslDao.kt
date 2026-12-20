@@ -34,4 +34,18 @@ internal class RollingPaperPostItQueryDslDao(
             .orderBy(rpp.seq.asc())
             .fetch()
     }
+
+    override fun existsActiveByRollingPaperSeqAndAuthorUserSeq(
+        rollingPaperSeq: Long,
+        authorUserSeq: Long
+    ): Boolean {
+        return queryFactory.selectOne()
+            .from(rpp)
+            .where(
+                rpp.rollingPaperSeq.eq(rollingPaperSeq),
+                rpp.authorUserSeq.eq(authorUserSeq),
+                rpp._deleted.isFalse
+            )
+            .fetchFirst() != null
+    }
 }
