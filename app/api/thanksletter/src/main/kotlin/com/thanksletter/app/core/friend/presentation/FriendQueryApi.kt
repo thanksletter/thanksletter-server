@@ -2,6 +2,7 @@ package com.thanksletter.app.core.friend.presentation
 
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.friend.presentation.response.FriendSummaryResponse
+import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.api.paging.CursorPageable
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping(path = ["/api/friends"])
 class FriendQueryApi(
     private val friendQueryService: FriendQueryUseCase,
+    private val userProfileImageFacade: UserProfileImageFacade,
     private val validator: FriendClientValidator
 ) {
 
@@ -39,7 +41,15 @@ class FriendQueryApi(
                 cursor = cursor
             )
         }
-        val payload = friendSummaries.map { FriendSummaryResponse.from(friend = it) }
+        val profileImageUrls = userProfileImageFacade.findProfileImageUrlsByUserSeqs(
+            userSeqs = friendSummaries.map { it.userSeq }
+        )
+        val payload = friendSummaries.map {
+            FriendSummaryResponse.of(
+                friend = it,
+                profileImageUrl = profileImageUrls[it.userSeq]
+            )
+        }
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

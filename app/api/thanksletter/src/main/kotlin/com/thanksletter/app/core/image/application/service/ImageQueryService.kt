@@ -58,6 +58,21 @@ class ImageQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun findImagesByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    ): Map<Long, List<ImageDto>> {
+        val images = imageQueryRepository.findByImageTypeAndTargetSeqs(
+            imageType = imageType,
+            targetSeqs = targetSeqs
+        )
+        return images.groupBy(
+            keySelector = { it.targetSeq },
+            valueTransform = { ImageDto.from(image = it) }
+        )
+    }
+
+    @Transactional(readOnly = true)
     override fun findUnattachedImageUploadSeqs(
         afterSeq: Long,
         createdBefore: Instant,

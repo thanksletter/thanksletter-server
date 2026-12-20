@@ -3,6 +3,7 @@ package com.thanksletter.app.test.friend.documentationtest
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.persistence.dto.FriendRequestSummaryDto
+import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendRequestQuerySnippet.createReceivedFriendRequestSummariesHandler
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendRequestQuerySnippet.createSentFriendRequestSummariesHandler
 import io.mockk.every
@@ -18,6 +19,7 @@ internal class FriendRequestQueryApiDocumentationTest : DocumentationTestBase() 
     companion object {
         private const val RECEIVED_PATH = "/api/friends/requests/received"
         private const val SENT_PATH = "/api/friends/requests/sent"
+        private val PROFILE_IMAGE_URLS = mapOf(2L to "https://image.example.com/profile.jpg")
         private val FRIEND_REQUEST_SUMMARIES = listOf(
             FriendRequestSummaryDto(
                 friendRequestSeq = 12L,
@@ -35,6 +37,9 @@ internal class FriendRequestQueryApiDocumentationTest : DocumentationTestBase() 
     @Autowired
     private lateinit var friendRequestQueryService: FriendRequestQueryUseCase
 
+    @Autowired
+    private lateinit var userProfileImageFacade: UserProfileImageFacade
+
     @Test
     @DisplayName(value = "받은 친구 요청 목록 조회에 성공하면 200 응답을 받는다.")
     fun receivedFriendRequestSummariesOkDocumentationTest() {
@@ -44,6 +49,7 @@ internal class FriendRequestQueryApiDocumentationTest : DocumentationTestBase() 
                 cursor = any()
             )
         } returns FRIEND_REQUEST_SUMMARIES
+        every { userProfileImageFacade.findProfileImageUrlsByUserSeqs(userSeqs = any()) } returns PROFILE_IMAGE_URLS
 
         mockMvc.perform(
             get(RECEIVED_PATH)
@@ -63,6 +69,7 @@ internal class FriendRequestQueryApiDocumentationTest : DocumentationTestBase() 
                 cursor = any()
             )
         } returns FRIEND_REQUEST_SUMMARIES
+        every { userProfileImageFacade.findProfileImageUrlsByUserSeqs(userSeqs = any()) } returns PROFILE_IMAGE_URLS
 
         mockMvc.perform(
             get(SENT_PATH)
