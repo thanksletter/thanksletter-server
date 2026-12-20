@@ -24,6 +24,9 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
         private const val SECOND_FRIEND_USER_SEQ = 3L
         private const val THIRD_FRIEND_USER_SEQ = 4L
         private const val PAGE_LIMIT = 2
+        private const val STATUS_MESSAGE = "요즘 감사한 일이 많아요"
+        private const val MEMO = "대학 동기"
+        private const val RECEIVED_MEMO = "같은 팀 디자이너"
     }
 
     @Autowired
@@ -369,5 +372,124 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(listOf(FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
+    }
+
+    @Test
+    @DisplayName(value = "내 친구 목록은 친구의 상태 메시지와 내가 작성한 메모를 응답하고 상대가 작성한 메모는 응답하지 않는다.")
+    fun friendStatusMessageAndMemoTest() {
+        insertFriends(
+            source = USER_SEQ,
+            target = FIRST_FRIEND_USER_SEQ,
+            deleted = false
+        )
+        insertFriends(
+            source = USER_SEQ,
+            target = SECOND_FRIEND_USER_SEQ,
+            deleted = false
+        )
+        updateUserStatusMessage(
+            userSeq = FIRST_FRIEND_USER_SEQ,
+            statusMessage = STATUS_MESSAGE
+        )
+        updateFriendMemo(
+            source = USER_SEQ,
+            target = FIRST_FRIEND_USER_SEQ,
+            memo = MEMO
+        )
+        updateFriendMemo(
+            source = SECOND_FRIEND_USER_SEQ,
+            target = USER_SEQ,
+            memo = RECEIVED_MEMO
+        )
+
+        val friendSummaries = friendQueryService.findFriendSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(null, STATUS_MESSAGE), friendSummaries.map { it.statusMessage }) },
+            { assertEquals(listOf(null, MEMO), friendSummaries.map { it.memo }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "내 식별자로 내 친구 목록을 조회해도 상태 메시지와 메모를 응답한다.")
+    fun myFriendStatusMessageAndMemoByUserSeqTest() {
+        insertFriends(
+            source = USER_SEQ,
+            target = FIRST_FRIEND_USER_SEQ,
+            deleted = false
+        )
+        updateUserStatusMessage(
+            userSeq = FIRST_FRIEND_USER_SEQ,
+            statusMessage = STATUS_MESSAGE
+        )
+        updateFriendMemo(
+            source = USER_SEQ,
+            target = FIRST_FRIEND_USER_SEQ,
+            memo = MEMO
+        )
+
+        val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            userSeq = USER_SEQ,
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(STATUS_MESSAGE), friendSummaries.map { it.statusMessage }) },
+            { assertEquals(listOf(MEMO), friendSummaries.map { it.memo }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "다른 사용자의 친구 목록은 그 사용자가 작성한 메모와 친구의 상태 메시지를 응답하지 않는다.")
+    fun otherUserFriendMemoExclusionTest() {
+        insertFriends(
+            source = FIRST_FRIEND_USER_SEQ,
+            target = USER_SEQ,
+            deleted = false
+        )
+        insertFriends(
+            source = FIRST_FRIEND_USER_SEQ,
+            target = SECOND_FRIEND_USER_SEQ,
+            deleted = false
+        )
+        updateUserStatusMessage(
+            userSeq = SECOND_FRIEND_USER_SEQ,
+            statusMessage = STATUS_MESSAGE
+        )
+        updateFriendMemo(
+            source = FIRST_FRIEND_USER_SEQ,
+            target = USER_SEQ,
+            memo = MEMO
+        )
+        updateFriendMemo(
+            source = FIRST_FRIEND_USER_SEQ,
+            target = SECOND_FRIEND_USER_SEQ,
+            memo = MEMO
+        )
+
+        val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            userSeq = FIRST_FRIEND_USER_SEQ,
+            cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(SECOND_FRIEND_USER_SEQ, USER_SEQ), friendSummaries.map { it.userSeq }) },
+            { assertEquals(listOf(null, null), friendSummaries.map { it.memo }) },
+            { assertEquals(listOf(null, null), friendSummaries.map { it.statusMessage }) }
+        )
     }
 }

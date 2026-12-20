@@ -13,6 +13,7 @@ import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibil
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNotificationUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserStatusMessageUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
 import com.thanksletter.domain.image.ImageFilePolicy.MAX_FILE_SIZE
 import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
@@ -365,6 +366,54 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateUserNicknameUpdateRequest(request = UserNicknameUpdateRequest(nickname = "가".repeat(n = 11)))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "상태 메시지 변경 요청 검증") {
+        context(name = "앞뒤에 공백이 있으면") {
+            it(name = "공백을 제거한 Command를 반환한다.") {
+                val command = validator.validateUserStatusMessageUpdateRequest(request = UserStatusMessageUpdateRequest(statusMessage = " 시험 기간 "))
+
+                command.statusMessage shouldBe "시험 기간"
+            }
+        }
+
+        context(name = "이모지를 포함해 30자이면") {
+            it(name = "Command를 반환한다.") {
+                val statusMessage = "😀".repeat(n = 30)
+
+                val command = validator.validateUserStatusMessageUpdateRequest(request = UserStatusMessageUpdateRequest(statusMessage = statusMessage))
+
+                command.statusMessage shouldBe statusMessage
+            }
+        }
+
+        context(name = "공백만 있으면") {
+            it(name = "상태 메시지가 없는 Command를 반환한다.") {
+                val command = validator.validateUserStatusMessageUpdateRequest(request = UserStatusMessageUpdateRequest(statusMessage = " "))
+
+                command.statusMessage shouldBe null
+            }
+        }
+
+        context(name = "상태 메시지를 보내지 않으면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserStatusMessageUpdateRequest(request = UserStatusMessageUpdateRequest(statusMessage = null))
+                }
+
+                exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+
+        context(name = "30자를 초과하면") {
+            it(name = "CommonException이 발생한다.") {
+                val exception = shouldThrow<CommonException> {
+                    validator.validateUserStatusMessageUpdateRequest(request = UserStatusMessageUpdateRequest(statusMessage = "가".repeat(n = 31)))
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

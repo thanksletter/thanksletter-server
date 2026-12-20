@@ -12,10 +12,12 @@ import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet
 import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet.createUserProfileHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet.createUserStatsHandler
 import io.mockk.every
+import java.time.LocalDateTime
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @DisplayName(value = "[DocumentationTest] 내 정보 조회 문서화 테스트")
@@ -51,7 +53,9 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
             friendRequestNotification = true,
             postItNotification = true,
             phoneVerified = false,
-            termsAgreed = true
+            termsAgreed = true,
+            statusMessage = "요즘 감사한 일이 많아요",
+            joinedAt = LocalDateTime.of(2026, 12, 1, 9, 0)
         )
     }
 
@@ -68,6 +72,7 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
 
         mockMvc.perform(get(PROFILE_PATH))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.joinedAt").value("2026-12-01T09:00:00Z"))
             .andDo(createUserProfileHandler(identifier = IDENTIFIER))
     }
 

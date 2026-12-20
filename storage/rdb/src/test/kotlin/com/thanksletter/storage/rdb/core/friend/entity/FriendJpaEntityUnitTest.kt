@@ -90,5 +90,28 @@ class FriendJpaEntityUnitTest : DescribeSpec(body = {
                 }
             }
         }
+
+        context(name = "메모가 남은 채 삭제된 친구를 복구하면") {
+            it(name = "메모를 초기화한다.") {
+                val friend = createFriend()
+                friend.delete(deletedAt = deletedAt)
+                friend.updateMemo(memo = "대학 동기")
+
+                friend.restore()
+
+                friend.memo shouldBe null
+            }
+        }
+
+        context(name = "삭제하지 않은 친구를 복구하면") {
+            it(name = "메모를 유지한다.") {
+                val friend = createFriend()
+                friend.updateMemo(memo = "대학 동기")
+
+                friend.restore()
+
+                friend.memo shouldBe "대학 동기"
+            }
+        }
     }
 })
