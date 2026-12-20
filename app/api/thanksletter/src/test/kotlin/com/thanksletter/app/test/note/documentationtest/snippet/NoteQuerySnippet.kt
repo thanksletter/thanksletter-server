@@ -16,6 +16,10 @@ object NoteQuerySnippet {
     private const val RECEIVED_DESCRIPTION = "내가 받은 쪽지를 최근에 받은 순서로 조회합니다. status 는 NEW(읽지 않았고 받은 지 7일 이내), UNREAD(읽지 않았고 7일 지남), READ(읽음) 중 하나입니다. 보낸 사람이 탈퇴했으면 senderNickname 은 null 입니다. 내가 차단한 사람이 보낸 쪽지는 차단을 해제할 때까지 조회하지 않습니다."
     private const val SENT_SUMMARY = "보낸 쪽지 목록 조회 API"
     private const val SENT_DESCRIPTION = "내가 보낸 쪽지를 최근에 보낸 순서로 조회합니다. readAt 이 null 이면 받은 사람이 아직 읽지 않은 쪽지입니다. 받은 사람이 휴지통으로 옮기거나 삭제해도 계속 조회됩니다. 받은 사람이 탈퇴했으면 recipientNickname 은 null 입니다. 내가 차단한 사람에게 보낸 쪽지는 차단을 해제할 때까지 조회하지 않습니다."
+    private const val RECEIVED_SEARCH_SUMMARY = "받은 쪽지 검색 API"
+    private const val RECEIVED_SEARCH_DESCRIPTION = "내가 받은 쪽지 중 본문 전체, 보낸 사람 닉네임, 서명에 검색어가 포함된 쪽지를 최근에 받은 순서로 조회합니다. 응답 형식과 조회 대상은 받은 쪽지 목록 조회 API 와 같습니다. 영문 대소문자는 구분하지 않습니다. 검색어가 없거나 50자를 넘으면 400으로 응답합니다."
+    private const val SENT_SEARCH_SUMMARY = "보낸 쪽지 검색 API"
+    private const val SENT_SEARCH_DESCRIPTION = "내가 보낸 쪽지 중 본문 전체, 받은 사람 닉네임, 서명에 검색어가 포함된 쪽지를 최근에 보낸 순서로 조회합니다. 응답 형식과 조회 대상은 보낸 쪽지 목록 조회 API 와 같습니다. 영문 대소문자는 구분하지 않습니다. 검색어가 없거나 50자를 넘으면 400으로 응답합니다."
     private const val TRASH_SUMMARY = "휴지통 쪽지 목록 조회 API"
     private const val TRASH_DESCRIPTION = "휴지통으로 옮긴 받은 쪽지와 보낸 쪽지를 최근 순서로 함께 조회합니다. sent가 true이면 내가 보낸 쪽지입니다. permanentDeleteAt 은 휴지통으로 옮긴 지 30일이 되는 영구 삭제 예정 시각이며, 휴지통으로 옮긴 지 30일이 지난 쪽지는 조회하지 않습니다. 내가 차단한 사람과 주고받은 쪽지는 차단을 해제할 때까지 조회하지 않습니다."
     private const val DETAIL_SUMMARY = "받은 쪽지 상세 조회 API"
@@ -32,6 +36,27 @@ object NoteQuerySnippet {
         parameterWithName("index").description("이전 응답 목록의 마지막 noteSeq (첫 페이지는 생략)").optional(),
         parameterWithName("limit").description("한 번에 조회할 쪽지 수 (1~50, 기본 20)").optional()
     )
+    private val SEARCH_QUERY_PARAMETERS: List<ParameterDescriptor> = listOf(
+        parameterWithName("keyword").description("검색어 (앞뒤 공백 제외 1~50자)")
+    ) + CURSOR_QUERY_PARAMETERS
+
+    fun createReceivedNoteSearchHandler(identifier: String): RestDocumentationResultHandler {
+        return createCursorHandler(
+            identifier = identifier,
+            summary = RECEIVED_SEARCH_SUMMARY,
+            description = RECEIVED_SEARCH_DESCRIPTION,
+            queryParameters = SEARCH_QUERY_PARAMETERS
+        )
+    }
+
+    fun createSentNoteSearchHandler(identifier: String): RestDocumentationResultHandler {
+        return createCursorHandler(
+            identifier = identifier,
+            summary = SENT_SEARCH_SUMMARY,
+            description = SENT_SEARCH_DESCRIPTION,
+            queryParameters = SEARCH_QUERY_PARAMETERS
+        )
+    }
 
     fun createReceivedNoteSummariesHandler(identifier: String): RestDocumentationResultHandler {
         return createCursorHandler(
@@ -135,7 +160,8 @@ object NoteQuerySnippet {
     private fun createCursorHandler(
         identifier: String,
         summary: String,
-        description: String
+        description: String,
+        queryParameters: List<ParameterDescriptor> = CURSOR_QUERY_PARAMETERS
     ): RestDocumentationResultHandler {
         return document(
             identifier,
@@ -143,7 +169,7 @@ object NoteQuerySnippet {
                 .tag(TAG)
                 .summary(summary)
                 .description(description)
-                .queryParameters(*CURSOR_QUERY_PARAMETERS.toTypedArray()),
+                .queryParameters(*queryParameters.toTypedArray()),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

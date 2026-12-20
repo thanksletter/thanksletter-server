@@ -20,6 +20,8 @@ import com.thanksletter.app.core.note.persistence.dto.NoteTrashSummaryDto
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createNoteDraftHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createNoteDraftSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteDetailHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteSearchHandler
+import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteSearchHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteDetailHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createReceivedNoteSummariesHandler
 import com.thanksletter.app.test.note.documentationtest.snippet.NoteQuerySnippet.createSentNoteSummariesHandler
@@ -190,6 +192,50 @@ internal class NoteQueryApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isOk)
             .andDo(createSentNoteSummariesHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "받은 쪽지 검색에 성공하면 200 응답을 받는다.")
+    fun receivedNoteSearchOkDocumentationTest() {
+        every {
+            noteQueryService.findReceivedNoteSummariesByKeywordAndCursor(
+                tlUser = any(),
+                keyword = "고마워",
+                cursor = any()
+            )
+        } returns RECEIVED_NOTES
+
+        mockMvc.perform(
+            get("$RECEIVED_PATH/search")
+                .param("keyword", " 고마워 ")
+                .param("index", "20")
+                .param("limit", "2")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data[0].noteSeq").value(RECEIVED_NOTES[0].noteSeq))
+            .andDo(createReceivedNoteSearchHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "보낸 쪽지 검색에 성공하면 200 응답을 받는다.")
+    fun sentNoteSearchOkDocumentationTest() {
+        every {
+            noteQueryService.findSentNoteSummariesByKeywordAndCursor(
+                tlUser = any(),
+                keyword = "고마워",
+                cursor = any()
+            )
+        } returns SENT_NOTES
+
+        mockMvc.perform(
+            get("$SENT_PATH/search")
+                .param("keyword", " 고마워 ")
+                .param("index", "20")
+                .param("limit", "2")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data[0].noteSeq").value(SENT_NOTES[0].noteSeq))
+            .andDo(createSentNoteSearchHandler(identifier = IDENTIFIER))
     }
 
     @Test
