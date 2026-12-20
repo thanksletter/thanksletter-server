@@ -21,6 +21,7 @@ import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperPostItCom
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperQueryApi
 import com.thanksletter.app.core.shorturl.presentation.ShortUrlQueryApi
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
+import com.thanksletter.app.core.user.facade.LoginUserFacade
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi
 import com.thanksletter.app.core.user.presentation.LoginCommandApi
 import com.thanksletter.app.core.user.presentation.TokenCommandApi
@@ -87,11 +88,16 @@ abstract class DocumentationTestBase {
     @Autowired
     private lateinit var tokenQueryUseCase: TokenQueryUseCase
 
+    @Autowired
+    private lateinit var loginUserFacade: LoginUserFacade
+
     @BeforeEach
     fun stubLoginUser() {
-        every { tokenQueryUseCase.findLoginUserByAccessToken(accessToken = any()) } returns ThanksLetterUser.of(
+        val loginUser = ThanksLetterUser.of(
             userSeq = LOGIN_USER_SEQ,
             sessionId = LOGIN_SESSION_ID
         )
+        every { tokenQueryUseCase.findLoginUserByAccessToken(accessToken = any()) } returns loginUser
+        every { loginUserFacade.findTermsAgreedUserByAccessToken(accessToken = any()) } returns loginUser
     }
 }
