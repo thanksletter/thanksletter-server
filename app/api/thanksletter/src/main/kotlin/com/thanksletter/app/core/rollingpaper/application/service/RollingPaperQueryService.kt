@@ -45,7 +45,8 @@ class RollingPaperQueryService(
         return RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
             postIts = postIts,
-            userSeq = tlUser.userSeq
+            userSeq = tlUser.userSeq,
+            ownerNickname = userQueryService.findNicknameByUserSeq(userSeq = rollingPaper.userSeq) ?: ""
         )
     }
 
@@ -64,7 +65,8 @@ class RollingPaperQueryService(
         return RollingPaperDetailDto.of(
             rollingPaper = rollingPaper,
             postIts = postIts,
-            userSeq = tlUser.userSeq
+            userSeq = tlUser.userSeq,
+            ownerNickname = userQueryService.findNicknameByUserSeq(userSeq = rollingPaper.userSeq) ?: ""
         )
     }
 
