@@ -6,6 +6,7 @@ import com.thanksletter.app.core.user.application.dto.UserProfileDto
 import com.thanksletter.app.core.user.application.dto.UserSummaryDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
 import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet.createUserByUidHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet.createUserProfileHandler
@@ -25,6 +26,7 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
         private const val STATS_PATH = "/api/users/me/stats"
         private const val UID_PATH = "/api/users/uids/{uid}"
         private const val UID = "A1B2C3"
+        private const val FILE_ID = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
         private val USER_SUMMARY = UserSummaryDto(
             userSeq = 2L,
             nickname = "가람"
@@ -41,7 +43,8 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
             uid = "A1B2C3",
             nickname = "지민",
             randomNickname = false,
-            profileImageUrl = "https://k.kakaocdn.net/profile.jpg",
+            profileImageUrl = "https://bucket.s3.ap-northeast-2.amazonaws.com/profiles/$FILE_ID.jpg?X-Amz-Signature=signature",
+            profileImageFileId = FILE_ID,
             friendListPublic = true,
             invitationAutoFriend = true,
             phoneVerified = false,
@@ -52,10 +55,13 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
     @Autowired
     private lateinit var userQueryService: UserQueryUseCase
 
+    @Autowired
+    private lateinit var userProfileImageFacade: UserProfileImageFacade
+
     @Test
     @DisplayName(value = "내 정보 조회에 성공하면 200 응답을 받는다.")
     fun userProfileOkDocumentationTest() {
-        every { userQueryService.findUserProfile(tlUser = any()) } returns USER_PROFILE
+        every { userProfileImageFacade.findUserProfile(tlUser = any()) } returns USER_PROFILE
 
         mockMvc.perform(get(PROFILE_PATH))
             .andExpect(status().isOk)
@@ -65,7 +71,7 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "사용자가 없으면 404 응답을 받는다.")
     fun userProfileNotFoundDocumentationTest() {
-        every { userQueryService.findUserProfile(tlUser = any()) } throws UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        every { userProfileImageFacade.findUserProfile(tlUser = any()) } throws UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
 
         mockMvc.perform(get(PROFILE_PATH))
             .andExpect(status().isNotFound)
