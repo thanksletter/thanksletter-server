@@ -2,6 +2,7 @@ package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.application.dto.UserProfileDto
+import com.thanksletter.app.core.user.application.dto.UserSummaryDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.persistence.UserStatsQueryRepository
@@ -72,6 +73,27 @@ class UserQueryService(
     override fun findNicknamesByUserSeqs(userSeqs: Collection<Long>): Map<Long, String> {
         val users = userQueryRepository.findActiveByUserSeqs(userSeqs = userSeqs)
         return users.associate { it.seq!! to it.nickname }
+    }
+
+    @Transactional(readOnly = true)
+    override fun findUserByUid(
+        tlUser: ThanksLetterUser,
+        uid: String
+    ): UserSummaryDto {
+        val user = userQueryRepository.findActiveByUid(uid = uid.uppercase())
+            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        val userSeq = user.seq!!
+        val blockedByUser = userBlockQueryRepository.existsActiveByBlockerUserSeqAndBlockedUserSeq(
+            blockerUserSeq = userSeq,
+            blockedUserSeq = tlUser.userSeq
+        )
+        if (blockedByUser) {
+            throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        }
+        return UserSummaryDto(
+            userSeq = userSeq,
+            nickname = user.nickname
+        )
     }
 
     @Transactional(readOnly = true)

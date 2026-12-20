@@ -31,6 +31,15 @@ internal class UserQueryDslDao(
         return user != null
     }
 
+    override fun findActiveByUid(uid: String): UserJpaEntity? {
+        return queryFactory.selectFrom(u)
+            .where(
+                u.uid.eq(uid),
+                u._deleted.isFalse
+            )
+            .fetchOne()
+    }
+
     override fun findActiveByUserSeqForUpdate(userSeq: Long): UserJpaEntity? {
         return queryFactory.selectFrom(u)
             .where(u.seq.eq(userSeq), u._deleted.isFalse)

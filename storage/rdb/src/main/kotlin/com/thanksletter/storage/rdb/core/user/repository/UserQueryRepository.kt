@@ -7,6 +7,8 @@ interface UserQueryRepository {
 
     fun existsByUid(uid: String): Boolean
 
+    fun findActiveByUid(uid: String): UserJpaEntity?
+
     fun findActiveByUserSeqForUpdate(userSeq: Long): UserJpaEntity?
 
     fun findActiveByUserSeq(userSeq: Long): UserJpaEntity?
