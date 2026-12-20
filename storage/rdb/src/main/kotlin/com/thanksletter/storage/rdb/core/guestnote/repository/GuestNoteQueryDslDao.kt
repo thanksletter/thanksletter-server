@@ -2,6 +2,7 @@ package com.thanksletter.storage.rdb.core.guestnote.repository
 
 import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.jpa.impl.JPAQueryFactory
+import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity
 import com.thanksletter.storage.rdb.core.guestnote.entity.QGuestNoteJpaEntity.guestNoteJpaEntity as g
 import java.time.LocalDateTime
 import org.springframework.stereotype.Repository
@@ -10,6 +11,33 @@ import org.springframework.stereotype.Repository
 internal class GuestNoteQueryDslDao(
     private val queryFactory: JPAQueryFactory
 ) : GuestNoteQueryRepository {
+
+    override fun findBySenderUserSeqAndDraftId(
+        senderUserSeq: Long,
+        draftId: String
+    ): GuestNoteJpaEntity? {
+        return queryFactory.selectFrom(g)
+            .where(
+                g.senderUserSeq.eq(senderUserSeq),
+                g.draftId.eq(draftId),
+                g._deleted.isFalse
+            )
+            .fetchOne()
+    }
+
+    override fun existsByGuestNoteSeqAndPasswordHash(
+        guestNoteSeq: Long,
+        passwordHash: String
+    ): Boolean {
+        return queryFactory.selectOne()
+            .from(g)
+            .where(
+                g.seq.eq(guestNoteSeq),
+                g.passwordHash.eq(passwordHash),
+                g._deleted.isFalse
+            )
+            .fetchFirst() != null
+    }
 
     override fun findUnacceptedSeqsExpiredBefore(
         expiredBefore: LocalDateTime,

@@ -2,6 +2,7 @@ package com.thanksletter.app.core.guestnote.facade
 
 import com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
+import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
 import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
 import com.thanksletter.app.core.guestnote.application.command.GuestNoteOpenCommand
 import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
@@ -9,6 +10,8 @@ import com.thanksletter.app.core.guestnote.application.command.GuestNoteTransfer
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteAcceptResultDto
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteOpenResultDto
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
+import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteOpenDto
 import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
@@ -24,6 +27,7 @@ import org.springframework.stereotype.Component
 @Component
 class GuestNoteFacade(
     private val guestNoteCommandService: GuestNoteCommandUseCase,
+    private val guestNoteQueryService: GuestNoteQueryUseCase,
     private val guestNotePasswordVerifier: GuestNotePasswordVerifier,
     private val imageQueryService: ImageQueryUseCase,
     private val imageFileStorageService: ImageFileStorageUseCase,
@@ -51,6 +55,13 @@ class GuestNoteFacade(
             verifiedAt = command.openedAt
         )
         val photos = findPhotos(guestNote = guestNote)
+        val unchanged = guestNoteQueryService.existsGuestNoteByGuestNoteSeqAndPasswordHash(
+            guestNoteSeq = guestNote.guestNoteSeq,
+            passwordHash = guestNote.passwordHash
+        )
+        if (!unchanged) {
+            throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_PASSWORD_MISMATCH)
+        }
         return GuestNoteOpenResultDto(
             senderNickname = guestNote.senderNickname,
             content = guestNote.content,
@@ -79,6 +90,7 @@ class GuestNoteFacade(
                 tlUser = tlUser,
                 command = GuestNoteTransferCommand(
                     guestNoteSeq = guestNote.guestNoteSeq,
+                    verifiedPasswordHash = guestNote.passwordHash,
                     acceptedAt = command.acceptedAt
                 )
             )
