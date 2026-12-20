@@ -177,7 +177,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "내 통계를 조회하면 받은 쪽지, 보낸 쪽지, 친구, 내 롤링 페이퍼 포스트잇 개수를 응답한다.")
+    @DisplayName(value = "내 통계를 조회하면 받은 쪽지, 보낸 쪽지, 친구, 내 롤링 페이퍼 포스트잇, 내가 만든 롤링 페이퍼 개수를 응답한다.")
     fun userStatsFindTest() {
         insertUserSocialAccount(
             userSeq = FRIEND_USER_SEQ,
@@ -212,7 +212,8 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             { assertEquals(2L, userStats.receivedNoteCount) },
             { assertEquals(1L, userStats.sentNoteCount) },
             { assertEquals(1L, userStats.friendCount) },
-            { assertEquals(2L, userStats.postItCount) }
+            { assertEquals(2L, userStats.postItCount) },
+            { assertEquals(1L, userStats.rollingPaperCount) }
         )
     }
 
@@ -281,8 +282,38 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             { assertEquals(0L, userStats.receivedNoteCount) },
             { assertEquals(0L, userStats.sentNoteCount) },
             { assertEquals(0L, userStats.friendCount) },
-            { assertEquals(0L, userStats.postItCount) }
+            { assertEquals(0L, userStats.postItCount) },
+            { assertEquals(2L, userStats.rollingPaperCount) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "삭제한 롤링 페이퍼와 참여만 한 롤링 페이퍼는 내가 만든 롤링 페이퍼 개수에서 제외한다.")
+    fun ownedRollingPaperCountStatsTest() {
+        insertRollingPaper(
+            rollingPaperId = "mine000001",
+            userSeq = USER_SEQ,
+            deleted = false
+        )
+        insertRollingPaper(
+            rollingPaperId = "deleted001",
+            userSeq = USER_SEQ,
+            deleted = true
+        )
+        val groupRollingPaperSeq = insertRollingPaper(
+            rollingPaperId = "group00001",
+            userSeq = FRIEND_USER_SEQ,
+            deleted = false
+        )
+        updateRollingPaperTypeToGroup(rollingPaperId = "group00001")
+        insertRollingPaperMember(
+            rollingPaperSeq = groupRollingPaperSeq,
+            userSeq = USER_SEQ
+        )
+
+        val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertEquals(1L, userStats.rollingPaperCount)
     }
 
     @Test
@@ -294,7 +325,8 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             { assertEquals(0L, userStats.receivedNoteCount) },
             { assertEquals(0L, userStats.sentNoteCount) },
             { assertEquals(0L, userStats.friendCount) },
-            { assertEquals(0L, userStats.postItCount) }
+            { assertEquals(0L, userStats.postItCount) },
+            { assertEquals(0L, userStats.rollingPaperCount) }
         )
     }
 
