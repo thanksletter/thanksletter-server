@@ -8,6 +8,7 @@ import com.thanksletter.app.core.friend.exception.FriendTypeException
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -23,6 +24,7 @@ internal class FriendInvitationQueryIntegrationTest : DatabaseTestBase() {
         private const val INVITEE_USER_SEQ = 2L
         private const val INVITER_NICKNAME = "지민"
         private const val UNKNOWN_TOKEN = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
+        private const val INVITER_PROFILE_IMAGE_URL = "https://image.example.com/inviter.jpg"
     }
 
     @Autowired
@@ -134,6 +136,46 @@ internal class FriendInvitationQueryIntegrationTest : DatabaseTestBase() {
                 tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ),
                 token = token
             )
+        }
+
+        assertEquals(FRIEND_INVITATION_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "초대 링크 미리보기를 조회하면 초대한 사람의 닉네임과 프로필 사진 주소만 응답한다.")
+    fun friendInvitationPreviewFindTest() {
+        jdbcTemplate.update(
+            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
+            INVITER_PROFILE_IMAGE_URL,
+            INVITER_USER_SEQ
+        )
+
+        val preview = friendInvitationQueryService.findFriendInvitationPreview(token = token)
+
+        assertAll(
+            { assertEquals(INVITER_NICKNAME, preview.inviterNickname) },
+            { assertEquals(INVITER_PROFILE_IMAGE_URL, preview.inviterProfileImageUrl) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "초대한 사람이 탈퇴한 초대 링크 미리보기를 조회하면 닉네임과 프로필 사진 주소는 null이다.")
+    fun withdrawnInviterFriendInvitationPreviewFindTest() {
+        updateUserDeleted(userSeq = INVITER_USER_SEQ)
+
+        val preview = friendInvitationQueryService.findFriendInvitationPreview(token = token)
+
+        assertAll(
+            { assertNull(preview.inviterNickname) },
+            { assertNull(preview.inviterProfileImageUrl) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "없는 초대 링크 미리보기를 조회하면 FriendTypeException이 발생한다.")
+    fun unknownFriendInvitationPreviewFindRejectionTest() {
+        val exception = assertThrows<FriendTypeException> {
+            friendInvitationQueryService.findFriendInvitationPreview(token = UNKNOWN_TOKEN)
         }
 
         assertEquals(FRIEND_INVITATION_NOT_FOUND, exception.codeAndMessage)
