@@ -25,6 +25,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
         private const val USER_SEQ = 1L
         private const val UID = "A1B2C3"
         private const val NICKNAME = "지민"
+        private const val SEARCHED_NICKNAME = "가람"
         private const val PROFILE_IMAGE_URL = "https://image.example.com/profile.jpg"
         private const val FRIEND_USER_SEQ = 2L
         private const val BLOCKED_USER_SEQ = 3L
@@ -314,6 +315,101 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             content = "고마워",
             createdAt = CREATED_AT,
             readAt = null
+        )
+    }
+
+    @Test
+    @DisplayName(value = "UID로 사용자를 조회하면 회원 번호와 닉네임을 응답한다.")
+    fun userByUidFindTest() {
+        insertUserWithUid(userSeq = FRIEND_USER_SEQ, uid = UID)
+
+        val user = userQueryService.findUserByUid(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            uid = UID
+        )
+
+        assertAll(
+            { assertEquals(FRIEND_USER_SEQ, user.userSeq) },
+            { assertEquals(SEARCHED_NICKNAME, user.nickname) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "UID를 소문자로 입력해도 사용자를 조회한다.")
+    fun lowercaseUidFindTest() {
+        insertUserWithUid(userSeq = FRIEND_USER_SEQ, uid = UID)
+
+        val user = userQueryService.findUserByUid(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            uid = UID.lowercase()
+        )
+
+        assertEquals(FRIEND_USER_SEQ, user.userSeq)
+    }
+
+    @Test
+    @DisplayName(value = "UID에 해당하는 사용자가 없으면 UserNotFoundException이 발생한다.")
+    fun missingUidRejectionTest() {
+        val exception = assertThrows<UserTypeException> {
+            userQueryService.findUserByUid(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                uid = UID
+            )
+        }
+
+        assertEquals(USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "UID에 해당하는 사용자가 탈퇴했으면 UserNotFoundException이 발생한다.")
+    fun withdrawnUidRejectionTest() {
+        insertUserWithUid(userSeq = WITHDRAWN_USER_SEQ, uid = UID)
+        jdbcTemplate.update(
+            "UPDATE user SET deleted = TRUE WHERE seq = ?",
+            WITHDRAWN_USER_SEQ
+        )
+
+        val exception = assertThrows<UserTypeException> {
+            userQueryService.findUserByUid(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                uid = UID
+            )
+        }
+
+        assertEquals(USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "UID에 해당하는 사용자가 나를 차단했으면 UserNotFoundException이 발생한다.")
+    fun blockedByUidUserRejectionTest() {
+        insertUserWithUid(userSeq = BLOCKED_USER_SEQ, uid = UID)
+        insertUserBlock(
+            blockerUserSeq = BLOCKED_USER_SEQ,
+            blockedUserSeq = USER_SEQ
+        )
+
+        val exception = assertThrows<UserTypeException> {
+            userQueryService.findUserByUid(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                uid = UID
+            )
+        }
+
+        assertEquals(USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    private fun insertUserWithUid(
+        userSeq: Long,
+        uid: String
+    ) {
+        insertUserSocialAccount(
+            userSeq = userSeq,
+            nickname = SEARCHED_NICKNAME
+        )
+        jdbcTemplate.update(
+            "UPDATE user SET uid = ? WHERE seq = ?",
+            uid,
+            userSeq
         )
     }
 }

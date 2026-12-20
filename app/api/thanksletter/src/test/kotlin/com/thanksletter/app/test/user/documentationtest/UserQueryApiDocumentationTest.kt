@@ -3,9 +3,11 @@ package com.thanksletter.app.test.user.documentationtest
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.application.dto.UserProfileDto
+import com.thanksletter.app.core.user.application.dto.UserSummaryDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
+import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet.createUserByUidHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet.createUserProfileHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserQuerySnippet.createUserStatsHandler
 import io.mockk.every
@@ -21,6 +23,12 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
     companion object {
         private const val PROFILE_PATH = "/api/users/me"
         private const val STATS_PATH = "/api/users/me/stats"
+        private const val UID_PATH = "/api/users/uids/{uid}"
+        private const val UID = "A1B2C3"
+        private val USER_SUMMARY = UserSummaryDto(
+            userSeq = 2L,
+            nickname = "가람"
+        )
         private val USER_STATS = UserStatsDto(
             receivedNoteCount = 5L,
             sentNoteCount = 9L,
@@ -71,5 +79,25 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
         mockMvc.perform(get(STATS_PATH))
             .andExpect(status().isOk)
             .andDo(createUserStatsHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "UID로 사용자 조회에 성공하면 200 응답을 받는다.")
+    fun userByUidOkDocumentationTest() {
+        every { userQueryService.findUserByUid(tlUser = any(), uid = UID) } returns USER_SUMMARY
+
+        mockMvc.perform(get(UID_PATH, UID))
+            .andExpect(status().isOk)
+            .andDo(createUserByUidHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "UID에 해당하는 사용자가 없으면 404 응답을 받는다.")
+    fun userByUidNotFoundDocumentationTest() {
+        every { userQueryService.findUserByUid(tlUser = any(), uid = UID) } throws UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+
+        mockMvc.perform(get(UID_PATH, UID))
+            .andExpect(status().isNotFound)
+            .andDo(createUserByUidHandler(identifier = IDENTIFIER))
     }
 }
