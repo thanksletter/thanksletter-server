@@ -107,6 +107,121 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "포스트잇을 조회하면 작성자 식별자와 내가 작성했는지 여부를 응답한다.")
+    fun postItAuthorTest() {
+        insertPostIt(
+            postItId = VISIBLE_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        insertPostIt(
+            postItId = HIDDEN_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OWNER_USER_SEQ
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+        )
+
+        assertAll(
+            { assertEquals(listOf(OTHER_USER_SEQ, OWNER_USER_SEQ), rollingPaperDetail.postIts.map { it.authorUserSeq }) },
+            { assertEquals(listOf(false, true), rollingPaperDetail.postIts.map { it.mine }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "익명 포스트잇을 조회하면 작성자 식별자를 응답하지 않는다.")
+    fun anonymousPostItAuthorTest() {
+        insertPostIt(
+            postItId = VISIBLE_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        jdbcTemplate.update(
+            "UPDATE rolling_paper_post_it SET author_name = '익명' WHERE id = ?",
+            VISIBLE_POST_IT_ID
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+        )
+
+        assertAll(
+            { assertEquals(listOf(VISIBLE_POST_IT_ID), rollingPaperDetail.postIts.map { it.postItId }) },
+            { assertNull(rollingPaperDetail.postIts[0].authorUserSeq) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "주인이 차단한 사용자의 포스트잇은 주인의 상세와 목록 조회에서 제외한다.")
+    fun blockedAuthorPostItTest() {
+        insertPostIt(
+            postItId = VISIBLE_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        insertUserBlock(
+            blockerUserSeq = OWNER_USER_SEQ,
+            blockedUserSeq = OTHER_USER_SEQ
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+        )
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertAll(
+            { assertTrue(rollingPaperDetail.postIts.isEmpty()) },
+            { assertTrue(rollingPaperSummaries[0].postIts.isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "주인이 차단한 사용자의 익명 포스트잇은 작성자를 알 수 없도록 상세와 목록 조회에 포함한다.")
+    fun blockedAnonymousAuthorPostItTest() {
+        insertPostIt(
+            postItId = VISIBLE_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = OTHER_USER_SEQ
+        )
+        jdbcTemplate.update(
+            "UPDATE rolling_paper_post_it SET author_name = '익명' WHERE id = ?",
+            VISIBLE_POST_IT_ID
+        )
+        insertUserBlock(
+            blockerUserSeq = OWNER_USER_SEQ,
+            blockedUserSeq = OTHER_USER_SEQ
+        )
+
+        val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+            rollingPaperId = ROLLING_PAPER_ID,
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
+        )
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = Cursor(
+                index = null,
+                limit = 20
+            )
+        )
+
+        assertAll(
+            { assertEquals(listOf(VISIBLE_POST_IT_ID), rollingPaperDetail.postIts.map { it.postItId }) },
+            { assertEquals(listOf(VISIBLE_POST_IT_ID), rollingPaperSummaries[0].postIts.map { it.postItId }) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "다른 사용자는 공유 링크로 나에게 받기를 조회할 수 있고 공유 링크 토큰은 응답받지 않는다.")
     fun otherUserSharedRollingPaperDetailTest() {
         insertUserSocialAccount(

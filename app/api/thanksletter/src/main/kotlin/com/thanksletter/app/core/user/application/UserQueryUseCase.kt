@@ -26,6 +26,8 @@ interface UserQueryUseCase {
         blockedUserSeq: Long
     ): Boolean
 
+    fun findBlockedUserSeqsByBlockerUserSeq(blockerUserSeq: Long): Set<Long>
+
     fun findNicknameByUserSeq(userSeq: Long): String?
 
     fun findNicknamesByUserSeqs(userSeqs: Collection<Long>): Map<Long, String>

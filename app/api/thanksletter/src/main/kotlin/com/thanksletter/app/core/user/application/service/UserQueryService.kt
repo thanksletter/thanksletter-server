@@ -74,6 +74,11 @@ class UserQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun findBlockedUserSeqsByBlockerUserSeq(blockerUserSeq: Long): Set<Long> {
+        return userBlockQueryRepository.findActiveBlockedUserSeqsByBlockerUserSeq(blockerUserSeq = blockerUserSeq).toSet()
+    }
+
+    @Transactional(readOnly = true)
     override fun findNicknameByUserSeq(userSeq: Long): String? {
         val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq)
         return user?.nickname

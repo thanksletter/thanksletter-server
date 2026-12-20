@@ -33,7 +33,12 @@ class RollingPaperQueryApi(
             tlUser = thanksLetterUser,
             cursor = cursor
         )
-        val payload = rollingPaperSummaries.map { RollingPaperSummaryResponse.from(rollingPaperSummary = it) }
+        val payload = rollingPaperSummaries.map {
+            RollingPaperSummaryResponse.of(
+                rollingPaperSummary = it,
+                userSeq = thanksLetterUser.userSeq
+            )
+        }
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
