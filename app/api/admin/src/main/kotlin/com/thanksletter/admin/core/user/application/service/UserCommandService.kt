@@ -4,15 +4,19 @@ import com.thanksletter.admin.core.user.application.command.SocialProfileUpdateC
 import com.thanksletter.admin.core.user.application.command.UserCreateCommand
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.admin.core.user.exception.UserTypeException
+import com.thanksletter.domain.user.UserUidGenerator
 import com.thanksletter.storage.rdb.core.user.repository.UserCommandRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountQueryRepository
+import java.time.Instant
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class UserCommandService(
     private val userCommandRepository: UserCommandRepository,
+    private val userQueryRepository: UserQueryRepository,
     private val userSocialAccountCommandRepository: UserSocialAccountCommandRepository,
     private val userSocialAccountQueryRepository: UserSocialAccountQueryRepository
 ) {
@@ -23,7 +27,12 @@ class UserCommandService(
         if (nickname.isNullOrBlank()) {
             throw UserTypeException.from(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)
         }
-        val user = userCommandRepository.save(user = command.toUserEntity(nickname = nickname))
+        val user = userCommandRepository.save(
+            user = command.toUserEntity(
+                uid = generateUniqueUid(createdAt = command.createdAt),
+                nickname = nickname
+            )
+        )
         val userSeq = user.seq!!
         userSocialAccountCommandRepository.save(userSocialAccount = command.toUserSocialAccountEntity(userSeq = userSeq))
         return userSeq
@@ -36,5 +45,10 @@ class UserCommandService(
             providerSubject = command.providerSubject()
         ) ?: return
         command.updateProfileOf(userSocialAccount = userSocialAccount)
+    }
+
+    private fun generateUniqueUid(createdAt: Instant): String {
+        return generateSequence { UserUidGenerator.generate(createdAt = createdAt) }
+            .first { uid -> !userQueryRepository.existsByUid(uid = uid) }
     }
 }

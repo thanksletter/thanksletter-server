@@ -30,7 +30,8 @@ class UserClientValidator {
         state: String?,
         stateCookie: String?,
         error: String?,
-        errorDescription: String?
+        errorDescription: String?,
+        requestedAt: Instant
     ): LoginCommand {
         if (error == KAKAO_ACCESS_DENIED_ERROR && errorDescription == KAKAO_UNDER_14_ERROR_DESCRIPTION) {
             throw UserTypeException.from(codeAndMessage = UNDER_14_USER)
@@ -44,7 +45,8 @@ class UserClientValidator {
         return LoginCommand(
             code = code,
             state = state,
-            stateCookie = stateCookie
+            stateCookie = stateCookie,
+            requestedAt = requestedAt
         )
     }
 

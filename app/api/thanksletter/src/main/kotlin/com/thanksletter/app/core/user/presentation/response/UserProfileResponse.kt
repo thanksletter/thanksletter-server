@@ -4,6 +4,7 @@ import com.thanksletter.app.core.user.application.dto.UserProfileDto
 
 class UserProfileResponse(
     val userSeq: Long,
+    val uid: String,
     val nickname: String,
     val randomNickname: Boolean,
     val profileImageUrl: String?,
@@ -17,6 +18,7 @@ class UserProfileResponse(
         fun from(userProfile: UserProfileDto): UserProfileResponse {
             return UserProfileResponse(
                 userSeq = userProfile.userSeq,
+                uid = userProfile.uid,
                 nickname = userProfile.nickname,
                 randomNickname = userProfile.randomNickname,
                 profileImageUrl = userProfile.profileImageUrl,

@@ -18,6 +18,7 @@ import com.thanksletter.admin.core.user.external.oauth.KakaoOAuthManager
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import com.thanksletter.modules.lock.LockExecutor
+import java.time.Instant
 import java.util.UUID
 import org.springframework.stereotype.Component
 
@@ -62,25 +63,38 @@ class UserFacade(
                 )
             )
         }
-        val userSeq = activeUserSeq ?: registerUser(socialUser = socialUser)
+        val userSeq = activeUserSeq ?: registerUser(
+            socialUser = socialUser,
+            createdAt = command.requestedAt
+        )
         return tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
     }
 
-    private fun registerUser(socialUser: SocialUserDto): Long {
+    private fun registerUser(
+        socialUser: SocialUserDto,
+        createdAt: Instant
+    ): Long {
         if (userQueryService.existsDeletedUserBySocialAccount(socialAccount = socialUser.socialAccount)) {
             throw UserTypeException.from(codeAndMessage = WITHDRAWN_USER)
         }
-        return createUserWithLock(socialUser = socialUser)
+        return createUserWithLock(
+            socialUser = socialUser,
+            createdAt = createdAt
+        )
     }
 
-    private fun createUserWithLock(socialUser: SocialUserDto): Long {
+    private fun createUserWithLock(
+        socialUser: SocialUserDto,
+        createdAt: Instant
+    ): Long {
         val socialAccount = socialUser.socialAccount
         return lockExecutor.executeWithLock(key = createSocialAccountLockKey(socialAccount = socialAccount)) {
             userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialAccount)
                 ?: userCommandService.createUser(
                     command = UserCreateCommand(
                         socialAccount = socialAccount,
-                        socialProfile = socialUser.socialProfile
+                        socialProfile = socialUser.socialProfile,
+                        createdAt = createdAt
                     )
                 )
         }

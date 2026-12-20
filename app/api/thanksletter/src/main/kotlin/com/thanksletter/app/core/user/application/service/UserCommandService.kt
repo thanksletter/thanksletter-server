@@ -11,6 +11,7 @@ import com.thanksletter.app.core.user.application.command.UserTermsAgreementCrea
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.domain.user.UserUidGenerator
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.user.repository.UserCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
@@ -18,6 +19,7 @@ import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountComman
 import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserTermsAgreementCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserTermsAgreementQueryRepository
+import java.time.Instant
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -45,7 +47,12 @@ class UserCommandService(
             return existingUser.seq!!
         }
         val nickname = command.nickname()?.ifBlank { null } ?: RandomNicknameGenerator.generate()
-        val user = userCommandRepository.save(user = command.toUserEntity(nickname = nickname))
+        val user = userCommandRepository.save(
+            user = command.toUserEntity(
+                uid = generateUniqueUid(createdAt = command.createdAt),
+                nickname = nickname
+            )
+        )
         val userSeq = user.seq!!
         userSocialAccountCommandRepository.save(userSocialAccount = command.toUserSocialAccountEntity(userSeq = userSeq))
         return userSeq
@@ -126,5 +133,10 @@ class UserCommandService(
         val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
         user.withdraw()
         userSocialAccountCommandRepository.deleteAllByUserSeq(userSeq = tlUser.userSeq)
+    }
+
+    private fun generateUniqueUid(createdAt: Instant): String {
+        return generateSequence { UserUidGenerator.generate(createdAt = createdAt) }
+            .first { uid -> !userQueryRepository.existsByUid(uid = uid) }
     }
 }

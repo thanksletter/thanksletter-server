@@ -17,6 +17,7 @@ import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.external.oauth.KakaoOAuthManager
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.lock.LockExecutor
+import java.time.Instant
 import java.util.UUID
 import org.springframework.stereotype.Component
 
@@ -61,7 +62,10 @@ class LoginFacade(
                 )
             )
         }
-        val userSeq = activeUserSeq ?: createUserWithLock(socialUser = socialUser)
+        val userSeq = activeUserSeq ?: createUserWithLock(
+            socialUser = socialUser,
+            createdAt = command.requestedAt
+        )
         val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
         val termsAgreed = userQueryService.existsAllCurrentTermsAgreementByUserSeq(userSeq = userSeq)
         return LoginResultDto(
@@ -70,13 +74,17 @@ class LoginFacade(
         )
     }
 
-    private fun createUserWithLock(socialUser: SocialUserDto): Long {
+    private fun createUserWithLock(
+        socialUser: SocialUserDto,
+        createdAt: Instant
+    ): Long {
         val socialAccount = socialUser.socialAccount
         return lockExecutor.executeWithLock(key = createSocialAccountLockKey(socialAccount = socialAccount)) {
             userCommandService.createUserIfAbsent(
                 command = UserCreateCommand(
                     socialAccount = socialAccount,
-                    socialProfile = socialUser.socialProfile
+                    socialProfile = socialUser.socialProfile,
+                    createdAt = createdAt
                 )
             )
         }
