@@ -140,7 +140,8 @@ class NoteCommandService(
     ) {
         val detail = noteSummaryQueryRepository.findReceivedDetailByNoteSeqAndRecipientUserSeq(
             noteSeq = noteSeq,
-            recipientUserSeq = tlUser.userSeq
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = calculateTrashExpiredBefore(now = readAt)
         )
         if (detail == null) {
             throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
@@ -159,7 +160,8 @@ class NoteCommandService(
     ) {
         val detail = noteSummaryQueryRepository.findReceivedDetailByNoteSeqAndRecipientUserSeq(
             noteSeq = noteSeq,
-            recipientUserSeq = tlUser.userSeq
+            recipientUserSeq = tlUser.userSeq,
+            trashedAfter = calculateTrashExpiredBefore(now = unreadAt)
         )
         if (detail == null) {
             throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)

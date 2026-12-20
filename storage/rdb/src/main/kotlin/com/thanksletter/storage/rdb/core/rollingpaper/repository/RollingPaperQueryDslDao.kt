@@ -2,6 +2,7 @@ package com.thanksletter.storage.rdb.core.rollingpaper.repository
 
 import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
+import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.OPEN
 import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
 import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperJpaEntity.rollingPaperJpaEntity as rp
@@ -130,6 +131,7 @@ internal class RollingPaperQueryDslDao(
                 rp.seq.`in`(authoredRollingPaperSeqs),
                 rp.paperType.eq(PERSONAL),
                 rp.userSeq.ne(userSeq),
+                rp._linkStatus.eq(OPEN),
                 rp._deleted.isFalse,
                 block.notExists(),
                 member.exists(),

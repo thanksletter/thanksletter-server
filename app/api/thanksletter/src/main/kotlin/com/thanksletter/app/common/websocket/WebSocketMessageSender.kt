@@ -64,6 +64,22 @@ class WebSocketMessageSender(
     }
 
     private fun sendPendingMessages() {
+        while (sendMessageBatch()) {
+            if (!hasPendingMessages()) {
+                sending.set(false)
+                if (!hasPendingMessages() || !sending.compareAndSet(false, true)) {
+                    return
+                }
+            }
+            if (scheduleNextBatch()) {
+                return
+            }
+        }
+        sending.set(false)
+        onSendFailure()
+    }
+
+    private fun sendMessageBatch(): Boolean {
         try {
             var sentCount = 0
             while (sentCount < SEND_BATCH_SIZE && !closed.get()) {
@@ -72,18 +88,24 @@ class WebSocketMessageSender(
                 session.sendMessage(message)
                 sentCount += 1
             }
+            return true
         } catch (exception: IOException) {
-            sending.set(false)
-            onSendFailure()
-            return
+            return false
         } catch (exception: IllegalStateException) {
-            sending.set(false)
-            onSendFailure()
-            return
+            return false
         }
-        sending.set(false)
-        if (pendingMessages.isNotEmpty() && !closed.get()) {
-            scheduleSending()
+    }
+
+    private fun hasPendingMessages(): Boolean {
+        return pendingMessages.isNotEmpty() && !closed.get()
+    }
+
+    private fun scheduleNextBatch(): Boolean {
+        try {
+            sendExecutor.execute { sendPendingMessages() }
+            return true
+        } catch (exception: RejectedExecutionException) {
+            return false
         }
     }
 }
