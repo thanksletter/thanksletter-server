@@ -696,6 +696,33 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "포스트잇을 쓴 사용자가 다른 사용자의 나에게 받기에서 나가면 숨김으로 저장되고 포스트잇은 유지된다.")
+    fun authoredPersonalRollingPaperLeaveTest() {
+        val rollingPaperSeq = insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        insertPostIt(
+            postItId = MEMBER_POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = MEMBER_USER_SEQ
+        )
+
+        repeat(times = 2) {
+            rollingPaperCommandService.leaveRollingPaper(
+                tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID
+            )
+        }
+
+        assertAll(
+            { assertEquals(listOf(MEMBER_USER_SEQ), findHiddenUserSeqs(rollingPaperSeq = rollingPaperSeq)) },
+            { assertFalse(findPostItDeleted(postItId = MEMBER_POST_IT_ID)) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "삭제된 함께 쓰기에서 나가면 RollingPaperTypeException이 발생한다.")
     fun deletedRollingPaperLeaveTest() {
         val rollingPaperSeq = insertGroupMembers()

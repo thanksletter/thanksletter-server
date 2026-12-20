@@ -167,7 +167,8 @@ object NoteCommandSnippet {
             ResourceSnippetParameters.builder()
                 .tag(TAG)
                 .summary("임시 저장한 쪽지 삭제 API")
-                .description("내 임시 저장 쪽지와 사진 연결을 삭제합니다. 임시 저장이 없어도 204로 응답합니다."),
+                .description("draftId로 지정한 내 임시 저장 쪽지와 사진 연결을 삭제합니다. 다른 임시 저장은 유지하며, 임시 저장이 없어도 204로 응답합니다.")
+                .pathParameters(parameterWithName("draftId").description("작성 시작 시 생성한 쪽지 식별자 (UUID)")),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

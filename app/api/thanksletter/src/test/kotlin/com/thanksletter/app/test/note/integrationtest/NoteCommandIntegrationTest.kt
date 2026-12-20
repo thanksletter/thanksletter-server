@@ -1027,14 +1027,46 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         insertImage(imageType = "NOTE", targetSeq = ownDraftSeq, fileId = sentFileId)
 
         val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
-        noteCommandService.deleteNoteDraft(tlUser = user)
-        noteCommandService.deleteNoteDraft(tlUser = user)
+        noteCommandService.deleteNoteDraft(tlUser = user, draftId = DRAFT_ID)
+        noteCommandService.deleteNoteDraft(tlUser = user, draftId = DRAFT_ID)
 
         assertAll(
             { assertEquals(listOf(RECIPIENT_USER_SEQ), findNoteDraftRows().map { it["user_seq"] }) },
             { assertEquals(listOf(sentFileId), findImageRows().map { it["file_id"] }) },
             { assertEquals(false, findImageUploadRows().single()["attached"]) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "지정한 임시 저장만 삭제하고 같은 사용자의 다른 임시 저장은 남긴다.")
+    fun deleteSpecifiedDraftOnlyTest() {
+        insertNoteDraft(userSeq = SENDER_USER_SEQ, recipientUserSeq = null, content = CONTENT, savedAt = SENT_AT, draftId = DRAFT_ID)
+        insertNoteDraft(userSeq = SENDER_USER_SEQ, recipientUserSeq = null, content = CONTENT, savedAt = SENT_AT, draftId = OTHER_DRAFT_ID)
+        insertNoteDraft(userSeq = RECIPIENT_USER_SEQ, recipientUserSeq = null, content = CONTENT, savedAt = SENT_AT, draftId = DRAFT_ID)
+
+        noteCommandService.deleteNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            draftId = DRAFT_ID
+        )
+
+        val drafts = findNoteDraftRows()
+        assertAll(
+            { assertEquals(listOf(SENDER_USER_SEQ, RECIPIENT_USER_SEQ), drafts.map { it["user_seq"] }) },
+            { assertEquals(listOf(OTHER_DRAFT_ID, DRAFT_ID), drafts.map { it["draft_id"] }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "없는 임시 저장을 삭제해도 오류 없이 다른 임시 저장은 남긴다.")
+    fun deleteMissingDraftTest() {
+        insertNoteDraft(userSeq = SENDER_USER_SEQ, recipientUserSeq = null, content = CONTENT, savedAt = SENT_AT, draftId = OTHER_DRAFT_ID)
+
+        noteCommandService.deleteNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            draftId = DRAFT_ID
+        )
+
+        assertEquals(listOf(OTHER_DRAFT_ID), findNoteDraftRows().map { it["draft_id"] })
     }
 
     @Test

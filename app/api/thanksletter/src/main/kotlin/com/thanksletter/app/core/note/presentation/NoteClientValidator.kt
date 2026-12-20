@@ -75,7 +75,7 @@ class NoteClientValidator {
         }
         val fileIds = PhotoFileIdsValidator.validateFileIds(fileIds = request.fileIds)
         return NoteSendCommand(
-            draftId = request.draftId?.let { validateDraftId(draftId = it) },
+            draftId = request.draftId?.let { validateNoteDraftId(draftId = it) },
             recipientUserSeq = recipientUserSeq,
             content = content,
             signature = signature,
@@ -152,7 +152,7 @@ class NoteClientValidator {
         }
         val fileIds = PhotoFileIdsValidator.validateFileIds(fileIds = request.fileIds)
         return NoteDraftSaveCommand(
-            draftId = validateDraftId(draftId = request.draftId),
+            draftId = validateNoteDraftId(draftId = request.draftId),
             recipientUserSeq = recipientUserSeq,
             content = content,
             signature = signature,
@@ -161,7 +161,7 @@ class NoteClientValidator {
         )
     }
 
-    private fun validateDraftId(draftId: String?): String {
+    fun validateNoteDraftId(draftId: String?): String {
         val normalized = draftId?.lowercase()
         if (normalized == null || !DRAFT_ID_PATTERN.matches(input = normalized)) {
             throw CommonException.of(codeAndMessage = BAD_REQUEST, detailMessage = INVALID_DRAFT_MESSAGE)
