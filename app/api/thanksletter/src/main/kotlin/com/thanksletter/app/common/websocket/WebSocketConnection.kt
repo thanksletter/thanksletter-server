@@ -1,6 +1,10 @@
 package com.thanksletter.app.common.websocket
 
+import com.thanksletter.app.common.websocket.WebSocketConnectionStatus.ACTIVE
+import com.thanksletter.app.common.websocket.WebSocketConnectionStatus.CLOSED
+import com.thanksletter.app.common.websocket.WebSocketConnectionStatus.PENDING
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicReference
 import org.springframework.web.socket.CloseStatus
 import org.springframework.web.socket.PingMessage
 import org.springframework.web.socket.WebSocketMessage
@@ -27,9 +31,10 @@ abstract class WebSocketConnection(
     @Volatile
     private var lastPongAt = connectedAt
 
-    @Volatile
-    var active = false
-        private set
+    private val status = AtomicReference(PENDING)
+
+    val active: Boolean
+        get() = status.get() == ACTIVE
 
     val id: String
         get() = session.id
@@ -42,8 +47,12 @@ abstract class WebSocketConnection(
         return !isPongExpired(now = now) && send(message = PingMessage())
     }
 
-    fun activate() {
-        active = true
+    fun activate(): Boolean {
+        return status.compareAndSet(PENDING, ACTIVE)
+    }
+
+    fun deactivate() {
+        status.set(CLOSED)
     }
 
     fun receivePong(now: Long) {

@@ -13,6 +13,9 @@ data class UserProfileDto(
     val profileImageFileId: String?,
     val friendListPublic: Boolean,
     val invitationAutoFriend: Boolean,
+    val noteNotification: Boolean,
+    val friendRequestNotification: Boolean,
+    val postItNotification: Boolean,
     val phoneVerified: Boolean,
     val termsAgreed: Boolean
 ) {
@@ -32,6 +35,9 @@ data class UserProfileDto(
                 profileImageFileId = null,
                 friendListPublic = user.friendListPublic,
                 invitationAutoFriend = user.invitationAutoFriend,
+                noteNotification = user.noteNotification,
+                friendRequestNotification = user.friendRequestNotification,
+                postItNotification = user.postItNotification,
                 phoneVerified = user.phoneVerified,
                 termsAgreed = termsAgreed
             )
