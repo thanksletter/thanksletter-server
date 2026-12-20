@@ -23,6 +23,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
 
     companion object {
         private const val USER_SEQ = 1L
+        private const val UID = "A1B2C3"
         private const val NICKNAME = "지민"
         private const val PROFILE_IMAGE_URL = "https://image.example.com/profile.jpg"
         private const val FRIEND_USER_SEQ = 2L
@@ -43,11 +44,16 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "내 정보를 조회하면 닉네임, 프로필 사진 주소, 설정 값을 응답한다.")
+    @DisplayName(value = "내 정보를 조회하면 UID, 닉네임, 프로필 사진 주소, 설정 값을 응답한다.")
     fun userProfileFindTest() {
         jdbcTemplate.update(
             "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
             PROFILE_IMAGE_URL,
+            USER_SEQ
+        )
+        jdbcTemplate.update(
+            "UPDATE user SET uid = ? WHERE seq = ?",
+            UID,
             USER_SEQ
         )
 
@@ -55,6 +61,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(USER_SEQ, userProfile.userSeq) },
+            { assertEquals(UID, userProfile.uid) },
             { assertEquals(NICKNAME, userProfile.nickname) },
             { assertEquals(PROFILE_IMAGE_URL, userProfile.profileImageUrl) },
             { assertTrue(userProfile.friendListPublic) },

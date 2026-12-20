@@ -16,6 +16,7 @@ import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.auth.token.ThanksLetterToken
+import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -34,6 +35,7 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         private const val SUBJECT = "1001"
         private const val OTHER_SUBJECT = "1002"
         private const val CONCURRENT_LOGIN_COUNT = 3
+        private val REQUESTED_AT: Instant = Instant.parse("2026-12-20T12:00:00Z")
     }
 
     @Autowired
@@ -96,6 +98,30 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "처음 로그인하면 가입 시각으로 시작하는 6자리 UID를 사용자마다 다르게 저장한다.")
+    fun firstLoginUidSavingTest() {
+        login(subject = SUBJECT)
+        login(subject = OTHER_SUBJECT)
+
+        val uids = jdbcTemplate.queryForList("SELECT uid FROM user", String::class.java)
+        assertAll(
+            { assertEquals(2, uids.toSet().size) },
+            { assertTrue(uids.all { uid -> uid.matches(regex = Regex(pattern = "13A[A-Z0-9]{3}")) }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "다시 로그인해도 UID는 변경하지 않는다.")
+    fun reloginUidKeepingTest() {
+        login(subject = SUBJECT)
+        val uid = jdbcTemplate.queryForObject("SELECT uid FROM user", String::class.java)
+
+        login(subject = SUBJECT)
+
+        assertEquals(uid, jdbcTemplate.queryForObject("SELECT uid FROM user", String::class.java))
+    }
+
+    @Test
     @DisplayName(value = "다시 로그인해도 사용자 닉네임은 카카오 닉네임으로 변경하지 않는다.")
     fun reloginNicknameKeepingTest() {
         login(subject = SUBJECT)
@@ -154,7 +180,8 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
                         command = LoginCommand(
                             code = "$VALID_CODE_PREFIX$SUBJECT",
                             state = state,
-                            stateCookie = state
+                            stateCookie = state,
+                            requestedAt = REQUESTED_AT
                         )
                     )
                 }
@@ -274,7 +301,8 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
                 command = LoginCommand(
                     code = "$VALID_CODE_PREFIX$SUBJECT",
                     state = state,
-                    stateCookie = null
+                    stateCookie = null,
+                    requestedAt = REQUESTED_AT
                 )
             )
         }
@@ -293,7 +321,8 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
                 command = LoginCommand(
                     code = "$VALID_CODE_PREFIX$SUBJECT",
                     state = otherBrowserState,
-                    stateCookie = state
+                    stateCookie = state,
+                    requestedAt = REQUESTED_AT
                 )
             )
         }
@@ -309,7 +338,8 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
                 command = LoginCommand(
                     code = "$VALID_CODE_PREFIX$SUBJECT",
                     state = "unknown-state",
-                    stateCookie = "unknown-state"
+                    stateCookie = "unknown-state",
+                    requestedAt = REQUESTED_AT
                 )
             )
         }
@@ -324,7 +354,8 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         val command = LoginCommand(
             code = "$VALID_CODE_PREFIX$SUBJECT",
             state = state,
-            stateCookie = state
+            stateCookie = state,
+            requestedAt = REQUESTED_AT
         )
         loginFacade.login(command = command)
 
@@ -370,7 +401,8 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
             command = LoginCommand(
                 code = code,
                 state = state,
-                stateCookie = state
+                stateCookie = state,
+                requestedAt = REQUESTED_AT
             )
         )
     }

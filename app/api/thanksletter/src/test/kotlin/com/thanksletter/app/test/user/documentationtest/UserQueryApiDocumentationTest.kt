@@ -29,6 +29,7 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
         )
         private val USER_PROFILE = UserProfileDto(
             userSeq = 1L,
+            uid = "A1B2C3",
             nickname = "지민",
             randomNickname = false,
             profileImageUrl = "https://k.kakaocdn.net/profile.jpg",
