@@ -639,11 +639,17 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "쓰기 락을 거는 조회를 다른 트랜잭션 없이 호출해도 롤링 페이퍼를 조회한다.")
-    fun standaloneRollingPaperForUpdateTest() {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperIdForUpdate(rollingPaperId = ROLLING_PAPER_ID)
+    @DisplayName(value = "삭제 여부와 관계없이 조회하면 삭제된 롤링 페이퍼도 조회한다.")
+    fun deletedRollingPaperEntityTest() {
+        insertRollingPaper(
+            rollingPaperId = DELETED_ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = true
+        )
 
-        assertEquals(ROLLING_PAPER_ID, rollingPaper.rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = DELETED_ROLLING_PAPER_ID)
+
+        assertEquals(DELETED_ROLLING_PAPER_ID, rollingPaper.rollingPaperId)
     }
 
     @Test

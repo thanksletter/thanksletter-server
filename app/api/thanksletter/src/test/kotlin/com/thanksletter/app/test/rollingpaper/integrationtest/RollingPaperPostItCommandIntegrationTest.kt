@@ -15,6 +15,7 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
+import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.domain.rollingpaper.RollingPaperPostIt.Companion.RESTORABLE_DURATION
 import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportReason.ABUSE
 import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportStatus.RECEIVED
@@ -30,6 +31,8 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItT
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit.SECONDS
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -39,6 +42,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
 
 @DisplayName(value = "[IntegrationTest] 롤링 페이퍼 포스트잇 작성, 수정, 삭제, 복구, 신고 통합 테스트")
@@ -62,10 +66,20 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         private const val UPDATED_CONTENT = "내년에도 잘 부탁해"
         private const val REPORT_DETAIL = "욕설이 포함되어 있습니다."
         private val POST_IT_ID_PATTERN = Regex(pattern = "^[A-Za-z0-9]{10}$")
+        private const val REISSUED_SHARE_TOKEN = "rpAbc12345yyyyyyyyyyyyyyyyyyyyyy"
+        private const val ROLLING_PAPER_LOCK_KEY_PREFIX = "lock:rolling-paper-write:"
+        private const val LOCK_HOLD_MILLIS = 500L
+        private const val LOCK_WAIT_SECONDS = 5L
     }
 
     @Autowired
     private lateinit var rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase
+
+    @Autowired
+    private lateinit var rollingPaperFacade: RollingPaperFacade
+
+    @Autowired
+    private lateinit var redissonClient: RedissonClient
 
     private var rollingPaperSeq = 0L
 
@@ -88,6 +102,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
             command = createSharedPostItCreateCommand(
                 anonymous = false,
                 authorName = null
@@ -118,6 +133,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
             command = createSharedPostItCreateCommand(
                 anonymous = false,
                 authorName = INPUT_AUTHOR_NAME
@@ -132,6 +148,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     fun anonymousPostItCreateTest() {
         val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
             command = createSharedPostItCreateCommand(
                 anonymous = true,
                 authorName = INPUT_AUTHOR_NAME
@@ -193,6 +210,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
                 command = createSharedPostItCreateCommand(
                     anonymous = false,
                     authorName = INPUT_AUTHOR_NAME
@@ -226,6 +244,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
                 command = createSharedPostItCreateCommand(
                     anonymous = false,
                     authorName = INPUT_AUTHOR_NAME
@@ -247,6 +266,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
                 command = createSharedPostItCreateCommand(
                     anonymous = false,
                     authorName = null
@@ -509,6 +529,39 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
             { assertEquals(100, findPostItRow(postItId = POST_IT_ID)["position_x"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크 재발급이 롤링 페이퍼 분산 락을 잡고 있으면 이전 공유 링크로 작성한 포스트잇은 락을 기다린 뒤 ROLLING_PAPER_NOT_FOUND 예외가 발생한다.")
+    fun sharedPostItCreateWaitsForShareTokenReissueTest() {
+        val lock = redissonClient.getLock("$ROLLING_PAPER_LOCK_KEY_PREFIX$ROLLING_PAPER_ID")
+        lock.lock()
+        val creating = CompletableFuture.supplyAsync {
+            runCatching {
+                rollingPaperFacade.createSharedRollingPaperPostIt(
+                    tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                    command = createSharedPostItCreateCommand(
+                        anonymous = true,
+                        authorName = null
+                    )
+                )
+            }
+        }
+        Thread.sleep(LOCK_HOLD_MILLIS)
+        val waiting = !creating.isDone
+        jdbcTemplate.update(
+            "UPDATE rolling_paper SET share_token = ? WHERE id = ?",
+            REISSUED_SHARE_TOKEN,
+            ROLLING_PAPER_ID
+        )
+        lock.unlock()
+
+        val failure = creating.get(LOCK_WAIT_SECONDS, SECONDS).exceptionOrNull()
+        assertAll(
+            { assertTrue(waiting) },
+            { assertEquals(ROLLING_PAPER_NOT_FOUND, (failure as RollingPaperTypeException).codeAndMessage) },
+            { assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM rolling_paper_post_it", Int::class.java)) }
         )
     }
 
