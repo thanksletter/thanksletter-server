@@ -525,7 +525,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "삭제한 지 10초가 되는 시각에 복구하면 함께 쓰기가 복구된다.")
+    @DisplayName(value = "삭제한 지 30초가 되는 시각에 복구하면 함께 쓰기가 복구된다.")
     fun rollingPaperRestoreTest() {
         insertGroupRollingPaper()
         updateRollingPaperDeletion(
@@ -548,7 +548,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "나노초까지 있는 시각으로 삭제하고 정확히 10초 뒤에 복구해도 함께 쓰기가 복구된다.")
+    @DisplayName(value = "나노초까지 있는 시각으로 삭제하고 정확히 30초 뒤에 복구해도 함께 쓰기가 복구된다.")
     fun nanosecondDeletedAtRollingPaperRestoreTest() {
         insertGroupRollingPaper()
         val deletedAt = DELETED_AT.plusNanos(100)
@@ -572,7 +572,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "삭제한 지 10초가 지나서 복구하면 RollingPaperTypeException이 발생한다.")
+    @DisplayName(value = "삭제한 지 30초가 지나서 복구하면 RollingPaperTypeException이 발생한다.")
     fun expiredRollingPaperRestoreTest() {
         insertGroupRollingPaper()
         updateRollingPaperDeletion(

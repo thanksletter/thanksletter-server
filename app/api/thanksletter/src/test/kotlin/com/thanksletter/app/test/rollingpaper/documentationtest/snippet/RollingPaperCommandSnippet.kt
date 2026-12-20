@@ -38,7 +38,7 @@ object RollingPaperCommandSnippet {
     private const val DELETE_SUMMARY = "롤링 페이퍼 삭제 API"
     private const val DELETE_DESCRIPTION = "함께 쓰기를 만든 사용자가 롤링 페이퍼를 삭제합니다. 나에게 받기는 삭제할 수 없습니다."
     private const val RESTORE_SUMMARY = "롤링 페이퍼 복구 API"
-    private const val RESTORE_DESCRIPTION = "삭제한 지 10초 안에 롤링 페이퍼를 복구합니다. 포스트잇과 멤버도 그대로 복구됩니다."
+    private const val RESTORE_DESCRIPTION = "삭제한 지 30초 안에 롤링 페이퍼를 복구합니다. 포스트잇과 멤버도 그대로 복구됩니다."
     private const val JOIN_SUMMARY = "공유 링크 함께 쓰기 참여 API"
     private const val JOIN_DESCRIPTION = "함께 쓰기 공유 링크로 들어온 사용자가 멤버로 참여하고 롤링 페이퍼 아이디를 응답받습니다. 비밀번호가 있는 함께 쓰기는 같은 비밀번호를 보내야 합니다. 이미 멤버면 그대로 롤링 페이퍼 아이디를 응답하고, 나갔던 멤버는 다시 참여합니다. 내보낸 멤버는 함께 쓰기를 만든 사용자가 다시 초대해야 참여할 수 있습니다. 비밀번호를 3번 틀리면 30분 동안 참여할 수 없습니다. 받은 참여 요청이 있으면 수락 상태로 바뀝니다."
     private val SHARE_TOKEN_PATH_PARAMETER: ParameterDescriptor = parameterWithName("shareToken").description("공유 링크 토큰")

@@ -6,7 +6,6 @@ import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.OPEN
 import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.PLAIN
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.RESTORABLE_DURATION
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import java.time.Instant
@@ -80,7 +79,7 @@ class RollingPaperJpaEntityUnitTest : DescribeSpec(body = {
             }
         }
 
-        context(name = "삭제한 지 10초가 되는 시각이면") {
+        context(name = "삭제한 지 30초가 되는 시각이면") {
             it(name = "복구할 수 있다.") {
                 val rollingPaper = createRollingPaper(linkStatus = OPEN)
                 rollingPaper.updateDeletedStatus(
@@ -88,13 +87,13 @@ class RollingPaperJpaEntityUnitTest : DescribeSpec(body = {
                     deletedAt = deletedAt
                 )
 
-                val restorable = rollingPaper.isRestorableAt(restoredAt = deletedAt.plus(RESTORABLE_DURATION))
+                val restorable = rollingPaper.isRestorableAt(restoredAt = deletedAt.plusSeconds(30))
 
                 restorable shouldBe true
             }
         }
 
-        context(name = "삭제한 지 10초에서 1마이크로초 미만으로 지났으면") {
+        context(name = "삭제한 지 30초에서 1마이크로초 미만으로 지났으면") {
             it(name = "복구할 수 있다.") {
                 val rollingPaper = createRollingPaper(linkStatus = OPEN)
                 rollingPaper.updateDeletedStatus(
@@ -102,13 +101,13 @@ class RollingPaperJpaEntityUnitTest : DescribeSpec(body = {
                     deletedAt = deletedAt
                 )
 
-                val restorable = rollingPaper.isRestorableAt(restoredAt = deletedAt.plus(RESTORABLE_DURATION).plusNanos(999))
+                val restorable = rollingPaper.isRestorableAt(restoredAt = deletedAt.plusSeconds(30).plusNanos(999))
 
                 restorable shouldBe true
             }
         }
 
-        context(name = "삭제한 지 10초에서 1마이크로초가 지났으면") {
+        context(name = "삭제한 지 30초에서 1마이크로초가 지났으면") {
             it(name = "복구할 수 없다.") {
                 val rollingPaper = createRollingPaper(linkStatus = OPEN)
                 rollingPaper.updateDeletedStatus(
@@ -116,7 +115,7 @@ class RollingPaperJpaEntityUnitTest : DescribeSpec(body = {
                     deletedAt = deletedAt
                 )
 
-                val restorable = rollingPaper.isRestorableAt(restoredAt = deletedAt.plus(RESTORABLE_DURATION).plusNanos(1_000))
+                val restorable = rollingPaper.isRestorableAt(restoredAt = deletedAt.plusSeconds(30).plusNanos(1_000))
 
                 restorable shouldBe false
             }
