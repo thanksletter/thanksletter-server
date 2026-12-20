@@ -115,7 +115,7 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
                 )
                 handler.afterConnectionEstablished(sender)
                 every {
-                    rollingPaperQueryUseCase.validateRollingPaperCursorMember(
+                    rollingPaperQueryUseCase.validateRollingPaperCursorParticipant(
                         rollingPaperId = rollingPaperId,
                         tlUser = match { it.userSeq == 2L }
                     )

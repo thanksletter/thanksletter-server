@@ -379,7 +379,7 @@ class RollingPaperCursorHandler(
                 userSeq = connection.userSeq,
                 sessionId = connection.loginSessionId
             )
-            rollingPaperQueryUseCase.validateRollingPaperCursorMember(
+            rollingPaperQueryUseCase.validateRollingPaperCursorParticipant(
                 rollingPaperId = connection.rollingPaperId,
                 tlUser = ThanksLetterUser.of(
                     userSeq = connection.userSeq,

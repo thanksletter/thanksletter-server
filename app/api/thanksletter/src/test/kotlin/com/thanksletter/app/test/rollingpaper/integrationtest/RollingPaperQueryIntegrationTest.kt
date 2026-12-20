@@ -720,7 +720,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertDoesNotThrow {
-            rollingPaperQueryService.validateRollingPaperCursorMember(
+            rollingPaperQueryService.validateRollingPaperCursorParticipant(
                 rollingPaperId = ROLLING_PAPER_ID,
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
             )
@@ -733,7 +733,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
 
         val exception = assertThrows<CommonException> {
-            rollingPaperQueryService.validateRollingPaperCursorMember(
+            rollingPaperQueryService.validateRollingPaperCursorParticipant(
                 rollingPaperId = ROLLING_PAPER_ID,
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
             )
@@ -743,23 +743,65 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "나에게 받기 주인이 커서 공유에 참여하면 CommonException이 발생한다.")
-    fun personalRollingPaperCursorTest() {
-        val exception = assertThrows<CommonException> {
-            rollingPaperQueryService.validateRollingPaperCursorMember(
+    @DisplayName(value = "나에게 받기 주인은 커서 공유에 참여할 수 있다.")
+    fun personalRollingPaperOwnerCursorTest() {
+        assertDoesNotThrow {
+            rollingPaperQueryService.validateRollingPaperCursorParticipant(
                 rollingPaperId = ROLLING_PAPER_ID,
                 tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
             )
         }
+    }
 
-        assertEquals(FORBIDDEN, exception.codeAndMessage)
+    @Test
+    @DisplayName(value = "나에게 받기 방문자는 커서 공유에 참여할 수 있다.")
+    fun personalRollingPaperVisitorCursorTest() {
+        assertDoesNotThrow {
+            rollingPaperQueryService.validateRollingPaperCursorParticipant(
+                rollingPaperId = ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+    }
+
+    @Test
+    @DisplayName(value = "링크가 닫힌 나에게 받기에 방문자가 커서 공유로 참여하면 RollingPaperTypeException이 발생한다.")
+    fun closedPersonalRollingPaperCursorTest() {
+        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.validateRollingPaperCursorParticipant(
+                rollingPaperId = ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "주인이 차단한 방문자가 나에게 받기 커서 공유에 참여하면 RollingPaperTypeException이 발생한다.")
+    fun blockedVisitorPersonalRollingPaperCursorTest() {
+        insertUserBlock(
+            blockerUserSeq = OWNER_USER_SEQ,
+            blockedUserSeq = OTHER_USER_SEQ
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.validateRollingPaperCursorParticipant(
+                rollingPaperId = ROLLING_PAPER_ID,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
     }
 
     @Test
     @DisplayName(value = "없는 롤링 페이퍼의 커서 공유에 참여하면 RollingPaperTypeException이 발생한다.")
     fun missingRollingPaperCursorTest() {
         val exception = assertThrows<RollingPaperTypeException> {
-            rollingPaperQueryService.validateRollingPaperCursorMember(
+            rollingPaperQueryService.validateRollingPaperCursorParticipant(
                 rollingPaperId = MISSING_ROLLING_PAPER_ID,
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ)
             )
