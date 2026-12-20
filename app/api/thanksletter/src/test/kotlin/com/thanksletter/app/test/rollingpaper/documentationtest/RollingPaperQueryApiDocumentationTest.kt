@@ -96,6 +96,7 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
             backgroundPattern = GRID,
             shareToken = SHARE_TOKEN,
             owner = true,
+            ownerNickname = "가람",
             postIts = listOf(
                 RollingPaperPostItDto(
                     postItId = "aB3xK9pQ2m",
@@ -129,6 +130,7 @@ internal class RollingPaperQueryApiDocumentationTest : DocumentationTestBase() {
 
         mockMvc.perform(get(DETAIL_PATH, ROLLING_PAPER_ID))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.ownerNickname").value(ROLLING_PAPER_DETAIL.ownerNickname))
             .andDo(createRollingPaperDetailHandler(identifier = IDENTIFIER))
     }
 

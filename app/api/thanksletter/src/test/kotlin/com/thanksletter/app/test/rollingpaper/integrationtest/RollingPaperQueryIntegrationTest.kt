@@ -64,6 +64,10 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "주인이 롤링 페이퍼를 조회하면 삭제되거나 숨김 처리되지 않은 포스트잇만 응답한다.")
     fun ownerRollingPaperDetailTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
         insertPostIt(
             postItId = VISIBLE_POST_IT_ID,
             rollingPaperSeq = rollingPaperSeq,
@@ -95,6 +99,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             { assertEquals(PERSONAL, rollingPaperDetail.paperType) },
             { assertEquals(CREAM, rollingPaperDetail.backgroundColor) },
             { assertEquals(DOTS, rollingPaperDetail.backgroundPattern) },
+            { assertEquals("가람", rollingPaperDetail.ownerNickname) },
             { assertEquals(listOf(VISIBLE_POST_IT_ID), rollingPaperDetail.postIts.map { it.postItId }) }
         )
     }
@@ -102,6 +107,10 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "다른 사용자는 공유 링크로 나에게 받기를 조회할 수 있고 공유 링크 토큰은 응답받지 않는다.")
     fun otherUserSharedRollingPaperDetailTest() {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = "가람"
+        )
         val rollingPaperDetail = rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
             shareToken = SHARE_TOKEN,
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
@@ -109,6 +118,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(ROLLING_PAPER_ID, rollingPaperDetail.rollingPaperId) },
+            { assertEquals("가람", rollingPaperDetail.ownerNickname) },
             { assertNull(rollingPaperDetail.shareToken) }
         )
     }
