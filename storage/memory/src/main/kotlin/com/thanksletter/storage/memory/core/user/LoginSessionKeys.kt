@@ -4,6 +4,7 @@ object LoginSessionKeys {
     const val REFRESH_TOKEN = "refreshToken"
     const val PREVIOUS_REFRESH_TOKEN = "previousRefreshToken"
     const val PREVIOUS_REFRESH_TOKEN_EXPIRES_AT = "previousRefreshTokenExpiresAt"
+    const val AGREED_TERMS_VERSIONS = "agreedTermsVersions"
 
     private const val LOGIN_SESSION_KEY_PREFIX = "login-session"
     private const val USER_LOGIN_SESSIONS_KEY_PREFIX = "user-login-sessions"

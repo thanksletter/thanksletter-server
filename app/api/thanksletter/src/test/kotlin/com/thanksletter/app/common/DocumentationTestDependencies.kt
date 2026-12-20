@@ -34,6 +34,7 @@ import com.thanksletter.app.core.user.application.UserBlockQueryUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.app.core.user.facade.LoginUserFacade
 import com.thanksletter.app.core.user.facade.UserBlockFacade
 import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
@@ -67,6 +68,7 @@ import org.springframework.context.annotation.Import
         InquiryFacade::class,
         InquiryQueryUseCase::class,
         LoginFacade::class,
+        LoginUserFacade::class,
         NoteCommandUseCase::class,
         NoteFacade::class,
         NoteQueryUseCase::class,

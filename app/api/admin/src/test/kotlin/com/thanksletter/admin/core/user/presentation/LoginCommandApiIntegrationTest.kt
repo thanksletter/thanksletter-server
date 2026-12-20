@@ -104,6 +104,14 @@ internal class LoginCommandApiIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "카카오 닉네임이 10자보다 길면 앞 10자를 사용자 닉네임으로 저장한다.")
+    fun firstLoginLongNicknameSavingTest() {
+        requestLogin(subject = "1234567890")
+
+        assertEquals("카카오1234567", findNicknameByProviderSubject(providerSubject = "1234567890"))
+    }
+
+    @Test
     @DisplayName(value = "다시 로그인해도 사용자 닉네임은 카카오 닉네임으로 변경하지 않는다.")
     fun reloginNicknameKeepingTest() {
         requestLogin(subject = "1001")

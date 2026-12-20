@@ -8,6 +8,7 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRE
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import com.thanksletter.modules.auth.token.TokenProvider
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.memory.core.user.LoginSessionCommandRepository
 import java.time.Duration
 import java.util.UUID
@@ -76,6 +77,17 @@ class TokenCommandService(
     override fun deleteAllLoginSessionsByUserSeq(userSeq: Long) {
         loginSessionCommandRepository.deleteAllByUserSeq(userSeq = userSeq)
         eventPublisher.publishEvent(UserLoginSessionsDeletedDto(userSeq = userSeq))
+    }
+
+    override fun updateAgreedTermsVersions(
+        tlUser: ThanksLetterUser,
+        agreedTermsVersions: String
+    ) {
+        loginSessionCommandRepository.updateAgreedTermsVersions(
+            userSeq = tlUser.userSeq,
+            sessionId = tlUser.sessionId,
+            agreedTermsVersions = agreedTermsVersions
+        )
     }
 
     private fun deleteLoginSession(

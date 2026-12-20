@@ -47,6 +47,7 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         private const val NOTE_SEQ = "15"
         private const val POLICY_VIOLATION_STATUS_CODE = 1_008
         private const val UNAUTHORIZED_STATUS_CODE = 401
+        private const val FORBIDDEN_STATUS_CODE = 403
         private const val USER_CONNECTION_COUNT_LIMIT = 10
         private const val NOTIFICATION_CHANNEL = "notification"
         private const val OTHER_INSTANCE_ID = "other-instance"
@@ -83,6 +84,8 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         insertUserSocialAccount(userSeq = SENDER_USER_SEQ, nickname = "지민")
         insertUserSocialAccount(userSeq = RECIPIENT_USER_SEQ, nickname = "민서")
         insertUserSocialAccount(userSeq = OTHER_USER_SEQ, nickname = "서준")
+        insertCurrentTermsAgreements(userSeq = RECIPIENT_USER_SEQ)
+        insertCurrentTermsAgreements(userSeq = OTHER_USER_SEQ)
     }
 
     @AfterEach
@@ -226,6 +229,21 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
             { assertEquals(USER_CONNECTION_COUNT_LIMIT, countActiveConnections()) },
             { assertFalse(listeners.drop(1).any { it.closedStatusCode.isDone }) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "약관에 동의하지 않은 사용자가 연결하면 403으로 거절된다.")
+    fun termsNotAgreedConnectionTest() {
+        val token = issueToken(userSeq = SENDER_USER_SEQ)
+
+        val exception = assertThrows<CompletionException> {
+            openWebSocket(
+                token = token,
+                listener = MessageListener()
+            )
+        }
+
+        assertEquals(FORBIDDEN_STATUS_CODE, (exception.cause as WebSocketHandshakeException).response.statusCode())
     }
 
     @Test

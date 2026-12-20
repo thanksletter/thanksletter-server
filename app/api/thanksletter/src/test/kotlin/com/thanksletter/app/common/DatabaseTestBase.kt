@@ -2,10 +2,12 @@ package com.thanksletter.app.common
 
 import com.ninjasquad.springmockk.MockkBean
 import com.redis.testcontainers.RedisContainer
+import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.dto.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.memory.core.user.LoginSessionKeys.AGREED_TERMS_VERSIONS
 import com.thanksletter.storage.memory.core.user.LoginSessionKeys.PREVIOUS_REFRESH_TOKEN_EXPIRES_AT
 import com.thanksletter.storage.memory.core.user.LoginSessionKeys.createLoginSessionKey
 import com.thanksletter.storage.memory.core.user.LoginSessionKeys.createUserLoginSessionsKey
@@ -390,6 +392,34 @@ abstract class DatabaseTestBase {
                 userSeq = userSeq,
                 sessionId = sessionId
             )
+        )
+    }
+
+    protected fun updateLoginSessionAgreedTermsVersions(
+        userSeq: Long,
+        sessionId: String,
+        agreedTermsVersions: String
+    ) {
+        stringRedisTemplate.opsForHash<String, String>().put(
+            createLoginSessionKey(
+                userSeq = userSeq,
+                sessionId = sessionId
+            ),
+            AGREED_TERMS_VERSIONS,
+            agreedTermsVersions
+        )
+    }
+
+    protected fun findLoginSessionAgreedTermsVersions(
+        userSeq: Long,
+        sessionId: String
+    ): String? {
+        return stringRedisTemplate.opsForHash<String, String>().get(
+            createLoginSessionKey(
+                userSeq = userSeq,
+                sessionId = sessionId
+            ),
+            AGREED_TERMS_VERSIONS
         )
     }
 
@@ -869,6 +899,23 @@ abstract class DatabaseTestBase {
             userSeq,
             termsCode,
             termsVersion
+        )
+    }
+
+    protected fun insertCurrentTermsAgreements(userSeq: Long) {
+        TermsCode.entries.forEach {
+            insertUserTermsAgreement(
+                userSeq = userSeq,
+                termsCode = it.name,
+                termsVersion = it.version
+            )
+        }
+    }
+
+    protected fun deleteUserTermsAgreements(userSeq: Long) {
+        jdbcTemplate.update(
+            "DELETE FROM user_terms_agreement WHERE user_seq = ?",
+            userSeq
         )
     }
 
