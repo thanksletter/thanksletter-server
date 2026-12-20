@@ -55,6 +55,22 @@ internal class ImageQueryDslDao(
             .fetch()
     }
 
+    override fun findByImageTypeAndTargetSeqs(
+        imageType: ImageType,
+        targetSeqs: List<Long>
+    ): List<ImageJpaEntity> {
+        if (targetSeqs.isEmpty()) {
+            return emptyList()
+        }
+        return queryFactory.selectFrom(i)
+            .where(
+                i.imageType.eq(imageType),
+                i.targetSeq.`in`(targetSeqs)
+            )
+            .orderBy(i.sortOrder.asc())
+            .fetch()
+    }
+
     override fun findByImageTypeAndTargetSeq(
         imageType: ImageType,
         targetSeq: Long

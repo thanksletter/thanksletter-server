@@ -1,7 +1,9 @@
 package com.thanksletter.app.core.friend.presentation
 
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
+import com.thanksletter.app.core.friend.persistence.dto.FriendRequestSummaryDto
 import com.thanksletter.app.core.friend.presentation.response.FriendRequestSummaryResponse
+import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.api.paging.CursorPageable
@@ -15,7 +17,8 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping(path = ["/api/friends/requests"])
 class FriendRequestQueryApi(
-    private val friendRequestQueryService: FriendRequestQueryUseCase
+    private val friendRequestQueryService: FriendRequestQueryUseCase,
+    private val userProfileImageFacade: UserProfileImageFacade
 ) {
 
     @GetMapping(path = ["/received"])
@@ -27,7 +30,7 @@ class FriendRequestQueryApi(
             tlUser = thanksLetterUser,
             cursor = cursor
         )
-        val payload = friendRequestSummaries.map { FriendRequestSummaryResponse.from(friendRequest = it) }
+        val payload = createFriendRequestSummaryResponses(friendRequestSummaries = friendRequestSummaries)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
@@ -43,10 +46,22 @@ class FriendRequestQueryApi(
             tlUser = thanksLetterUser,
             cursor = cursor
         )
-        val payload = friendRequestSummaries.map { FriendRequestSummaryResponse.from(friendRequest = it) }
+        val payload = createFriendRequestSummaryResponses(friendRequestSummaries = friendRequestSummaries)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload
         )
+    }
+
+    private fun createFriendRequestSummaryResponses(friendRequestSummaries: List<FriendRequestSummaryDto>): List<FriendRequestSummaryResponse> {
+        val profileImageUrls = userProfileImageFacade.findProfileImageUrlsByUserSeqs(
+            userSeqs = friendRequestSummaries.map { it.userSeq }
+        )
+        return friendRequestSummaries.map {
+            FriendRequestSummaryResponse.of(
+                friendRequest = it,
+                profileImageUrl = profileImageUrls[it.userSeq]
+            )
+        }
     }
 }

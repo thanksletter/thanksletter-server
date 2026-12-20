@@ -84,6 +84,14 @@ class UserQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun findSocialProfileImageUrlsByUserSeqs(userSeqs: List<Long>): Map<Long, String> {
+        val userSocialAccounts = userSocialAccountQueryRepository.findActiveByUserSeqs(userSeqs = userSeqs)
+        return userSocialAccounts.distinctBy { it.userSeq }
+            .mapNotNull { userSocialAccount -> userSocialAccount.profileImageUrl?.let { userSocialAccount.userSeq to it } }
+            .toMap()
+    }
+
+    @Transactional(readOnly = true)
     override fun findUserByUid(
         tlUser: ThanksLetterUser,
         uid: String
