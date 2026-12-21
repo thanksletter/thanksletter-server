@@ -1,8 +1,10 @@
 package com.thanksletter.app.test.rollingpaper.integrationtest
 
+import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.domain.rollingpaper.RollingPaperType
@@ -12,6 +14,7 @@ import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgro
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -25,6 +28,9 @@ internal class RollingPaperFacadeIntegrationTest : DatabaseTestBase() {
 
     companion object {
         private const val OWNER_USER_SEQ = 1L
+        private const val VISITOR_USER_SEQ = 2L
+        private const val SHARED_ROLLING_PAPER_ID = "shared0001"
+        private const val OWNER_NICKNAME = "민서"
         private const val TITLE = "생일 축하해"
         private const val PASSWORD = "1234"
         private val ID_PATTERN = Regex(pattern = "^[A-Za-z0-9]{10}$")
@@ -128,6 +134,101 @@ internal class RollingPaperFacadeIntegrationTest : DatabaseTestBase() {
         )
     }
 
+    @Test
+    @DisplayName(value = "공유 링크로 친구를 맺으면 친구 추가 여부와 주인 닉네임을 반환한다.")
+    fun shareTokenFriendCreateTest() {
+        val shareToken = insertSharedRollingPaperWithUsers()
+
+        val result = rollingPaperFacade.createFriendByShareToken(
+            tlUser = createThanksLetterUser(userSeq = VISITOR_USER_SEQ),
+            shareToken = shareToken
+        )
+
+        assertAll(
+            { assertTrue(result.friendAdded) },
+            { assertEquals(OWNER_NICKNAME, result.ownerNickname) },
+            { assertEquals(2, findFriendRows().size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "내 롤링 페이퍼의 공유 링크면 친구를 맺지 않는다.")
+    fun ownShareTokenFriendTest() {
+        val shareToken = insertSharedRollingPaperWithUsers()
+
+        val result = rollingPaperFacade.createFriendByShareToken(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            shareToken = shareToken
+        )
+
+        assertAll(
+            { assertFalse(result.friendAdded) },
+            { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "닫힌 공유 링크로 친구를 맺으면 RollingPaperTypeException이 발생한다.")
+    fun closedShareTokenFriendRejectionTest() {
+        val shareToken = insertSharedRollingPaperWithUsers()
+        updateRollingPaperLinkClosed(rollingPaperId = SHARED_ROLLING_PAPER_ID)
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperFacade.createFriendByShareToken(
+                tlUser = createThanksLetterUser(userSeq = VISITOR_USER_SEQ),
+                shareToken = shareToken
+            )
+        }
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage) },
+            { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "없는 공유 링크로 친구를 맺으면 RollingPaperTypeException이 발생한다.")
+    fun missingShareTokenFriendRejectionTest() {
+        insertSharedRollingPaperWithUsers()
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperFacade.createFriendByShareToken(
+                tlUser = createThanksLetterUser(userSeq = VISITOR_USER_SEQ),
+                shareToken = "missing".padEnd(
+                    length = 32,
+                    padChar = 'x'
+                )
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "같은 공유 링크로 동시에 친구를 맺어도 친구 관계와 알림은 하나씩만 생성된다.")
+    fun concurrentShareTokenFriendCreateTest() {
+        val shareToken = insertSharedRollingPaperWithUsers()
+        val tlUser = createThanksLetterUser(userSeq = VISITOR_USER_SEQ)
+
+        val results = ConcurrencyExecutor.run(
+            tasks = List(size = 2) {
+                {
+                    rollingPaperFacade.createFriendByShareToken(
+                        tlUser = tlUser,
+                        shareToken = shareToken
+                    )
+                }
+            }
+        )
+
+        assertAll(
+            { assertTrue(results.all { it.isSuccess }) },
+            { assertEquals(1, results.count { it.getOrNull()?.friendAdded == true }) },
+            { assertEquals(2, findFriendRows().size) },
+            { assertEquals(1, countFriendAddedNotifications()) }
+        )
+    }
+
     private fun createCommand(
         paperType: RollingPaperType,
         password: String?
@@ -140,6 +241,30 @@ internal class RollingPaperFacadeIntegrationTest : DatabaseTestBase() {
             backgroundColor = CREAM,
             backgroundPattern = DOTS,
             password = password
+        )
+    }
+
+    private fun insertSharedRollingPaperWithUsers(): String {
+        insertUserSocialAccount(
+            userSeq = OWNER_USER_SEQ,
+            nickname = OWNER_NICKNAME
+        )
+        insertUserSocialAccount(
+            userSeq = VISITOR_USER_SEQ,
+            nickname = "지민"
+        )
+        insertRollingPaper(
+            rollingPaperId = SHARED_ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+        return findRollingPaperRow(rollingPaperId = SHARED_ROLLING_PAPER_ID)["share_token"] as String
+    }
+
+    private fun countFriendAddedNotifications(): Int? {
+        return jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM notification WHERE notification_type = 'FRIEND_ADDED'",
+            Int::class.java
         )
     }
 }

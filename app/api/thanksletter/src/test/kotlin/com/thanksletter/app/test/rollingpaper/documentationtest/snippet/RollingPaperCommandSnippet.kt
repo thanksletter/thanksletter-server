@@ -41,6 +41,8 @@ object RollingPaperCommandSnippet {
     private const val RESTORE_DESCRIPTION = "삭제한 지 30초 안에 롤링 페이퍼를 복구합니다. 포스트잇과 멤버도 그대로 복구됩니다."
     private const val JOIN_SUMMARY = "공유 링크 함께 쓰기 참여 API"
     private const val JOIN_DESCRIPTION = "함께 쓰기 공유 링크로 들어온 사용자가 멤버로 참여하고 롤링 페이퍼 아이디를 응답받습니다. 비밀번호가 있는 함께 쓰기는 같은 비밀번호를 보내야 합니다. 이미 멤버면 그대로 롤링 페이퍼 아이디를 응답하고, 나갔던 멤버는 다시 참여합니다. 내보낸 멤버는 함께 쓰기를 만든 사용자가 다시 초대해야 참여할 수 있습니다. 비밀번호를 3번 틀리면 30분 동안 참여할 수 없습니다. 받은 참여 요청이 있으면 수락 상태로 바뀝니다."
+    private const val SHARE_FRIEND_SUMMARY = "공유 링크 친구 맺기 API"
+    private const val SHARE_FRIEND_DESCRIPTION = "롤링 페이퍼 공유 링크로 들어온 사용자가 롤링 페이퍼를 만든 사용자와 즉시 친구를 맺고, 새로 친구가 되었는지와 만든 사용자의 닉네임을 응답받습니다. 대기 중인 친구 요청은 수락 상태로 바뀌고, 새로 친구가 되면 만든 사용자에게 친구 추가 알림을 보냅니다. 내 롤링 페이퍼, 이미 친구인 사용자, 어느 한쪽이 차단한 사용자, 탈퇴한 사용자와는 친구를 맺지 않고 friendAdded를 false로 응답합니다."
     private val SHARE_TOKEN_PATH_PARAMETER: ParameterDescriptor = parameterWithName("shareToken").description("공유 링크 토큰")
     private val JOIN_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
         fieldWithPath("password").description("함께 쓰기 비밀번호 (숫자 4자리, 비밀번호가 없으면 생략)").optional()
@@ -164,6 +166,19 @@ object RollingPaperCommandSnippet {
                 .description(JOIN_DESCRIPTION)
                 .pathParameters(SHARE_TOKEN_PATH_PARAMETER)
                 .requestFields(JOIN_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createRollingPaperShareFriendHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(SHARE_FRIEND_SUMMARY)
+                .description(SHARE_FRIEND_DESCRIPTION)
+                .pathParameters(SHARE_TOKEN_PATH_PARAMETER),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )
