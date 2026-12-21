@@ -1,9 +1,10 @@
 package com.thanksletter.app.core.inquiry.presentation.response
 
-import com.thanksletter.app.core.inquiry.application.dto.InquirySummaryDto
 import com.thanksletter.domain.inquiry.InquiryType
+import com.thanksletter.storage.rdb.core.inquiry.entity.InquiryJpaEntity
 import java.time.Instant
 import java.time.ZoneOffset.UTC
+import java.time.temporal.ChronoUnit.SECONDS
 
 class InquirySummaryResponse(
     val inquirySeq: Long,
@@ -15,13 +16,13 @@ class InquirySummaryResponse(
 ) {
 
     companion object {
-        fun from(inquiry: InquirySummaryDto): InquirySummaryResponse {
+        fun from(inquiry: InquiryJpaEntity): InquirySummaryResponse {
             return InquirySummaryResponse(
-                inquirySeq = inquiry.inquirySeq,
-                type = inquiry.type,
+                inquirySeq = inquiry.seq!!,
+                type = inquiry.inquiryType,
                 title = inquiry.title,
                 answered = inquiry.answeredAt != null,
-                createdAt = inquiry.createdAt.toInstant(UTC),
+                createdAt = inquiry.createdAt!!.truncatedTo(SECONDS).toInstant(UTC),
                 answeredAt = inquiry.answeredAt?.toInstant(UTC)
             )
         }
