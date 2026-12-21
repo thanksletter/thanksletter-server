@@ -764,8 +764,8 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "삭제한 친구와 공유 링크로 친구를 맺으면 기존 친구 관계가 복구된다.")
-    fun shareLinkDeletedFriendRestoreTest() {
+    @DisplayName(value = "삭제한 친구의 공유 링크면 친구 관계를 복구하지 않고 false를 반환한다.")
+    fun shareLinkDeletedFriendTest() {
         insertFriends(
             source = REQUESTER_USER_SEQ,
             target = RECEIVER_USER_SEQ,
@@ -779,9 +779,10 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         val friends = findFriendRows()
         assertAll(
-            { assertTrue(friendAdded) },
+            { assertFalse(friendAdded) },
             { assertEquals(2, friends.size) },
-            { assertTrue(friends.none { it["deleted"] as Boolean }) }
+            { assertTrue(friends.all { it["deleted"] as Boolean }) },
+            { assertTrue(findNotificationUserSeqAndTypes().isEmpty()) }
         )
     }
 

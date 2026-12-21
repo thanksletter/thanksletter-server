@@ -11,6 +11,8 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUN
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.domain.user.PaperGuide.COACH
 import com.thanksletter.domain.user.PaperGuide.WELCOME
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.modules.api.exception.CommonException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -124,6 +126,22 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals("새 닉네임", findNicknameByProviderSubject(providerSubject = "subject-$USER_SEQ"))
+    }
+
+    @Test
+    @DisplayName(value = "자동 생성 닉네임 형식으로 닉네임을 변경하면 CommonException이 발생한다.")
+    fun randomFormatNicknameUpdateTest() {
+        val exception = assertThrows<CommonException> {
+            userCommandService.updateNickname(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                command = UserNicknameUpdateCommand(nickname = "행복한토끼_1234")
+            )
+        }
+
+        assertAll(
+            { assertEquals(BAD_REQUEST, exception.codeAndMessage) },
+            { assertEquals("지민", findNicknameByProviderSubject(providerSubject = "subject-$USER_SEQ")) }
+        )
     }
 
     @Test
