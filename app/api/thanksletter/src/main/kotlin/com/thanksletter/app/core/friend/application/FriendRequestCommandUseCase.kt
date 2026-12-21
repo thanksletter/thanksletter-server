@@ -29,11 +29,13 @@ interface FriendRequestCommandUseCase {
 
     fun acceptFriendRequest(
         tlUser: ThanksLetterUser,
+        requesterUserSeq: Long,
         friendRequestSeq: Long
     )
 
     fun declineFriendRequest(
         tlUser: ThanksLetterUser,
+        requesterUserSeq: Long,
         friendRequestSeq: Long
     )
 }

@@ -6,6 +6,7 @@ import com.thanksletter.modules.auth.user.ThanksLetterUser
 interface RollingPaperInvitationCommandUseCase {
     fun createRollingPaperInvitation(
         tlUser: ThanksLetterUser,
+        invitationSeq: Long?,
         command: RollingPaperInvitationCreateCommand
     ): Long
 

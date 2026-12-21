@@ -214,12 +214,22 @@ class RollingPaperCommandService(
     }
 
     @Transactional(noRollbackFor = [RollingPaperPasswordMismatchException::class])
+    @DistributedLock(
+        name = "rolling-paper-join",
+        keys = ["#tlUser.userSeq + ':' + #rollingPaperId"]
+    )
+    @DistributedLock(
+        name = "rolling-paper-invitation-answer",
+        keys = ["#invitationSeq"]
+    )
     override fun joinRollingPaperByShareToken(
         tlUser: ThanksLetterUser,
+        rollingPaperId: String,
+        invitationSeq: Long?,
         command: RollingPaperJoinCommand
     ): String {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
-        if (!rollingPaper.isGroup()) {
+        if (rollingPaper.rollingPaperId != rollingPaperId || !rollingPaper.isGroup()) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
         val rollingPaperSeq = rollingPaper.seq!!

@@ -110,6 +110,11 @@ class GuestNoteCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
+    @DistributedLock(
+        name = "friend",
+        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.senderUserSeq)"],
+        waitTime = 3
+    )
     override fun transferGuestNote(
         tlUser: ThanksLetterUser,
         command: GuestNoteTransferCommand

@@ -1,6 +1,5 @@
 package com.thanksletter.app.core.guestnote.facade
 
-import com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
 import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
@@ -20,7 +19,6 @@ import com.thanksletter.domain.image.ImageType.GUEST_NOTE
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.note.NotePhotoPolicy.VIEW_URL_EXPIRATION
 import com.thanksletter.modules.auth.user.ThanksLetterUser
-import com.thanksletter.modules.lock.LockExecutor
 import java.time.ZoneOffset.UTC
 import org.springframework.stereotype.Component
 
@@ -30,8 +28,7 @@ class GuestNoteFacade(
     private val guestNoteQueryService: GuestNoteQueryUseCase,
     private val guestNotePasswordVerifier: GuestNotePasswordVerifier,
     private val imageQueryService: ImageQueryUseCase,
-    private val imageFileStorageService: ImageFileStorageUseCase,
-    private val lockExecutor: LockExecutor
+    private val imageFileStorageService: ImageFileStorageUseCase
 ) {
 
     fun sendGuestNote(
@@ -81,20 +78,15 @@ class GuestNoteFacade(
             password = command.password,
             verifiedAt = command.acceptedAt
         )
-        val lockKey = FriendLockKeyGenerator.generate(
-            source = tlUser.userSeq,
-            target = guestNote.senderUserSeq
-        )
-        return lockExecutor.executeWithLock(key = lockKey) {
-            guestNoteCommandService.transferGuestNote(
-                tlUser = tlUser,
-                command = GuestNoteTransferCommand(
-                    guestNoteSeq = guestNote.guestNoteSeq,
-                    verifiedPasswordHash = guestNote.passwordHash,
-                    acceptedAt = command.acceptedAt
-                )
+        return guestNoteCommandService.transferGuestNote(
+            tlUser = tlUser,
+            command = GuestNoteTransferCommand(
+                guestNoteSeq = guestNote.guestNoteSeq,
+                senderUserSeq = guestNote.senderUserSeq,
+                verifiedPasswordHash = guestNote.passwordHash,
+                acceptedAt = command.acceptedAt
             )
-        }
+        )
     }
 
     private fun validateUploaded(
