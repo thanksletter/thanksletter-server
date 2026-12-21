@@ -45,6 +45,7 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.put
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구, 나가기, 멤버 내보내기, 공유 링크 친구 맺기 문서화 테스트")
@@ -682,6 +683,8 @@ internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase()
 
         mockMvc.perform(post(SHARE_FRIEND_PATH, JOIN_SHARE_TOKEN))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.friendAdded").value(SHARE_FRIEND.friendAdded))
+            .andExpect(jsonPath("$.data.ownerNickname").value(SHARE_FRIEND.ownerNickname))
             .andDo(createRollingPaperShareFriendHandler(identifier = IDENTIFIER))
     }
 
