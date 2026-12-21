@@ -6,7 +6,6 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTE
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.auth.LoginOnly
 import com.thanksletter.modules.auth.user.ThanksLetterUser
-import java.time.Instant
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -26,10 +25,7 @@ class UserBlockCommandApi(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
         @RequestBody request: UserBlockCreateRequest
     ): ApiResponse<Unit> {
-        val command = validator.validateUserBlockCreateRequest(
-            request = request,
-            blockedAt = Instant.now()
-        )
+        val command = validator.validateUserBlockCreateRequest(request = request)
         userBlockFacade.blockUser(
             tlUser = thanksLetterUser,
             command = command

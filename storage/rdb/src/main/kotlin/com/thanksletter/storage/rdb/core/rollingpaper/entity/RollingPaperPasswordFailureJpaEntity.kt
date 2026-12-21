@@ -28,8 +28,4 @@ class RollingPaperPasswordFailureJpaEntity(
 
     @Column(name = "locked_until")
     private var _lockedUntil: LocalDateTime? = null
-) : BaseEntity() {
-
-    val lockedUntil: LocalDateTime?
-        get() = _lockedUntil
-}
+) : BaseEntity()

@@ -28,7 +28,6 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
         private const val BLOCKER_USER_SEQ = 1L
         private const val BLOCKED_USER_SEQ = 2L
         private const val MISSING_USER_SEQ = 99L
-        private val BLOCKED_AT: Instant = Instant.parse("2026-11-28T12:00:00.123456Z")
     }
 
     @Autowired
@@ -52,8 +51,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
         userBlockCommandService.blockUser(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
             command = UserBlockCreateCommand(
-                blockedUserSeq = BLOCKED_USER_SEQ,
-                blockedAt = BLOCKED_AT
+                blockedUserSeq = BLOCKED_USER_SEQ
             )
         )
 
@@ -78,8 +76,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
         userBlockCommandService.blockUser(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
             command = UserBlockCreateCommand(
-                blockedUserSeq = BLOCKED_USER_SEQ,
-                blockedAt = BLOCKED_AT
+                blockedUserSeq = BLOCKED_USER_SEQ
             )
         )
 
@@ -107,8 +104,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
         userBlockCommandService.blockUser(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
             command = UserBlockCreateCommand(
-                blockedUserSeq = BLOCKED_USER_SEQ,
-                blockedAt = BLOCKED_AT
+                blockedUserSeq = BLOCKED_USER_SEQ
             )
         )
 
@@ -130,8 +126,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
         userBlockCommandService.blockUser(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
             command = UserBlockCreateCommand(
-                blockedUserSeq = BLOCKED_USER_SEQ,
-                blockedAt = BLOCKED_AT
+                blockedUserSeq = BLOCKED_USER_SEQ
             )
         )
 
@@ -154,8 +149,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
             userBlockCommandService.blockUser(
                 tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
                 command = UserBlockCreateCommand(
-                    blockedUserSeq = BLOCKED_USER_SEQ,
-                    blockedAt = BLOCKED_AT
+                    blockedUserSeq = BLOCKED_USER_SEQ
                 )
             )
         }
@@ -170,8 +164,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
             userBlockCommandService.blockUser(
                 tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
                 command = UserBlockCreateCommand(
-                    blockedUserSeq = MISSING_USER_SEQ,
-                    blockedAt = BLOCKED_AT
+                    blockedUserSeq = MISSING_USER_SEQ
                 )
             )
         }
@@ -186,8 +179,7 @@ internal class UserBlockCommandIntegrationTest : DatabaseTestBase() {
             userBlockCommandService.blockUser(
                 tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
                 command = UserBlockCreateCommand(
-                    blockedUserSeq = BLOCKER_USER_SEQ,
-                    blockedAt = BLOCKED_AT
+                    blockedUserSeq = BLOCKER_USER_SEQ
                 )
             )
         }

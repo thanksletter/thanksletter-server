@@ -371,7 +371,7 @@ abstract class DatabaseTestBase {
 
     protected fun findPostItRow(postItId: String): Map<String, Any?> {
         return jdbcTemplate.queryForMap(
-            "SELECT rolling_paper_seq, author_user_seq, anonymous_key_hash, author_name, content, color_code, display_style, text_size, position_x, position_y, width, height, rotation FROM rolling_paper_post_it WHERE id = ?",
+            "SELECT rolling_paper_seq, author_user_seq, author_name, content, color_code, display_style, text_size, position_x, position_y, width, height, rotation FROM rolling_paper_post_it WHERE id = ?",
             postItId
         )
     }
