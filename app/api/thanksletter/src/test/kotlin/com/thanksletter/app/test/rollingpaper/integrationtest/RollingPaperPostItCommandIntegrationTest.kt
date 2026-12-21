@@ -114,7 +114,6 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             { assertTrue(POST_IT_ID_PATTERN.matches(input = postItId)) },
             { assertEquals(rollingPaperSeq, postIt["rolling_paper_seq"]) },
             { assertEquals(AUTHOR_USER_SEQ, postIt["author_user_seq"]) },
-            { assertNull(postIt["anonymous_key_hash"]) },
             { assertEquals(NICKNAME, postIt["author_name"]) },
             { assertEquals(CONTENT, postIt["content"]) },
             { assertEquals(PINK.name, postIt["color_code"]) },

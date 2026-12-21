@@ -33,8 +33,6 @@ internal class RollingPaperFacadeIntegrationTest : DatabaseTestBase() {
         private const val OWNER_NICKNAME = "민서"
         private const val TITLE = "생일 축하해"
         private const val PASSWORD = "1234"
-        private val ID_PATTERN = Regex(pattern = "^[A-Za-z0-9]{10}$")
-        private val SHARE_TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{32}$")
     }
 
     @Autowired
