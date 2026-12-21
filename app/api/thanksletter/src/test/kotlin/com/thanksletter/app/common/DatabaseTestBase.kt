@@ -49,7 +49,6 @@ abstract class DatabaseTestBase {
         const val SHORT_URL_BASE_URL = "https://tl.example"
         const val SHORT_URL_REDIRECT_BASE_URL = "https://client.example"
         private const val SHARE_TOKEN_LENGTH = 32
-        private const val ANONYMOUS_KEY_HASH_LENGTH = 64
         private const val REDIS_IMAGE = "redis:7.2-bookworm"
         private const val LOCALSTACK_IMAGE = "localstack/localstack:3.8"
         const val FILE_STORAGE_BUCKET = "thanksletter-test"
@@ -218,16 +217,14 @@ abstract class DatabaseTestBase {
         rollingPaperSeq: Long,
         authorUserSeq: Long?
     ) {
-        val anonymousKeyHash = if (authorUserSeq == null) "a".repeat(n = ANONYMOUS_KEY_HASH_LENGTH) else null
         jdbcTemplate.update(
             """
-            INSERT INTO rolling_paper_post_it (id, rolling_paper_seq, author_user_seq, anonymous_key_hash, author_name, content, color_code, display_style, text_size, position_x, position_y, width, height, rotation)
-            VALUES (?, ?, ?, ?, '지민', '고마워', 'YELLOW', 'NOTE', 'M', 100, 100, 220, 140, 0)
+            INSERT INTO rolling_paper_post_it (id, rolling_paper_seq, author_user_seq, author_name, content, color_code, display_style, text_size, position_x, position_y, width, height, rotation)
+            VALUES (?, ?, ?, '지민', '고마워', 'YELLOW', 'NOTE', 'M', 100, 100, 220, 140, 0)
             """.trimIndent(),
             postItId,
             rollingPaperSeq,
-            authorUserSeq,
-            anonymousKeyHash
+            authorUserSeq
         )
     }
 
