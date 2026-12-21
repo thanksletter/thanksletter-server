@@ -30,7 +30,6 @@ data class RollingPaperPostItCreateCommand(
             postItId = postItId,
             rollingPaperSeq = rollingPaperSeq,
             authorUserSeq = authorUserSeq,
-            anonymousKeyHash = null,
             authorName = authorName,
             _content = content,
             _colorCode = colorCode,

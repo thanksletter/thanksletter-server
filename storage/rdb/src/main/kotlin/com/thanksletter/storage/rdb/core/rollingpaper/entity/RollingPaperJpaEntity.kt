@@ -80,9 +80,6 @@ class RollingPaperJpaEntity(
     val title: String
         get() = _title
 
-    val linkStatus: RollingPaperLinkStatus
-        get() = _linkStatus
-
     val shareToken: String
         get() = _shareToken
 
@@ -104,7 +101,7 @@ class RollingPaperJpaEntity(
     }
 
     fun isLinkClosed(): Boolean {
-        return linkStatus == CLOSED
+        return _linkStatus == CLOSED
     }
 
     fun hasPassword(): Boolean {
@@ -112,7 +109,7 @@ class RollingPaperJpaEntity(
     }
 
     fun isClosedTo(userSeq: Long): Boolean {
-        return linkStatus == CLOSED
+        return _linkStatus == CLOSED
                 && !isOwnedBy(userSeq = userSeq)
     }
 

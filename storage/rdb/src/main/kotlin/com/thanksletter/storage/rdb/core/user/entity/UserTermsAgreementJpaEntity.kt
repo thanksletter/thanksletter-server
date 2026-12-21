@@ -8,7 +8,6 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.time.LocalDateTime
-import org.springframework.data.annotation.CreatedBy
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
 
@@ -34,8 +33,4 @@ class UserTermsAgreementJpaEntity(
     @CreatedDate
     @Column(name = "created_at")
     protected var _createdAt: LocalDateTime? = null
-
-    @CreatedBy
-    @Column(name = "created_by")
-    protected var _createdBy: Long? = null
 }

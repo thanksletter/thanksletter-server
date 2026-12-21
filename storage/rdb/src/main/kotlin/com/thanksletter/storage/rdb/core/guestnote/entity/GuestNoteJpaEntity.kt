@@ -61,19 +61,4 @@ class GuestNoteJpaEntity(
         const val SIGNATURE_MAX_LENGTH = 10
         const val LINK_TOKEN_LENGTH = 32
     }
-
-    val failedAttemptCount: Int
-        get() = _failedAttemptCount
-
-    val lockedUntil: LocalDateTime?
-        get() = _lockedUntil
-
-    val acceptedUserSeq: Long?
-        get() = _acceptedUserSeq
-
-    val acceptedNoteSeq: Long?
-        get() = _acceptedNoteSeq
-
-    val acceptedAt: LocalDateTime?
-        get() = _acceptedAt
 }

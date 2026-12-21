@@ -33,8 +33,4 @@ class ImageUploadJpaEntity(
 
     @Column(name = "attached")
     private var _attached: Boolean = false
-) : BaseEntity() {
-
-    val attached: Boolean
-        get() = _attached
-}
+) : BaseEntity()

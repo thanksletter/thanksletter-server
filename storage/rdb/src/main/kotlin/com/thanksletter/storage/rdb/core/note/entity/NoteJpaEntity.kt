@@ -61,9 +61,6 @@ class NoteJpaEntity(
     val readAt: LocalDateTime?
         get() = _readAt
 
-    val reportedAt: LocalDateTime?
-        get() = _reportedAt
-
     fun isReportedBy(userSeq: Long): Boolean {
         return recipientUserSeq == userSeq && _reportedAt != null
     }
