@@ -1,0 +1,12 @@
+package com.thanksletter.domain.user
+
+enum class PaperGuide {
+    WELCOME,
+    COACH;
+
+    companion object {
+        fun findByName(name: String?): PaperGuide? {
+            return entries.find { paperGuide -> paperGuide.name == name }
+        }
+    }
+}

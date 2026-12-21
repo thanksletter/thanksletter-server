@@ -55,6 +55,8 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
             phoneVerified = false,
             termsAgreed = true,
             statusMessage = "요즘 감사한 일이 많아요",
+            paperWelcomeSeen = true,
+            paperCoachSeen = false,
             joinedAt = LocalDateTime.of(2026, 12, 1, 9, 0)
         )
     }
@@ -73,6 +75,8 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
         mockMvc.perform(get(PROFILE_PATH))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.joinedAt").value("2026-12-01T09:00:00Z"))
+            .andExpect(jsonPath("$.data.paperWelcomeSeen").value(true))
+            .andExpect(jsonPath("$.data.paperCoachSeen").value(false))
             .andDo(createUserProfileHandler(identifier = IDENTIFIER))
     }
 
