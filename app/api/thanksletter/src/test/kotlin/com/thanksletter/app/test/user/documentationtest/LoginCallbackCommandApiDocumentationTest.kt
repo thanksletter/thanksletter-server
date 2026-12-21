@@ -7,6 +7,7 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.LoginFacade
@@ -122,6 +123,12 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
     @DisplayName(value = "카카오가 인가 코드를 거절하면 오류 코드를 담아 첫 화면으로 이동한다.")
     fun invalidCodeLoginRedirectDocumentationTest() {
         documentLoginFailure(codeAndMessage = INVALID_SOCIAL_LOGIN_CODE)
+    }
+
+    @Test
+    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 오류 코드를 담아 첫 화면으로 이동한다.")
+    fun noNicknameLoginRedirectDocumentationTest() {
+        documentLoginFailure(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)
     }
 
     @Test

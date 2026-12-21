@@ -963,6 +963,17 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun updateProviderSubject(
+        providerSubject: String,
+        newProviderSubject: String
+    ) {
+        jdbcTemplate.update(
+            "UPDATE user_social_account SET provider_subject = ? WHERE provider_subject = ?",
+            newProviderSubject,
+            providerSubject
+        )
+    }
+
     protected fun createFakeNickname(subject: String): String {
         return "카카오$subject"
     }

@@ -6,6 +6,7 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
@@ -42,6 +43,10 @@ sealed class UserTypeException(
                     cause = cause
                 )
                 INVALID_SOCIAL_LOGIN_CODE -> InvalidSocialLoginCodeException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                SOCIAL_NICKNAME_REQUIRED -> SocialNicknameRequiredException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

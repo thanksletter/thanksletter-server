@@ -16,6 +16,7 @@ import com.thanksletter.app.core.user.application.command.UserNotificationUpdate
 import com.thanksletter.app.core.user.application.command.UserStatusMessageUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_UID_GENERATION_FAILED
 import com.thanksletter.app.core.user.exception.UserTypeException
@@ -61,7 +62,10 @@ class UserCommandService(
         if (existingUser != null) {
             return existingUser.seq!!
         }
-        val nickname = command.nickname()?.ifBlank { null } ?: RandomNicknameGenerator.generate()
+        val nickname = command.nickname()
+        if (nickname.isNullOrBlank()) {
+            throw UserTypeException.from(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)
+        }
         val user = userCommandRepository.save(
             user = command.toUserEntity(
                 uid = generateUniqueUid(createdAt = command.createdAt),
@@ -83,6 +87,20 @@ class UserCommandService(
             providerSubject = command.providerSubject()
         ) ?: return
         command.updateProfileOf(userSocialAccount = userSocialAccount)
+        val nickname = command.nickname()
+        if (nickname.isNullOrBlank()) {
+            return
+        }
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSocialAccount.userSeq) ?: return
+        if (!RandomNicknameGenerator.isRandomNickname(nickname = user.nickname)) {
+            return
+        }
+        user.updateNickname(
+            nickname = NicknameShortener.shorten(
+                nickname = nickname,
+                maxLength = NICKNAME_MAX_LENGTH
+            )
+        )
     }
 
     @Transactional
