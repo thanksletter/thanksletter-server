@@ -9,4 +9,9 @@ interface RollingPaperInvitationQueryUseCase {
         tlUser: ThanksLetterUser,
         cursor: Cursor
     ): List<RollingPaperInvitationSummaryDto>
+
+    fun findPendingRollingPaperInviteeUserSeqs(
+        tlUser: ThanksLetterUser,
+        rollingPaperId: String
+    ): List<Long>
 }
