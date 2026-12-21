@@ -215,8 +215,8 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
         )
 
         assertAll(
-            { assertEquals(inquirySeq, result.inquiry.inquirySeq) },
-            { assertEquals(BUG, result.inquiry.type) },
+            { assertEquals(inquirySeq, result.inquiry.seq) },
+            { assertEquals(BUG, result.inquiry.inquiryType) },
             { assertEquals(TITLE, result.inquiry.title) },
             { assertEquals(CONTENT, result.inquiry.content) },
             { assertEquals(fileIds, result.photos.map { it.fileId }) },

@@ -83,10 +83,14 @@ class InquiryFacade(
         tlUser: ThanksLetterUser,
         command: InquiryRegisterCommand
     ): Long {
-        validateUploaded(
-            tlUser = tlUser,
-            fileIds = command.fileIds
-        )
+        if (command.fileIds.isNotEmpty()) {
+            val uploads = imageQueryService.findUploadsToValidate(
+                userSeq = tlUser.userSeq,
+                fileIds = command.fileIds,
+                reuseDraftPhotos = false
+            )
+            imageFileStorageService.validateUploaded(uploads = uploads)
+        }
         return inquiryCommandService.registerInquiry(
             tlUser = tlUser,
             command = command
@@ -101,34 +105,11 @@ class InquiryFacade(
             tlUser = tlUser,
             inquirySeq = inquirySeq
         )
-        val photos = findPhotos(inquirySeq = inquirySeq)
-        return InquiryDetailResultDto(
-            inquiry = inquiry,
-            photos = photos
-        )
-    }
-
-    private fun validateUploaded(
-        tlUser: ThanksLetterUser,
-        fileIds: List<String>
-    ) {
-        if (fileIds.isEmpty()) {
-            return
-        }
-        val uploads = imageQueryService.findUploadsToValidate(
-            userSeq = tlUser.userSeq,
-            fileIds = fileIds,
-            reuseDraftPhotos = false
-        )
-        imageFileStorageService.validateUploaded(uploads = uploads)
-    }
-
-    private fun findPhotos(inquirySeq: Long): List<InquiryPhotoDto> {
         val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
             imageType = INQUIRY,
             targetSeq = inquirySeq
         )
-        return images.map {
+        val photos = images.map {
             val url = imageFileStorageService.createViewUrl(
                 objectKey = it.objectKey,
                 expiration = VIEW_URL_EXPIRATION
@@ -138,5 +119,9 @@ class InquiryFacade(
                 url = url
             )
         }
+        return InquiryDetailResultDto(
+            inquiry = inquiry,
+            photos = photos
+        )
     }
 }
