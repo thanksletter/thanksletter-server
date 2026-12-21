@@ -9,6 +9,7 @@ import com.thanksletter.app.core.user.application.dto.LoginResultDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
@@ -279,25 +280,48 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 임의 닉네임으로 사용자를 생성한다.")
-    fun noNicknameLoginRandomNicknameSavingTest() {
-        login(subject = NO_NICKNAME_SUBJECT)
+    @DisplayName(value = "카카오 닉네임을 제공받지 못하면 닉네임 필수 오류로 가입을 거절한다.")
+    fun noNicknameLoginRejectionTest() {
+        val exception = assertThrows(UserTypeException::class.java) {
+            login(subject = NO_NICKNAME_SUBJECT)
+        }
 
         assertAll(
-            { assertEquals(1L, countUsers()) },
-            { assertTrue(findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT).isNotBlank()) }
+            { assertEquals(SOCIAL_NICKNAME_REQUIRED, exception.codeAndMessage) },
+            { assertEquals(0L, countUsers()) }
         )
     }
 
     @Test
-    @DisplayName(value = "다시 로그인해도 임의 닉네임은 변경하지 않는다.")
-    fun reloginRandomNicknameKeepingTest() {
-        login(subject = NO_NICKNAME_SUBJECT)
-        val nickname = findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT)
+    @DisplayName(value = "임의 닉네임을 사용하는 사용자가 다시 로그인하면 카카오 닉네임으로 변경한다.")
+    fun reloginRandomNicknameReplacingTest() {
+        login(subject = SUBJECT)
+        updateNicknameByProviderSubject(
+            providerSubject = SUBJECT,
+            nickname = "배부른토끼_1413"
+        )
+
+        login(subject = SUBJECT)
+
+        assertEquals(createFakeNickname(subject = SUBJECT), findNicknameByProviderSubject(providerSubject = SUBJECT))
+    }
+
+    @Test
+    @DisplayName(value = "임의 닉네임을 사용하는 사용자가 카카오 닉네임 없이 다시 로그인하면 임의 닉네임을 유지한다.")
+    fun reloginWithoutNicknameRandomNicknameKeepingTest() {
+        login(subject = SUBJECT)
+        updateNicknameByProviderSubject(
+            providerSubject = SUBJECT,
+            nickname = "배부른토끼_1413"
+        )
+        updateProviderSubject(
+            providerSubject = SUBJECT,
+            newProviderSubject = NO_NICKNAME_SUBJECT
+        )
 
         login(subject = NO_NICKNAME_SUBJECT)
 
-        assertEquals(nickname, findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT))
+        assertEquals("배부른토끼_1413", findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT))
     }
 
     @Test
