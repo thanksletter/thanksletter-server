@@ -46,7 +46,7 @@ class KakaoOAuthClient(
         private const val CODE = "code"
         private const val STATE = "state"
         private const val SCOPE = "scope"
-        private const val PROFILE_NICKNAME = "profile_nickname"
+        private const val PROFILE_SCOPES = "profile_nickname,profile_image"
         private const val ACCESS_TOKEN = "access_token"
         private const val ID = "id"
         private const val KAKAO_ACCOUNT = "kakao_account"
@@ -91,7 +91,7 @@ class KakaoOAuthClient(
             )
             .queryParam(
                 SCOPE,
-                PROFILE_NICKNAME
+                PROFILE_SCOPES
             )
             .encode()
             .build()

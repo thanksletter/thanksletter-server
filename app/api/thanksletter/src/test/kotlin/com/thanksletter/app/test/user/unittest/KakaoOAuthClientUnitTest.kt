@@ -20,11 +20,11 @@ class KakaoOAuthClientUnitTest : DescribeSpec(body = {
 
     describe(name = "카카오 로그인 주소 생성") {
         context(name = "로그인 주소를 생성하면") {
-            it(name = "닉네임 동의항목을 요청한다.") {
+            it(name = "닉네임과 프로필 사진 동의항목을 요청한다.") {
                 val authorizationUrl = kakaoOAuthClient.createAuthorizationUrl(state = "state")
 
                 val queryParams = UriComponentsBuilder.fromUriString(authorizationUrl).build().queryParams
-                queryParams.getFirst("scope") shouldBe "profile_nickname"
+                queryParams.getFirst("scope") shouldBe "profile_nickname,profile_image"
             }
         }
     }
