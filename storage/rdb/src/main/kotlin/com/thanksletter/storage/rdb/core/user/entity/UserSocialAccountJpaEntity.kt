@@ -72,4 +72,8 @@ class UserSocialAccountJpaEntity(
         this.birthday = birthday
         this.birthdayType = birthdayType
     }
+
+    fun delete() {
+        this._deleted = true
+    }
 }

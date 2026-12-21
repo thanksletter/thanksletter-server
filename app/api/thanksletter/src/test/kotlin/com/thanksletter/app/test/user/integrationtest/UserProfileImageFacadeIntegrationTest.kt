@@ -282,7 +282,7 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "탈퇴하면 프로필 사진을 삭제하고 파일은 정리 대상이 된다.")
+    @DisplayName(value = "탈퇴해도 프로필 사진은 삭제하지 않는다.")
     fun withdrawnUserProfileImageTest() {
         val upload = issueAndPutUpload()
         updateProfileImage(fileId = upload.fileId)
@@ -290,8 +290,8 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
         assertAll(
-            { assertTrue(findImageRows().isEmpty()) },
-            { assertEquals(mapOf(upload.fileId to false), findAttachedByFileId()) }
+            { assertEquals(listOf(upload.fileId), findImageRows().map { it["file_id"] }) },
+            { assertEquals(mapOf(upload.fileId to true), findAttachedByFileId()) }
         )
     }
 

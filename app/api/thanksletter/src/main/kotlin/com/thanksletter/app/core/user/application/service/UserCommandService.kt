@@ -279,8 +279,8 @@ class UserCommandService(
     override fun withdrawUser(tlUser: ThanksLetterUser) {
         val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq) ?: return
         user.withdraw()
-        deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
-        userSocialAccountCommandRepository.deleteAllByUserSeq(userSeq = tlUser.userSeq)
+        userSocialAccountQueryRepository.findActiveByUserSeqs(userSeqs = listOf(tlUser.userSeq))
+            .forEach { userSocialAccount -> userSocialAccount.delete() }
     }
 
     private fun validateActiveUser(userSeq: Long) {

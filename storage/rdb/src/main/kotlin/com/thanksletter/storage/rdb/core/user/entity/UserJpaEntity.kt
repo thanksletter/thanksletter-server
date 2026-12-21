@@ -65,7 +65,6 @@ class UserJpaEntity(
     companion object {
         const val NICKNAME_MAX_LENGTH = 10
         const val STATUS_MESSAGE_MAX_LENGTH = 30
-        const val WITHDRAWN_USER_NICKNAME = "탈퇴한 사용자"
     }
 
     val nickname: String
@@ -147,8 +146,5 @@ class UserJpaEntity(
 
     fun withdraw() {
         this._deleted = true
-        this._nickname = WITHDRAWN_USER_NICKNAME
-        this._phoneNumber = null
-        this._statusMessage = null
     }
 }
