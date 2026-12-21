@@ -123,8 +123,7 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "차단할 사용자 식별자가 1 이상이면") {
             it(name = "Command를 반환한다.") {
                 val command = validator.validateUserBlockCreateRequest(
-                    request = UserBlockCreateRequest(blockedUserSeq = 1L),
-                    blockedAt = Instant.now()
+                    request = UserBlockCreateRequest(blockedUserSeq = 1L)
                 )
 
                 command.shouldNotBeNull()
@@ -135,8 +134,7 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateUserBlockCreateRequest(
-                        request = UserBlockCreateRequest(blockedUserSeq = null),
-                        blockedAt = Instant.now()
+                        request = UserBlockCreateRequest(blockedUserSeq = null)
                     )
                 }
 
@@ -148,8 +146,7 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateUserBlockCreateRequest(
-                        request = UserBlockCreateRequest(blockedUserSeq = 0L),
-                        blockedAt = Instant.now()
+                        request = UserBlockCreateRequest(blockedUserSeq = 0L)
                     )
                 }
 

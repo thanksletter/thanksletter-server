@@ -66,8 +66,7 @@ class UserClientValidator {
     }
 
     fun validateUserBlockCreateRequest(
-        request: UserBlockCreateRequest,
-        blockedAt: Instant
+        request: UserBlockCreateRequest
     ): UserBlockCreateCommand {
         val blockedUserSeq = request.blockedUserSeq
         if (blockedUserSeq == null || blockedUserSeq <= 0) {
@@ -77,8 +76,7 @@ class UserClientValidator {
             )
         }
         return UserBlockCreateCommand(
-            blockedUserSeq = blockedUserSeq,
-            blockedAt = blockedAt
+            blockedUserSeq = blockedUserSeq
         )
     }
 

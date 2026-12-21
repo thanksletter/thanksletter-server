@@ -33,9 +33,6 @@ class RollingPaperPostItJpaEntity(
     @Column(name = "author_user_seq")
     val authorUserSeq: Long?,
 
-    @Column(name = "anonymous_key_hash")
-    val anonymousKeyHash: String?,
-
     @Column(name = "author_name")
     val authorName: String,
 

@@ -21,7 +21,6 @@ class RollingPaperPostItJpaEntityUnitTest : DescribeSpec(body = {
             postItId = "postIt0001",
             rollingPaperSeq = 10L,
             authorUserSeq = 1L,
-            anonymousKeyHash = null,
             authorName = "작성자",
             _content = "고마워요",
             _colorCode = YELLOW,
