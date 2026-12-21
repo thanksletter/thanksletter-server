@@ -17,6 +17,7 @@ import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.external.oauth.KakaoOAuthManager
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.lock.LockExecutor
+import com.thanksletter.modules.lock.exception.LockTypeException
 import java.time.Instant
 import java.util.UUID
 import org.springframework.dao.DataIntegrityViolationException
@@ -87,10 +88,14 @@ class LoginFacade(
         if (nickname.isNullOrBlank()) {
             return
         }
-        userCommandService.replaceRandomNickname(
-            userSeq = userSeq,
-            nickname = nickname
-        )
+        try {
+            userCommandService.replaceRandomNickname(
+                userSeq = userSeq,
+                nickname = nickname
+            )
+        } catch (_: LockTypeException) {
+            return
+        }
     }
 
     private fun createUserWithLock(

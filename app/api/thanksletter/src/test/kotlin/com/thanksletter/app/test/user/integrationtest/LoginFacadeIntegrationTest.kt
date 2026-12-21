@@ -18,6 +18,8 @@ import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit.SECONDS
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -26,6 +28,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.web.util.UriComponentsBuilder
 
@@ -51,6 +54,9 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var tokenQueryService: TokenQueryUseCase
+
+    @Autowired
+    private lateinit var redissonClient: RedissonClient
 
     @Test
     @DisplayName(value = "로그인 주소를 생성하면 카카오 로그인 주소에 상태 값이 담긴다.")
@@ -306,6 +312,41 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         login(subject = SUBJECT)
 
         assertEquals(createFakeNickname(subject = SUBJECT), findNicknameByProviderSubject(providerSubject = SUBJECT))
+    }
+
+    @Test
+    @DisplayName(value = "닉네임 변경 락을 얻지 못해도 로그인하고 임의 닉네임을 유지한다.")
+    fun reloginWhileNicknameLockedTest() {
+        login(subject = SUBJECT)
+        updateNicknameByProviderSubject(
+            providerSubject = SUBJECT,
+            nickname = "배부른토끼_1413"
+        )
+        val userSeq = jdbcTemplate.queryForObject(
+            "SELECT user_seq FROM user_social_account WHERE provider_subject = ?",
+            Long::class.java,
+            SUBJECT
+        )
+        val lock = redissonClient.getLock("lock:user-write:$userSeq")
+        val locked = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val holder = Thread {
+            lock.lock()
+            locked.countDown()
+            release.await(10, SECONDS)
+            lock.unlock()
+        }
+        holder.start()
+        locked.await(5, SECONDS)
+
+        try {
+            login(subject = SUBJECT)
+        } finally {
+            release.countDown()
+            holder.join()
+        }
+
+        assertEquals("배부른토끼_1413", findNicknameByProviderSubject(providerSubject = SUBJECT))
     }
 
     @Test
