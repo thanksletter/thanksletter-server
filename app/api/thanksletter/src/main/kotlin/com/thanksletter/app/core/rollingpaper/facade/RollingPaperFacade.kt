@@ -1,5 +1,7 @@
 package com.thanksletter.app.core.rollingpaper.facade
 
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
@@ -9,6 +11,7 @@ import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperIn
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareFriendDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
 import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
 import com.thanksletter.app.core.shorturl.application.command.ShortUrlCreateCommand
@@ -23,6 +26,7 @@ class RollingPaperFacade(
     private val rollingPaperQueryService: RollingPaperQueryUseCase,
     private val rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase,
     private val rollingPaperInvitationCommandService: RollingPaperInvitationCommandUseCase,
+    private val friendRequestCommandService: FriendRequestCommandUseCase,
     private val shortUrlCommandService: ShortUrlCommandUseCase,
     private val lockExecutor: LockExecutor
 ) {
@@ -96,6 +100,33 @@ class RollingPaperFacade(
                 command = command
             )
         }
+    }
+
+    fun createFriendByShareToken(
+        tlUser: ThanksLetterUser,
+        shareToken: String
+    ): RollingPaperShareFriendDto {
+        val owner = rollingPaperQueryService.findShareLinkOwnerByShareToken(shareToken = shareToken)
+        if (owner.ownerUserSeq == tlUser.userSeq) {
+            return RollingPaperShareFriendDto(
+                friendAdded = false,
+                ownerNickname = owner.ownerNickname
+            )
+        }
+        val lockKey = FriendLockKeyGenerator.generate(
+            source = tlUser.userSeq,
+            target = owner.ownerUserSeq
+        )
+        val friendAdded = lockExecutor.executeWithLock(key = lockKey) {
+            friendRequestCommandService.createFriendByShareLink(
+                tlUser = tlUser,
+                ownerUserSeq = owner.ownerUserSeq
+            )
+        }
+        return RollingPaperShareFriendDto(
+            friendAdded = friendAdded,
+            ownerNickname = owner.ownerNickname
+        )
     }
 
     fun createRollingPaperInvitation(

@@ -9,6 +9,7 @@ import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperJ
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperLinkStatusUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperUpdateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperCreateResponse
+import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperShareFriendResponse
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperShareLinkResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
@@ -168,6 +169,23 @@ class RollingPaperCommandApi(
             command = command
         )
         val payload = RollingPaperCreateResponse.from(rollingPaperId = rollingPaperId)
+        return ApiResponse.of(
+            codeAndMessage = OK,
+            data = payload
+        )
+    }
+
+    @PostMapping(path = ["/shared/{shareToken}/friend"])
+    fun createFriendByShareToken(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "shareToken") shareToken: String
+    ): ApiResponse<RollingPaperShareFriendResponse> {
+        validator.validateShareToken(shareToken = shareToken)
+        val shareFriend = rollingPaperFacade.createFriendByShareToken(
+            tlUser = thanksLetterUser,
+            shareToken = shareToken
+        )
+        val payload = RollingPaperShareFriendResponse.from(shareFriend = shareFriend)
         return ApiResponse.of(
             codeAndMessage = OK,
             data = payload

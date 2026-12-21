@@ -17,6 +17,7 @@ import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.domain.friend.FriendRequestStatus.ACCEPTED
 import com.thanksletter.domain.friend.FriendRequestStatus.DECLINED
 import com.thanksletter.domain.friend.FriendRequestStatus.PENDING
+import com.thanksletter.domain.notification.NotificationType.FRIEND_ADDED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
@@ -702,5 +703,179 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
             { assertEquals(status.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
             { assertEquals(accepted, findFriendRows().isNotEmpty()) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크로 친구를 맺으면 양쪽 친구 관계가 생성되고 true를 반환한다.")
+    fun shareLinkFriendCreateTest() {
+        val friendAdded = friendRequestCommandService.createFriendByShareLink(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            ownerUserSeq = RECEIVER_USER_SEQ
+        )
+
+        val friends = findFriendRows()
+        assertAll(
+            { assertTrue(friendAdded) },
+            { assertEquals(listOf(REQUESTER_USER_SEQ, RECEIVER_USER_SEQ), friends.map { it["source_seq"] }) },
+            { assertEquals(listOf(RECEIVER_USER_SEQ, REQUESTER_USER_SEQ), friends.map { it["target_seq"] }) },
+            { assertEquals(listOf(RECEIVER_USER_SEQ to FRIEND_ADDED.name), findNotificationUserSeqAndTypes()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "주인이 초대 링크 자동 친구를 꺼 두어도 공유 링크로 친구를 맺는다.")
+    fun shareLinkFriendWithoutInvitationAutoFriendTest() {
+        updateUserInvitationAutoFriendOff(userSeq = RECEIVER_USER_SEQ)
+
+        val friendAdded = friendRequestCommandService.createFriendByShareLink(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            ownerUserSeq = RECEIVER_USER_SEQ
+        )
+
+        assertAll(
+            { assertTrue(friendAdded) },
+            { assertEquals(2, findFriendRows().size) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크로 친구를 맺으면 양쪽의 대기 중인 친구 요청이 수락 상태가 된다.")
+    fun shareLinkFriendPendingRequestAcceptTest() {
+        insertFriendRequest(
+            requesterUserSeq = REQUESTER_USER_SEQ,
+            receiverUserSeq = RECEIVER_USER_SEQ,
+            status = PENDING.name
+        )
+        insertFriendRequest(
+            requesterUserSeq = RECEIVER_USER_SEQ,
+            receiverUserSeq = REQUESTER_USER_SEQ,
+            status = PENDING.name
+        )
+
+        friendRequestCommandService.createFriendByShareLink(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            ownerUserSeq = RECEIVER_USER_SEQ
+        )
+
+        assertAll(
+            { assertEquals(ACCEPTED.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
+            { assertEquals(ACCEPTED.name, findFriendRequestStatus(requesterUserSeq = RECEIVER_USER_SEQ, receiverUserSeq = REQUESTER_USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "삭제한 친구와 공유 링크로 친구를 맺으면 기존 친구 관계가 복구된다.")
+    fun shareLinkDeletedFriendRestoreTest() {
+        insertFriends(
+            source = REQUESTER_USER_SEQ,
+            target = RECEIVER_USER_SEQ,
+            deleted = true
+        )
+
+        val friendAdded = friendRequestCommandService.createFriendByShareLink(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            ownerUserSeq = RECEIVER_USER_SEQ
+        )
+
+        val friends = findFriendRows()
+        assertAll(
+            { assertTrue(friendAdded) },
+            { assertEquals(2, friends.size) },
+            { assertTrue(friends.none { it["deleted"] as Boolean }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "이미 친구인 주인의 공유 링크면 false를 반환하고 알림을 생성하지 않는다.")
+    fun shareLinkAlreadyFriendTest() {
+        insertFriends(
+            source = REQUESTER_USER_SEQ,
+            target = RECEIVER_USER_SEQ,
+            deleted = false
+        )
+
+        val friendAdded = friendRequestCommandService.createFriendByShareLink(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            ownerUserSeq = RECEIVER_USER_SEQ
+        )
+
+        assertAll(
+            { assertFalse(friendAdded) },
+            { assertEquals(2, findFriendRows().size) },
+            { assertTrue(findNotificationUserSeqAndTypes().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "내가 차단한 주인의 공유 링크면 친구를 맺지 않고 false를 반환한다.")
+    fun shareLinkBlockedOwnerTest() {
+        insertUserBlock(
+            blockerUserSeq = REQUESTER_USER_SEQ,
+            blockedUserSeq = RECEIVER_USER_SEQ
+        )
+
+        val friendAdded = friendRequestCommandService.createFriendByShareLink(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            ownerUserSeq = RECEIVER_USER_SEQ
+        )
+
+        assertAll(
+            { assertFalse(friendAdded) },
+            { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "주인이 나를 차단했으면 친구를 맺지 않고 false를 반환한다.")
+    fun shareLinkBlockedByOwnerTest() {
+        insertUserBlock(
+            blockerUserSeq = RECEIVER_USER_SEQ,
+            blockedUserSeq = REQUESTER_USER_SEQ
+        )
+
+        val friendAdded = friendRequestCommandService.createFriendByShareLink(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            ownerUserSeq = RECEIVER_USER_SEQ
+        )
+
+        assertAll(
+            { assertFalse(friendAdded) },
+            { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴한 주인의 공유 링크면 친구를 맺지 않고 false를 반환한다.")
+    fun shareLinkWithdrawnOwnerTest() {
+        updateUserDeleted(userSeq = RECEIVER_USER_SEQ)
+
+        val friendAdded = friendRequestCommandService.createFriendByShareLink(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            ownerUserSeq = RECEIVER_USER_SEQ
+        )
+
+        assertAll(
+            { assertFalse(friendAdded) },
+            { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "내 공유 링크면 친구를 맺지 않고 false를 반환한다.")
+    fun shareLinkSelfTest() {
+        val friendAdded = friendRequestCommandService.createFriendByShareLink(
+            tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+            ownerUserSeq = REQUESTER_USER_SEQ
+        )
+
+        assertAll(
+            { assertFalse(friendAdded) },
+            { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    private fun findNotificationUserSeqAndTypes(): List<Pair<Any?, Any?>> {
+        return jdbcTemplate.queryForList("SELECT user_seq, notification_type FROM notification ORDER BY seq")
+            .map { it["user_seq"] to it["notification_type"] }
     }
 }
