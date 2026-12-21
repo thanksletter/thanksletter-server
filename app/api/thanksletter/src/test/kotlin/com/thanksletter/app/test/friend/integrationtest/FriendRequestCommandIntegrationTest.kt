@@ -21,6 +21,7 @@ import com.thanksletter.domain.notification.NotificationType.FRIEND_ADDED
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.lock.exception.LockTypeException
 import com.thanksletter.storage.rdb.core.friend.entity.FriendJpaEntity.Companion.RE_REQUEST_WAITING_DURATION
 import java.time.Instant
 import java.time.LocalDateTime
@@ -353,6 +354,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         friendRequestCommandService.acceptFriendRequest(
             tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            requesterUserSeq = REQUESTER_USER_SEQ,
             friendRequestSeq = friendRequestSeq
         )
 
@@ -384,6 +386,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         friendRequestCommandService.acceptFriendRequest(
             tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            requesterUserSeq = REQUESTER_USER_SEQ,
             friendRequestSeq = friendRequestSeq
         )
 
@@ -414,6 +417,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             friendRequestCommandService.acceptFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                requesterUserSeq = REQUESTER_USER_SEQ,
                 friendRequestSeq = friendRequestSeq
             )
         }
@@ -444,6 +448,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         friendRequestCommandService.acceptFriendRequest(
             tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            requesterUserSeq = REQUESTER_USER_SEQ,
             friendRequestSeq = friendRequestSeq
         )
 
@@ -468,6 +473,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         friendRequestCommandService.declineFriendRequest(
             tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+            requesterUserSeq = REQUESTER_USER_SEQ,
             friendRequestSeq = friendRequestSeq
         )
 
@@ -493,6 +499,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             friendRequestCommandService.acceptFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
+                requesterUserSeq = REQUESTER_USER_SEQ,
                 friendRequestSeq = friendRequestSeq
             )
         }
@@ -516,6 +523,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             friendRequestCommandService.declineFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                requesterUserSeq = REQUESTER_USER_SEQ,
                 friendRequestSeq = friendRequestSeq
             )
         }
@@ -539,6 +547,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<FriendTypeException> {
             friendRequestCommandService.acceptFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                requesterUserSeq = REQUESTER_USER_SEQ,
                 friendRequestSeq = friendRequestSeq
             )
         }
@@ -553,6 +562,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<FriendTypeException> {
             friendRequestCommandService.acceptFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                requesterUserSeq = REQUESTER_USER_SEQ,
                 friendRequestSeq = MISSING_FRIEND_REQUEST_SEQ
             )
         }
@@ -577,6 +587,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<FriendTypeException> {
             friendRequestCommandService.acceptFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
+                requesterUserSeq = REQUESTER_USER_SEQ,
                 friendRequestSeq = friendRequestSeq
             )
         }
@@ -682,12 +693,14 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
                 {
                     friendRequestCommandService.acceptFriendRequest(
                         tlUser = tlUser,
+                        requesterUserSeq = REQUESTER_USER_SEQ,
                         friendRequestSeq = friendRequestSeq
                     )
                 },
                 {
                     friendRequestCommandService.declineFriendRequest(
                         tlUser = tlUser,
+                        requesterUserSeq = REQUESTER_USER_SEQ,
                         friendRequestSeq = friendRequestSeq
                     )
                 }
@@ -696,10 +709,10 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
 
         val accepted = results[0].isSuccess
         val status = if (accepted) ACCEPTED else DECLINED
-        val exception = results.firstNotNullOf { it.exceptionOrNull() } as FriendTypeException
+        val exception = results.firstNotNullOf { it.exceptionOrNull() }
         assertAll(
             { assertEquals(1, results.count { it.isSuccess }) },
-            { assertEquals(FRIEND_REQUEST_ALREADY_HANDLED, exception.codeAndMessage) },
+            { assertTrue(exception is LockTypeException || (exception as? FriendTypeException)?.codeAndMessage == FRIEND_REQUEST_ALREADY_HANDLED) },
             { assertEquals(status.name, findFriendRequestStatus(requesterUserSeq = REQUESTER_USER_SEQ, receiverUserSeq = RECEIVER_USER_SEQ)) },
             { assertEquals(accepted, findFriendRows().isNotEmpty()) }
         )

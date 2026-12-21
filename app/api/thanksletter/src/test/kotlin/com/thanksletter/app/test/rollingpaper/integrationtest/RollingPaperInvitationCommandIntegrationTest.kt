@@ -115,6 +115,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
     fun memberFriendInvitationCreateTest() {
         val invitationSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            invitationSeq = null,
             command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
         )
 
@@ -137,6 +138,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         val exception = assertThrows<CommonException> {
             rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                invitationSeq = null,
                 command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
             )
         }
@@ -160,6 +162,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         val exception = assertThrows<CommonException> {
             rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                invitationSeq = null,
                 command = RollingPaperInvitationCreateCommand(
                     rollingPaperId = personalRollingPaperId,
                     inviteeUserSeq = FRIEND_USER_SEQ
@@ -176,6 +179,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         val exception = assertThrows<CommonException> {
             rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                invitationSeq = null,
                 command = createCommand(inviteeUserSeq = OTHER_USER_SEQ)
             )
         }
@@ -197,6 +201,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         val exception = assertThrows<CommonException> {
             rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                invitationSeq = null,
                 command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
             )
         }
@@ -217,6 +222,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
 
         val invitationSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            invitationSeq = null,
             command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
         )
 
@@ -238,6 +244,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         val exception = assertThrows<CommonException> {
             rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                invitationSeq = null,
                 command = createCommand(inviteeUserSeq = OTHER_USER_SEQ)
             )
         }
@@ -253,6 +260,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         val exception = assertThrows<CommonException> {
             rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                invitationSeq = null,
                 command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
             )
         }
@@ -271,6 +279,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
                 {
                     rollingPaperInvitationCommandService.createRollingPaperInvitation(
                         tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                        invitationSeq = null,
                         command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
                     )
                 }
@@ -296,6 +305,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                invitationSeq = null,
                 command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
             )
         }
@@ -316,6 +326,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                invitationSeq = null,
                 command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
             )
         }
@@ -338,6 +349,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
 
         val reinvitedSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            invitationSeq = null,
             command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
         )
 
@@ -369,6 +381,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
 
         rollingPaperInvitationCommandService.createRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            invitationSeq = null,
             command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
         )
 
@@ -386,6 +399,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                invitationSeq = null,
                 command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
             )
         }
@@ -654,6 +668,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
 
         val reinvitedSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            invitationSeq = null,
             command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
         )
 
@@ -712,6 +727,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         )
         val invitationSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            invitationSeq = null,
             command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
         )
 
@@ -735,6 +751,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         val exception = assertThrows<CommonException> {
             rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                invitationSeq = null,
                 command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
             )
         }
@@ -807,6 +824,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
                     lockHeld.await()
                     rollingPaperInvitationCommandService.createRollingPaperInvitation(
                         tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+                        invitationSeq = null,
                         command = createCommand(inviteeUserSeq = FRIEND_USER_SEQ)
                     )
                     countRollingPaperInvitations(rollingPaperSeq = rollingPaperSeq)
