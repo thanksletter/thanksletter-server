@@ -1,6 +1,7 @@
 package com.thanksletter.app.test.user.unittest
 
 import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserPaperGuideUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
@@ -13,10 +14,12 @@ import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibil
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNotificationUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserPaperGuideUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserStatusMessageUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
 import com.thanksletter.domain.image.ImageFilePolicy.MAX_FILE_SIZE
 import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
+import com.thanksletter.domain.user.PaperGuide.WELCOME
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
@@ -253,6 +256,28 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
+            }
+        }
+    }
+
+    describe(name = "롤링 페이퍼 안내 확인 요청 검증") {
+        context(name = "안내 종류가 WELCOME이면") {
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateUserPaperGuideUpdateRequest(request = UserPaperGuideUpdateRequest(guide = "WELCOME"))
+
+                command shouldBe UserPaperGuideUpdateCommand(guide = WELCOME)
+            }
+        }
+
+        listOf(null, "", "welcome", "UNKNOWN").forEach { guide ->
+            context(name = "안내 종류가 ${guide}이면") {
+                it(name = "CommonException이 발생한다.") {
+                    val exception = shouldThrow<CommonException> {
+                        validator.validateUserPaperGuideUpdateRequest(request = UserPaperGuideUpdateRequest(guide = guide))
+                    }
+
+                    exception.codeAndMessage shouldBe BAD_REQUEST
+                }
             }
         }
     }

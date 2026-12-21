@@ -19,6 +19,8 @@ class UserProfileResponse(
     val phoneVerified: Boolean,
     val termsAgreed: Boolean,
     val statusMessage: String?,
+    val paperWelcomeSeen: Boolean,
+    val paperCoachSeen: Boolean,
     val joinedAt: Instant
 ) {
 
@@ -39,6 +41,8 @@ class UserProfileResponse(
                 phoneVerified = userProfile.phoneVerified,
                 termsAgreed = userProfile.termsAgreed,
                 statusMessage = userProfile.statusMessage,
+                paperWelcomeSeen = userProfile.paperWelcomeSeen,
+                paperCoachSeen = userProfile.paperCoachSeen,
                 joinedAt = userProfile.joinedAt.toInstant(UTC)
             )
         }

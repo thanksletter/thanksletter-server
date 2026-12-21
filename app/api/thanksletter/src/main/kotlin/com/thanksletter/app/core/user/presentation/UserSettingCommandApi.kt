@@ -8,6 +8,7 @@ import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibil
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNotificationUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserPaperGuideUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserStatusMessageUpdateRequest
 import com.thanksletter.app.core.user.presentation.response.ProfileImageUploadResponse
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.CREATED
@@ -64,6 +65,19 @@ class UserSettingCommandApi(
     ): ApiResponse<Unit> {
         val command = validator.validateUserNotificationUpdateRequest(request = request)
         userCommandService.updateNotification(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @PutMapping(path = ["/paper-guide"])
+    fun updatePaperGuide(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @RequestBody request: UserPaperGuideUpdateRequest
+    ): ApiResponse<Unit> {
+        val command = validator.validateUserPaperGuideUpdateRequest(request = request)
+        userCommandService.updatePaperGuide(
             tlUser = thanksLetterUser,
             command = command
         )

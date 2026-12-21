@@ -14,11 +14,13 @@ import com.thanksletter.app.core.user.presentation.request.UserFriendListVisibil
 import com.thanksletter.app.core.user.presentation.request.UserInvitationAutoFriendUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNicknameUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserNotificationUpdateRequest
+import com.thanksletter.app.core.user.presentation.request.UserPaperGuideUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.UserStatusMessageUpdateRequest
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createFriendListVisibilityUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createInvitationAutoFriendUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createNicknameUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createNotificationUpdateHandler
+import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createPaperGuideUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createProfileImageDeleteHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createProfileImageUpdateHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.UserSettingCommandSnippet.createProfileImageUploadHandler
@@ -48,6 +50,9 @@ internal class UserSettingCommandApiDocumentationTest : DocumentationTestBase() 
             type = "NOTE_RECEIVED",
             enabled = false
         )
+        private const val PAPER_GUIDE_PATH = "/api/users/settings/paper-guide"
+        private val PAPER_GUIDE_REQUEST = UserPaperGuideUpdateRequest(guide = "WELCOME")
+        private val INVALID_PAPER_GUIDE_REQUEST = UserPaperGuideUpdateRequest(guide = "UNKNOWN")
         private const val NICKNAME_PATH = "/api/users/settings/nickname"
         private val NICKNAME_REQUEST = UserNicknameUpdateRequest(nickname = "지민")
         private const val STATUS_MESSAGE_PATH = "/api/users/settings/status-message"
@@ -132,6 +137,37 @@ internal class UserSettingCommandApiDocumentationTest : DocumentationTestBase() 
         )
             .andExpect(status().isNoContent)
             .andDo(createNotificationUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼 안내 확인에 성공하면 204 응답을 받는다.")
+    fun paperGuideUpdateNoContentDocumentationTest() {
+        justRun {
+            userCommandService.updatePaperGuide(
+                tlUser = any(),
+                command = any()
+            )
+        }
+
+        mockMvc.perform(
+            put(PAPER_GUIDE_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(PAPER_GUIDE_REQUEST))
+        )
+            .andExpect(status().isNoContent)
+            .andDo(createPaperGuideUpdateHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "안내 종류가 올바르지 않으면 400 응답을 받는다.")
+    fun paperGuideUpdateBadRequestDocumentationTest() {
+        mockMvc.perform(
+            put(PAPER_GUIDE_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(INVALID_PAPER_GUIDE_REQUEST))
+        )
+            .andExpect(status().isBadRequest)
+            .andDo(createPaperGuideUpdateHandler(identifier = IDENTIFIER))
     }
 
     @Test
