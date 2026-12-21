@@ -6,6 +6,9 @@ import com.thanksletter.domain.notification.NotificationType.FRIEND_REQUEST_RECE
 import com.thanksletter.domain.notification.NotificationType.NOTE_RECEIVED
 import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
 import com.thanksletter.domain.notification.NotificationType.ROLLING_PAPER_INVITED
+import com.thanksletter.domain.user.PaperGuide
+import com.thanksletter.domain.user.PaperGuide.COACH
+import com.thanksletter.domain.user.PaperGuide.WELCOME
 import com.thanksletter.storage.rdb.core.BaseEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -50,7 +53,13 @@ class UserJpaEntity(
     private var _postItNotification: Boolean = true,
 
     @Column(name = "status_message")
-    private var _statusMessage: String? = null
+    private var _statusMessage: String? = null,
+
+    @Column(name = "paper_welcome_seen")
+    private var _paperWelcomeSeen: Boolean = false,
+
+    @Column(name = "paper_coach_seen")
+    private var _paperCoachSeen: Boolean = false
 ) : BaseEntity() {
 
     companion object {
@@ -80,6 +89,12 @@ class UserJpaEntity(
     val statusMessage: String?
         get() = _statusMessage
 
+    val paperWelcomeSeen: Boolean
+        get() = _paperWelcomeSeen
+
+    val paperCoachSeen: Boolean
+        get() = _paperCoachSeen
+
     val createdAt: LocalDateTime?
         get() = _createdAt
 
@@ -104,6 +119,13 @@ class UserJpaEntity(
             FRIEND_REQUEST_RECEIVED -> this._friendRequestNotification = enabled
             POST_IT_RECEIVED -> this._postItNotification = enabled
             FRIEND_ADDED, ROLLING_PAPER_INVITED -> Unit
+        }
+    }
+
+    fun markPaperGuideSeen(guide: PaperGuide) {
+        when (guide) {
+            WELCOME -> this._paperWelcomeSeen = true
+            COACH -> this._paperCoachSeen = true
         }
     }
 

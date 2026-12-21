@@ -20,6 +20,8 @@ data class UserProfileDto(
     val phoneVerified: Boolean,
     val termsAgreed: Boolean,
     val statusMessage: String?,
+    val paperWelcomeSeen: Boolean,
+    val paperCoachSeen: Boolean,
     val joinedAt: LocalDateTime
 ) {
 
@@ -44,6 +46,8 @@ data class UserProfileDto(
                 phoneVerified = user.phoneVerified,
                 termsAgreed = termsAgreed,
                 statusMessage = user.statusMessage,
+                paperWelcomeSeen = user.paperWelcomeSeen,
+                paperCoachSeen = user.paperCoachSeen,
                 joinedAt = user.createdAt!!
             )
         }

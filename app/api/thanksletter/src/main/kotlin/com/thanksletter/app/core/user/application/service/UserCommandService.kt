@@ -13,6 +13,7 @@ import com.thanksletter.app.core.user.application.command.UserFriendListVisibili
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserPaperGuideUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserStatusMessageUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
@@ -131,6 +132,21 @@ class UserCommandService(
             type = command.type,
             enabled = command.enabled
         )
+    }
+
+    @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
+    override fun updatePaperGuide(
+        tlUser: ThanksLetterUser,
+        command: UserPaperGuideUpdateCommand
+    ) {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
+            ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        user.markPaperGuideSeen(guide = command.guide)
     }
 
     @Transactional
