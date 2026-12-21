@@ -45,7 +45,7 @@ internal class InquiryQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertAll(
-            { assertEquals(listOf(inquirySeqs[2], inquirySeqs[1]), inquiries.map { it.inquirySeq }) },
+            { assertEquals(listOf(inquirySeqs[2], inquirySeqs[1]), inquiries.map { it.seq }) },
             { assertEquals(listOf("문의 3", "문의 2"), inquiries.map { it.title }) }
         )
     }
@@ -68,7 +68,7 @@ internal class InquiryQueryIntegrationTest : DatabaseTestBase() {
             )
         )
 
-        assertEquals(listOf(inquirySeqs[0]), inquiries.map { it.inquirySeq })
+        assertEquals(listOf(inquirySeqs[0]), inquiries.map { it.seq })
     }
 
     @Test
@@ -98,7 +98,7 @@ internal class InquiryQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertAll(
-            { assertEquals(listOf(answeredInquirySeq, waitingInquirySeq), inquiries.map { it.inquirySeq }) },
+            { assertEquals(listOf(answeredInquirySeq, waitingInquirySeq), inquiries.map { it.seq }) },
             { assertEquals(answeredAt, inquiries[0].answeredAt) },
             { assertNull(inquiries[1].answeredAt) }
         )

@@ -1,8 +1,8 @@
 package com.thanksletter.app.core.image.application
 
-import com.thanksletter.app.core.image.application.dto.ImageDto
 import com.thanksletter.app.core.image.application.dto.ImageUploadDto
 import com.thanksletter.domain.image.ImageType
+import com.thanksletter.storage.rdb.core.image.entity.ImageJpaEntity
 import java.time.Instant
 
 interface ImageQueryUseCase {
@@ -15,12 +15,12 @@ interface ImageQueryUseCase {
     fun findImagesByImageTypeAndTargetSeq(
         imageType: ImageType,
         targetSeq: Long
-    ): List<ImageDto>
+    ): List<ImageJpaEntity>
 
     fun findImagesByImageTypeAndTargetSeqs(
         imageType: ImageType,
         targetSeqs: List<Long>
-    ): Map<Long, List<ImageDto>>
+    ): Map<Long, List<ImageJpaEntity>>
 
     fun findUnattachedImageUploadSeqs(
         afterSeq: Long,

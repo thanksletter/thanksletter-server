@@ -4,6 +4,7 @@ import com.thanksletter.app.core.inquiry.application.dto.InquiryDetailResultDto
 import com.thanksletter.domain.inquiry.InquiryType
 import java.time.Instant
 import java.time.ZoneOffset.UTC
+import java.time.temporal.ChronoUnit.SECONDS
 
 class InquiryDetailResponse(
     val inquirySeq: Long,
@@ -29,12 +30,12 @@ class InquiryDetailResponse(
                 null
             }
             return InquiryDetailResponse(
-                inquirySeq = inquiry.inquirySeq,
-                type = inquiry.type,
+                inquirySeq = inquiry.seq!!,
+                type = inquiry.inquiryType,
                 title = inquiry.title,
                 content = inquiry.content,
                 photos = result.photos.map { InquiryPhotoResponse.from(photo = it) },
-                createdAt = inquiry.createdAt.toInstant(UTC),
+                createdAt = inquiry.createdAt!!.truncatedTo(SECONDS).toInstant(UTC),
                 answer = answer
             )
         }

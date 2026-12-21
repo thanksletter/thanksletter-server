@@ -1,11 +1,11 @@
 package com.thanksletter.app.core.image.application.service
 
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
-import com.thanksletter.app.core.image.application.dto.ImageDto
 import com.thanksletter.app.core.image.application.dto.ImageUploadDto
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.domain.image.ImageType
+import com.thanksletter.storage.rdb.core.image.entity.ImageJpaEntity
 import com.thanksletter.storage.rdb.core.image.repository.ImageQueryRepository
 import com.thanksletter.storage.rdb.core.image.repository.ImageUploadQueryRepository
 import java.time.Instant
@@ -49,27 +49,23 @@ class ImageQueryService(
     override fun findImagesByImageTypeAndTargetSeq(
         imageType: ImageType,
         targetSeq: Long
-    ): List<ImageDto> {
-        val images = imageQueryRepository.findByImageTypeAndTargetSeq(
+    ): List<ImageJpaEntity> {
+        return imageQueryRepository.findByImageTypeAndTargetSeq(
             imageType = imageType,
             targetSeq = targetSeq
         )
-        return images.map { ImageDto.from(image = it) }
     }
 
     @Transactional(readOnly = true)
     override fun findImagesByImageTypeAndTargetSeqs(
         imageType: ImageType,
         targetSeqs: List<Long>
-    ): Map<Long, List<ImageDto>> {
+    ): Map<Long, List<ImageJpaEntity>> {
         val images = imageQueryRepository.findByImageTypeAndTargetSeqs(
             imageType = imageType,
             targetSeqs = targetSeqs
         )
-        return images.groupBy(
-            keySelector = { it.targetSeq },
-            valueTransform = { ImageDto.from(image = it) }
-        )
+        return images.groupBy { it.targetSeq }
     }
 
     @Transactional(readOnly = true)
