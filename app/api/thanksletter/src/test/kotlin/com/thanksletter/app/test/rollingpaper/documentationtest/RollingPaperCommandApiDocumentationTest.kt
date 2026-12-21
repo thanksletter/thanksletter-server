@@ -3,6 +3,7 @@ package com.thanksletter.app.test.rollingpaper.documentationtest
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareFriendDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
@@ -24,6 +25,7 @@ import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingP
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperLinkStatusUpdateHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperMemberRemoveHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperRestoreHandler
+import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperShareFriendHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperShareLinkIssueHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperShareTokenReissueHandler
 import com.thanksletter.app.test.rollingpaper.documentationtest.snippet.RollingPaperCommandSnippet.createRollingPaperUpdateHandler
@@ -43,9 +45,10 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.put
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구, 나가기, 멤버 내보내기 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 삭제, 복구, 나가기, 멤버 내보내기, 공유 링크 친구 맺기 문서화 테스트")
 internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
@@ -57,6 +60,11 @@ internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase()
         private const val JOIN_PATH = "/api/rolling-papers/shared/{shareToken}/join"
         private const val JOIN_SHARE_TOKEN = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dF"
         private val JOIN_REQUEST = RollingPaperJoinRequest(password = "1234")
+        private const val SHARE_FRIEND_PATH = "/api/rolling-papers/shared/{shareToken}/friend"
+        private val SHARE_FRIEND = RollingPaperShareFriendDto(
+            friendAdded = true,
+            ownerNickname = "민서"
+        )
         private const val MEMBER_REMOVE_PATH = "/api/rolling-papers/{rollingPaperId}/members/{memberUserSeq}"
         private const val MEMBER_USER_SEQ = 3L
         private const val ROLLING_PAPER_ID = "rpAbc12345"
@@ -661,5 +669,37 @@ internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase()
         )
             .andExpect(status().isNotFound)
             .andDo(createRollingPaperJoinHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "공유 링크로 친구 맺기에 성공하면 200 응답을 받는다.")
+    fun rollingPaperShareFriendOkDocumentationTest() {
+        every {
+            rollingPaperFacade.createFriendByShareToken(
+                tlUser = any(),
+                shareToken = JOIN_SHARE_TOKEN
+            )
+        } returns SHARE_FRIEND
+
+        mockMvc.perform(post(SHARE_FRIEND_PATH, JOIN_SHARE_TOKEN))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.friendAdded").value(SHARE_FRIEND.friendAdded))
+            .andExpect(jsonPath("$.data.ownerNickname").value(SHARE_FRIEND.ownerNickname))
+            .andDo(createRollingPaperShareFriendHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "없거나 공개를 중지한 공유 링크로 친구를 맺으면 404 응답을 받는다.")
+    fun missingRollingPaperShareFriendNotFoundDocumentationTest() {
+        every {
+            rollingPaperFacade.createFriendByShareToken(
+                tlUser = any(),
+                shareToken = JOIN_SHARE_TOKEN
+            )
+        } throws RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+
+        mockMvc.perform(post(SHARE_FRIEND_PATH, JOIN_SHARE_TOKEN))
+            .andExpect(status().isNotFound)
+            .andDo(createRollingPaperShareFriendHandler(identifier = IDENTIFIER))
     }
 }
