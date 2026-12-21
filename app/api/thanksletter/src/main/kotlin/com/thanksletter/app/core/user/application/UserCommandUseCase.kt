@@ -17,6 +17,11 @@ interface UserCommandUseCase {
 
     fun updateSocialProfile(command: SocialProfileUpdateCommand)
 
+    fun replaceRandomNickname(
+        userSeq: Long,
+        nickname: String
+    )
+
     fun updateFriendListVisibility(
         tlUser: ThanksLetterUser,
         command: UserFriendListVisibilityUpdateCommand

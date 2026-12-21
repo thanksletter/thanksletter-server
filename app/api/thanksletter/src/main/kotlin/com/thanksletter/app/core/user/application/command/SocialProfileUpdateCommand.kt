@@ -17,10 +17,6 @@ data class SocialProfileUpdateCommand(
         return socialAccount.subject
     }
 
-    fun nickname(): String? {
-        return socialProfile.nickname
-    }
-
     fun updateProfileOf(userSocialAccount: UserSocialAccountJpaEntity) {
         userSocialAccount.updateProfile(
             profileImageUrl = socialProfile.profileImageUrl,
