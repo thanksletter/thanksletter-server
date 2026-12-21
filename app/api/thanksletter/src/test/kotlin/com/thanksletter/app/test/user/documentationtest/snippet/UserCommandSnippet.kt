@@ -20,7 +20,7 @@ object UserCommandSnippet {
     private const val SIGN_UP_CANCEL_SUMMARY = "가입 취소 API"
     private const val SIGN_UP_CANCEL_DESCRIPTION = "약관에 동의하지 않은 사용자의 가입을 취소합니다. 사용자와 카카오 계정 연결을 삭제하고 모든 기기의 로그인 세션을 삭제한 뒤 액세스 토큰 쿠키와 리프레시 토큰 쿠키를 만료합니다. 이미 약관에 동의한 사용자는 가입을 취소할 수 없습니다."
     private const val WITHDRAWAL_SUMMARY = "회원 탈퇴 API"
-    private const val WITHDRAWAL_DESCRIPTION = "로그인한 사용자를 탈퇴 처리합니다. 닉네임과 휴대폰 번호, 카카오 계정 연결을 삭제하고 모든 기기의 로그인 세션을 삭제한 뒤 액세스 토큰 쿠키와 리프레시 토큰 쿠키를 만료합니다. 같은 카카오 계정으로 다시 로그인하면 새 사용자로 가입합니다."
+    private const val WITHDRAWAL_DESCRIPTION = "로그인한 사용자를 탈퇴 처리합니다. 회원 정보는 삭제하지 않고 사용자와 카카오 계정 연결에 탈퇴 표시만 남기며, 모든 기기의 로그인 세션을 삭제한 뒤 액세스 토큰 쿠키와 리프레시 토큰 쿠키를 만료합니다. 같은 카카오 계정으로 다시 로그인하면 새 사용자로 가입합니다."
 
     fun createTermsAgreementHandler(identifier: String): RestDocumentationResultHandler {
         return document(

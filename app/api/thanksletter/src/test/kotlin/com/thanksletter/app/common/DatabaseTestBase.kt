@@ -897,6 +897,22 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findUserSocialAccountDeletedByUserSeq(userSeq: Long): List<Boolean> {
+        return jdbcTemplate.queryForList(
+            "SELECT deleted FROM user_social_account WHERE user_seq = ?",
+            Boolean::class.java,
+            userSeq
+        )
+    }
+
+    protected fun findNotificationMessages(userSeq: Long): List<String> {
+        return jdbcTemplate.queryForList(
+            "SELECT message FROM notification WHERE user_seq = ?",
+            String::class.java,
+            userSeq
+        )
+    }
+
     protected fun findUserRow(userSeq: Long): Map<String, Any?> {
         return jdbcTemplate.queryForMap(
             "SELECT nickname, phone_number, status_message, deleted FROM user WHERE seq = ?",

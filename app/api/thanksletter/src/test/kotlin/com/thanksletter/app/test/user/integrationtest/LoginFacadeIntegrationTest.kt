@@ -258,7 +258,9 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         assertAll(
             { assertNotEquals(withdrawnUser.userSeq, rejoinedUser.userSeq) },
             { assertEquals(2L, countUsers()) },
-            { assertEquals(1L, countUserSocialAccountsByProviderSubject(providerSubject = SUBJECT)) }
+            { assertEquals(2L, countUserSocialAccountsByProviderSubject(providerSubject = SUBJECT)) },
+            { assertEquals(listOf(true), findUserSocialAccountDeletedByUserSeq(userSeq = withdrawnUser.userSeq)) },
+            { assertEquals(listOf(false), findUserSocialAccountDeletedByUserSeq(userSeq = rejoinedUser.userSeq)) }
         )
     }
 
