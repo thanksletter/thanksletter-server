@@ -912,7 +912,7 @@ abstract class DatabaseTestBase {
 
     protected fun findUserRow(userSeq: Long): Map<String, Any?> {
         return jdbcTemplate.queryForMap(
-            "SELECT nickname, phone_number, status_message, deleted FROM user WHERE seq = ?",
+            "SELECT nickname, status_message, deleted FROM user WHERE seq = ?",
             userSeq
         )
     }
@@ -958,17 +958,6 @@ abstract class DatabaseTestBase {
     protected fun findUserTermsAgreementRows(userSeq: Long): List<Map<String, Any?>> {
         return jdbcTemplate.queryForList(
             "SELECT terms_code, terms_version, created_at FROM user_terms_agreement WHERE user_seq = ? ORDER BY terms_code",
-            userSeq
-        )
-    }
-
-    protected fun updateUserPhoneNumber(
-        userSeq: Long,
-        phoneNumber: String
-    ) {
-        jdbcTemplate.update(
-            "UPDATE user SET phone_number = ? WHERE seq = ?",
-            phoneNumber,
             userSeq
         )
     }

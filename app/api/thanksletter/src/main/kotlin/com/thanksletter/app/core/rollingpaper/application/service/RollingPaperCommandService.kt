@@ -233,6 +233,10 @@ class RollingPaperCommandService(
         if (rollingPaper.isLinkClosed()) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
+        validator.validateNotDeletedFriend(
+            ownerUserSeq = rollingPaper.userSeq,
+            visitorUserSeq = tlUser.userSeq
+        )
         if (member != null && member.removedByOwner) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,

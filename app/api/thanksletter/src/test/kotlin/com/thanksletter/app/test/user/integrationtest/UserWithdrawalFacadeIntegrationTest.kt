@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.dao.DuplicateKeyException
 
 @DisplayName(value = "[IntegrationTest] 회원 탈퇴 통합 테스트")
 internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
@@ -35,7 +34,6 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
         private const val OTHER_USER_SEQ = 2L
         private const val THIRD_USER_SEQ = 3L
         private const val MEMO = "대학 동기"
-        private const val PHONE_NUMBER = "encrypted-phone-number"
         private const val NICKNAME = "지민"
         private const val STATUS_MESSAGE = "요즘 감사한 일이 많아요"
         private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 1, 1, 9, 0)
@@ -75,20 +73,14 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
-    @DisplayName(value = "탈퇴하면 사용자에 탈퇴 표시만 남기고 닉네임과 휴대폰 번호는 유지한다.")
+    @DisplayName(value = "탈퇴하면 사용자에 탈퇴 표시만 남기고 닉네임은 유지한다.")
     fun userWithdrawalTest() {
-        updateUserPhoneNumber(
-            userSeq = USER_SEQ,
-            phoneNumber = PHONE_NUMBER
-        )
-
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
         val user = findUserRow(userSeq = USER_SEQ)
         assertAll(
             { assertEquals(true, user["deleted"]) },
-            { assertEquals(NICKNAME, user["nickname"]) },
-            { assertEquals(PHONE_NUMBER, user["phone_number"]) }
+            { assertEquals(NICKNAME, user["nickname"]) }
         )
     }
 
@@ -102,42 +94,6 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
             { assertEquals(listOf(true), findUserSocialAccountDeletedByUserSeq(userSeq = USER_SEQ)) },
             { assertEquals(listOf(false), findUserSocialAccountDeletedByUserSeq(userSeq = OTHER_USER_SEQ)) }
         )
-    }
-
-    @Test
-    @DisplayName(value = "탈퇴한 사용자의 휴대폰 번호로 다른 사용자가 인증할 수 있다.")
-    fun withdrawnUserPhoneNumberReuseTest() {
-        updateUserPhoneNumber(
-            userSeq = USER_SEQ,
-            phoneNumber = PHONE_NUMBER
-        )
-
-        userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
-        updateUserPhoneNumber(
-            userSeq = OTHER_USER_SEQ,
-            phoneNumber = PHONE_NUMBER
-        )
-
-        assertAll(
-            { assertEquals(PHONE_NUMBER, findUserRow(userSeq = USER_SEQ)["phone_number"]) },
-            { assertEquals(PHONE_NUMBER, findUserRow(userSeq = OTHER_USER_SEQ)["phone_number"]) }
-        )
-    }
-
-    @Test
-    @DisplayName(value = "탈퇴하지 않은 사용자끼리는 같은 휴대폰 번호로 인증할 수 없다.")
-    fun activeUserPhoneNumberDuplicateRejectionTest() {
-        updateUserPhoneNumber(
-            userSeq = USER_SEQ,
-            phoneNumber = PHONE_NUMBER
-        )
-
-        assertThrows<DuplicateKeyException> {
-            updateUserPhoneNumber(
-                userSeq = OTHER_USER_SEQ,
-                phoneNumber = PHONE_NUMBER
-            )
-        }
     }
 
     @Test

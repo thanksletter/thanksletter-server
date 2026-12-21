@@ -37,9 +37,6 @@ class UserJpaEntity(
     @Column(name = "friend_list_public")
     private var _friendListPublic: Boolean = true,
 
-    @Column(name = "phone_number")
-    private var _phoneNumber: String? = null,
-
     @Column(name = "invitation_auto_friend")
     private var _invitationAutoFriend: Boolean = true,
 
@@ -96,9 +93,6 @@ class UserJpaEntity(
 
     val createdAt: LocalDateTime?
         get() = _createdAt
-
-    val phoneVerified: Boolean
-        get() = _phoneNumber != null
 
     fun isNotificationEnabled(type: NotificationType): Boolean {
         return when (type) {

@@ -7,6 +7,7 @@ import com.thanksletter.domain.rollingpaper.RollingPaper
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.friend.repository.FriendQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItQueryRepository
@@ -16,7 +17,8 @@ import org.springframework.stereotype.Component
 class RollingPaperValidator(
     private val rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository,
     private val rollingPaperPostItQueryRepository: RollingPaperPostItQueryRepository,
-    private val userQueryUseCase: UserQueryUseCase
+    private val userQueryUseCase: UserQueryUseCase,
+    private val friendQueryRepository: FriendQueryRepository
 ) {
 
     fun validateOwner(
@@ -180,6 +182,26 @@ class RollingPaperValidator(
                     visitorUserSeq = tlUser.userSeq
                 )
         if (hidden) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+        validateNotDeletedFriend(
+            ownerUserSeq = rollingPaper.userSeq,
+            visitorUserSeq = tlUser.userSeq
+        )
+    }
+
+    fun validateNotDeletedFriend(
+        ownerUserSeq: Long,
+        visitorUserSeq: Long
+    ) {
+        val deletedFriend = friendQueryRepository.findBySourceAndTarget(
+            source = ownerUserSeq,
+            target = visitorUserSeq
+        )?.deleted == true || friendQueryRepository.findBySourceAndTarget(
+            source = visitorUserSeq,
+            target = ownerUserSeq
+        )?.deleted == true
+        if (deletedFriend) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
     }
