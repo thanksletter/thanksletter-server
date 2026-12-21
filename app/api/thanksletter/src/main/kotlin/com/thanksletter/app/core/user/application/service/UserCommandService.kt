@@ -24,6 +24,8 @@ import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.domain.image.ImageType.USER_PROFILE
 import com.thanksletter.domain.user.NicknameShortener
 import com.thanksletter.domain.user.UserUidGenerator
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity.Companion.NICKNAME_MAX_LENGTH
@@ -88,11 +90,19 @@ class UserCommandService(
             providerSubject = command.providerSubject()
         ) ?: return
         command.updateProfileOf(userSocialAccount = userSocialAccount)
-        val nickname = command.nickname()
-        if (nickname.isNullOrBlank()) {
-            return
-        }
-        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSocialAccount.userSeq) ?: return
+    }
+
+    @Transactional
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#userSeq"],
+        waitTime = 3
+    )
+    override fun replaceRandomNickname(
+        userSeq: Long,
+        nickname: String
+    ) {
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = userSeq) ?: return
         if (!RandomNicknameGenerator.isRandomNickname(nickname = user.nickname)) {
             return
         }
@@ -179,6 +189,12 @@ class UserCommandService(
     ) {
         val user = userQueryRepository.findActiveByUserSeq(userSeq = tlUser.userSeq)
             ?: throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        if (command.nickname != user.nickname && RandomNicknameGenerator.isRandomNickname(nickname = command.nickname)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "자동 생성 닉네임 형식은 사용할 수 없습니다."
+            )
+        }
         user.updateNickname(nickname = command.nickname)
     }
 

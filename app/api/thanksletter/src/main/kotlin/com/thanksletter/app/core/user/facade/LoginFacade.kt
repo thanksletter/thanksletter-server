@@ -63,6 +63,10 @@ class LoginFacade(
                     socialProfile = socialUser.socialProfile
                 )
             )
+            replaceRandomNickname(
+                userSeq = activeUserSeq,
+                nickname = socialUser.socialProfile.nickname
+            )
         }
         val userSeq = activeUserSeq ?: createUserWithLock(
             socialUser = socialUser,
@@ -73,6 +77,19 @@ class LoginFacade(
         return LoginResultDto(
             token = token,
             termsAgreed = termsAgreed
+        )
+    }
+
+    private fun replaceRandomNickname(
+        userSeq: Long,
+        nickname: String?
+    ) {
+        if (nickname.isNullOrBlank()) {
+            return
+        }
+        userCommandService.replaceRandomNickname(
+            userSeq = userSeq,
+            nickname = nickname
         )
     }
 
