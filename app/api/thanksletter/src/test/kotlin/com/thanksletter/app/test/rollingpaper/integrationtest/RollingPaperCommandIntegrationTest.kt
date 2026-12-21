@@ -1144,6 +1144,33 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "만든 사용자와 친구를 삭제한 사이면 공유 링크로 함께 쓰기에 참여할 때 RollingPaperTypeException이 발생한다.")
+    fun deletedFriendShareLinkJoinTest() {
+        val rollingPaperSeq = insertJoinableGroupRollingPaper()
+        insertFriends(
+            source = OWNER_USER_SEQ,
+            target = OTHER_USER_SEQ,
+            deleted = true
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.joinRollingPaperByShareToken(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = RollingPaperJoinCommand(
+                    shareToken = JOIN_SHARE_TOKEN,
+                    password = null,
+                    joinedAt = JOINED_AT
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage) },
+            { assertFalse(findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).contains(OTHER_USER_SEQ)) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "공개를 중지한 함께 쓰기에 공유 링크로 참여하면 RollingPaperTypeException이 발생한다.")
     fun closedLinkShareLinkJoinTest() {
         insertJoinableGroupRollingPaper()

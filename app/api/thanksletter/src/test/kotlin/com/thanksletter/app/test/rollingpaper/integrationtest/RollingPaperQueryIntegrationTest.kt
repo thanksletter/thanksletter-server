@@ -325,6 +325,42 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "주인과 친구를 삭제한 사이면 공유 링크로 나에게 받기를 조회할 때 RollingPaperTypeException이 발생한다.")
+    fun deletedFriendSharedRollingPaperDetailTest() {
+        insertFriends(
+            source = OWNER_USER_SEQ,
+            target = OTHER_USER_SEQ,
+            deleted = true
+        )
+
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+                shareToken = SHARE_TOKEN,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+
+        assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "주인과 친구인 사이면 공유 링크로 나에게 받기를 조회할 수 있다.")
+    fun activeFriendSharedRollingPaperDetailTest() {
+        insertFriends(
+            source = OWNER_USER_SEQ,
+            target = OTHER_USER_SEQ,
+            deleted = false
+        )
+
+        val detail = rollingPaperQueryService.findRollingPaperDetailByShareTokenAndUser(
+            shareToken = SHARE_TOKEN,
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+        )
+
+        assertEquals(ROLLING_PAPER_ID, detail.rollingPaperId)
+    }
+
+    @Test
     @DisplayName(value = "주인을 차단한 사용자가 공유 링크로 나에게 받기를 조회하면 RollingPaperTypeException이 발생한다.")
     fun blockingVisitorSharedRollingPaperDetailTest() {
         insertUserBlock(
