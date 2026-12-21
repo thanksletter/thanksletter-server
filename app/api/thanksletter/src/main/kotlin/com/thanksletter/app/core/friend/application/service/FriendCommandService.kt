@@ -10,7 +10,6 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQU
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.friend.entity.FriendJpaEntity
-import com.thanksletter.storage.rdb.core.friend.repository.FriendCommandRepository
 import com.thanksletter.storage.rdb.core.friend.repository.FriendQueryRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -18,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class FriendCommandService(
     private val friendQueryRepository: FriendQueryRepository,
-    private val friendCommandRepository: FriendCommandRepository,
     private val userQueryService: UserQueryUseCase
 ) : FriendCommandUseCase {
 
@@ -72,16 +70,6 @@ class FriendCommandService(
             target = friendUserSeq
         )
         friend.deleteMemo()
-    }
-
-    @Transactional
-    override fun deleteFriendMemosBySource(source: Long) {
-        friendCommandRepository.deleteMemosBySource(source = source)
-    }
-
-    @Transactional
-    override fun deleteFriendMemosByTarget(target: Long) {
-        friendCommandRepository.deleteMemosByTarget(target = target)
     }
 
     private fun findActiveFriend(

@@ -19,8 +19,4 @@ interface FriendCommandUseCase {
         tlUser: ThanksLetterUser,
         friendUserSeq: Long
     )
-
-    fun deleteFriendMemosBySource(source: Long)
-
-    fun deleteFriendMemosByTarget(target: Long)
 }
