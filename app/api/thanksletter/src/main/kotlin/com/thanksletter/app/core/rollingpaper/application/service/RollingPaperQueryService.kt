@@ -5,6 +5,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCa
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkPreviewDto
+import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareOwnerDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
 import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
 import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
@@ -131,6 +132,18 @@ class RollingPaperQueryService(
             title = rollingPaper.title,
             ownerNickname = owner.nickname,
             ownerProfileImageUrl = owner.profileImageUrl
+        )
+    }
+
+    @Transactional(readOnly = true)
+    override fun findShareLinkOwnerByShareToken(shareToken: String): RollingPaperShareOwnerDto {
+        val rollingPaper = findRollingPaperEntityByShareToken(shareToken = shareToken)
+        if (rollingPaper.isLinkClosed()) {
+            throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
+        }
+        return RollingPaperShareOwnerDto(
+            ownerUserSeq = rollingPaper.userSeq,
+            ownerNickname = userQueryService.findNicknameByUserSeq(userSeq = rollingPaper.userSeq) ?: ""
         )
     }
 

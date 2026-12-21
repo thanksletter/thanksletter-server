@@ -167,6 +167,46 @@ class FriendRequestCommandService(
     }
 
     @Transactional
+    override fun createFriendByShareLink(
+        tlUser: ThanksLetterUser,
+        ownerUserSeq: Long
+    ): Boolean {
+        if (tlUser.userSeq == ownerUserSeq) {
+            return false
+        }
+        if (!userQueryService.existsActiveUserByUserSeq(userSeq = ownerUserSeq)) {
+            return false
+        }
+        val blocked = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = tlUser.userSeq,
+            blockedUserSeq = ownerUserSeq
+        )
+        val blockedByOwner = userQueryService.existsBlockByBlockerAndBlocked(
+            blockerUserSeq = ownerUserSeq,
+            blockedUserSeq = tlUser.userSeq
+        )
+        if (blocked || blockedByOwner) {
+            return false
+        }
+        val friend = friendQueryRepository.findBySourceAndTarget(
+            source = tlUser.userSeq,
+            target = ownerUserSeq
+        )
+        if (friend != null && !friend.deleted) {
+            return false
+        }
+        saveFriendsAndAcceptPendingRequests(
+            source = tlUser.userSeq,
+            target = ownerUserSeq
+        )
+        notifyFriendAdded(
+            actorUserSeq = tlUser.userSeq,
+            userSeq = ownerUserSeq
+        )
+        return true
+    }
+
+    @Transactional
     override fun createFriendDirectly(
         tlUser: ThanksLetterUser,
         targetUserSeq: Long
