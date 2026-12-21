@@ -192,7 +192,11 @@ class FriendRequestCommandService(
             source = tlUser.userSeq,
             target = ownerUserSeq
         )
-        if (friend != null && !friend.deleted) {
+        val reverseFriend = friendQueryRepository.findBySourceAndTarget(
+            source = ownerUserSeq,
+            target = tlUser.userSeq
+        )
+        if (friend != null || reverseFriend != null) {
             return false
         }
         saveFriendsAndAcceptPendingRequests(
