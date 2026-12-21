@@ -582,4 +582,17 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             { assertEquals(CREATED_AT, userProfile.joinedAt) }
         )
     }
+
+    @Test
+    @DisplayName(value = "내 정보를 조회하면 롤링 페이퍼 안내 확인 여부를 응답한다.")
+    fun paperGuideSeenTest() {
+        updateUserPaperGuideSeen(userSeq = USER_SEQ)
+
+        val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
+
+        assertAll(
+            { assertTrue(userProfile.paperWelcomeSeen) },
+            { assertTrue(userProfile.paperCoachSeen) }
+        )
+    }
 }

@@ -653,6 +653,29 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findUserPaperWelcomeSeen(userSeq: Long): Boolean {
+        return jdbcTemplate.queryForObject(
+            "SELECT paper_welcome_seen FROM user WHERE seq = ?",
+            Boolean::class.java,
+            userSeq
+        )
+    }
+
+    protected fun findUserPaperCoachSeen(userSeq: Long): Boolean {
+        return jdbcTemplate.queryForObject(
+            "SELECT paper_coach_seen FROM user WHERE seq = ?",
+            Boolean::class.java,
+            userSeq
+        )
+    }
+
+    protected fun updateUserPaperGuideSeen(userSeq: Long) {
+        jdbcTemplate.update(
+            "UPDATE user SET paper_welcome_seen = TRUE, paper_coach_seen = TRUE WHERE seq = ?",
+            userSeq
+        )
+    }
+
     protected fun updateUserInvitationAutoFriendOff(userSeq: Long) {
         jdbcTemplate.update(
             "UPDATE user SET invitation_auto_friend = FALSE WHERE seq = ?",

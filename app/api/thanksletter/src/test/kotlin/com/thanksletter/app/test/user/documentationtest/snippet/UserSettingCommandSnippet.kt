@@ -31,6 +31,12 @@ object UserSettingCommandSnippet {
         fieldWithPath("enabled").description("알림 수신 여부 (true: 받음, false: 받지 않음)")
     )
 
+    private const val PAPER_GUIDE_SUMMARY = "롤링 페이퍼 안내 확인 API"
+    private const val PAPER_GUIDE_DESCRIPTION = "롤링 페이퍼에 처음 들어왔을 때 보여 주는 안내를 확인했다고 저장합니다. 이미 확인한 안내를 다시 보내도 204를 응답하며, 저장한 확인 여부는 내 정보 조회의 paperWelcomeSeen, paperCoachSeen 으로 응답합니다."
+    private val PAPER_GUIDE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
+        fieldWithPath("guide").description("확인한 안내 종류 (WELCOME: 빈 롤링 페이퍼 환영 안내, COACH: 포스트잇 붙이기 안내)")
+    )
+
     private const val NICKNAME_SUMMARY = "닉네임 변경 API"
     private const val NICKNAME_DESCRIPTION = "로그인한 사용자의 닉네임을 변경합니다. 앞뒤 공백은 제거하고 저장합니다."
     private val NICKNAME_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
@@ -92,6 +98,19 @@ object UserSettingCommandSnippet {
                 .summary(NOTIFICATION_SUMMARY)
                 .description(NOTIFICATION_DESCRIPTION)
                 .requestFields(NOTIFICATION_REQUEST_FIELDS),
+            preprocessRequest(prettyPrint()),
+            preprocessResponse(prettyPrint())
+        )
+    }
+
+    fun createPaperGuideUpdateHandler(identifier: String): RestDocumentationResultHandler {
+        return document(
+            identifier,
+            ResourceSnippetParameters.builder()
+                .tag(TAG)
+                .summary(PAPER_GUIDE_SUMMARY)
+                .description(PAPER_GUIDE_DESCRIPTION)
+                .requestFields(PAPER_GUIDE_REQUEST_FIELDS),
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint())
         )

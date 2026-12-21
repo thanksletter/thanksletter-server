@@ -5,9 +5,12 @@ import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserPaperGuideUpdateCommand
 import com.thanksletter.app.core.user.application.command.UserStatusMessageUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.domain.user.PaperGuide.COACH
+import com.thanksletter.domain.user.PaperGuide.WELCOME
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -15,6 +18,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 
@@ -173,6 +177,74 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
             userCommandService.updateStatusMessage(
                 tlUser = createThanksLetterUser(userSeq = USER_SEQ),
                 command = UserStatusMessageUpdateCommand(statusMessage = "요즘 감사한 일이 많아요")
+            )
+        }
+
+        assertEquals(USER_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "가입한 사용자는 롤링 페이퍼 안내를 확인하지 않은 상태다.")
+    fun defaultPaperGuideSeenTest() {
+        assertAll(
+            { assertFalse(findUserPaperWelcomeSeen(userSeq = USER_SEQ)) },
+            { assertFalse(findUserPaperCoachSeen(userSeq = USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "환영 안내를 확인하면 환영 안내만 확인한 상태로 저장된다.")
+    fun paperWelcomeGuideSeenTest() {
+        userCommandService.updatePaperGuide(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserPaperGuideUpdateCommand(guide = WELCOME)
+        )
+
+        assertAll(
+            { assertTrue(findUserPaperWelcomeSeen(userSeq = USER_SEQ)) },
+            { assertFalse(findUserPaperCoachSeen(userSeq = USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "포스트잇 붙이기 안내를 확인하면 포스트잇 붙이기 안내만 확인한 상태로 저장된다.")
+    fun paperCoachGuideSeenTest() {
+        userCommandService.updatePaperGuide(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserPaperGuideUpdateCommand(guide = COACH)
+        )
+
+        assertAll(
+            { assertFalse(findUserPaperWelcomeSeen(userSeq = USER_SEQ)) },
+            { assertTrue(findUserPaperCoachSeen(userSeq = USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "이미 확인한 안내를 다시 확인해도 확인한 상태가 유지된다.")
+    fun paperGuideSeenAgainTest() {
+        updateUserPaperGuideSeen(userSeq = USER_SEQ)
+
+        userCommandService.updatePaperGuide(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserPaperGuideUpdateCommand(guide = WELCOME)
+        )
+
+        assertAll(
+            { assertTrue(findUserPaperWelcomeSeen(userSeq = USER_SEQ)) },
+            { assertTrue(findUserPaperCoachSeen(userSeq = USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "탈퇴한 사용자가 안내를 확인하면 UserTypeException이 발생한다.")
+    fun withdrawnUserPaperGuideUpdateTest() {
+        updateUserDeleted(userSeq = USER_SEQ)
+
+        val exception = assertThrows<UserTypeException> {
+            userCommandService.updatePaperGuide(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                command = UserPaperGuideUpdateCommand(guide = COACH)
             )
         }
 
