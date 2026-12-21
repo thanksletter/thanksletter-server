@@ -69,8 +69,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             { assertEquals(NICKNAME, userProfile.nickname) },
             { assertEquals(PROFILE_IMAGE_URL, userProfile.profileImageUrl) },
             { assertTrue(userProfile.friendListPublic) },
-            { assertTrue(userProfile.invitationAutoFriend) },
-            { assertFalse(userProfile.phoneVerified) }
+            { assertTrue(userProfile.invitationAutoFriend) }
         )
     }
 
@@ -80,20 +79,6 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
         val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
         assertNull(userProfile.profileImageUrl)
-    }
-
-    @Test
-    @DisplayName(value = "휴대폰 번호를 인증한 사용자면 휴대폰 번호 인증 여부가 참이다.")
-    fun phoneVerifiedTest() {
-        jdbcTemplate.update(
-            "UPDATE user SET phone_number = ? WHERE seq = ?",
-            "encrypted-phone-number",
-            USER_SEQ
-        )
-
-        val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
-
-        assertTrue(userProfile.phoneVerified)
     }
 
     @Test

@@ -52,7 +52,6 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
             noteNotification = true,
             friendRequestNotification = true,
             postItNotification = true,
-            phoneVerified = false,
             termsAgreed = true,
             statusMessage = "요즘 감사한 일이 많아요",
             paperWelcomeSeen = true,
