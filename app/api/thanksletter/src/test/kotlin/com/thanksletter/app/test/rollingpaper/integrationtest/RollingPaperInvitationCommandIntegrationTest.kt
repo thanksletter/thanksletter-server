@@ -836,6 +836,42 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
     }
 
     @Test
+    @DisplayName(value = "공유 링크로 참여하는 순간 새 초대가 저장되면 참여가 완료될 때 초대도 수락 상태로 변경된다.")
+    fun invitationCreatedWhileJoiningAcceptTest() {
+        val lock = redissonClient.getLock("$MEMBER_WRITE_LOCK_KEY_PREFIX$ROLLING_PAPER_ID:$FRIEND_USER_SEQ")
+        val lockHeld = CountDownLatch(1)
+
+        val results = ConcurrencyExecutor.run(
+            tasks = listOf(
+                {
+                    lock.lock()
+                    lockHeld.countDown()
+                    Thread.sleep(LOCK_HOLD_MILLIS)
+                    insertPendingInvitation()
+                    lock.unlock()
+                },
+                {
+                    lockHeld.await()
+                    rollingPaperFacade.joinRollingPaperByShareToken(
+                        tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+                        command = RollingPaperJoinCommand(
+                            shareToken = SHARE_TOKEN,
+                            password = null,
+                            joinedAt = JOINED_AT
+                        )
+                    )
+                }
+            )
+        )
+
+        assertAll(
+            { assertTrue(results.all { it.isSuccess }) },
+            { assertTrue(findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq).contains(FRIEND_USER_SEQ)) },
+            { assertEquals(ACCEPTED.name, findStatus()) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "나간 멤버가 초대를 수락하는 동안 함께 쓰기를 만든 사용자가 내보내면 CommonException이 발생하고 내보낸 상태가 유지된다.")
     fun removedWhileAcceptingInvitationTest() {
         insertRollingPaperMember(
