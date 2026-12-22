@@ -222,6 +222,11 @@ class RollingPaperCommandService(
         name = "rolling-paper-invitation-answer",
         keys = ["#invitationSeq"]
     )
+    @DistributedLock(
+        name = "rolling-paper-member-write",
+        keys = ["#rollingPaperId + ':' + #tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun joinRollingPaperByShareToken(
         tlUser: ThanksLetterUser,
         rollingPaperId: String,

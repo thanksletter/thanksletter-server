@@ -2,9 +2,8 @@ package com.thanksletter.app.core.image.scheduler
 
 import com.thanksletter.app.core.image.facade.ImageRetentionFacade
 import com.thanksletter.app.log
-import com.thanksletter.modules.lock.DistributedLock
+import com.thanksletter.modules.lock.exception.LockTypeException
 import java.time.Instant
-import java.util.concurrent.TimeUnit.MINUTES
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
@@ -18,14 +17,12 @@ class ImageRetentionScheduler(
         cron = "0 30 4 * * *",
         zone = "Asia/Seoul"
     )
-    @DistributedLock(
-        name = "image-retention",
-        keys = ["'all'"],
-        leaseTime = 30,
-        timeUnit = MINUTES
-    )
     fun deleteUnattachedImages() {
-        val count = imageRetentionFacade.deleteUnattachedImages(now = Instant.now())
-        log.info("연결되지 않은 사진 정리를 완료했습니다. 사진: {}", count)
+        try {
+            val count = imageRetentionFacade.deleteUnattachedImages(now = Instant.now())
+            log.info("연결되지 않은 사진 정리를 완료했습니다. 사진: {}", count)
+        } catch (_: LockTypeException) {
+            log.info("다른 서버가 연결되지 않은 사진 정리를 실행하고 있습니다.")
+        }
     }
 }
