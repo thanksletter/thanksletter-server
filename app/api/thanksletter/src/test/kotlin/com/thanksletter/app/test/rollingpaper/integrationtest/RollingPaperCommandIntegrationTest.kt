@@ -33,6 +33,7 @@ import com.thanksletter.modules.lock.LockExecutor
 import com.thanksletter.modules.lock.exception.LockTypeException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.MINT
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.GRID
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.RESTORABLE_DURATION
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
@@ -137,6 +138,27 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             { assertEquals(MINT.name, rollingPaper["background_color"]) },
             { assertEquals(GRID.name, rollingPaper["background_pattern"]) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "모든 배경 무늬는 선택한 배경 색과 함께 저장된다.")
+    fun backgroundPatternUpdateTest() {
+        insertRollingPaper(
+            rollingPaperId = ROLLING_PAPER_ID,
+            userSeq = OWNER_USER_SEQ,
+            deleted = false
+        )
+
+        val savedBackgrounds = RollingPaperBackgroundPattern.entries.map {
+            rollingPaperCommandService.updateRollingPaper(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                command = createCommand(rollingPaperId = ROLLING_PAPER_ID).copy(backgroundPattern = it)
+            )
+            val rollingPaper = findRollingPaperRow(rollingPaperId = ROLLING_PAPER_ID)
+            rollingPaper["background_color"] to rollingPaper["background_pattern"]
+        }
+
+        assertEquals(RollingPaperBackgroundPattern.entries.map { MINT.name to it.name }, savedBackgrounds)
     }
 
     @Test
