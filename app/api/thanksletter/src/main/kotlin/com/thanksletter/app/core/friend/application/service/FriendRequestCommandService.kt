@@ -22,6 +22,7 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQU
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.friend.entity.FriendJpaEntity
 import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestJpaEntity
 import com.thanksletter.storage.rdb.core.friend.repository.FriendCommandRepository
@@ -124,6 +125,10 @@ class FriendRequestCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #inviterUserSeq)"]
+    )
     override fun createFriendByInvitation(
         tlUser: ThanksLetterUser,
         inviterUserSeq: Long,
@@ -167,6 +172,11 @@ class FriendRequestCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #ownerUserSeq)"],
+        waitTime = 3
+    )
     override fun createFriendByShareLink(
         tlUser: ThanksLetterUser,
         ownerUserSeq: Long
@@ -244,8 +254,13 @@ class FriendRequestCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #requesterUserSeq)"]
+    )
     override fun acceptFriendRequest(
         tlUser: ThanksLetterUser,
+        requesterUserSeq: Long,
         friendRequestSeq: Long
     ) {
         val friendRequest = findPendingReceivedRequest(
@@ -277,8 +292,13 @@ class FriendRequestCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #requesterUserSeq)"]
+    )
     override fun declineFriendRequest(
         tlUser: ThanksLetterUser,
+        requesterUserSeq: Long,
         friendRequestSeq: Long
     ) {
         val friendRequest = findPendingReceivedRequest(

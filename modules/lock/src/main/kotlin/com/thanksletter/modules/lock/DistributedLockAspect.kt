@@ -28,35 +28,41 @@ class DistributedLockAspect(
         private const val LOCK_KEY_PREFIX = "lock"
         private val EXPRESSION_PARSER = SpelExpressionParser()
         private val PARAMETER_NAME_DISCOVERER = DefaultParameterNameDiscoverer()
-        private val HELD_LOCK_KEYS: ThreadLocal<List<String>> = ThreadLocal()
+        private val HELD_LOCK_KEYS: ThreadLocal<MutableSet<String>> = ThreadLocal()
     }
 
-    @Around(value = "@annotation(com.thanksletter.modules.lock.DistributedLock)")
+    @Around(value = "@annotation(com.thanksletter.modules.lock.DistributedLock) || @annotation(com.thanksletter.modules.lock.DistributedLocks)")
     fun executeWithDistributedLock(joinPoint: ProceedingJoinPoint): Any? {
         val method = (joinPoint.signature as MethodSignature).method
-        val distributedLock = method.getAnnotation(DistributedLock::class.java)
-        val lockKeys = createLockKeys(
-            joinPoint = joinPoint,
-            distributedLock = distributedLock
-        )
-        val heldLockKeys = HELD_LOCK_KEYS.get().orEmpty()
-        if (heldLockKeys.isEmpty()) {
-            HELD_LOCK_KEYS.remove()
-        } else {
-            check(value = heldLockKeys.containsAll(lockKeys)) { "중복 요청 방지 범위가 올바르지 않습니다." }
-            return joinPoint.proceed()
-        }
-        val locks = lockKeys.map { redissonClient.getLock(it) }
-        acquire(
-            locks = locks,
-            distributedLock = distributedLock
-        )
-        HELD_LOCK_KEYS.set(lockKeys)
+        val distributedLocks = method.getAnnotationsByType(DistributedLock::class.java)
+        val heldLockKeys = HELD_LOCK_KEYS.get() ?: mutableSetOf<String>().also { HELD_LOCK_KEYS.set(it) }
+        val acquiredLockKeys = mutableListOf<String>()
+        val acquiredLocks = mutableListOf<RLock>()
         try {
+            distributedLocks.forEach {
+                val lockKeys = createLockKeys(
+                    joinPoint = joinPoint,
+                    distributedLock = it
+                ).filterNot { lockKey -> heldLockKeys.contains(lockKey) }
+                if (lockKeys.isEmpty()) {
+                    return@forEach
+                }
+                val locks = lockKeys.map { lockKey -> redissonClient.getLock(lockKey) }
+                acquire(
+                    locks = locks,
+                    distributedLock = it
+                )
+                acquiredLockKeys.addAll(elements = lockKeys)
+                acquiredLocks.addAll(elements = locks)
+                heldLockKeys.addAll(elements = lockKeys)
+            }
             return joinPoint.proceed()
         } finally {
-            HELD_LOCK_KEYS.remove()
-            locks.forEach { release(lock = it) }
+            heldLockKeys.removeAll(elements = acquiredLockKeys.toSet())
+            if (heldLockKeys.isEmpty()) {
+                HELD_LOCK_KEYS.remove()
+            }
+            acquiredLocks.asReversed().forEach { release(lock = it) }
         }
     }
 
@@ -72,7 +78,7 @@ class DistributedLockAspect(
             PARAMETER_NAME_DISCOVERER
         )
         return distributedLock.keys
-            .map {
+            .mapNotNull {
                 createLockKey(
                     name = distributedLock.name,
                     keyExpression = it,
@@ -87,9 +93,8 @@ class DistributedLockAspect(
         name: String,
         keyExpression: String,
         context: EvaluationContext
-    ): String {
-        val keyValue = EXPRESSION_PARSER.parseExpression(keyExpression).getValue(context)
-        checkNotNull(value = keyValue) { "중복 요청 방지 키를 생성할 수 없습니다." }
+    ): String? {
+        val keyValue = EXPRESSION_PARSER.parseExpression(keyExpression).getValue(context) ?: return null
         return "$LOCK_KEY_PREFIX:$name:$keyValue"
     }
 

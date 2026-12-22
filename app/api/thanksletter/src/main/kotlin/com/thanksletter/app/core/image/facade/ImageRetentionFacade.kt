@@ -6,7 +6,9 @@ import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.FILE_STORAGE_UNAVAILABLE
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.domain.image.ImageUploadRetention
+import com.thanksletter.modules.lock.DistributedLock
 import java.time.Instant
+import java.util.concurrent.TimeUnit.MINUTES
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Propagation.NEVER
 import org.springframework.transaction.annotation.Transactional
@@ -24,6 +26,12 @@ class ImageRetentionFacade(
 
     // 선점 트랜잭션이 커밋된 다음에만 파일 저장소를 호출한다.
     @Transactional(propagation = NEVER)
+    @DistributedLock(
+        name = "image-retention",
+        keys = ["'all'"],
+        leaseTime = 30,
+        timeUnit = MINUTES
+    )
     fun deleteUnattachedImages(now: Instant): Int {
         val createdBefore = ImageUploadRetention.calculateUnattachedExpiredBefore(now = now)
         var afterSeq = 0L

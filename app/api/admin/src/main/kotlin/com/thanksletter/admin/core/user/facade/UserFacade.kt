@@ -15,9 +15,7 @@ import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_LOG
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.admin.core.user.exception.UserTypeException
 import com.thanksletter.admin.core.user.external.oauth.KakaoOAuthManager
-import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.token.ThanksLetterToken
-import com.thanksletter.modules.lock.LockExecutor
 import java.time.Instant
 import java.util.UUID
 import org.springframework.dao.DataIntegrityViolationException
@@ -29,12 +27,10 @@ class UserFacade(
     private val loginStateCommandService: LoginStateCommandService,
     private val userQueryService: UserQueryService,
     private val userCommandService: UserCommandService,
-    private val tokenCommandService: TokenCommandService,
-    private val lockExecutor: LockExecutor
+    private val tokenCommandService: TokenCommandService
 ) {
 
     companion object {
-        private const val SOCIAL_ACCOUNT_LOCK_KEY_PREFIX = "social-account"
         private const val USER_CREATE_MAX_ATTEMPTS = 3
     }
 
@@ -79,28 +75,24 @@ class UserFacade(
         if (userQueryService.existsDeletedUserBySocialAccount(socialAccount = socialUser.socialAccount)) {
             throw UserTypeException.from(codeAndMessage = WITHDRAWN_USER)
         }
-        return createUserWithLock(
+        return createUser(
             socialUser = socialUser,
             createdAt = createdAt
         )
     }
 
-    private fun createUserWithLock(
+    private fun createUser(
         socialUser: SocialUserDto,
         createdAt: Instant
     ): Long {
-        val socialAccount = socialUser.socialAccount
-        return lockExecutor.executeWithLock(key = createSocialAccountLockKey(socialAccount = socialAccount)) {
-            retryOnUidConflict {
-                userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialAccount)
-                    ?: userCommandService.createUser(
-                        command = UserCreateCommand(
-                            socialAccount = socialAccount,
-                            socialProfile = socialUser.socialProfile,
-                            createdAt = createdAt
-                        )
-                    )
-            }
+        return retryOnUidConflict {
+            userCommandService.createUserIfAbsent(
+                command = UserCreateCommand(
+                    socialAccount = socialUser.socialAccount,
+                    socialProfile = socialUser.socialProfile,
+                    createdAt = createdAt
+                )
+            )
         }
     }
 
@@ -116,9 +108,5 @@ class UserFacade(
                 attempt++
             }
         }
-    }
-
-    private fun createSocialAccountLockKey(socialAccount: SocialAccount): String {
-        return "$SOCIAL_ACCOUNT_LOCK_KEY_PREFIX:${socialAccount.providerCode()}:${socialAccount.subject}"
     }
 }

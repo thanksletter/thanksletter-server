@@ -29,7 +29,6 @@ import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.OPEN
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
-import com.thanksletter.modules.lock.LockExecutor
 import com.thanksletter.modules.lock.exception.LockTypeException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.MINT
@@ -56,6 +55,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.transaction.support.TransactionTemplate
@@ -72,7 +72,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         private const val JOIN_SHARE_TOKEN = "rpAbc12345xxxxxxxxxxxxxxxxxxxxxx"
         private const val JOIN_PASSWORD = "1234"
         private const val WRONG_JOIN_PASSWORD = "9999"
-        private const val JOIN_LOCK_KEY_PREFIX = "rolling-paper-join:"
+        private const val JOIN_LOCK_KEY_PREFIX = "lock:rolling-paper-join:"
         private const val CONCURRENT_REQUEST_COUNT = 5
         private const val CONCURRENT_ROUND_COUNT = 5
         private val JOINED_AT: Instant = Instant.parse("2026-12-21T12:00:00Z")
@@ -100,7 +100,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     private lateinit var passwordEncoder: PasswordEncoder
 
     @Autowired
-    private lateinit var lockExecutor: LockExecutor
+    private lateinit var redissonClient: RedissonClient
 
     @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
@@ -1088,6 +1088,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         val rollingPaperId = rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            invitationSeq = null,
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
                 password = null,
@@ -1118,6 +1120,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            invitationSeq = null,
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
                 password = JOIN_PASSWORD,
@@ -1151,6 +1155,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                invitationSeq = null,
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
                     password = WRONG_JOIN_PASSWORD,
@@ -1178,6 +1184,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                invitationSeq = null,
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
                     password = null,
@@ -1201,6 +1209,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                invitationSeq = null,
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
                     password = null,
@@ -1224,6 +1234,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                invitationSeq = null,
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
                     password = null,
@@ -1243,6 +1255,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         val rollingPaperId = rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            invitationSeq = null,
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
                 password = null,
@@ -1271,6 +1285,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            invitationSeq = null,
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
                 password = null,
@@ -1298,6 +1314,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                invitationSeq = null,
                 command = createJoinCommand(
                     password = null,
                     joinedAt = JOINED_AT
@@ -1326,6 +1344,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            invitationSeq = null,
             command = createJoinCommand(
                 password = null,
                 joinedAt = JOINED_AT
@@ -1442,6 +1462,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                invitationSeq = null,
                 command = createJoinCommand(
                     password = JOIN_PASSWORD,
                     joinedAt = JOINED_AT.plus(LOCK_DURATION).minusSeconds(1)
@@ -1463,6 +1485,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            invitationSeq = null,
             command = createJoinCommand(
                 password = JOIN_PASSWORD,
                 joinedAt = JOINED_AT.plus(LOCK_DURATION)
@@ -1480,6 +1504,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            invitationSeq = null,
             command = createJoinCommand(
                 password = JOIN_PASSWORD,
                 joinedAt = JOINED_AT
@@ -1498,6 +1524,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = ROLLING_PAPER_ID,
+            invitationSeq = null,
             command = createJoinCommand(
                 password = JOIN_PASSWORD,
                 joinedAt = JOINED_AT
@@ -1520,6 +1548,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = ROLLING_PAPER_ID,
+                invitationSeq = null,
                 command = createJoinCommand(
                     password = null,
                     joinedAt = JOINED_AT
@@ -1573,17 +1603,26 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperId = ROLLING_PAPER_ID
         )
 
-        lockExecutor.executeWithLockWithoutWait(key = "$JOIN_LOCK_KEY_PREFIX$OTHER_USER_SEQ:$ROLLING_PAPER_ID") {
-            assertThrows<LockTypeException> {
-                rollingPaperFacade.joinRollingPaperByShareToken(
-                    tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-                    command = createJoinCommand(
-                        password = JOIN_PASSWORD,
-                        joinedAt = JOINED_AT
-                    ).copy(shareToken = shareToken)
-                )
-            }
+        val lock = redissonClient.getLock("$JOIN_LOCK_KEY_PREFIX$OTHER_USER_SEQ:$ROLLING_PAPER_ID")
+        lock.lock()
+
+        val result = try {
+            CompletableFuture.supplyAsync {
+                runCatching {
+                    rollingPaperFacade.joinRollingPaperByShareToken(
+                        tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                        command = createJoinCommand(
+                            password = JOIN_PASSWORD,
+                            joinedAt = JOINED_AT
+                        ).copy(shareToken = shareToken)
+                    )
+                }
+            }.get()
+        } finally {
+            lock.unlock()
         }
+
+        assertTrue(result.exceptionOrNull() is LockTypeException)
     }
 
     @Test
@@ -1649,6 +1688,8 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = userSeq),
+                rollingPaperId = ROLLING_PAPER_ID,
+                invitationSeq = null,
                 command = createJoinCommand(
                     password = WRONG_JOIN_PASSWORD,
                     joinedAt = JOINED_AT

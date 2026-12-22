@@ -2,6 +2,7 @@ package com.thanksletter.app.core.friend.application.service
 
 import com.thanksletter.app.core.friend.application.FriendInvitationCommandUseCase
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.friend.entity.FriendInvitationJpaEntity
 import com.thanksletter.storage.rdb.core.friend.entity.FriendInvitationJpaEntity.Companion.TOKEN_LENGTH
 import com.thanksletter.storage.rdb.core.friend.repository.FriendInvitationCommandRepository
@@ -22,6 +23,10 @@ class FriendInvitationCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "friend-invitation",
+        keys = ["#tlUser.userSeq"]
+    )
     override fun issueFriendInvitation(tlUser: ThanksLetterUser): String {
         val friendInvitation = friendInvitationQueryRepository.findActiveByInviterUserSeq(inviterUserSeq = tlUser.userSeq)
         if (friendInvitation != null) {

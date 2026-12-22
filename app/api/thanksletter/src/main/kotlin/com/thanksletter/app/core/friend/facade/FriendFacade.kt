@@ -15,7 +15,7 @@ import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
 import com.thanksletter.app.core.shorturl.application.command.ShortUrlCreateCommand
 import com.thanksletter.domain.shorturl.ShortUrlTargetType.FRIEND_INVITATION
 import com.thanksletter.modules.auth.user.ThanksLetterUser
-import com.thanksletter.modules.lock.LockExecutor
+import com.thanksletter.modules.lock.DistributedLock
 import org.springframework.stereotype.Component
 
 @Component
@@ -25,109 +25,91 @@ class FriendFacade(
     private val friendCommandService: FriendCommandUseCase,
     private val friendInvitationCommandService: FriendInvitationCommandUseCase,
     private val friendInvitationQueryService: FriendInvitationQueryUseCase,
-    private val shortUrlCommandService: ShortUrlCommandUseCase,
-    private val lockExecutor: LockExecutor
+    private val shortUrlCommandService: ShortUrlCommandUseCase
 ) {
 
-    companion object {
-        private const val FRIEND_INVITATION_LOCK_KEY_PREFIX = "friend-invitation"
-    }
-
+    @DistributedLock(
+        name = "friend",
+        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.receiverUserSeq)"]
+    )
     fun createFriendRequest(
         tlUser: ThanksLetterUser,
         command: FriendRequestCreateCommand
     ): FriendRequestResult {
-        val lockKey = FriendLockKeyGenerator.generate(
-            source = tlUser.userSeq,
-            target = command.receiverUserSeq
+        return friendRequestCommandService.createFriendRequest(
+            tlUser = tlUser,
+            command = command
         )
-        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            friendRequestCommandService.createFriendRequest(
-                tlUser = tlUser,
-                command = command
-            )
-        }
     }
 
     fun acceptFriendRequest(
         tlUser: ThanksLetterUser,
         friendRequestSeq: Long
     ) {
-        val lockKey = createFriendRequestLockKey(friendRequestSeq = friendRequestSeq)
-        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            friendRequestCommandService.acceptFriendRequest(
-                tlUser = tlUser,
-                friendRequestSeq = friendRequestSeq
-            )
-        }
+        val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
+        friendRequestCommandService.acceptFriendRequest(
+            tlUser = tlUser,
+            requesterUserSeq = friendRequest.requesterUserSeq,
+            friendRequestSeq = friendRequestSeq
+        )
     }
 
     fun declineFriendRequest(
         tlUser: ThanksLetterUser,
         friendRequestSeq: Long
     ) {
-        val lockKey = createFriendRequestLockKey(friendRequestSeq = friendRequestSeq)
-        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            friendRequestCommandService.declineFriendRequest(
-                tlUser = tlUser,
-                friendRequestSeq = friendRequestSeq
-            )
-        }
+        val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
+        friendRequestCommandService.declineFriendRequest(
+            tlUser = tlUser,
+            requesterUserSeq = friendRequest.requesterUserSeq,
+            friendRequestSeq = friendRequestSeq
+        )
     }
 
+    @DistributedLock(
+        name = "friend",
+        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.friendUserSeq)"]
+    )
     fun deleteFriend(
         tlUser: ThanksLetterUser,
         command: FriendDeleteCommand
     ) {
-        val lockKey = FriendLockKeyGenerator.generate(
-            source = tlUser.userSeq,
-            target = command.friendUserSeq
+        friendCommandService.deleteFriend(
+            tlUser = tlUser,
+            command = command
         )
-        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            friendCommandService.deleteFriend(
-                tlUser = tlUser,
-                command = command
-            )
-        }
     }
 
+    @DistributedLock(
+        name = "friend",
+        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.friendUserSeq)"]
+    )
     fun updateFriendMemo(
         tlUser: ThanksLetterUser,
         command: FriendMemoUpdateCommand
     ) {
-        val lockKey = FriendLockKeyGenerator.generate(
-            source = tlUser.userSeq,
-            target = command.friendUserSeq
+        friendCommandService.updateFriendMemo(
+            tlUser = tlUser,
+            command = command
         )
-        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            friendCommandService.updateFriendMemo(
-                tlUser = tlUser,
-                command = command
-            )
-        }
     }
 
+    @DistributedLock(
+        name = "friend",
+        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #friendUserSeq)"]
+    )
     fun deleteFriendMemoByFriendUserSeq(
         tlUser: ThanksLetterUser,
         friendUserSeq: Long
     ) {
-        val lockKey = FriendLockKeyGenerator.generate(
-            source = tlUser.userSeq,
-            target = friendUserSeq
+        friendCommandService.deleteFriendMemoByFriendUserSeq(
+            tlUser = tlUser,
+            friendUserSeq = friendUserSeq
         )
-        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            friendCommandService.deleteFriendMemoByFriendUserSeq(
-                tlUser = tlUser,
-                friendUserSeq = friendUserSeq
-            )
-        }
     }
 
     fun issueFriendInvitation(tlUser: ThanksLetterUser): FriendInvitationDto {
-        val lockKey = "$FRIEND_INVITATION_LOCK_KEY_PREFIX:${tlUser.userSeq}"
-        val token = lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            friendInvitationCommandService.issueFriendInvitation(tlUser = tlUser)
-        }
+        val token = friendInvitationCommandService.issueFriendInvitation(tlUser = tlUser)
         val shortUrl = shortUrlCommandService.createShortUrl(
             command = ShortUrlCreateCommand(
                 targetType = FRIEND_INVITATION,
@@ -148,24 +130,10 @@ class FriendFacade(
             tlUser = tlUser,
             token = command.token
         )
-        val lockKey = FriendLockKeyGenerator.generate(
-            source = tlUser.userSeq,
-            target = inviterUserSeq
-        )
-        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            friendRequestCommandService.createFriendByInvitation(
-                tlUser = tlUser,
-                inviterUserSeq = inviterUserSeq,
-                requestedAt = command.requestedAt
-            )
-        }
-    }
-
-    private fun createFriendRequestLockKey(friendRequestSeq: Long): String {
-        val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
-        return FriendLockKeyGenerator.generate(
-            source = friendRequest.requesterUserSeq,
-            target = friendRequest.receiverUserSeq
+        return friendRequestCommandService.createFriendByInvitation(
+            tlUser = tlUser,
+            inviterUserSeq = inviterUserSeq,
+            requestedAt = command.requestedAt
         )
     }
 }

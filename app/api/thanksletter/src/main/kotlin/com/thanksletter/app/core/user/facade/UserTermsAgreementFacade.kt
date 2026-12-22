@@ -4,39 +4,37 @@ import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
-import com.thanksletter.modules.lock.LockExecutor
+import com.thanksletter.modules.lock.DistributedLock
 import org.springframework.stereotype.Component
 
 @Component
 class UserTermsAgreementFacade(
     private val userCommandService: UserCommandUseCase,
-    private val tokenCommandService: TokenCommandUseCase,
-    private val lockExecutor: LockExecutor
+    private val tokenCommandService: TokenCommandUseCase
 ) {
 
-    companion object {
-        private const val TERMS_AGREEMENT_LOCK_KEY_PREFIX = "terms-agreement"
-        private const val ROLLING_PAPER_CREATE_LOCK_KEY_PREFIX = "rolling-paper-create"
-    }
-
+    @DistributedLock(
+        name = "terms-agreement",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     fun agreeTerms(
         tlUser: ThanksLetterUser,
         command: UserTermsAgreementCreateCommand
     ) {
-        lockExecutor.executeWithLock(key = "$TERMS_AGREEMENT_LOCK_KEY_PREFIX:${tlUser.userSeq}") {
-            lockExecutor.executeWithLock(key = "$ROLLING_PAPER_CREATE_LOCK_KEY_PREFIX:${tlUser.userSeq}") {
-                userCommandService.agreeTerms(
-                    tlUser = tlUser,
-                    command = command
-                )
-            }
-        }
+        userCommandService.agreeTerms(
+            tlUser = tlUser,
+            command = command
+        )
     }
 
+    @DistributedLock(
+        name = "terms-agreement",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     fun cancelSignUp(tlUser: ThanksLetterUser) {
-        lockExecutor.executeWithLock(key = "$TERMS_AGREEMENT_LOCK_KEY_PREFIX:${tlUser.userSeq}") {
-            userCommandService.cancelSignUp(tlUser = tlUser)
-        }
+        userCommandService.cancelSignUp(tlUser = tlUser)
         tokenCommandService.deleteAllLoginSessionsByUserSeq(userSeq = tlUser.userSeq)
     }
 }

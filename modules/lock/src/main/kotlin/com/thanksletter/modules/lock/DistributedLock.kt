@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit.SECONDS
 
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.RUNTIME)
+@JvmRepeatable(value = DistributedLocks::class)
 annotation class DistributedLock(
     val name: String,
     val keys: Array<String>,

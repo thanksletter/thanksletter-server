@@ -14,8 +14,7 @@ import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.lock.exception.LockTypeException
-import com.thanksletter.storage.memory.core.lock.LockCommandRepository
-import java.time.Duration
+import java.util.concurrent.CompletableFuture
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -23,6 +22,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
+import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
 
 @DisplayName(value = "[IntegrationTest] 약관 동의와 가입 취소 통합 테스트")
@@ -32,9 +32,7 @@ internal class UserTermsAgreementFacadeIntegrationTest : DatabaseTestBase() {
         private const val USER_SEQ = 1L
         private const val OTHER_USER_SEQ = 2L
         private const val CONCURRENT_AGREEMENT_COUNT = 3
-        private const val ROLLING_PAPER_CREATE_LOCK_KEY = "rolling-paper-create:$USER_SEQ"
-        private const val LOCK_TOKEN = "other-request"
-        private val LOCK_EXPIRATION: Duration = Duration.ofSeconds(30)
+        private const val ROLLING_PAPER_CREATE_LOCK_KEY = "lock:rolling-paper-create:$USER_SEQ"
         private val ALL_TERMS_AGREEMENT_COMMAND = UserTermsAgreementCreateCommand(termsCodes = setOf(SERVICE, PRIVACY))
     }
 
@@ -45,7 +43,7 @@ internal class UserTermsAgreementFacadeIntegrationTest : DatabaseTestBase() {
     private lateinit var tokenCommandService: TokenCommandUseCase
 
     @Autowired
-    private lateinit var lockCommandRepository: LockCommandRepository
+    private lateinit var redissonClient: RedissonClient
 
     @Autowired
     private lateinit var tokenQueryService: TokenQueryUseCase
@@ -282,27 +280,24 @@ internal class UserTermsAgreementFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "나에게 받기 롤링 페이퍼를 생성할 수 없으면 약관 동의 기록도 저장하지 않는다.")
     fun personalRollingPaperCreationFailureTest() {
-        lockCommandRepository.acquire(
-            key = ROLLING_PAPER_CREATE_LOCK_KEY,
-            lockToken = LOCK_TOKEN,
-            expiration = LOCK_EXPIRATION
-        )
+        val lock = redissonClient.getLock(ROLLING_PAPER_CREATE_LOCK_KEY)
+        lock.lock()
 
-        try {
-            assertThrows<LockTypeException> {
-                userTermsAgreementFacade.agreeTerms(
-                    tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-                    command = ALL_TERMS_AGREEMENT_COMMAND
-                )
-            }
+        val result = try {
+            CompletableFuture.supplyAsync {
+                runCatching {
+                    userTermsAgreementFacade.agreeTerms(
+                        tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                        command = ALL_TERMS_AGREEMENT_COMMAND
+                    )
+                }
+            }.get()
         } finally {
-            lockCommandRepository.releaseByKeyAndLockToken(
-                key = ROLLING_PAPER_CREATE_LOCK_KEY,
-                lockToken = LOCK_TOKEN
-            )
+            lock.unlock()
         }
 
         assertAll(
+            { assertTrue(result.exceptionOrNull() is LockTypeException) },
             { assertTrue(findUserTermsAgreementRows(userSeq = USER_SEQ).isEmpty()) },
             { assertTrue(findPersonalRollingPaperRows(userSeq = USER_SEQ).isEmpty()) }
         )

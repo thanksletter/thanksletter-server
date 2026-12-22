@@ -35,6 +35,7 @@ internal class DistributedLockAspectIntegrationTest {
         private const val THIRD_KEY = "3"
         private const val FIRST_LOCK_NAME = "lock:test:1"
         private const val SECOND_LOCK_NAME = "lock:test:2"
+        private const val OTHER_SECOND_LOCK_NAME = "lock:other:2"
         private const val TASK_MILLIS = 300L
         private const val LATCH_TIMEOUT_SECONDS = 5L
 
@@ -257,18 +258,107 @@ internal class DistributedLockAspectIntegrationTest {
     }
 
     @Test
-    @DisplayName(value = "락을 획득한 실행 안에서 다른 키로 다시 실행하면 IllegalStateException이 발생하고 바깥 락도 해제한다.")
+    @DisplayName(value = "락을 획득한 실행 안에서 다른 키로 실행하면 두 락을 모두 획득한 채로 실행한다.")
     fun nestedDifferentKeyExecutionTest() {
-        assertThrows<IllegalStateException> {
-            distributedLockTestService.executeWithoutWait(key = FIRST_KEY) {
-                distributedLockTestService.executeWithoutWait(key = SECOND_KEY) { }
+        var firstLocked = false
+        var secondLocked = false
+
+        distributedLockTestService.executeWithoutWait(key = FIRST_KEY) {
+            distributedLockTestService.executeWithoutWait(key = SECOND_KEY) {
+                firstLocked = redissonClient.getLock(FIRST_LOCK_NAME).isLocked
+                secondLocked = redissonClient.getLock(SECOND_LOCK_NAME).isLocked
             }
         }
 
         assertAll(
-            { assertFalse(redissonClient.getLock(FIRST_LOCK_NAME).isLocked) },
-            { assertFalse(redissonClient.getLock(SECOND_LOCK_NAME).isLocked) }
+            { assertTrue(firstLocked) },
+            { assertTrue(secondLocked) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "안쪽 실행이 완료되면 안쪽에서 획득한 락만 해제한다.")
+    fun nestedInnerLockReleaseTest() {
+        var firstLocked = false
+        var secondLocked = true
+
+        distributedLockTestService.executeWithoutWait(key = FIRST_KEY) {
+            distributedLockTestService.executeWithoutWait(key = SECOND_KEY) { }
+            firstLocked = redissonClient.getLock(FIRST_LOCK_NAME).isLocked
+            secondLocked = redissonClient.getLock(SECOND_LOCK_NAME).isLocked
+        }
+
+        assertAll(
+            { assertTrue(firstLocked) },
+            { assertFalse(secondLocked) },
+            { assertFalse(redissonClient.getLock(FIRST_LOCK_NAME).isLocked) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "안쪽 락을 다른 실행이 획득하고 있으면 LockTypeException이 발생하고 바깥 락도 해제한다.")
+    fun nestedLockFailureReleaseTest() {
+        val started = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val holder = Thread {
+            distributedLockTestService.executeWithoutWait(key = SECOND_KEY) {
+                started.countDown()
+                finished.await(
+                    LATCH_TIMEOUT_SECONDS,
+                    SECONDS
+                )
+            }
+        }
+        holder.start()
+        started.await(
+            LATCH_TIMEOUT_SECONDS,
+            SECONDS
+        )
+
+        assertThrows<LockTypeException> {
+            distributedLockTestService.executeWithoutWait(key = FIRST_KEY) {
+                distributedLockTestService.executeWithoutWait(key = SECOND_KEY) { }
+            }
+        }
+        val firstLocked = redissonClient.getLock(FIRST_LOCK_NAME).isLocked
+
+        finished.countDown()
+        holder.join()
+        assertFalse(firstLocked)
+    }
+
+    @Test
+    @DisplayName(value = "한 메소드에 붙인 이름이 다른 락을 모두 획득한 채로 실행한다.")
+    fun namedLocksExecutionTest() {
+        var firstLocked = false
+        var otherLocked = false
+
+        distributedLockTestService.executeWithNamedLocks(
+            firstKey = FIRST_KEY,
+            secondKey = SECOND_KEY
+        ) {
+            firstLocked = redissonClient.getLock(FIRST_LOCK_NAME).isLocked
+            otherLocked = redissonClient.getLock(OTHER_SECOND_LOCK_NAME).isLocked
+        }
+
+        assertAll(
+            { assertTrue(firstLocked) },
+            { assertTrue(otherLocked) },
+            { assertFalse(redissonClient.getLock(FIRST_LOCK_NAME).isLocked) },
+            { assertFalse(redissonClient.getLock(OTHER_SECOND_LOCK_NAME).isLocked) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "키 값이 null이면 락을 획득하지 않고 실행한다.")
+    fun nullKeyExecutionTest() {
+        var lockCount = -1
+
+        distributedLockTestService.executeWithNullableKey(key = null) {
+            lockCount = redissonClient.keys.count().toInt()
+        }
+
+        assertEquals(0, lockCount)
     }
 
     @Test

@@ -431,6 +431,7 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 command = GuestNoteTransferCommand(
                     guestNoteSeq = sent.guestNoteSeq,
+                    senderUserSeq = SENDER_USER_SEQ,
                     verifiedPasswordHash = verifiedPasswordHash,
                     acceptedAt = SENT_AT
                 )

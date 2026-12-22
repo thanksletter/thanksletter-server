@@ -57,6 +57,11 @@ class UserCommandService(
     }
 
     @Transactional(timeout = USER_CREATE_TIMEOUT_SECONDS)
+    @DistributedLock(
+        name = "social-account",
+        keys = ["#command.providerCode() + ':' + #command.providerSubject()"],
+        waitTime = 3
+    )
     override fun createUserIfAbsent(command: UserCreateCommand): Long {
         val existingUser = userQueryRepository.findActiveByProviderAndProviderSubject(
             provider = command.providerCode(),
@@ -247,6 +252,11 @@ class UserCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-create",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
     override fun agreeTerms(
         tlUser: ThanksLetterUser,
         command: UserTermsAgreementCreateCommand

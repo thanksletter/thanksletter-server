@@ -50,12 +50,17 @@ class RollingPaperInvitationCommandService(
 
     @Transactional
     @DistributedLock(
+        name = "rolling-paper-invitation-answer",
+        keys = ["#invitationSeq"]
+    )
+    @DistributedLock(
         name = "rolling-paper-member-write",
         keys = ["#command.rollingPaperId + ':' + #command.inviteeUserSeq"],
         waitTime = 3
     )
     override fun createRollingPaperInvitation(
         tlUser: ThanksLetterUser,
+        invitationSeq: Long?,
         command: RollingPaperInvitationCreateCommand
     ): Long {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
@@ -135,6 +140,10 @@ class RollingPaperInvitationCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-invitation-answer",
+        keys = ["#invitationSeq"]
+    )
     override fun acceptRollingPaperInvitation(
         tlUser: ThanksLetterUser,
         invitationSeq: Long
@@ -176,6 +185,10 @@ class RollingPaperInvitationCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-invitation-answer",
+        keys = ["#invitationSeq"]
+    )
     override fun declineRollingPaperInvitation(
         tlUser: ThanksLetterUser,
         invitationSeq: Long
@@ -210,6 +223,10 @@ class RollingPaperInvitationCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-invitation-answer",
+        keys = ["#invitationSeq"]
+    )
     override fun cancelRollingPaperInvitation(
         tlUser: ThanksLetterUser,
         rollingPaperId: String,

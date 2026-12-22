@@ -84,6 +84,33 @@ class DistributedLockTestService {
         return task()
     }
 
+    @DistributedLock(
+        name = "test",
+        keys = ["#key"]
+    )
+    fun <T> executeWithNullableKey(
+        key: String?,
+        task: () -> T
+    ): T {
+        return task()
+    }
+
+    @DistributedLock(
+        name = "test",
+        keys = ["#firstKey"]
+    )
+    @DistributedLock(
+        name = "other",
+        keys = ["#secondKey"]
+    )
+    fun <T> executeWithNamedLocks(
+        firstKey: String,
+        secondKey: String,
+        task: () -> T
+    ): T {
+        return task()
+    }
+
     @Transactional
     @DistributedLock(
         name = "test",
