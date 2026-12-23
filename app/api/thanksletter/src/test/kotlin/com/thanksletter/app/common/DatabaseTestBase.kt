@@ -666,9 +666,17 @@ abstract class DatabaseTestBase {
         )
     }
 
+    protected fun findUserPaperShareSeen(userSeq: Long): Boolean {
+        return jdbcTemplate.queryForObject(
+            "SELECT paper_share_seen FROM user WHERE seq = ?",
+            Boolean::class.java,
+            userSeq
+        )
+    }
+
     protected fun updateUserPaperGuideSeen(userSeq: Long) {
         jdbcTemplate.update(
-            "UPDATE user SET paper_welcome_seen = TRUE, paper_coach_seen = TRUE WHERE seq = ?",
+            "UPDATE user SET paper_welcome_seen = TRUE, paper_coach_seen = TRUE, paper_share_seen = TRUE WHERE seq = ?",
             userSeq
         )
     }

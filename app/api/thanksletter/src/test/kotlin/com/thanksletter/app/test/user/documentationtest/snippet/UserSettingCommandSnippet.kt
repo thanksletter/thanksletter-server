@@ -32,9 +32,9 @@ object UserSettingCommandSnippet {
     )
 
     private const val PAPER_GUIDE_SUMMARY = "롤링 페이퍼 안내 확인 API"
-    private const val PAPER_GUIDE_DESCRIPTION = "롤링 페이퍼에 처음 들어왔을 때 보여 주는 안내를 확인했다고 저장합니다. 이미 확인한 안내를 다시 보내도 204를 응답하며, 저장한 확인 여부는 내 정보 조회의 paperWelcomeSeen, paperCoachSeen 으로 응답합니다."
+    private const val PAPER_GUIDE_DESCRIPTION = "롤링 페이퍼에 처음 들어왔을 때 보여 주는 안내를 확인했다고 저장합니다. 이미 확인한 안내를 다시 보내도 204를 응답하며, 저장한 확인 여부는 내 정보 조회의 paperWelcomeSeen, paperCoachSeen, paperShareSeen 으로 응답합니다."
     private val PAPER_GUIDE_REQUEST_FIELDS: List<FieldDescriptor> = listOf(
-        fieldWithPath("guide").description("확인한 안내 종류 (WELCOME: 빈 롤링 페이퍼 환영 안내, COACH: 포스트잇 붙이기 안내)")
+        fieldWithPath("guide").description("확인한 안내 종류 (WELCOME: 빈 롤링 페이퍼 환영 안내, COACH: 포스트잇 붙이기 안내, SHARE: 공유 권유 안내)")
     )
 
     private const val NICKNAME_SUMMARY = "닉네임 변경 API"

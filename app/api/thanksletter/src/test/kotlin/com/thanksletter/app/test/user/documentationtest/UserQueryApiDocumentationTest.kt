@@ -56,6 +56,7 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
             statusMessage = "요즘 감사한 일이 많아요",
             paperWelcomeSeen = true,
             paperCoachSeen = false,
+            paperShareSeen = true,
             joinedAt = LocalDateTime.of(2026, 12, 1, 9, 0)
         )
     }
@@ -76,6 +77,7 @@ internal class UserQueryApiDocumentationTest : DocumentationTestBase() {
             .andExpect(jsonPath("$.data.joinedAt").value("2026-12-01T09:00:00Z"))
             .andExpect(jsonPath("$.data.paperWelcomeSeen").value(true))
             .andExpect(jsonPath("$.data.paperCoachSeen").value(false))
+            .andExpect(jsonPath("$.data.paperShareSeen").value(true))
             .andDo(createUserProfileHandler(identifier = IDENTIFIER))
     }
 

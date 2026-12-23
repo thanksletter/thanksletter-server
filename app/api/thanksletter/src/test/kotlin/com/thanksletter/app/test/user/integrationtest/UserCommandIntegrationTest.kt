@@ -10,6 +10,7 @@ import com.thanksletter.app.core.user.application.command.UserStatusMessageUpdat
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.domain.user.PaperGuide.COACH
+import com.thanksletter.domain.user.PaperGuide.SHARE
 import com.thanksletter.domain.user.PaperGuide.WELCOME
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
@@ -206,7 +207,8 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
     fun defaultPaperGuideSeenTest() {
         assertAll(
             { assertFalse(findUserPaperWelcomeSeen(userSeq = USER_SEQ)) },
-            { assertFalse(findUserPaperCoachSeen(userSeq = USER_SEQ)) }
+            { assertFalse(findUserPaperCoachSeen(userSeq = USER_SEQ)) },
+            { assertFalse(findUserPaperShareSeen(userSeq = USER_SEQ)) }
         )
     }
 
@@ -220,7 +222,8 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertTrue(findUserPaperWelcomeSeen(userSeq = USER_SEQ)) },
-            { assertFalse(findUserPaperCoachSeen(userSeq = USER_SEQ)) }
+            { assertFalse(findUserPaperCoachSeen(userSeq = USER_SEQ)) },
+            { assertFalse(findUserPaperShareSeen(userSeq = USER_SEQ)) }
         )
     }
 
@@ -234,7 +237,23 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertFalse(findUserPaperWelcomeSeen(userSeq = USER_SEQ)) },
-            { assertTrue(findUserPaperCoachSeen(userSeq = USER_SEQ)) }
+            { assertTrue(findUserPaperCoachSeen(userSeq = USER_SEQ)) },
+            { assertFalse(findUserPaperShareSeen(userSeq = USER_SEQ)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "공유 권유 안내를 확인하면 공유 권유 안내만 확인한 상태로 저장된다.")
+    fun paperShareGuideSeenTest() {
+        userCommandService.updatePaperGuide(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = UserPaperGuideUpdateCommand(guide = SHARE)
+        )
+
+        assertAll(
+            { assertFalse(findUserPaperWelcomeSeen(userSeq = USER_SEQ)) },
+            { assertFalse(findUserPaperCoachSeen(userSeq = USER_SEQ)) },
+            { assertTrue(findUserPaperShareSeen(userSeq = USER_SEQ)) }
         )
     }
 
@@ -250,7 +269,8 @@ internal class UserCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertTrue(findUserPaperWelcomeSeen(userSeq = USER_SEQ)) },
-            { assertTrue(findUserPaperCoachSeen(userSeq = USER_SEQ)) }
+            { assertTrue(findUserPaperCoachSeen(userSeq = USER_SEQ)) },
+            { assertTrue(findUserPaperShareSeen(userSeq = USER_SEQ)) }
         )
     }
 
