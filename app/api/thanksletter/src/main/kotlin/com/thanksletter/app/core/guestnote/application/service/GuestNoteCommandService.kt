@@ -147,6 +147,7 @@ class GuestNoteCommandService(
                 recipientUserSeq = recipientUserSeq
             )
         }
+        val claimedGuestNote = findGuestNoteByGuestNoteSeq(guestNoteSeq = guestNoteSeq)
         friendRequestCommandService.createFriendDirectly(
             tlUser = tlUser,
             targetUserSeq = guestNote.senderUserSeq
@@ -155,8 +156,8 @@ class GuestNoteCommandService(
             command = NoteGuestNoteCreateCommand(
                 senderUserSeq = guestNote.senderUserSeq,
                 recipientUserSeq = recipientUserSeq,
-                content = guestNote.content,
-                signature = guestNote.signature,
+                content = claimedGuestNote.content,
+                signature = claimedGuestNote.signature,
                 sentAt = guestNote.sentAt.toInstant(UTC)
             )
         )
@@ -216,7 +217,7 @@ class GuestNoteCommandService(
                 draftId = command.draftId,
                 content = command.content,
                 signature = command.signature,
-                passwordHash = passwordEncoder.encode(command.password),
+                passwordHash = command.password?.let { passwordEncoder.encode(it) },
                 linkToken = generateLinkToken(),
                 expiresAt = LocalDateTime.ofInstant(expiresAt, UTC)
             )
@@ -240,7 +241,7 @@ class GuestNoteCommandService(
             guestNoteSeq = guestNoteSeq,
             content = command.content,
             signature = command.signature,
-            passwordHash = passwordEncoder.encode(command.password),
+            passwordHash = command.password?.let { passwordEncoder.encode(it) },
             changedAt = LocalDateTime.ofInstant(changedAt, UTC)
         )
         if (changed == 0L) {

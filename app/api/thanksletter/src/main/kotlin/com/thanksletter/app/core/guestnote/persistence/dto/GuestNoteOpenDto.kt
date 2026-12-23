@@ -8,7 +8,7 @@ data class GuestNoteOpenDto(
     val senderNickname: String?,
     val content: String,
     val signature: String,
-    val passwordHash: String,
+    val passwordHash: String?,
     val failedAttemptCount: Int,
     val lockedUntil: LocalDateTime?,
     val sentAt: LocalDateTime,

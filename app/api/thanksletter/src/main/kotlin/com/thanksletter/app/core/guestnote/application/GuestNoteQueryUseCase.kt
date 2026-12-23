@@ -12,7 +12,7 @@ interface GuestNoteQueryUseCase {
 
     fun existsGuestNoteByGuestNoteSeqAndPasswordHash(
         guestNoteSeq: Long,
-        passwordHash: String
+        passwordHash: String?
     ): Boolean
 
     fun findGuestNotePreviewByLinkToken(

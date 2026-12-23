@@ -4,6 +4,6 @@ import java.time.Instant
 
 data class GuestNoteAcceptCommand(
     val linkToken: String,
-    val password: String,
+    val password: String?,
     val acceptedAt: Instant
 )

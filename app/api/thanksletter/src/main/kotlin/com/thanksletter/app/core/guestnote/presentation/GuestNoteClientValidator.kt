@@ -65,7 +65,7 @@ class GuestNoteClientValidator(
                 detailMessage = SIGNATURE_TOO_LONG_MESSAGE
             )
         }
-        val password = validatePassword(password = request.password)
+        val password = request.password?.let { validatePassword(password = it) }
         val fileIds = PhotoFileIdsValidator.validateFileIds(fileIds = request.fileIds)
         return GuestNoteSendCommand(
             content = content,
@@ -83,7 +83,7 @@ class GuestNoteClientValidator(
         openedAt: Instant
     ): GuestNoteOpenCommand {
         validateLinkToken(linkToken = linkToken)
-        val password = validatePassword(password = request.password)
+        val password = request.password?.let { validatePassword(password = it) }
         return GuestNoteOpenCommand(
             linkToken = linkToken,
             password = password,
@@ -97,7 +97,7 @@ class GuestNoteClientValidator(
         acceptedAt: Instant
     ): GuestNoteAcceptCommand {
         validateLinkToken(linkToken = linkToken)
-        val password = validatePassword(password = request.password)
+        val password = request.password?.let { validatePassword(password = it) }
         return GuestNoteAcceptCommand(
             linkToken = linkToken,
             password = password,
@@ -114,8 +114,8 @@ class GuestNoteClientValidator(
         }
     }
 
-    private fun validatePassword(password: String?): String {
-        if (password.isNullOrEmpty()) {
+    private fun validatePassword(password: String): String {
+        if (password.isEmpty()) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = PASSWORD_EMPTY_MESSAGE

@@ -10,7 +10,7 @@ interface GuestNoteCommandRepository {
         guestNoteSeq: Long,
         content: String,
         signature: String,
-        passwordHash: String,
+        passwordHash: String?,
         changedAt: LocalDateTime
     ): Long
 
@@ -34,7 +34,7 @@ interface GuestNoteCommandRepository {
     fun claimByGuestNoteSeqAndPasswordHash(
         guestNoteSeq: Long,
         acceptedUserSeq: Long,
-        passwordHash: String,
+        passwordHash: String?,
         acceptedAt: LocalDateTime
     ): Long
 

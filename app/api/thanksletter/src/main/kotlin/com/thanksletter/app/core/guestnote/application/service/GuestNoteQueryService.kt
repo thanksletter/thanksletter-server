@@ -53,7 +53,7 @@ class GuestNoteQueryService(
     @Transactional(readOnly = true)
     override fun existsGuestNoteByGuestNoteSeqAndPasswordHash(
         guestNoteSeq: Long,
-        passwordHash: String
+        passwordHash: String?
     ): Boolean {
         return guestNoteQueryRepository.existsByGuestNoteSeqAndPasswordHash(
             guestNoteSeq = guestNoteSeq,
