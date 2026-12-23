@@ -8,6 +8,7 @@ import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
 import com.thanksletter.domain.notification.NotificationType.ROLLING_PAPER_INVITED
 import com.thanksletter.domain.user.PaperGuide
 import com.thanksletter.domain.user.PaperGuide.COACH
+import com.thanksletter.domain.user.PaperGuide.SHARE
 import com.thanksletter.domain.user.PaperGuide.WELCOME
 import com.thanksletter.storage.rdb.core.BaseEntity
 import jakarta.persistence.Column
@@ -56,7 +57,10 @@ class UserJpaEntity(
     private var _paperWelcomeSeen: Boolean = false,
 
     @Column(name = "paper_coach_seen")
-    private var _paperCoachSeen: Boolean = false
+    private var _paperCoachSeen: Boolean = false,
+
+    @Column(name = "paper_share_seen")
+    private var _paperShareSeen: Boolean = false
 ) : BaseEntity() {
 
     companion object {
@@ -91,6 +95,9 @@ class UserJpaEntity(
     val paperCoachSeen: Boolean
         get() = _paperCoachSeen
 
+    val paperShareSeen: Boolean
+        get() = _paperShareSeen
+
     val createdAt: LocalDateTime?
         get() = _createdAt
 
@@ -119,6 +126,7 @@ class UserJpaEntity(
         when (guide) {
             WELCOME -> this._paperWelcomeSeen = true
             COACH -> this._paperCoachSeen = true
+            SHARE -> this._paperShareSeen = true
         }
     }
 

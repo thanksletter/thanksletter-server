@@ -20,6 +20,7 @@ class UserProfileResponse(
     val statusMessage: String?,
     val paperWelcomeSeen: Boolean,
     val paperCoachSeen: Boolean,
+    val paperShareSeen: Boolean,
     val joinedAt: Instant
 ) {
 
@@ -41,6 +42,7 @@ class UserProfileResponse(
                 statusMessage = userProfile.statusMessage,
                 paperWelcomeSeen = userProfile.paperWelcomeSeen,
                 paperCoachSeen = userProfile.paperCoachSeen,
+                paperShareSeen = userProfile.paperShareSeen,
                 joinedAt = userProfile.joinedAt.toInstant(UTC)
             )
         }
