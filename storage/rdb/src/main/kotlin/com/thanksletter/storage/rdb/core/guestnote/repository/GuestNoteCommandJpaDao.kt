@@ -124,6 +124,20 @@ internal class GuestNoteCommandJpaDao(
             .execute()
     }
 
+    override fun deleteUnacceptedByGuestNoteSeqAndSenderUserSeq(
+        guestNoteSeq: Long,
+        senderUserSeq: Long
+    ): Long {
+        return queryFactory.delete(g)
+            .where(
+                g.seq.eq(guestNoteSeq),
+                g.senderUserSeq.eq(senderUserSeq),
+                g._deleted.isFalse,
+                g._acceptedUserSeq.isNull
+            )
+            .execute()
+    }
+
     override fun deleteBySeqs(guestNoteSeqs: List<Long>): Long {
         return queryFactory.delete(g)
             .where(g.seq.`in`(guestNoteSeqs))

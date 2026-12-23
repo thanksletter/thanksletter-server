@@ -19,6 +19,11 @@ interface GuestNoteCommandUseCase {
         command: GuestNoteTransferCommand
     ): GuestNoteAcceptResultDto
 
+    fun deleteSentGuestNote(
+        tlUser: ThanksLetterUser,
+        guestNoteSeq: Long
+    )
+
     fun recordGuestNotePasswordFailure(command: GuestNotePasswordFailureCommand)
 
     fun resetGuestNotePasswordFailures(
