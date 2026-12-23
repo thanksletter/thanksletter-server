@@ -21,6 +21,7 @@ data class UserProfileDto(
     val statusMessage: String?,
     val paperWelcomeSeen: Boolean,
     val paperCoachSeen: Boolean,
+    val paperShareSeen: Boolean,
     val joinedAt: LocalDateTime
 ) {
 
@@ -46,6 +47,7 @@ data class UserProfileDto(
                 statusMessage = user.statusMessage,
                 paperWelcomeSeen = user.paperWelcomeSeen,
                 paperCoachSeen = user.paperCoachSeen,
+                paperShareSeen = user.paperShareSeen,
                 joinedAt = user.createdAt!!
             )
         }
