@@ -607,6 +607,54 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
         )
     }
 
+    @Test
+    @DisplayName(value = "비밀번호가 없는 쪽지에 비밀번호 없이 답장하기를 하면 쪽지를 이관한다.")
+    fun guestNoteWithoutPasswordAcceptTest() {
+        val sent = sendGuestNote(password = null)
+
+        val result = accept(
+            linkToken = sent.linkToken,
+            password = null
+        )
+
+        val noteRow = findNoteRows().single()
+        assertAll(
+            { assertEquals(noteRow["seq"], result.noteSeq) },
+            { assertEquals(CONTENT, noteRow["content"]) },
+            { assertEquals(RECIPIENT_USER_SEQ, findGuestNoteAcceptRow(guestNoteSeq = sent.guestNoteSeq)["accepted_user_seq"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호가 없는 쪽지에 임의의 비밀번호로 답장하기를 하면 쪽지를 이관한다.")
+    fun guestNoteWithoutPasswordAcceptWithPasswordTest() {
+        val sent = sendGuestNote(password = null)
+
+        val result = accept(
+            linkToken = sent.linkToken,
+            password = WRONG_PASSWORD
+        )
+
+        assertEquals(findNoteRows().single()["seq"], result.noteSeq)
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호가 있는 쪽지에 비밀번호 없이 답장하기를 하면 GUEST_NOTE_PASSWORD_MISMATCH 예외가 발생하고 실패 횟수는 늘지 않는다.")
+    fun missingPasswordAcceptRejectionTest() {
+        val sent = sendGuestNote()
+
+        val code = acceptAndFindCode(
+            linkToken = sent.linkToken,
+            password = null
+        )
+
+        assertAll(
+            { assertEquals(GUEST_NOTE_PASSWORD_MISMATCH, code) },
+            { assertEquals(0, findGuestNoteLockRow(guestNoteSeq = sent.guestNoteSeq)["failed_attempt_count"]) },
+            { assertTrue(findNoteRows().isEmpty()) }
+        )
+    }
+
     private fun assertNotMigrated(guestNoteSeq: Long) {
         val imageRows = findImageRows()
         assertAll(
@@ -621,7 +669,7 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
 
     private fun acceptAndFindCode(
         linkToken: String,
-        password: String = PASSWORD,
+        password: String? = PASSWORD,
         acceptedAt: Instant = ACCEPTED_AT
     ): GuestNoteCodeAndMessage {
         val exception = assertThrows<GuestNoteTypeException> {
@@ -637,7 +685,7 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
     private fun accept(
         linkToken: String,
         userSeq: Long = RECIPIENT_USER_SEQ,
-        password: String = PASSWORD,
+        password: String? = PASSWORD,
         acceptedAt: Instant = ACCEPTED_AT
     ): GuestNoteAcceptResultDto {
         return guestNoteFacade.acceptGuestNote(
@@ -650,13 +698,16 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
         )
     }
 
-    private fun sendGuestNote(fileIds: List<String> = emptyList()): GuestNoteSendResultDto {
+    private fun sendGuestNote(
+        fileIds: List<String> = emptyList(),
+        password: String? = PASSWORD
+    ): GuestNoteSendResultDto {
         return guestNoteFacade.sendGuestNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = GuestNoteSendCommand(
                 content = CONTENT,
                 signature = SIGNATURE,
-                password = PASSWORD,
+                password = password,
                 fileIds = fileIds,
                 sentAt = SENT_AT
             )

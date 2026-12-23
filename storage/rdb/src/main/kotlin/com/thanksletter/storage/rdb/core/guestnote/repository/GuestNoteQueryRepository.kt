@@ -11,7 +11,7 @@ interface GuestNoteQueryRepository {
 
     fun existsByGuestNoteSeqAndPasswordHash(
         guestNoteSeq: Long,
-        passwordHash: String
+        passwordHash: String?
     ): Boolean
 
     fun findUnacceptedSeqsExpiredBefore(

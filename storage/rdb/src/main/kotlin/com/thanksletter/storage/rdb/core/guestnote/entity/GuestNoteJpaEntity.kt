@@ -32,7 +32,7 @@ class GuestNoteJpaEntity(
     val signature: String,
 
     @Column(name = "password_hash")
-    val passwordHash: String,
+    val passwordHash: String?,
 
     @Column(name = "link_token")
     val linkToken: String,

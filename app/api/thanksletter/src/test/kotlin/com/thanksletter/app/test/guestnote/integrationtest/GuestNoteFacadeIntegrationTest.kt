@@ -36,6 +36,7 @@ import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -325,6 +326,62 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "비밀번호를 설정한 쪽지를 같은 임시 저장 식별자로 비밀번호 없이 다시 요청하면 비밀번호를 삭제해 비밀번호 없이 열람할 수 있다.")
+    fun guestNoteSendRetryPasswordRemovalTest() {
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val command = createSendCommand(fileIds = emptyList()).copy(draftId = DRAFT_ID)
+        val first = guestNoteFacade.sendGuestNote(
+            tlUser = user,
+            command = command
+        )
+
+        guestNoteFacade.sendGuestNote(
+            tlUser = user,
+            command = command.copy(password = null)
+        )
+
+        val opened = openGuestNote(
+            linkToken = first.linkToken,
+            password = null
+        )
+        assertAll(
+            { assertNull(findGuestNoteRows().single()["password_hash"]) },
+            { assertEquals(command.content, opened.content) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호가 없는 쪽지를 같은 임시 저장 식별자로 비밀번호와 함께 다시 요청하면 비밀번호 없이 열람할 때 GUEST_NOTE_PASSWORD_MISMATCH 예외가 발생한다.")
+    fun guestNoteSendRetryPasswordAdditionTest() {
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val command = createSendCommand(fileIds = emptyList()).copy(draftId = DRAFT_ID)
+        val first = guestNoteFacade.sendGuestNote(
+            tlUser = user,
+            command = command.copy(password = null)
+        )
+
+        guestNoteFacade.sendGuestNote(
+            tlUser = user,
+            command = command
+        )
+
+        val exception = assertThrows<GuestNoteTypeException> {
+            openGuestNote(
+                linkToken = first.linkToken,
+                password = null
+            )
+        }
+        val opened = openGuestNote(
+            linkToken = first.linkToken,
+            password = command.password
+        )
+        assertAll(
+            { assertEquals(GUEST_NOTE_PASSWORD_MISMATCH, exception.codeAndMessage) },
+            { assertEquals(command.content, opened.content) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "본문, 서명, 사진을 변경해 다시 요청하면 같은 링크에서 마지막에 작성한 내용을 열람한다.")
     fun guestNoteSendRetryContentTest() {
         val uploads = issueAndPutUploads(count = 2)
@@ -446,6 +503,44 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "쪽지에 비밀번호가 없음을 확인한 직후 보낸 사람이 비밀번호를 설정하면 GUEST_NOTE_PASSWORD_MISMATCH 예외가 발생하고 쪽지를 이관하지 않는다.")
+    fun passwordAddedGuestNoteTransferRejectionTest() {
+        insertUserSocialAccount(
+            userSeq = OTHER_USER_SEQ,
+            nickname = "서연"
+        )
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val command = createSendCommand(fileIds = emptyList()).copy(draftId = DRAFT_ID)
+        val sent = guestNoteFacade.sendGuestNote(
+            tlUser = user,
+            command = command.copy(password = null)
+        )
+        guestNoteFacade.sendGuestNote(
+            tlUser = user,
+            command = command
+        )
+
+        val exception = assertThrows<GuestNoteTypeException> {
+            guestNoteCommandService.transferGuestNote(
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                command = GuestNoteTransferCommand(
+                    guestNoteSeq = sent.guestNoteSeq,
+                    senderUserSeq = SENDER_USER_SEQ,
+                    verifiedPasswordHash = null,
+                    acceptedAt = SENT_AT
+                )
+            )
+        }
+
+        assertAll(
+            { assertEquals(GUEST_NOTE_PASSWORD_MISMATCH, exception.codeAndMessage) },
+            { assertNull(findGuestNoteAcceptRow(guestNoteSeq = sent.guestNoteSeq)["accepted_user_seq"]) },
+            { assertTrue(findNoteRows().isEmpty()) },
+            { assertTrue(findFriendRows().isEmpty()) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "링크가 만료된 쪽지를 같은 임시 저장 식별자로 다시 요청하면 GUEST_NOTE_EXPIRED 예외가 발생한다.")
     fun expiredGuestNoteSendRetryTest() {
         val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
@@ -544,7 +639,7 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
 
     private fun openGuestNote(
         linkToken: String,
-        password: String
+        password: String?
     ): GuestNoteOpenResultDto {
         return guestNoteFacade.openGuestNote(
             command = GuestNoteOpenCommand(

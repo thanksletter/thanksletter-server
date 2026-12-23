@@ -25,7 +25,7 @@ class GuestNotePasswordVerifier(
     )
     fun findVerifiedGuestNote(
         linkToken: String,
-        password: String,
+        password: String?,
         verifiedAt: Instant
     ): GuestNoteOpenDto {
         return findGuestNoteByPassword(
@@ -37,13 +37,19 @@ class GuestNotePasswordVerifier(
 
     private fun findGuestNoteByPassword(
         linkToken: String,
-        password: String,
+        password: String?,
         verifiedAt: Instant
     ): GuestNoteOpenDto {
         val guestNote = guestNoteQueryService.findOpenableGuestNoteByLinkToken(
             linkToken = linkToken,
             now = verifiedAt
         )
+        if (guestNote.passwordHash == null) {
+            return guestNote
+        }
+        if (password == null) {
+            throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_PASSWORD_MISMATCH)
+        }
         val matched = passwordEncoder.matches(
             password,
             guestNote.passwordHash

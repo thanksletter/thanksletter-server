@@ -429,6 +429,66 @@ internal class GuestNoteOpenFacadeIntegrationTest : DatabaseTestBase() {
         )
     }
 
+    @Test
+    @DisplayName(value = "비밀번호가 없는 쪽지를 비밀번호 없이 열람하면 본문을 응답한다.")
+    fun guestNoteWithoutPasswordOpenTest() {
+        val sent = sendGuestNote(password = null)
+
+        val result = guestNoteFacade.openGuestNote(
+            command = createOpenCommand(
+                linkToken = sent.linkToken,
+                password = null,
+                openedAt = OPENED_AT
+            )
+        )
+
+        assertEquals(CONTENT, result.content)
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호가 없는 쪽지를 임의의 비밀번호로 열람하면 본문을 응답한다.")
+    fun guestNoteWithoutPasswordOpenWithPasswordTest() {
+        val sent = sendGuestNote(password = null)
+
+        val result = guestNoteFacade.openGuestNote(
+            command = createOpenCommand(
+                linkToken = sent.linkToken,
+                password = WRONG_PASSWORD,
+                openedAt = OPENED_AT
+            )
+        )
+
+        assertAll(
+            { assertEquals(CONTENT, result.content) },
+            { assertEquals(0, findGuestNoteLockRow(guestNoteSeq = sent.guestNoteSeq)["failed_attempt_count"]) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호가 있는 쪽지를 비밀번호 없이 열람하면 GUEST_NOTE_PASSWORD_MISMATCH 예외가 발생하고 실패 횟수는 늘지 않는다.")
+    fun missingPasswordOpenRejectionTest() {
+        val sent = sendGuestNote()
+
+        val codes = (1..MAX_FAILED_ATTEMPTS).map {
+            assertThrows<GuestNoteTypeException> {
+                guestNoteFacade.openGuestNote(
+                    command = createOpenCommand(
+                        linkToken = sent.linkToken,
+                        password = null,
+                        openedAt = OPENED_AT
+                    )
+                )
+            }.codeAndMessage
+        }
+
+        val lockRow = findGuestNoteLockRow(guestNoteSeq = sent.guestNoteSeq)
+        assertAll(
+            { assertEquals(List(MAX_FAILED_ATTEMPTS) { GUEST_NOTE_PASSWORD_MISMATCH }, codes) },
+            { assertEquals(0, lockRow["failed_attempt_count"]) },
+            { assertNull(lockRow["locked_until"]) }
+        )
+    }
+
     private fun sendLockedGuestNote(): GuestNoteSendResultDto {
         val sent = sendGuestNote()
         repeat(times = MAX_FAILED_ATTEMPTS) {
@@ -456,13 +516,16 @@ internal class GuestNoteOpenFacadeIntegrationTest : DatabaseTestBase() {
         return exception.codeAndMessage as GuestNoteCodeAndMessage
     }
 
-    private fun sendGuestNote(fileIds: List<String> = emptyList()): GuestNoteSendResultDto {
+    private fun sendGuestNote(
+        fileIds: List<String> = emptyList(),
+        password: String? = PASSWORD
+    ): GuestNoteSendResultDto {
         return guestNoteFacade.sendGuestNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = GuestNoteSendCommand(
                 content = CONTENT,
                 signature = SIGNATURE,
-                password = PASSWORD,
+                password = password,
                 fileIds = fileIds,
                 sentAt = SENT_AT
             )
@@ -472,7 +535,7 @@ internal class GuestNoteOpenFacadeIntegrationTest : DatabaseTestBase() {
     private fun createOpenCommand(
         linkToken: String,
         openedAt: Instant,
-        password: String = PASSWORD
+        password: String? = PASSWORD
     ): GuestNoteOpenCommand {
         return GuestNoteOpenCommand(
             linkToken = linkToken,

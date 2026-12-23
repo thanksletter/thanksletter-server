@@ -12,6 +12,7 @@ import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -72,6 +73,23 @@ internal class GuestNoteCommandIntegrationTest : DatabaseTestBase() {
             { assertTrue(passwordHash.startsWith("\$2")) },
             { assertTrue(passwordEncoder.matches(PASSWORD, passwordHash)) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호 없이 비회원 쪽지를 보내면 비밀번호 해시를 null로 저장한다.")
+    fun guestNoteWithoutPasswordSendTest() {
+        guestNoteCommandService.sendGuestNote(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = GuestNoteSendCommand(
+                content = CONTENT,
+                signature = SIGNATURE,
+                password = null,
+                fileIds = emptyList(),
+                sentAt = SENT_AT
+            )
+        )
+
+        assertNull(findGuestNoteRows().single()["password_hash"])
     }
 
     @Test

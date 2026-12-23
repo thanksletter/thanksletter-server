@@ -1,5 +1,6 @@
 package com.thanksletter.storage.rdb.core.guestnote.repository
 
+import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity
 import com.thanksletter.storage.rdb.core.guestnote.entity.QGuestNoteJpaEntity.guestNoteJpaEntity as g
@@ -22,7 +23,7 @@ internal class GuestNoteCommandJpaDao(
         guestNoteSeq: Long,
         content: String,
         signature: String,
-        passwordHash: String,
+        passwordHash: String?,
         changedAt: LocalDateTime
     ): Long {
         return queryFactory.update(g)
@@ -91,7 +92,7 @@ internal class GuestNoteCommandJpaDao(
     override fun claimByGuestNoteSeqAndPasswordHash(
         guestNoteSeq: Long,
         acceptedUserSeq: Long,
-        passwordHash: String,
+        passwordHash: String?,
         acceptedAt: LocalDateTime
     ): Long {
         return queryFactory.update(g)
@@ -101,7 +102,7 @@ internal class GuestNoteCommandJpaDao(
             .where(
                 g.seq.eq(guestNoteSeq),
                 g._deleted.isFalse,
-                g.passwordHash.eq(passwordHash),
+                equalsPasswordHash(passwordHash = passwordHash),
                 g._acceptedUserSeq.isNull
             )
             .execute()
@@ -140,5 +141,12 @@ internal class GuestNoteCommandJpaDao(
                 g.expiresAt.loe(expiredBefore)
             )
             .execute()
+    }
+
+    private fun equalsPasswordHash(passwordHash: String?): BooleanExpression {
+        if (passwordHash == null) {
+            return g.passwordHash.isNull
+        }
+        return g.passwordHash.eq(passwordHash)
     }
 }
