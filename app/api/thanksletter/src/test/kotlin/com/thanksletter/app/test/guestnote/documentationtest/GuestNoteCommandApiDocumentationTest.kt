@@ -83,16 +83,26 @@ internal class GuestNoteCommandApiDocumentationTest : DocumentationTestBase() {
     }
 
     @Test
-    @DisplayName(value = "비밀번호 없이 비회원 쪽지를 작성하면 400 응답을 받는다.")
-    fun guestNoteSendBadRequestDocumentationTest() {
+    @DisplayName(value = "비밀번호 없이 비회원 쪽지를 작성하면 201 응답을 받는다.")
+    fun guestNoteSendWithoutPasswordDocumentationTest() {
         val request = SEND_REQUEST.copy(password = null)
+        every {
+            guestNoteFacade.sendGuestNote(
+                tlUser = any(),
+                command = any()
+            )
+        } returns GuestNoteSendResultDto(
+            guestNoteSeq = GUEST_NOTE_SEQ,
+            linkToken = LINK_TOKEN,
+            expiresAt = EXPIRES_AT
+        )
 
         mockMvc.perform(
             post(SEND_PATH)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request))
         )
-            .andExpect(status().isBadRequest)
+            .andExpect(status().isCreated)
             .andDo(createGuestNoteSendHandler(identifier = IDENTIFIER))
     }
 

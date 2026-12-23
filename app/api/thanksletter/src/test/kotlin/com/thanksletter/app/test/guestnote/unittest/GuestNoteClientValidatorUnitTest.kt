@@ -210,10 +210,21 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
         }
 
         context(name = "비밀번호가 null이면") {
-            it(name = "비밀번호 입력 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
-                shouldRejectWith(
+            it(name = "비밀번호가 null인 Command를 반환한다.") {
+                val command = validator.validateGuestNoteSendRequest(
                     request = createRequest(password = null),
-                    message = PASSWORD_EMPTY_MESSAGE
+                    sentAt = sentAt
+                )
+
+                command.password shouldBe null
+            }
+        }
+
+        context(name = "비밀번호가 공백 4자이면") {
+            it(name = "공백 사용 불가 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectWith(
+                    request = createRequest(password = " ".repeat(n = PASSWORD_MIN_LENGTH)),
+                    message = PASSWORD_WHITESPACE_MESSAGE
                 )
             }
         }
@@ -368,10 +379,22 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
         }
 
         context(name = "비밀번호가 null이면") {
+            it(name = "비밀번호가 null인 Command를 반환한다.") {
+                val command = validator.validateGuestNoteOpenRequest(
+                    linkToken = linkToken,
+                    request = GuestNoteOpenRequest(password = null),
+                    openedAt = sentAt
+                )
+
+                command.password shouldBe null
+            }
+        }
+
+        context(name = "비밀번호가 빈 문자열이면") {
             it(name = "비밀번호 입력 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
                 shouldRejectOpenWith(
                     linkToken = linkToken,
-                    request = GuestNoteOpenRequest(password = null),
+                    request = GuestNoteOpenRequest(password = ""),
                     message = PASSWORD_EMPTY_MESSAGE
                 )
             }
@@ -438,10 +461,22 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
         }
 
         context(name = "비밀번호가 null이면") {
+            it(name = "비밀번호가 null인 Command를 반환한다.") {
+                val command = validator.validateGuestNoteAcceptRequest(
+                    linkToken = linkToken,
+                    request = GuestNoteAcceptRequest(password = null),
+                    acceptedAt = sentAt
+                )
+
+                command.password shouldBe null
+            }
+        }
+
+        context(name = "비밀번호가 빈 문자열이면") {
             it(name = "비밀번호 입력 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
                 shouldRejectAcceptWith(
                     linkToken = linkToken,
-                    request = GuestNoteAcceptRequest(password = null),
+                    request = GuestNoteAcceptRequest(password = ""),
                     message = PASSWORD_EMPTY_MESSAGE
                 )
             }
