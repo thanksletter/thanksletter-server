@@ -19,6 +19,7 @@ import com.thanksletter.app.core.user.presentation.request.UserStatusMessageUpda
 import com.thanksletter.app.core.user.presentation.request.UserTermsAgreementCreateRequest
 import com.thanksletter.domain.image.ImageFilePolicy.MAX_FILE_SIZE
 import com.thanksletter.domain.notification.NotificationType.POST_IT_RECEIVED
+import com.thanksletter.domain.user.PaperGuide.SHARE
 import com.thanksletter.domain.user.PaperGuide.WELCOME
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
@@ -263,6 +264,14 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
                 val command = validator.validateUserPaperGuideUpdateRequest(request = UserPaperGuideUpdateRequest(guide = "WELCOME"))
 
                 command shouldBe UserPaperGuideUpdateCommand(guide = WELCOME)
+            }
+        }
+
+        context(name = "안내 종류가 SHARE이면") {
+            it(name = "Command를 반환한다.") {
+                val command = validator.validateUserPaperGuideUpdateRequest(request = UserPaperGuideUpdateRequest(guide = "SHARE"))
+
+                command shouldBe UserPaperGuideUpdateCommand(guide = SHARE)
             }
         }
 

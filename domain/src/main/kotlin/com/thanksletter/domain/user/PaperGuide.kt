@@ -2,7 +2,8 @@ package com.thanksletter.domain.user
 
 enum class PaperGuide {
     WELCOME,
-    COACH;
+    COACH,
+    SHARE;
 
     companion object {
         fun findByName(name: String?): PaperGuide? {

@@ -577,7 +577,8 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertTrue(userProfile.paperWelcomeSeen) },
-            { assertTrue(userProfile.paperCoachSeen) }
+            { assertTrue(userProfile.paperCoachSeen) },
+            { assertTrue(userProfile.paperShareSeen) }
         )
     }
 }
