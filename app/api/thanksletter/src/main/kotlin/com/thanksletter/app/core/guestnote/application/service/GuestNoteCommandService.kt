@@ -179,6 +179,33 @@ class GuestNoteCommandService(
         )
     }
 
+    @Transactional(isolation = READ_COMMITTED)
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
+    override fun deleteSentGuestNote(
+        tlUser: ThanksLetterUser,
+        guestNoteSeq: Long
+    ) {
+        val deleted = guestNoteCommandRepository.deleteUnacceptedByGuestNoteSeqAndSenderUserSeq(
+            guestNoteSeq = guestNoteSeq,
+            senderUserSeq = tlUser.userSeq
+        )
+        if (deleted == 0L) {
+            val guestNote = findGuestNoteByGuestNoteSeq(guestNoteSeq = guestNoteSeq)
+            if (!guestNote.isSentBy(userSeq = tlUser.userSeq)) {
+                throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_NOT_FOUND)
+            }
+            throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_ALREADY_ACCEPTED)
+        }
+        imageCommandService.deleteImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = guestNoteSeq
+        )
+    }
+
     @Transactional
     override fun recordGuestNotePasswordFailure(command: GuestNotePasswordFailureCommand) {
         val failedAt = command.failedAt.truncatedTo(SECONDS)
