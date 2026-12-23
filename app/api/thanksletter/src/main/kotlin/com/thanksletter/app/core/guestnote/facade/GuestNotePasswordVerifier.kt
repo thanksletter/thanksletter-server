@@ -6,7 +6,7 @@ import com.thanksletter.app.core.guestnote.application.command.GuestNotePassword
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteOpenDto
-import com.thanksletter.modules.lock.LockExecutor
+import com.thanksletter.modules.lock.DistributedLock
 import java.time.Instant
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
@@ -15,38 +15,41 @@ import org.springframework.stereotype.Component
 class GuestNotePasswordVerifier(
     private val guestNoteCommandService: GuestNoteCommandUseCase,
     private val guestNoteQueryService: GuestNoteQueryUseCase,
-    private val passwordEncoder: PasswordEncoder,
-    private val lockExecutor: LockExecutor
+    private val passwordEncoder: PasswordEncoder
 ) {
 
-    companion object {
-        private const val GUEST_NOTE_OPEN_LOCK_KEY_PREFIX = "guest-note-open:"
-    }
-
+    @DistributedLock(
+        name = "guest-note-open",
+        keys = ["#linkToken"],
+        waitTime = 3
+    )
     fun findVerifiedGuestNote(
         linkToken: String,
-        password: String,
+        password: String?,
         verifiedAt: Instant
     ): GuestNoteOpenDto {
-        val lockKey = "$GUEST_NOTE_OPEN_LOCK_KEY_PREFIX$linkToken"
-        return lockExecutor.executeWithLock(key = lockKey) {
-            findGuestNoteByPassword(
-                linkToken = linkToken,
-                password = password,
-                verifiedAt = verifiedAt
-            )
-        }
+        return findGuestNoteByPassword(
+            linkToken = linkToken,
+            password = password,
+            verifiedAt = verifiedAt
+        )
     }
 
     private fun findGuestNoteByPassword(
         linkToken: String,
-        password: String,
+        password: String?,
         verifiedAt: Instant
     ): GuestNoteOpenDto {
         val guestNote = guestNoteQueryService.findOpenableGuestNoteByLinkToken(
             linkToken = linkToken,
             now = verifiedAt
         )
+        if (guestNote.passwordHash == null) {
+            return guestNote
+        }
+        if (password == null) {
+            throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_PASSWORD_MISMATCH)
+        }
         val matched = passwordEncoder.matches(
             password,
             guestNote.passwordHash

@@ -7,6 +7,7 @@ import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.USER_UID_GE
 import com.thanksletter.admin.core.user.exception.UserTypeException
 import com.thanksletter.domain.user.NicknameShortener
 import com.thanksletter.domain.user.UserUidGenerator
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity.Companion.NICKNAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.user.repository.UserCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
@@ -25,7 +26,19 @@ class UserCommandService(
 ) {
 
     @Transactional
-    fun createUser(command: UserCreateCommand): Long {
+    @DistributedLock(
+        name = "social-account",
+        keys = ["#command.socialAccount.providerCode() + ':' + #command.socialAccount.subject"],
+        waitTime = 3
+    )
+    fun createUserIfAbsent(command: UserCreateCommand): Long {
+        val existingUser = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = command.socialAccount.providerCode(),
+            providerSubject = command.socialAccount.subject
+        )
+        if (existingUser != null) {
+            return existingUser.seq!!
+        }
         val nickname = command.socialProfile.nickname
         if (nickname.isNullOrBlank()) {
             throw UserTypeException.from(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)

@@ -27,13 +27,13 @@ internal class GuestNoteQueryDslDao(
 
     override fun existsByGuestNoteSeqAndPasswordHash(
         guestNoteSeq: Long,
-        passwordHash: String
+        passwordHash: String?
     ): Boolean {
         return queryFactory.selectOne()
             .from(g)
             .where(
                 g.seq.eq(guestNoteSeq),
-                g.passwordHash.eq(passwordHash),
+                equalsPasswordHash(passwordHash = passwordHash),
                 g._deleted.isFalse
             )
             .fetchFirst() != null
@@ -79,5 +79,12 @@ internal class GuestNoteQueryDslDao(
             .orderBy(g.expiresAt.asc(), g.seq.asc())
             .limit(size.toLong())
             .fetch()
+    }
+
+    private fun equalsPasswordHash(passwordHash: String?): BooleanExpression {
+        if (passwordHash == null) {
+            return g.passwordHash.isNull
+        }
+        return g.passwordHash.eq(passwordHash)
     }
 }

@@ -2,6 +2,7 @@ package com.thanksletter.app.test.guestnote.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
+import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteAcceptResultDto
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteOpenResultDto
 import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
@@ -20,12 +21,15 @@ import com.thanksletter.app.core.note.application.dto.NotePhotoDto
 import com.thanksletter.app.test.guestnote.documentationtest.snippet.GuestNoteCommandSnippet.createGuestNoteAcceptHandler
 import com.thanksletter.app.test.guestnote.documentationtest.snippet.GuestNoteCommandSnippet.createGuestNoteOpenHandler
 import com.thanksletter.app.test.guestnote.documentationtest.snippet.GuestNoteCommandSnippet.createGuestNoteSendHandler
+import com.thanksletter.app.test.guestnote.documentationtest.snippet.GuestNoteCommandSnippet.createSentGuestNoteDeleteHandler
 import io.mockk.every
+import io.mockk.justRun
 import java.time.Instant
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType.APPLICATION_JSON
+import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.delete
 import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -36,6 +40,7 @@ internal class GuestNoteCommandApiDocumentationTest : DocumentationTestBase() {
         private const val SEND_PATH = "/api/guest-notes"
         private const val OPEN_PATH = "/api/guest-notes/{linkToken}/open"
         private const val ACCEPT_PATH = "/api/guest-notes/{linkToken}/accept"
+        private const val SENT_PATH = "/api/guest-notes/sent/{guestNoteSeq}"
         private const val NOTE_SEQ = 20L
         private const val SENDER_USER_SEQ = 1L
         private const val GUEST_NOTE_SEQ = 10L
@@ -55,6 +60,9 @@ internal class GuestNoteCommandApiDocumentationTest : DocumentationTestBase() {
 
     @Autowired
     private lateinit var objectMapper: ObjectMapper
+
+    @Autowired
+    private lateinit var guestNoteCommandService: GuestNoteCommandUseCase
 
     @Autowired
     private lateinit var guestNoteFacade: GuestNoteFacade
@@ -83,16 +91,26 @@ internal class GuestNoteCommandApiDocumentationTest : DocumentationTestBase() {
     }
 
     @Test
-    @DisplayName(value = "비밀번호 없이 비회원 쪽지를 작성하면 400 응답을 받는다.")
-    fun guestNoteSendBadRequestDocumentationTest() {
+    @DisplayName(value = "비밀번호 없이 비회원 쪽지를 작성하면 201 응답을 받는다.")
+    fun guestNoteSendWithoutPasswordDocumentationTest() {
         val request = SEND_REQUEST.copy(password = null)
+        every {
+            guestNoteFacade.sendGuestNote(
+                tlUser = any(),
+                command = any()
+            )
+        } returns GuestNoteSendResultDto(
+            guestNoteSeq = GUEST_NOTE_SEQ,
+            linkToken = LINK_TOKEN,
+            expiresAt = EXPIRES_AT
+        )
 
         mockMvc.perform(
             post(SEND_PATH)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request))
         )
-            .andExpect(status().isBadRequest)
+            .andExpect(status().isCreated)
             .andDo(createGuestNoteSendHandler(identifier = IDENTIFIER))
     }
 
@@ -351,5 +369,50 @@ internal class GuestNoteCommandApiDocumentationTest : DocumentationTestBase() {
         )
             .andExpect(status().isTooManyRequests)
             .andDo(createGuestNoteAcceptHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "링크로 보낸 쪽지 삭제에 성공하면 204 응답을 받는다.")
+    fun sentGuestNoteDeleteNoContentDocumentationTest() {
+        justRun {
+            guestNoteCommandService.deleteSentGuestNote(
+                tlUser = any(),
+                guestNoteSeq = GUEST_NOTE_SEQ
+            )
+        }
+
+        mockMvc.perform(delete(SENT_PATH, GUEST_NOTE_SEQ))
+            .andExpect(status().isNoContent)
+            .andDo(createSentGuestNoteDeleteHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "없거나 다른 사용자가 보낸 쪽지를 삭제하면 404 응답을 받는다.")
+    fun sentGuestNoteDeleteNotFoundDocumentationTest() {
+        every {
+            guestNoteCommandService.deleteSentGuestNote(
+                tlUser = any(),
+                guestNoteSeq = GUEST_NOTE_SEQ
+            )
+        } throws GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_NOT_FOUND)
+
+        mockMvc.perform(delete(SENT_PATH, GUEST_NOTE_SEQ))
+            .andExpect(status().isNotFound)
+            .andDo(createSentGuestNoteDeleteHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "받은 사람이 이미 답장하기를 한 쪽지를 삭제하면 409 응답을 받는다.")
+    fun sentGuestNoteDeleteAlreadyAcceptedDocumentationTest() {
+        every {
+            guestNoteCommandService.deleteSentGuestNote(
+                tlUser = any(),
+                guestNoteSeq = GUEST_NOTE_SEQ
+            )
+        } throws GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_ALREADY_ACCEPTED)
+
+        mockMvc.perform(delete(SENT_PATH, GUEST_NOTE_SEQ))
+            .andExpect(status().isConflict)
+            .andDo(createSentGuestNoteDeleteHandler(identifier = IDENTIFIER))
     }
 }

@@ -1,7 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.facade
 
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
-import com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
@@ -17,7 +16,7 @@ import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
 import com.thanksletter.app.core.shorturl.application.command.ShortUrlCreateCommand
 import com.thanksletter.domain.shorturl.ShortUrlTargetType.ROLLING_PAPER_SHARE
 import com.thanksletter.modules.auth.user.ThanksLetterUser
-import com.thanksletter.modules.lock.LockExecutor
+import com.thanksletter.modules.lock.DistributedLock
 import org.springframework.stereotype.Component
 
 @Component
@@ -27,23 +26,15 @@ class RollingPaperFacade(
     private val rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase,
     private val rollingPaperInvitationCommandService: RollingPaperInvitationCommandUseCase,
     private val friendRequestCommandService: FriendRequestCommandUseCase,
-    private val shortUrlCommandService: ShortUrlCommandUseCase,
-    private val lockExecutor: LockExecutor
+    private val shortUrlCommandService: ShortUrlCommandUseCase
 ) {
 
-    companion object {
-        private const val ROLLING_PAPER_CREATE_LOCK_KEY_PREFIX = "rolling-paper-create"
-        private const val POST_IT_CREATE_LOCK_KEY_PREFIX = "rolling-paper-post-it-create"
-        private const val SHARED_POST_IT_CREATE_LOCK_KEY_PREFIX = "rolling-paper-shared-post-it-create"
-        private const val INVITATION_LOCK_KEY_PREFIX = "rolling-paper-invitation"
-        private const val INVITATION_ANSWER_LOCK_KEY_PREFIX = "rolling-paper-invitation-answer"
-        private const val JOIN_LOCK_KEY_PREFIX = "rolling-paper-join"
-    }
-
+    @DistributedLock(
+        name = "rolling-paper-create",
+        keys = ["#command.userSeq"]
+    )
     fun createRollingPaper(command: RollingPaperCreateCommand): String {
-        return lockExecutor.executeWithLockWithoutWait(key = createRollingPaperCreateLockKey(userSeq = command.userSeq)) {
-            rollingPaperCommandService.createRollingPaper(command = command)
-        }
+        return rollingPaperCommandService.createRollingPaper(command = command)
     }
 
     fun issueRollingPaperShareLink(
@@ -68,38 +59,34 @@ class RollingPaperFacade(
         return createShareLink(shareToken = shareToken)
     }
 
+    @DistributedLock(
+        name = "rolling-paper-post-it-create",
+        keys = ["#tlUser.userSeq + ':' + #command.rollingPaperId"]
+    )
     fun createRollingPaperPostIt(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItCreateCommand
     ): String {
-        val lockKey = createPostItCreateLockKey(
-            userSeq = tlUser.userSeq,
-            rollingPaperId = command.rollingPaperId
+        return rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = tlUser,
+            command = command
         )
-        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            rollingPaperPostItCommandService.createRollingPaperPostIt(
-                tlUser = tlUser,
-                command = command
-            )
-        }
     }
 
+    @DistributedLock(
+        name = "rolling-paper-shared-post-it-create",
+        keys = ["#tlUser.userSeq + ':' + #command.shareToken"]
+    )
     fun createSharedRollingPaperPostIt(
         tlUser: ThanksLetterUser,
         command: RollingPaperSharedPostItCreateCommand
     ): String {
-        val lockKey = createSharedPostItCreateLockKey(
-            userSeq = tlUser.userSeq,
-            shareToken = command.shareToken
-        )
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
-        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
-                tlUser = tlUser,
-                rollingPaperId = rollingPaper.rollingPaperId,
-                command = command
-            )
-        }
+        return rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = tlUser,
+            rollingPaperId = rollingPaper.rollingPaperId,
+            command = command
+        )
     }
 
     fun createFriendByShareToken(
@@ -113,42 +100,33 @@ class RollingPaperFacade(
                 ownerNickname = owner.ownerNickname
             )
         }
-        val lockKey = FriendLockKeyGenerator.generate(
-            source = tlUser.userSeq,
-            target = owner.ownerUserSeq
+        val friendAdded = friendRequestCommandService.createFriendByShareLink(
+            tlUser = tlUser,
+            ownerUserSeq = owner.ownerUserSeq
         )
-        val friendAdded = lockExecutor.executeWithLock(key = lockKey) {
-            friendRequestCommandService.createFriendByShareLink(
-                tlUser = tlUser,
-                ownerUserSeq = owner.ownerUserSeq
-            )
-        }
         return RollingPaperShareFriendDto(
             friendAdded = friendAdded,
             ownerNickname = owner.ownerNickname
         )
     }
 
+    @DistributedLock(
+        name = "rolling-paper-invitation",
+        keys = ["#command.rollingPaperId + ':' + #command.inviteeUserSeq"]
+    )
     fun createRollingPaperInvitation(
         tlUser: ThanksLetterUser,
         command: RollingPaperInvitationCreateCommand
     ): Long {
-        val lockKey = createInvitationLockKey(
+        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByRollingPaperIdAndInviteeUserSeq(
             rollingPaperId = command.rollingPaperId,
             inviteeUserSeq = command.inviteeUserSeq
         )
-        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByRollingPaperIdAndInviteeUserSeq(
-                rollingPaperId = command.rollingPaperId,
-                inviteeUserSeq = command.inviteeUserSeq
-            )
-            executeWithInvitationAnswerLock(invitationSeq = invitationSeq) {
-                rollingPaperInvitationCommandService.createRollingPaperInvitation(
-                    tlUser = tlUser,
-                    command = command
-                )
-            }
-        }
+        return rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = tlUser,
+            invitationSeq = invitationSeq,
+            command = command
+        )
     }
 
     fun joinRollingPaperByShareToken(
@@ -156,48 +134,36 @@ class RollingPaperFacade(
         command: RollingPaperJoinCommand
     ): String {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
-        val lockKey = createJoinLockKey(
-            userSeq = tlUser.userSeq,
-            rollingPaperId = rollingPaper.rollingPaperId
+        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByShareTokenAndInviteeUserSeq(
+            shareToken = command.shareToken,
+            inviteeUserSeq = tlUser.userSeq
         )
-        return lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByShareTokenAndInviteeUserSeq(
-                shareToken = command.shareToken,
-                inviteeUserSeq = tlUser.userSeq
-            )
-            executeWithInvitationAnswerLock(invitationSeq = invitationSeq) {
-                rollingPaperCommandService.joinRollingPaperByShareToken(
-                    tlUser = tlUser,
-                    command = command
-                )
-            }
-        }
+        return rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = tlUser,
+            rollingPaperId = rollingPaper.rollingPaperId,
+            invitationSeq = invitationSeq,
+            command = command
+        )
     }
 
     fun acceptRollingPaperInvitation(
         tlUser: ThanksLetterUser,
         invitationSeq: Long
     ) {
-        val lockKey = createInvitationAnswerLockKey(invitationSeq = invitationSeq)
-        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
-                tlUser = tlUser,
-                invitationSeq = invitationSeq
-            )
-        }
+        rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
+            tlUser = tlUser,
+            invitationSeq = invitationSeq
+        )
     }
 
     fun declineRollingPaperInvitation(
         tlUser: ThanksLetterUser,
         invitationSeq: Long
     ) {
-        val lockKey = createInvitationAnswerLockKey(invitationSeq = invitationSeq)
-        lockExecutor.executeWithLockWithoutWait(key = lockKey) {
-            rollingPaperInvitationCommandService.declineRollingPaperInvitation(
-                tlUser = tlUser,
-                invitationSeq = invitationSeq
-            )
-        }
+        rollingPaperInvitationCommandService.declineRollingPaperInvitation(
+            tlUser = tlUser,
+            invitationSeq = invitationSeq
+        )
     }
 
     fun cancelRollingPaperInvitation(
@@ -209,25 +175,10 @@ class RollingPaperFacade(
             rollingPaperId = rollingPaperId,
             inviteeUserSeq = inviteeUserSeq
         )
-        executeWithInvitationAnswerLock(invitationSeq = invitationSeq) {
-            rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
-                tlUser = tlUser,
-                rollingPaperId = rollingPaperId,
-                invitationSeq = invitationSeq
-            )
-        }
-    }
-
-    private fun <T> executeWithInvitationAnswerLock(
-        invitationSeq: Long?,
-        task: () -> T
-    ): T {
-        if (invitationSeq == null) {
-            return task()
-        }
-        return lockExecutor.executeWithLockWithoutWait(
-            key = createInvitationAnswerLockKey(invitationSeq = invitationSeq),
-            task = task
+        rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
+            tlUser = tlUser,
+            rollingPaperId = rollingPaperId,
+            invitationSeq = invitationSeq
         )
     }
 
@@ -242,41 +193,5 @@ class RollingPaperFacade(
             shareToken = shareToken,
             shortUrl = shortUrl
         )
-    }
-
-    private fun createRollingPaperCreateLockKey(userSeq: Long): String {
-        return "$ROLLING_PAPER_CREATE_LOCK_KEY_PREFIX:$userSeq"
-    }
-
-    private fun createPostItCreateLockKey(
-        userSeq: Long,
-        rollingPaperId: String
-    ): String {
-        return "$POST_IT_CREATE_LOCK_KEY_PREFIX:$userSeq:$rollingPaperId"
-    }
-
-    private fun createSharedPostItCreateLockKey(
-        userSeq: Long,
-        shareToken: String
-    ): String {
-        return "$SHARED_POST_IT_CREATE_LOCK_KEY_PREFIX:$userSeq:$shareToken"
-    }
-
-    private fun createInvitationLockKey(
-        rollingPaperId: String,
-        inviteeUserSeq: Long
-    ): String {
-        return "$INVITATION_LOCK_KEY_PREFIX:$rollingPaperId:$inviteeUserSeq"
-    }
-
-    private fun createJoinLockKey(
-        userSeq: Long,
-        rollingPaperId: String
-    ): String {
-        return "$JOIN_LOCK_KEY_PREFIX:$userSeq:$rollingPaperId"
-    }
-
-    private fun createInvitationAnswerLockKey(invitationSeq: Long): String {
-        return "$INVITATION_ANSWER_LOCK_KEY_PREFIX:$invitationSeq"
     }
 }

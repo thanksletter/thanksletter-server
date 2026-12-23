@@ -4,5 +4,9 @@ enum class RollingPaperBackgroundPattern {
     DOTS,
     GRID,
     LINED,
-    PLAIN
+    PLAIN,
+    HANJI,
+    WATERCOLOR,
+    KRAFT,
+    FABRIC
 }

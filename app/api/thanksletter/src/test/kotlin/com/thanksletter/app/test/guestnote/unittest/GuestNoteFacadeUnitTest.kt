@@ -69,8 +69,7 @@ class GuestNoteFacadeUnitTest : DescribeSpec(body = {
                     guestNoteQueryService = guestNoteQueryService,
                     guestNotePasswordVerifier = verifier,
                     imageQueryService = imageQueryService,
-                    imageFileStorageService = mockk(),
-                    lockExecutor = mockk()
+                    imageFileStorageService = mockk()
                 )
 
                 val exception = shouldThrow<GuestNoteTypeException> {

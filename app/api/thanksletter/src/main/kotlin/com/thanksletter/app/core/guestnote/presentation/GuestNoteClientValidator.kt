@@ -32,6 +32,7 @@ class GuestNoteClientValidator(
         const val PASSWORD_LENGTH_MESSAGE = "비밀번호는 ${PASSWORD_MIN_LENGTH}자 이상 ${PASSWORD_MAX_LENGTH}자 이하로 입력해 주세요."
         const val PASSWORD_WHITESPACE_MESSAGE = "비밀번호에는 공백을 사용할 수 없습니다."
         const val LINK_TOKEN_INVALID_MESSAGE = "열람 링크가 올바르지 않습니다."
+        const val GUEST_NOTE_SEQ_INVALID_MESSAGE = "쪽지가 올바르지 않습니다."
         private val LINK_TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{$LINK_TOKEN_LENGTH}$")
     }
 
@@ -65,7 +66,7 @@ class GuestNoteClientValidator(
                 detailMessage = SIGNATURE_TOO_LONG_MESSAGE
             )
         }
-        val password = validatePassword(password = request.password)
+        val password = request.password?.let { validatePassword(password = it) }
         val fileIds = PhotoFileIdsValidator.validateFileIds(fileIds = request.fileIds)
         return GuestNoteSendCommand(
             content = content,
@@ -83,7 +84,7 @@ class GuestNoteClientValidator(
         openedAt: Instant
     ): GuestNoteOpenCommand {
         validateLinkToken(linkToken = linkToken)
-        val password = validatePassword(password = request.password)
+        val password = request.password?.let { validatePassword(password = it) }
         return GuestNoteOpenCommand(
             linkToken = linkToken,
             password = password,
@@ -97,7 +98,7 @@ class GuestNoteClientValidator(
         acceptedAt: Instant
     ): GuestNoteAcceptCommand {
         validateLinkToken(linkToken = linkToken)
-        val password = validatePassword(password = request.password)
+        val password = request.password?.let { validatePassword(password = it) }
         return GuestNoteAcceptCommand(
             linkToken = linkToken,
             password = password,
@@ -114,8 +115,17 @@ class GuestNoteClientValidator(
         }
     }
 
-    private fun validatePassword(password: String?): String {
-        if (password.isNullOrEmpty()) {
+    fun validateGuestNoteSeq(guestNoteSeq: Long) {
+        if (guestNoteSeq <= 0) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = GUEST_NOTE_SEQ_INVALID_MESSAGE
+            )
+        }
+    }
+
+    private fun validatePassword(password: String): String {
+        if (password.isEmpty()) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = PASSWORD_EMPTY_MESSAGE

@@ -4,6 +4,6 @@ import java.time.Instant
 
 data class GuestNoteOpenCommand(
     val linkToken: String,
-    val password: String,
+    val password: String?,
     val openedAt: Instant
 )

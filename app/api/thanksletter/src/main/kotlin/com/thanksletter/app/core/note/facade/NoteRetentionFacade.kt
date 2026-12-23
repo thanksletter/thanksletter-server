@@ -4,7 +4,9 @@ import com.thanksletter.app.core.guestnote.application.GuestNoteRetentionCommand
 import com.thanksletter.app.core.note.application.NoteRetentionCommandUseCase
 import com.thanksletter.app.core.note.application.dto.NoteRetentionResultDto
 import com.thanksletter.domain.note.NoteRetention
+import com.thanksletter.modules.lock.DistributedLock
 import java.time.Instant
+import java.util.concurrent.TimeUnit.MINUTES
 import org.springframework.stereotype.Component
 
 @Component
@@ -17,6 +19,12 @@ class NoteRetentionFacade(
         const val BATCH_SIZE = 500
     }
 
+    @DistributedLock(
+        name = "note-retention",
+        keys = ["'all'"],
+        leaseTime = 30,
+        timeUnit = MINUTES
+    )
     fun deleteExpiredNotes(now: Instant): NoteRetentionResultDto {
         val receivedTrashNoteCount = repeatBatches {
             noteRetentionCommandService.deleteExpiredTrashNotes(

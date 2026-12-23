@@ -6,6 +6,7 @@ import com.thanksletter.app.core.note.facade.NoteRetentionFacade
 import com.thanksletter.app.core.note.facade.NoteRetentionFacade.Companion.BATCH_SIZE
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
+import com.thanksletter.modules.lock.exception.LockTypeException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.support.TransactionTemplate
 import software.amazon.awssdk.core.sync.RequestBody
@@ -28,11 +30,15 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest
 internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
 
     companion object {
+        private const val RETENTION_LOCK_KEY = "lock:note-retention:all"
         private const val SENDER_USER_SEQ = 1L
         private const val RECIPIENT_USER_SEQ = 2L
         private val NOW: Instant = Instant.parse("2026-12-06T19:00:00Z")
         private val NOW_DATE_TIME: LocalDateTime = LocalDateTime.ofInstant(NOW, UTC)
     }
+
+    @Autowired
+    private lateinit var redissonClient: RedissonClient
 
     @Autowired
     private lateinit var noteRetentionFacade: NoteRetentionFacade
@@ -57,6 +63,23 @@ internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
             val objects = s3Client.listObjectsV2(ListObjectsV2Request.builder().bucket(FILE_STORAGE_BUCKET).build()).contents()
             objects.forEach { s3Client.deleteObject { request -> request.bucket(FILE_STORAGE_BUCKET).key(it.key()) } }
         }
+    }
+
+    @Test
+    @DisplayName(value = "다른 서버가 쪽지 보관 기간 정리를 실행하는 동안 정리를 시작하면 LockTypeException이 발생한다.")
+    fun retentionLockTest() {
+        val lock = redissonClient.getLock(RETENTION_LOCK_KEY)
+        lock.lock()
+
+        val result = try {
+            CompletableFuture.supplyAsync {
+                runCatching { noteRetentionFacade.deleteExpiredNotes(now = NOW) }
+            }.get()
+        } finally {
+            lock.unlock()
+        }
+
+        assertTrue(result.exceptionOrNull() is LockTypeException)
     }
 
     @Test

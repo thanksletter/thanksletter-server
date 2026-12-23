@@ -110,6 +110,11 @@ class GuestNoteCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
+    @DistributedLock(
+        name = "friend",
+        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.senderUserSeq)"],
+        waitTime = 3
+    )
     override fun transferGuestNote(
         tlUser: ThanksLetterUser,
         command: GuestNoteTransferCommand
@@ -142,6 +147,7 @@ class GuestNoteCommandService(
                 recipientUserSeq = recipientUserSeq
             )
         }
+        val claimedGuestNote = findGuestNoteByGuestNoteSeq(guestNoteSeq = guestNoteSeq)
         friendRequestCommandService.createFriendDirectly(
             tlUser = tlUser,
             targetUserSeq = guestNote.senderUserSeq
@@ -150,8 +156,8 @@ class GuestNoteCommandService(
             command = NoteGuestNoteCreateCommand(
                 senderUserSeq = guestNote.senderUserSeq,
                 recipientUserSeq = recipientUserSeq,
-                content = guestNote.content,
-                signature = guestNote.signature,
+                content = claimedGuestNote.content,
+                signature = claimedGuestNote.signature,
                 sentAt = guestNote.sentAt.toInstant(UTC)
             )
         )
@@ -170,6 +176,33 @@ class GuestNoteCommandService(
             noteSeq = noteSeq,
             senderUserSeq = guestNote.senderUserSeq,
             senderNickname = userQueryService.findNicknameByUserSeq(userSeq = guestNote.senderUserSeq)
+        )
+    }
+
+    @Transactional(isolation = READ_COMMITTED)
+    @DistributedLock(
+        name = "user-write",
+        keys = ["#tlUser.userSeq"],
+        waitTime = 3
+    )
+    override fun deleteSentGuestNote(
+        tlUser: ThanksLetterUser,
+        guestNoteSeq: Long
+    ) {
+        val deleted = guestNoteCommandRepository.deleteUnacceptedByGuestNoteSeqAndSenderUserSeq(
+            guestNoteSeq = guestNoteSeq,
+            senderUserSeq = tlUser.userSeq
+        )
+        if (deleted == 0L) {
+            val guestNote = findGuestNoteByGuestNoteSeq(guestNoteSeq = guestNoteSeq)
+            if (!guestNote.isSentBy(userSeq = tlUser.userSeq)) {
+                throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_NOT_FOUND)
+            }
+            throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_ALREADY_ACCEPTED)
+        }
+        imageCommandService.deleteImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = guestNoteSeq
         )
     }
 
@@ -211,7 +244,7 @@ class GuestNoteCommandService(
                 draftId = command.draftId,
                 content = command.content,
                 signature = command.signature,
-                passwordHash = passwordEncoder.encode(command.password),
+                passwordHash = command.password?.let { passwordEncoder.encode(it) },
                 linkToken = generateLinkToken(),
                 expiresAt = LocalDateTime.ofInstant(expiresAt, UTC)
             )
@@ -235,7 +268,7 @@ class GuestNoteCommandService(
             guestNoteSeq = guestNoteSeq,
             content = command.content,
             signature = command.signature,
-            passwordHash = passwordEncoder.encode(command.password),
+            passwordHash = command.password?.let { passwordEncoder.encode(it) },
             changedAt = LocalDateTime.ofInstant(changedAt, UTC)
         )
         if (changed == 0L) {

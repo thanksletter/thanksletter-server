@@ -10,17 +10,20 @@ import com.thanksletter.app.core.image.exception.ImageUploadNotFoundException
 import com.thanksletter.app.core.image.facade.ImageRetentionFacade
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.external.storage.s3.S3FileStorageClient
+import com.thanksletter.modules.lock.exception.LockTypeException
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
+import java.util.concurrent.CompletableFuture
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest
@@ -32,6 +35,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception
 internal class ImageRetentionFacadeIntegrationTest : DatabaseTestBase() {
 
     companion object {
+        private const val RETENTION_LOCK_KEY = "lock:image-retention:all"
         private const val USER_SEQ = 1L
         private const val FIRST = "0193a1b2-c3d4-7e5f-8a6b-000000000001"
         private const val SECOND = "0193a1b2-c3d4-7e5f-8a6b-000000000002"
@@ -40,12 +44,35 @@ internal class ImageRetentionFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Autowired
+    private lateinit var redissonClient: RedissonClient
+
+    @Autowired
     private lateinit var commands: ImageCommandUseCase
+
+    @Autowired
+    private lateinit var imageRetentionFacade: ImageRetentionFacade
 
     @Autowired
     private lateinit var queries: ImageQueryUseCase
 
     private val s3 = mockk<S3Client>()
+
+    @Test
+    @DisplayName(value = "다른 서버가 사진 정리를 실행하는 동안 정리를 시작하면 LockTypeException이 발생한다.")
+    fun retentionLockTest() {
+        val lock = redissonClient.getLock(RETENTION_LOCK_KEY)
+        lock.lock()
+
+        val result = try {
+            CompletableFuture.supplyAsync {
+                runCatching { imageRetentionFacade.deleteUnattachedImages(now = NOW) }
+            }.get()
+        } finally {
+            lock.unlock()
+        }
+
+        assertTrue(result.exceptionOrNull() is LockTypeException)
+    }
 
     @Test
     @DisplayName(value = "후보 조회 이후 먼저 첨부되면 삭제를 선점하지 못한다.")

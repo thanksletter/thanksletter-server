@@ -3,6 +3,7 @@ package com.thanksletter.app.test.guestnote.unittest
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.CONTENT_EMPTY_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.CONTENT_TOO_LONG_MESSAGE
+import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.GUEST_NOTE_SEQ_INVALID_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.LINK_TOKEN_INVALID_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.PASSWORD_EMPTY_MESSAGE
 import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator.Companion.PASSWORD_LENGTH_MESSAGE
@@ -210,10 +211,21 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
         }
 
         context(name = "비밀번호가 null이면") {
-            it(name = "비밀번호 입력 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
-                shouldRejectWith(
+            it(name = "비밀번호가 null인 Command를 반환한다.") {
+                val command = validator.validateGuestNoteSendRequest(
                     request = createRequest(password = null),
-                    message = PASSWORD_EMPTY_MESSAGE
+                    sentAt = sentAt
+                )
+
+                command.password shouldBe null
+            }
+        }
+
+        context(name = "비밀번호가 공백 4자이면") {
+            it(name = "공백 사용 불가 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                shouldRejectWith(
+                    request = createRequest(password = " ".repeat(n = PASSWORD_MIN_LENGTH)),
+                    message = PASSWORD_WHITESPACE_MESSAGE
                 )
             }
         }
@@ -368,10 +380,22 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
         }
 
         context(name = "비밀번호가 null이면") {
+            it(name = "비밀번호가 null인 Command를 반환한다.") {
+                val command = validator.validateGuestNoteOpenRequest(
+                    linkToken = linkToken,
+                    request = GuestNoteOpenRequest(password = null),
+                    openedAt = sentAt
+                )
+
+                command.password shouldBe null
+            }
+        }
+
+        context(name = "비밀번호가 빈 문자열이면") {
             it(name = "비밀번호 입력 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
                 shouldRejectOpenWith(
                     linkToken = linkToken,
-                    request = GuestNoteOpenRequest(password = null),
+                    request = GuestNoteOpenRequest(password = ""),
                     message = PASSWORD_EMPTY_MESSAGE
                 )
             }
@@ -438,10 +462,22 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
         }
 
         context(name = "비밀번호가 null이면") {
+            it(name = "비밀번호가 null인 Command를 반환한다.") {
+                val command = validator.validateGuestNoteAcceptRequest(
+                    linkToken = linkToken,
+                    request = GuestNoteAcceptRequest(password = null),
+                    acceptedAt = sentAt
+                )
+
+                command.password shouldBe null
+            }
+        }
+
+        context(name = "비밀번호가 빈 문자열이면") {
             it(name = "비밀번호 입력 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
                 shouldRejectAcceptWith(
                     linkToken = linkToken,
-                    request = GuestNoteAcceptRequest(password = null),
+                    request = GuestNoteAcceptRequest(password = ""),
                     message = PASSWORD_EMPTY_MESSAGE
                 )
             }
@@ -464,6 +500,23 @@ class GuestNoteClientValidatorUnitTest : DescribeSpec(body = {
                     request = GuestNoteAcceptRequest(password = "pass 1234"),
                     message = PASSWORD_WHITESPACE_MESSAGE
                 )
+            }
+        }
+    }
+
+    describe(name = "비회원 쪽지 식별자 검증") {
+        listOf(0L, -1L).forEach { guestNoteSeq ->
+            context(name = "비회원 쪽지 식별자가 ${guestNoteSeq}이면") {
+                it(name = "쪽지 오류 안내 메시지와 함께 BAD_REQUEST 예외가 발생한다.") {
+                    val exception = shouldThrow<CommonException> {
+                        validator.validateGuestNoteSeq(guestNoteSeq = guestNoteSeq)
+                    }
+
+                    assertSoftly {
+                        exception.codeAndMessage shouldBe BAD_REQUEST
+                        exception.detailMessage shouldBe GUEST_NOTE_SEQ_INVALID_MESSAGE
+                    }
+                }
             }
         }
     }

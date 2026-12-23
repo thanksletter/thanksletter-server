@@ -214,6 +214,7 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
         )
         friendRequestCommandService.acceptFriendRequest(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            requesterUserSeq = SENDER_USER_SEQ,
             friendRequestSeq = findFriendRequestSeq(
                 requesterUserSeq = SENDER_USER_SEQ,
                 receiverUserSeq = RECIPIENT_USER_SEQ
@@ -238,6 +239,7 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
 
         rollingPaperInvitationCommandService.createRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            invitationSeq = null,
             command = RollingPaperInvitationCreateCommand(
                 rollingPaperId = ROLLING_PAPER_ID,
                 inviteeUserSeq = RECIPIENT_USER_SEQ
