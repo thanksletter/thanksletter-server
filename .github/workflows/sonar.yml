@@ -18,20 +18,13 @@ permissions:
   pull-requests: read
 
 jobs:
-  test:
-    name: test (${{ matrix.group }})
+  sonar:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        group:
-          - modules
-          - rollingpaper-user
-          - others
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Resolve secret commit
@@ -56,62 +49,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
-      - name: Run module and admin tests
-        if: ${{ matrix.group == 'modules' }}
-        run: ./gradlew test :app:api:admin:koverXmlReport :app:api:thanksletter:koverXmlReport -x :app:api:thanksletter:test
-
-      - name: Run API tests
-        if: ${{ matrix.group != 'modules' }}
-        env:
-          TEST_GROUP: ${{ matrix.group }}
-        run: |
-          packages=$(find app/api/thanksletter/src/test/kotlin/com/thanksletter/app/test -mindepth 1 -maxdepth 1 -exec basename {} \;)
-          if [ "$TEST_GROUP" = "others" ]; then
-            packages=$(grep -vxE 'rollingpaper|user' <<< "$packages")
-          else
-            packages=$(grep -xE 'rollingpaper|user' <<< "$packages")
-          fi
-          filters=()
-          for package in $packages; do
-            filters+=(--tests "com.thanksletter.app.test.$package.*")
-          done
-          ./gradlew :app:api:thanksletter:test "${filters[@]}" :app:api:thanksletter:koverXmlReport \
-            -x :domain:test -x :modules:api:test -x :modules:auth:test -x :modules:lock:test \
-            -x :modules:security:test -x :storage:memory:test -x :storage:rdb:test
-
-      - name: Upload test reports
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: test-reports-${{ matrix.group }}
-          path: |
-            **/build/reports/kover/report.xml
-            **/build/test-results/test/*.xml
-          if-no-files-found: error
-          retention-days: 7
-
-  sonar:
-    needs: test
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Check test result
-        env:
-          TEST_RESULT: ${{ needs.test.result }}
-        run: test "$TEST_RESULT" = "success"
-
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Download test reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: test-reports-*
-          path: test-reports
+      - name: Run tests and measure coverage
+        run: ./gradlew :app:api:thanksletter:koverXmlReport :app:api:admin:koverXmlReport
 
       - name: SonarQube Cloud Scan
+        if: ${{ github.event_name == 'pull_request' }}
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
