@@ -203,8 +203,8 @@ class RollingPaperPostItCommandService(
         if (postIt.deleted) {
             return
         }
-        postItEntity.updateDeletedStatus(
-            deleted = true,
+        postItEntity.delete(
+            deleterUserSeq = tlUser.userSeq,
             deletedAt = command.deletedAt
         )
     }
@@ -222,26 +222,34 @@ class RollingPaperPostItCommandService(
         val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
         val postIt = postItEntity.toEntity()
         val rollingPaper = rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
-        val restorable = postIt.isRestorableBy(
+        val deletable = postIt.isDeletableBy(
             userSeq = tlUser.userSeq,
             rollingPaper = rollingPaper
         )
-        if (!restorable) {
+        if (!deletable) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
                 detailMessage = "포스트잇을 복구할 권한이 없습니다."
             )
         }
+        validator.validateAuthorParticipation(
+            rollingPaper = rollingPaper,
+            tlUser = tlUser,
+            detailMessage = "포스트잇을 복구할 권한이 없습니다."
+        )
         if (!postIt.deleted) {
             return
+        }
+        if (!postIt.isDeletedBy(userSeq = tlUser.userSeq)) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = "포스트잇을 복구할 권한이 없습니다."
+            )
         }
         if (!postIt.isRestorableAt(restoredAt = command.restoredAt)) {
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_RESTORE_EXPIRED)
         }
-        postItEntity.updateDeletedStatus(
-            deleted = false,
-            deletedAt = null
-        )
+        postItEntity.restore()
     }
 
     @Transactional

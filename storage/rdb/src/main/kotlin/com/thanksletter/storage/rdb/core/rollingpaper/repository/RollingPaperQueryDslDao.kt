@@ -5,6 +5,7 @@ import com.querydsl.jpa.impl.JPAQueryFactory
 import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.OPEN
 import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
 import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
+import com.thanksletter.storage.rdb.core.friend.entity.QFriendJpaEntity.friendJpaEntity as f
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperJpaEntity.rollingPaperJpaEntity as rp
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperMemberJpaEntity.rollingPaperMemberJpaEntity as rpm
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperPostItJpaEntity.rollingPaperPostItJpaEntity as rpp
@@ -119,6 +120,13 @@ internal class RollingPaperQueryDslDao(
                 ub.blockerUserSeq.eq(userSeq).and(ub.blockedUserSeq.eq(rp.userSeq))
                     .or(ub.blockerUserSeq.eq(rp.userSeq).and(ub.blockedUserSeq.eq(userSeq)))
             )
+        val deletedFriend = JPAExpressions.selectOne()
+            .from(f)
+            .where(
+                f._deleted.isTrue,
+                f.source.eq(userSeq).and(f.target.eq(rp.userSeq))
+                    .or(f.source.eq(rp.userSeq).and(f.target.eq(userSeq)))
+            )
         val member = JPAExpressions.selectOne()
             .from(rpm)
             .where(
@@ -134,6 +142,7 @@ internal class RollingPaperQueryDslDao(
                 rp._linkStatus.eq(OPEN),
                 rp._deleted.isFalse,
                 block.notExists(),
+                deletedFriend.notExists(),
                 member.exists(),
                 index?.let { rp.seq.lt(it) }
             )

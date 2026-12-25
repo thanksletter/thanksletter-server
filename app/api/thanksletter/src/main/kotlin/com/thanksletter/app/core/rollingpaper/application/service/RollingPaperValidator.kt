@@ -71,8 +71,18 @@ class RollingPaperValidator(
                     rollingPaperSeq = rollingPaper.seq!!,
                     authorUserSeq = tlUser.userSeq
                 )
-        if (author && !existsBlockBetween(ownerUserSeq = rollingPaper.userSeq, visitorUserSeq = tlUser.userSeq)) {
-            return
+        if (author) {
+            val blocked = existsBlockBetween(
+                ownerUserSeq = rollingPaper.userSeq,
+                visitorUserSeq = tlUser.userSeq
+            )
+            val deletedFriend = existsDeletedFriendBetween(
+                ownerUserSeq = rollingPaper.userSeq,
+                visitorUserSeq = tlUser.userSeq
+            )
+            if (!blocked && !deletedFriend) {
+                return
+            }
         }
         validateOwnerOrMember(
             rollingPaper = rollingPaper,
@@ -104,14 +114,26 @@ class RollingPaperValidator(
         tlUser: ThanksLetterUser,
         detailMessage: String
     ) {
-        if (!rollingPaper.group || rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
+        if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
             return
         }
-        val member = rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
-            rollingPaperSeq = rollingPaper.seq,
-            userSeq = tlUser.userSeq
+        if (rollingPaper.group) {
+            validateActiveMember(
+                rollingPaperSeq = rollingPaper.seq,
+                userSeq = tlUser.userSeq,
+                detailMessage = detailMessage
+            )
+            return
+        }
+        val blocked = existsBlockBetween(
+            ownerUserSeq = rollingPaper.userSeq,
+            visitorUserSeq = tlUser.userSeq
         )
-        if (!member) {
+        val deletedFriend = existsDeletedFriendBetween(
+            ownerUserSeq = rollingPaper.userSeq,
+            visitorUserSeq = tlUser.userSeq
+        )
+        if (blocked || deletedFriend) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
                 detailMessage = detailMessage
@@ -194,16 +216,45 @@ class RollingPaperValidator(
         ownerUserSeq: Long,
         visitorUserSeq: Long
     ) {
-        val deletedFriend = friendQueryRepository.findBySourceAndTarget(
-            source = ownerUserSeq,
-            target = visitorUserSeq
-        )?.deleted == true || friendQueryRepository.findBySourceAndTarget(
-            source = visitorUserSeq,
-            target = ownerUserSeq
-        )?.deleted == true
+        val deletedFriend = existsDeletedFriendBetween(
+            ownerUserSeq = ownerUserSeq,
+            visitorUserSeq = visitorUserSeq
+        )
         if (deletedFriend) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
+    }
+
+    private fun validateActiveMember(
+        rollingPaperSeq: Long,
+        userSeq: Long,
+        detailMessage: String
+    ) {
+        val member = rollingPaperMemberQueryRepository.existsActiveByRollingPaperSeqAndUserSeq(
+            rollingPaperSeq = rollingPaperSeq,
+            userSeq = userSeq
+        )
+        if (!member) {
+            throw CommonException.of(
+                codeAndMessage = FORBIDDEN,
+                detailMessage = detailMessage
+            )
+        }
+    }
+
+    private fun existsDeletedFriendBetween(
+        ownerUserSeq: Long,
+        visitorUserSeq: Long
+    ): Boolean {
+        val friendOfOwner = friendQueryRepository.findBySourceAndTarget(
+            source = ownerUserSeq,
+            target = visitorUserSeq
+        )
+        val friendOfVisitor = friendQueryRepository.findBySourceAndTarget(
+            source = visitorUserSeq,
+            target = ownerUserSeq
+        )
+        return friendOfOwner?.deleted == true || friendOfVisitor?.deleted == true
     }
 
     private fun existsBlockBetween(
