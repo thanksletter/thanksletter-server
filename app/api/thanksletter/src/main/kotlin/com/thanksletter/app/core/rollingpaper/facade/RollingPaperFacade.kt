@@ -57,7 +57,7 @@ class RollingPaperFacade(
         tlUser: ThanksLetterUser,
         command: RollingPaperSharedPostItCreateCommand
     ): String {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByShareToken(shareToken = command.shareToken)
         return rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = tlUser,
             rollingPaperId = rollingPaper.rollingPaperId,
@@ -90,7 +90,7 @@ class RollingPaperFacade(
         tlUser: ThanksLetterUser,
         command: RollingPaperJoinCommand
     ): String {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByShareToken(shareToken = command.shareToken)
         return rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = tlUser,
             rollingPaperId = rollingPaper.rollingPaperId,

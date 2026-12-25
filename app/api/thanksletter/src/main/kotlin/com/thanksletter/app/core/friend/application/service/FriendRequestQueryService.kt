@@ -19,7 +19,7 @@ class FriendRequestQueryService(
 ) : FriendRequestQueryUseCase {
 
     @Transactional(readOnly = true)
-    override fun findFriendRequestEntityByFriendRequestSeq(friendRequestSeq: Long): FriendRequestJpaEntity {
+    override fun findFriendRequestByFriendRequestSeq(friendRequestSeq: Long): FriendRequestJpaEntity {
         return friendRequestQueryRepository.findActiveByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
             ?: throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_NOT_FOUND)
     }

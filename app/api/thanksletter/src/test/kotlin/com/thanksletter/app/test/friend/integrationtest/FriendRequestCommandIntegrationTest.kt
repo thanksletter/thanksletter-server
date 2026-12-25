@@ -681,7 +681,6 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "존재하지 않는 요청을 수락하면 FriendTypeException이 발생한다.")
     fun missingFriendRequestAcceptTest() {
-
         val exception = assertThrows<FriendTypeException> {
             friendRequestCommandService.acceptFriendRequest(
                 tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),

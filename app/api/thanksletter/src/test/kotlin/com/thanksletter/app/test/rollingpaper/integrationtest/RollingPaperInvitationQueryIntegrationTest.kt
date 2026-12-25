@@ -85,7 +85,7 @@ internal class RollingPaperInvitationQueryIntegrationTest : DatabaseTestBase() {
         firstRollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
         secondRollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
         val rollingPaperJoinCommand = RollingPaperJoinCommand(
-            shareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = firstRollingPaperId).shareToken,
+            shareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = firstRollingPaperId).shareToken,
             password = null,
             joinedAt = JOINED_AT
         )

@@ -13,6 +13,7 @@ import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
 import com.thanksletter.app.core.user.application.dto.command.UserCreateCommand
 import com.thanksletter.app.core.user.application.service.LoginStateCommandService.Companion.LOGIN_STATE_EXPIRATION
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.lock.exception.LockTypeException
 import java.time.Instant
@@ -69,6 +70,10 @@ class LoginFacade(
         )
         val tokenIssueCommand = TokenIssueCommand(userSeq = userSeq)
         val token = tokenCommandService.issueToken(command = tokenIssueCommand)
+        if (!userQueryService.existsActiveUserByUserSeq(userSeq = userSeq)) {
+            tokenCommandService.deleteAllLoginSessionsByUserSeq(userSeq = userSeq)
+            throw UserTypeException.from(codeAndMessage = USER_NOT_FOUND)
+        }
         val termsAgreed = userQueryService.existsAllCurrentTermsAgreementByUserSeq(userSeq = userSeq)
         return LoginResultDto(
             token = token,

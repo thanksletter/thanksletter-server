@@ -2,6 +2,9 @@ package com.thanksletter.app.test.rollingpaper.integrationtest
 
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.friend.application.FriendCommandUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.friend.application.dto.command.FriendDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItQueryUseCase
@@ -122,6 +125,12 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Autowired
     private lateinit var userBlockCommandService: UserBlockCommandUseCase
 
+    @Autowired
+    private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
+
+    @Autowired
+    private lateinit var friendCommandService: FriendCommandUseCase
+
     private lateinit var rollingPaperId: String
     private lateinit var shareToken: String
     private var rollingPaperSeq = 0L
@@ -140,12 +149,12 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
         val personalRollingPaperCreateCommand = createRollingPaperCreateCommand(paperType = PERSONAL)
         rollingPaperId = rollingPaperCommandService.createRollingPaper(command = personalRollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         shareToken = rollingPaper.shareToken
         rollingPaperSeq = rollingPaper.seq!!
         val groupRollingPaperCreateCommand = createRollingPaperCreateCommand(paperType = GROUP)
         groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
     }
 
     @Test
@@ -161,7 +170,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId)
         assertAll(
             { assertTrue(POST_IT_ID_PATTERN.matches(input = postItId)) },
             { assertEquals(rollingPaperSeq, postIt.rollingPaperSeq) },
@@ -232,7 +241,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        assertEquals(INPUT_AUTHOR_NAME, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).authorName)
+        assertEquals(INPUT_AUTHOR_NAME, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).authorName)
     }
 
     @Test
@@ -248,7 +257,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId)
         assertAll(
             { assertEquals("익명", postIt.authorName) },
             { assertEquals(AUTHOR_USER_SEQ, postIt.authorUserSeq) }
@@ -293,7 +302,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        assertEquals(AUTHOR_USER_SEQ, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).authorUserSeq)
+        assertEquals(AUTHOR_USER_SEQ, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).authorUserSeq)
     }
 
     @Test
@@ -364,7 +373,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        assertEquals(AUTHOR_USER_SEQ, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).authorUserSeq)
+        assertEquals(AUTHOR_USER_SEQ, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).authorUserSeq)
     }
 
     @Test
@@ -537,7 +546,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        assertEquals("가나다라마바사아자😀", rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).authorName)
+        assertEquals("가나다라마바사아자😀", rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).authorName)
     }
 
     @Test
@@ -585,7 +594,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        assertEquals(OWNER_USER_SEQ, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).authorUserSeq)
+        assertEquals(OWNER_USER_SEQ, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).authorUserSeq)
     }
 
     @Test
@@ -634,7 +643,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId)
         assertAll(
             { assertEquals(UPDATED_CONTENT, postIt.content) },
             { assertEquals(BLUE, postIt.colorCode) },
@@ -669,7 +678,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).content) }
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).content) }
         )
     }
 
@@ -698,7 +707,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        assertEquals(UPDATED_CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).content)
+        assertEquals(UPDATED_CONTENT, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).content)
     }
 
     @Test
@@ -735,7 +744,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).content) }
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).content) }
         )
     }
 
@@ -770,7 +779,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).content) }
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).content) }
         )
     }
 
@@ -792,7 +801,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = POST_IT_ID).content) }
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItByPostItId(postItId = POST_IT_ID).content) }
         )
     }
 
@@ -833,7 +842,110 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).content) }
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).content) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "주인이 차단한 작성자가 나에게 받기의 포스트잇을 수정하면 CommonException이 발생한다.")
+    fun blockedAuthorPostItUpdateTest() {
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = true,
+            authorName = null
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val userBlockCreateCommand = UserBlockCreateCommand(blockedUserSeq = AUTHOR_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = userBlockCreateCommand
+        )
+
+        val command = createPostItUpdateCommand(postItId = postItId)
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = command
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).content) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "주인과 친구를 삭제한 작성자가 나에게 받기의 포스트잇을 수정하면 CommonException이 발생한다.")
+    fun deletedFriendAuthorPostItUpdateTest() {
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = true,
+            authorName = null
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            targetUserSeq = AUTHOR_USER_SEQ
+        )
+        val friendDeleteCommand = FriendDeleteCommand(
+            friendUserSeq = AUTHOR_USER_SEQ,
+            deletedAt = DELETED_AT
+        )
+        friendCommandService.deleteFriend(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = friendDeleteCommand
+        )
+
+        val command = createPostItUpdateCommand(postItId = postItId)
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = command
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).content) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "주인이 차단한 작성자가 나에게 받기의 포스트잇 배치를 변경하면 CommonException이 발생한다.")
+    fun blockedAuthorPostItLayoutUpdateTest() {
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = true,
+            authorName = null
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val userBlockCreateCommand = UserBlockCreateCommand(blockedUserSeq = AUTHOR_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = userBlockCreateCommand
+        )
+
+        val command = createPostItLayoutUpdateCommand(postItId = postItId)
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = command
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertEquals(120, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).positionX) }
         )
     }
 
@@ -856,7 +968,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId)
         assertAll(
             { assertEquals(240, postIt.positionX) },
             { assertEquals(160, postIt.positionY) },
@@ -884,7 +996,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId)
         assertAll(
             { assertEquals(240, postIt.positionX) },
             { assertEquals(160, postIt.positionY) },
@@ -922,7 +1034,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(120, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).positionX) }
+            { assertEquals(120, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).positionX) }
         )
     }
 
@@ -960,7 +1072,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(120, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).positionX) }
+            { assertEquals(120, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).positionX) }
         )
     }
 
@@ -987,7 +1099,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(120, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).positionX) }
+            { assertEquals(120, rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).positionX) }
         )
     }
 
@@ -1062,7 +1174,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             }
         )
 
-        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId)
         val savedLayout = listOf(
             postIt.positionX,
             postIt.positionY,
@@ -1093,7 +1205,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(120, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = POST_IT_ID).positionX) }
+            { assertEquals(120, rollingPaperPostItQueryService.findPostItByPostItId(postItId = POST_IT_ID).positionX) }
         )
     }
 
@@ -1331,8 +1443,8 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
 
         assertAll(
-            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) },
-            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) },
+            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deletedAt) }
         )
     }
 
@@ -1358,7 +1470,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted)
+        assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted)
     }
 
     @Test
@@ -1383,7 +1495,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted)
+        assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted)
     }
 
     @Test
@@ -1412,7 +1524,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
         )
     }
 
@@ -1473,7 +1585,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
         )
     }
 
@@ -1507,7 +1619,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             command = secondRollingPaperPostItDeleteCommand
         )
 
-        assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt)
+        assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deletedAt)
     }
 
     @Test
@@ -1544,7 +1656,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
+            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deletedAt) }
         )
     }
 
@@ -1587,8 +1699,8 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
 
         assertAll(
-            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) },
-            { assertEquals(LocalDateTime.ofInstant(DELETED_AT.plusSeconds(60), UTC), rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) },
+            { assertEquals(LocalDateTime.ofInstant(DELETED_AT.plusSeconds(60), UTC), rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deletedAt) }
         )
     }
 
@@ -1622,7 +1734,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertTrue(results.all { it.isSuccess }) },
-            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
         )
     }
 
@@ -1657,14 +1769,85 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
 
         assertAll(
-            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) },
-            { assertNull(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) },
+            { assertNull(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deletedAt) }
         )
     }
 
     @Test
-    @DisplayName(value = "롤링 페이퍼 주인은 다른 사람의 포스트잇을 복구할 수 있다.")
+    @DisplayName(value = "롤링 페이퍼 주인은 자신이 삭제한 다른 사람의 포스트잇을 복구할 수 있다.")
     fun ownerPostItRestoreTest() {
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = postItDeleteCommand
+        )
+
+        val command = RollingPaperPostItRestoreCommand(
+            postItId = postItId,
+            restoredAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.restoreRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = command
+        )
+
+        assertFalse(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted)
+    }
+
+    @Test
+    @DisplayName(value = "롤링 페이퍼 주인이 삭제한 포스트잇을 작성자가 복구하면 CommonException이 발생한다.")
+    fun ownerDeletedPostItAuthorRestoreTest() {
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = postItDeleteCommand
+        )
+
+        val command = RollingPaperPostItRestoreCommand(
+            postItId = postItId,
+            restoredAt = DELETED_AT
+        )
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.restoreRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = command
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "작성자가 삭제한 포스트잇을 롤링 페이퍼 주인이 복구하면 CommonException이 발생한다.")
+    fun authorDeletedPostItOwnerRestoreTest() {
         val postItCreateCommand = createSharedPostItCreateCommand(
             anonymous = false,
             authorName = INPUT_AUTHOR_NAME
@@ -1687,12 +1870,17 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             postItId = postItId,
             restoredAt = DELETED_AT
         )
-        rollingPaperPostItCommandService.restoreRollingPaperPostIt(
-            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            command = command
-        )
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.restoreRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+                command = command
+            )
+        }
 
-        assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted)
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
+        )
     }
 
     @Test
@@ -1729,7 +1917,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(POST_IT_RESTORE_EXPIRED, exception.codeAndMessage) },
-            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
         )
     }
 
@@ -1767,7 +1955,56 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기에서 내보낸 작성자가 주인이 삭제한 포스트잇을 복구하면 CommonException이 발생한다.")
+    fun removedMemberPostItRestoreTest() {
+        val rollingPaperJoinCommand = createRollingPaperJoinCommand()
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            command = rollingPaperJoinCommand
+        )
+        val postItCreateCommand = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItCreateCommand
+        )
+        rollingPaperCommandService.removeRollingPaperMember(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            memberUserSeq = AUTHOR_USER_SEQ
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = postItDeleteCommand
+        )
+
+        val command = RollingPaperPostItRestoreCommand(
+            postItId = postItId,
+            restoredAt = DELETED_AT
+        )
+        val exception = assertThrows<CommonException> {
+            rollingPaperPostItCommandService.restoreRollingPaperPostIt(
+                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+                command = command
+            )
+        }
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
         )
     }
 
@@ -1811,8 +2048,8 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
 
         assertAll(
-            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) },
-            { assertNull(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) },
+            { assertNull(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deletedAt) }
         )
     }
 
@@ -1864,7 +2101,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
         )
     }
 
@@ -1906,8 +2143,8 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertTrue(results[1].isSuccess) },
-            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) },
-            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) },
+            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deletedAt) }
         )
     }
 

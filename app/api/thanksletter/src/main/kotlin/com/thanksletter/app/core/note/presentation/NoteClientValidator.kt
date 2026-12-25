@@ -13,10 +13,10 @@ import com.thanksletter.app.core.note.presentation.request.NotePhotoUploadsReque
 import com.thanksletter.app.core.note.presentation.request.NoteReportRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSendRequest
 import com.thanksletter.app.core.note.presentation.request.NoteSeqsRequest
-import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.domain.note.NotePhotoPolicy
 import com.thanksletter.domain.note.NotePhotoPolicy.MAX_COUNT
 import com.thanksletter.domain.note.NoteReportReason.ETC
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.CONTENT_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.note.entity.NoteJpaEntity.Companion.SIGNATURE_MAX_LENGTH

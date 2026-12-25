@@ -180,7 +180,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = command)
 
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         assertAll(
             { assertEquals(GROUP, rollingPaper.paperType) },
             { assertNull(rollingPaper.passwordHash) },
@@ -197,7 +197,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = command)
 
-        val passwordHash = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).passwordHash
+        val passwordHash = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).passwordHash
         assertAll(
             { assertTrue(passwordHash != JOIN_PASSWORD) },
             { assertTrue(passwordEncoder.matches(JOIN_PASSWORD, passwordHash)) }
@@ -235,7 +235,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = command)
 
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         assertAll(
             { assertEquals(PERSONAL, rollingPaper.paperType) },
             { assertEquals(emptyList<Long>(), rollingPaperMemberQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!).map { it.userSeq }) }
@@ -285,7 +285,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         assertAll(
             { assertEquals(UPDATED_TITLE, rollingPaper.title) },
             { assertEquals(UPDATED_DESCRIPTION, rollingPaper.description) },
@@ -309,7 +309,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
                 tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
                 command = command.copy(backgroundPattern = it)
             )
-            val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+            val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
             rollingPaper.backgroundColor to rollingPaper.backgroundPattern
         }
 
@@ -333,7 +333,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             )
         }
 
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
             { assertEquals(CREAM, rollingPaper.backgroundColor) }
@@ -400,7 +400,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        assertTrue(rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).isLinkClosed())
+        assertTrue(rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).isLinkClosed())
     }
 
     @Test
@@ -419,7 +419,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             command = rollingPaperLinkStatusUpdateCommand
         )
-        val shareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
+        val shareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
 
         val command = RollingPaperLinkStatusUpdateCommand(
             rollingPaperId = rollingPaperId,
@@ -430,7 +430,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         assertAll(
             { assertFalse(rollingPaper.isLinkClosed()) },
             { assertEquals(shareToken, rollingPaper.shareToken) }
@@ -459,7 +459,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertFalse(rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).isLinkClosed()) }
+            { assertFalse(rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).isLinkClosed()) }
         )
     }
 
@@ -502,7 +502,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val previousShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
+        val previousShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
 
         val shareToken = rollingPaperCommandService.reissueRollingPaperShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -512,7 +512,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         assertAll(
             { assertTrue(SHARE_TOKEN_PATTERN.matches(input = shareToken)) },
             { assertNotEquals(previousShareToken, shareToken) },
-            { assertEquals(shareToken, rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken) }
+            { assertEquals(shareToken, rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken) }
         )
     }
 
@@ -524,7 +524,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val previousShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
+        val previousShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
         rollingPaperCommandService.reissueRollingPaperShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             rollingPaperId = rollingPaperId
@@ -548,7 +548,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val previousShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
+        val previousShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
         rollingPaperCommandService.reissueRollingPaperShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             rollingPaperId = rollingPaperId
@@ -595,7 +595,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val previousShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
+        val previousShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
 
         val exception = assertThrows<CommonException> {
             rollingPaperCommandService.reissueRollingPaperShareToken(
@@ -606,7 +606,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(previousShareToken, rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken) }
+            { assertEquals(previousShareToken, rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken) }
         )
     }
 
@@ -645,7 +645,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
 
         val command = RollingPaperDeleteCommand(
             rollingPaperId = rollingPaperId,
@@ -656,7 +656,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId)
         assertAll(
             { assertTrue(rollingPaper.deleted) },
             { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaper.deletedAt) },
@@ -686,7 +686,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(PERSONAL_ROLLING_PAPER_UNDELETABLE, exception.codeAndMessage) },
-            { assertFalse(rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deleted) }
+            { assertFalse(rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deleted) }
         )
     }
 
@@ -712,7 +712,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertFalse(rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deleted) }
+            { assertFalse(rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deleted) }
         )
     }
 
@@ -742,7 +742,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        assertEquals(LocalDateTime.ofInstant(EARLIER_DELETED_AT, UTC), rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deletedAt)
+        assertEquals(LocalDateTime.ofInstant(EARLIER_DELETED_AT, UTC), rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deletedAt)
     }
 
     @Test
@@ -771,7 +771,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId)
         assertAll(
             { assertFalse(rollingPaper.deleted) },
             { assertNull(rollingPaper.deletedAt) }
@@ -805,7 +805,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             command = rollingPaperRestoreCommand
         )
 
-        assertFalse(rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deleted)
+        assertFalse(rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deleted)
     }
 
     @Test
@@ -838,7 +838,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(ROLLING_PAPER_RESTORE_EXPIRED, exception.codeAndMessage) },
-            { assertTrue(rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deleted) }
+            { assertTrue(rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deleted) }
         )
     }
 
@@ -872,7 +872,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(ROLLING_PAPER_NOT_FOUND, exception.codeAndMessage) },
-            { assertTrue(rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deleted) }
+            { assertTrue(rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId).deleted) }
         )
     }
 
@@ -894,7 +894,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId)
         assertAll(
             { assertFalse(rollingPaper.deleted) },
             { assertNull(rollingPaper.deletedAt) }
@@ -905,7 +905,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "함께 쓰기 멤버가 나가면 멤버에서 제외되고 작성한 포스트잇은 유지된다.")
     fun memberRollingPaperLeaveTest() {
         val rollingPaperId = createGroupWithMember()
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
         val command = createPostItCreateCommand(rollingPaperId = rollingPaperId)
         val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
@@ -919,7 +919,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(listOf(OWNER_USER_SEQ), rollingPaperMemberQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq).map { it.userSeq }) },
-            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
         )
     }
 
@@ -927,7 +927,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "함께 쓰기를 만든 사용자가 나가면 CommonException이 발생한다.")
     fun ownerRollingPaperLeaveTest() {
         val rollingPaperId = createGroupWithMember()
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
 
         val exception = assertThrows<CommonException> {
             rollingPaperCommandService.leaveRollingPaper(
@@ -1003,7 +1003,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         val command = createSharedPostItCreateCommand(shareToken = shareToken)
@@ -1020,7 +1020,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(emptyList<Long>(), rollingPaperMemberQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq).map { it.userSeq }) },
-            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
         )
     }
 
@@ -1028,7 +1028,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "삭제된 함께 쓰기에서 나가면 RollingPaperTypeException이 발생한다.")
     fun deletedRollingPaperLeaveTest() {
         val rollingPaperId = createGroupWithMember()
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
         val rollingPaperDeleteCommand = RollingPaperDeleteCommand(
             rollingPaperId = rollingPaperId,
             deletedAt = EARLIER_DELETED_AT
@@ -1055,7 +1055,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "함께 쓰기를 만든 사용자가 멤버를 내보내면 멤버에서 제외되고 작성한 포스트잇은 유지된다.")
     fun ownerRollingPaperMemberRemoveTest() {
         val rollingPaperId = createGroupWithMember()
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
         val command = createPostItCreateCommand(rollingPaperId = rollingPaperId)
         val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
@@ -1070,7 +1070,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(listOf(OWNER_USER_SEQ), rollingPaperMemberQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq).map { it.userSeq }) },
-            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItByPostItId(postItId = postItId).deleted) }
         )
     }
 
@@ -1119,7 +1119,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "함께 쓰기를 만들지 않은 사용자가 멤버를 내보내면 CommonException이 발생한다.")
     fun forbiddenRollingPaperMemberRemoveTest() {
         val rollingPaperId = createGroupWithMember()
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
 
         val exception = assertThrows<CommonException> {
             rollingPaperCommandService.removeRollingPaperMember(
@@ -1139,7 +1139,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "함께 쓰기를 만든 사용자가 자신을 내보내면 CommonException이 발생한다.")
     fun ownerSelfRollingPaperMemberRemoveTest() {
         val rollingPaperId = createGroupWithMember()
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
 
         val exception = assertThrows<CommonException> {
             rollingPaperCommandService.removeRollingPaperMember(
@@ -1195,7 +1195,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "삭제된 함께 쓰기의 멤버를 내보내면 RollingPaperTypeException이 발생한다.")
     fun deletedRollingPaperMemberRemoveTest() {
         val rollingPaperId = createGroupWithMember()
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
         val rollingPaperDeleteCommand = RollingPaperDeleteCommand(
             rollingPaperId = rollingPaperId,
             deletedAt = EARLIER_DELETED_AT
@@ -1227,7 +1227,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val shareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
+        val shareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
 
         val shareLink = rollingPaperFacade.issueRollingPaperShareLink(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1277,7 +1277,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val shareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
+        val shareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
 
         val exception = assertThrows<CommonException> {
             rollingPaperFacade.issueRollingPaperShareLink(
@@ -1300,7 +1300,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
 
@@ -1329,7 +1329,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = JOIN_PASSWORD
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         friendRequestCommandService.createFriendDirectly(
@@ -1370,7 +1370,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = JOIN_PASSWORD
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
 
@@ -1401,7 +1401,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         friendRequestCommandService.createFriendDirectly(
@@ -1444,7 +1444,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val shareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
+        val shareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
         val rollingPaperLinkStatusUpdateCommand = RollingPaperLinkStatusUpdateCommand(
             rollingPaperId = rollingPaperId,
             linkStatus = CLOSED
@@ -1478,7 +1478,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val shareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
+        val shareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
 
         val command = createJoinCommand(
             shareToken = shareToken,
@@ -1504,7 +1504,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         val rollingPaperLinkStatusUpdateCommand = RollingPaperLinkStatusUpdateCommand(
@@ -1541,7 +1541,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         val command = createJoinCommand(
@@ -1576,7 +1576,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         val command = createJoinCommand(
@@ -1617,7 +1617,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         val command = createJoinCommand(
@@ -1648,7 +1648,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "나가기와 내보내기를 동시에 요청해도 내보내기에 성공하면 내보낸 상태로 저장된다.")
     fun concurrentLeaveAndRemoveTest() {
         val rollingPaperId = createGroupWithMember()
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
 
         val results = ConcurrencyExecutor.run(
             tasks = listOf(
@@ -1687,7 +1687,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         val command = createSharedPostItCreateCommand(shareToken = shareToken)
@@ -1726,7 +1726,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = JOIN_PASSWORD
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
 
         val codes = (1..MAX_FAILED_ATTEMPTS).map {
             joinWithWrongPasswordAndFindCode(
@@ -1756,7 +1756,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = JOIN_PASSWORD
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         repeat(times = MAX_FAILED_ATTEMPTS) {
@@ -1793,7 +1793,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = JOIN_PASSWORD
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         repeat(times = MAX_FAILED_ATTEMPTS) {
@@ -1825,7 +1825,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = JOIN_PASSWORD
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         repeat(times = MAX_FAILED_ATTEMPTS) {
@@ -1857,7 +1857,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = JOIN_PASSWORD
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         repeat(times = MAX_FAILED_ATTEMPTS - 1) {
@@ -1895,7 +1895,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = JOIN_PASSWORD
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
 
@@ -1926,7 +1926,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = JOIN_PASSWORD
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
 
@@ -2006,7 +2006,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = JOIN_PASSWORD
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
+        val rollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).seq!!
 
         val lockedAttemptCount = transactionTemplate.execute {
             rollingPaperPasswordFailureQueryRepository.findLockedUntilByRollingPaperSeqAndUserSeq(
@@ -2039,7 +2039,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperSeq = rollingPaper.seq!!
         val shareToken = rollingPaper.shareToken
         val command = createJoinCommand(
@@ -2088,7 +2088,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val rollingPaperJoinCommand = createJoinCommand(
             shareToken = rollingPaper.shareToken,
             password = null,
@@ -2105,7 +2105,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         rollingPaperId: String,
         userSeq: Long
     ): CodeAndMessage {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val command = createJoinCommand(
             shareToken = rollingPaper.shareToken,
             password = WRONG_JOIN_PASSWORD,

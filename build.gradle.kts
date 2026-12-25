@@ -1,8 +1,12 @@
+import io.gitlab.arturbosch.detekt.Detekt
+import io.gitlab.arturbosch.detekt.extensions.DetektExtension
+import io.gitlab.arturbosch.detekt.getSupportedKotlinVersion
 import io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension
 import org.jetbrains.kotlin.allopen.gradle.AllOpenExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KaptExtension
 import org.jetbrains.kotlin.noarg.gradle.NoArgExtension
+import org.jlleitschuh.gradle.ktlint.KtlintExtension
 import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 plugins {
@@ -14,7 +18,9 @@ plugins {
     kotlin("plugin.noarg") apply false
     id("io.spring.dependency-management") apply false
     id("org.springframework.boot") apply false
+    id("org.jlleitschuh.gradle.ktlint") apply false
     id("com.google.cloud.tools.jib") apply false
+    id("io.gitlab.arturbosch.detekt") apply false
     id("org.jetbrains.kotlinx.kover") apply false
 }
 
@@ -30,6 +36,7 @@ allprojects {
 configure(subprojects.filter { it.childProjects.isEmpty() }) {
     apply(plugin = "java")
     apply(plugin = "java-library")
+    apply(plugin = "org.jlleitschuh.gradle.ktlint")
     apply(plugin = "org.springframework.boot")
     apply(plugin = "org.jetbrains.kotlin.jvm")
     apply(plugin = "org.jetbrains.kotlin.kapt")
@@ -39,6 +46,7 @@ configure(subprojects.filter { it.childProjects.isEmpty() }) {
     apply(plugin = "org.jetbrains.kotlin.plugin.noarg")
     apply(plugin = "io.spring.dependency-management")
     apply(plugin = "org.jetbrains.kotlinx.kover")
+    apply(plugin = "io.gitlab.arturbosch.detekt")
 
     configure<JavaPluginExtension> {
         toolchain {
@@ -93,8 +101,31 @@ configure(subprojects.filter { it.childProjects.isEmpty() }) {
         annotation("jakarta.persistence.Embeddable")
     }
 
+    configure<KtlintExtension> {
+        filter {
+            exclude { it.file.path.contains("/build/") }
+        }
+    }
+
     configure<KaptExtension> {
         correctErrorTypes = true
+    }
+
+    configure<DetektExtension> {
+        buildUponDefaultConfig = true
+        config.setFrom(rootProject.file("config/detekt.yml"))
+    }
+
+    configurations.matching { it.name == "detekt" }.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.jetbrains.kotlin") {
+                useVersion(getSupportedKotlinVersion())
+            }
+        }
+    }
+
+    tasks.withType<Detekt> {
+        exclude { it.file.path.contains("/build/") }
     }
 
     tasks.withType<Test> {

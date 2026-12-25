@@ -132,7 +132,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = PERSONAL
         )
         rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         shareToken = rollingPaper.shareToken
         rollingPaperSeq = rollingPaper.seq!!
     }
@@ -515,7 +515,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val groupJoinCommand = createRollingPaperJoinCommand(shareToken = groupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
@@ -542,7 +542,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         ).copy(password = PASSWORD)
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val groupJoinCommand = RollingPaperJoinCommand(
             shareToken = groupShareToken,
             password = PASSWORD,
@@ -608,7 +608,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val preview = rollingPaperQueryService.findRollingPaperShareLinkPreviewByShareToken(shareToken = groupShareToken)
 
         assertAll(
@@ -659,7 +659,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val deletedRollingPaperId = rollingPaperCommandService.createRollingPaper(command = deletedRollingPaperCreateCommand)
-        val deletedShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = deletedRollingPaperId).shareToken
+        val deletedShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = deletedRollingPaperId).shareToken
         val rollingPaperDeleteCommand = RollingPaperDeleteCommand(
             rollingPaperId = deletedRollingPaperId,
             deletedAt = DELETED_AT
@@ -684,7 +684,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val groupJoinCommand = createRollingPaperJoinCommand(shareToken = groupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
@@ -719,7 +719,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val linkStatusUpdateCommand = RollingPaperLinkStatusUpdateCommand(
             rollingPaperId = groupRollingPaperId,
             linkStatus = CLOSED
@@ -982,7 +982,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val groupJoinCommand = createRollingPaperJoinCommand(shareToken = groupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
@@ -1006,7 +1006,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val groupJoinCommand = createRollingPaperJoinCommand(shareToken = groupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
@@ -1091,7 +1091,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
 
     @Test
     @DisplayName(value = "삭제 여부와 관계없이 조회하면 삭제된 롤링 페이퍼도 조회한다.")
-    fun deletedRollingPaperEntityTest() {
+    fun rollingPaperIncludingDeletedTest() {
         val deletedRollingPaperCreateCommand = createRollingPaperCreateCommand(
             userSeq = OWNER_USER_SEQ,
             paperType = GROUP
@@ -1106,7 +1106,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             command = rollingPaperDeleteCommand
         )
 
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = deletedRollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = deletedRollingPaperId)
 
         assertEquals(deletedRollingPaperId, rollingPaper.rollingPaperId)
     }
@@ -1119,7 +1119,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val firstGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = firstGroupRollingPaperCreateCommand)
-        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
+        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
         val firstGroupJoinCommand = createRollingPaperJoinCommand(shareToken = firstGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1131,7 +1131,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val secondGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = secondGroupRollingPaperCreateCommand)
-        val secondGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).shareToken
+        val secondGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).shareToken
         val secondGroupJoinCommand = createRollingPaperJoinCommand(shareToken = secondGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1159,7 +1159,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val firstGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = firstGroupRollingPaperCreateCommand)
-        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
+        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
         val firstGroupJoinCommand = createRollingPaperJoinCommand(shareToken = firstGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1171,7 +1171,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val secondGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = secondGroupRollingPaperCreateCommand)
-        val secondGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).shareToken
+        val secondGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).shareToken
         val secondGroupJoinCommand = createRollingPaperJoinCommand(shareToken = secondGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1199,7 +1199,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val firstGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = firstGroupRollingPaperCreateCommand)
-        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
+        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
         val firstGroupJoinCommand = createRollingPaperJoinCommand(shareToken = firstGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1211,14 +1211,14 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val secondGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = secondGroupRollingPaperCreateCommand)
-        val secondGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).shareToken
+        val secondGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).shareToken
         val secondGroupJoinCommand = createRollingPaperJoinCommand(shareToken = secondGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             rollingPaperId = secondGroupRollingPaperId,
             command = secondGroupJoinCommand
         )
-        val secondGroupRollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).seq!!
+        val secondGroupRollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).seq!!
 
         val cursor = Cursor(
             index = secondGroupRollingPaperSeq,
@@ -1240,7 +1240,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val firstGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = firstGroupRollingPaperCreateCommand)
-        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
+        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
         val firstGroupJoinCommand = createRollingPaperJoinCommand(shareToken = firstGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1252,7 +1252,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val secondGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = secondGroupRollingPaperCreateCommand)
-        val secondGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).shareToken
+        val secondGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).shareToken
         val secondGroupJoinCommand = createRollingPaperJoinCommand(shareToken = secondGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1292,7 +1292,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val groupJoinCommand = createRollingPaperJoinCommand(shareToken = groupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
@@ -1411,7 +1411,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = PERSONAL
         )
         val friendRollingPaperId = rollingPaperCommandService.createRollingPaper(command = friendRollingPaperCreateCommand)
-        val friendShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = friendRollingPaperId).shareToken
+        val friendShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = friendRollingPaperId).shareToken
         val postItCreateCommand = createSharedPostItCreateCommand(
             shareToken = friendShareToken,
             anonymous = false
@@ -1426,7 +1426,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val firstGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = firstGroupRollingPaperCreateCommand)
-        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
+        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
         val firstGroupJoinCommand = createRollingPaperJoinCommand(shareToken = firstGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1454,7 +1454,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = PERSONAL
         )
         val friendRollingPaperId = rollingPaperCommandService.createRollingPaper(command = friendRollingPaperCreateCommand)
-        val friendShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = friendRollingPaperId).shareToken
+        val friendShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = friendRollingPaperId).shareToken
         val postItCreateCommand = createSharedPostItCreateCommand(
             shareToken = friendShareToken,
             anonymous = false
@@ -1489,7 +1489,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = PERSONAL
         )
         val friendRollingPaperId = rollingPaperCommandService.createRollingPaper(command = friendRollingPaperCreateCommand)
-        val friendShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = friendRollingPaperId).shareToken
+        val friendShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = friendRollingPaperId).shareToken
         val postItCreateCommand = createSharedPostItCreateCommand(
             shareToken = friendShareToken,
             anonymous = false
@@ -1528,7 +1528,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val firstGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = firstGroupRollingPaperCreateCommand)
-        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
+        val firstGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = firstGroupRollingPaperId).shareToken
         val firstGroupJoinCommand = createRollingPaperJoinCommand(shareToken = firstGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1540,7 +1540,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = PERSONAL
         )
         val friendRollingPaperId = rollingPaperCommandService.createRollingPaper(command = friendRollingPaperCreateCommand)
-        val friendShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = friendRollingPaperId).shareToken
+        val friendShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = friendRollingPaperId).shareToken
         val postItCreateCommand = createSharedPostItCreateCommand(
             shareToken = friendShareToken,
             anonymous = false
@@ -1560,7 +1560,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val secondGroupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = secondGroupRollingPaperCreateCommand)
-        val secondGroupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).shareToken
+        val secondGroupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).shareToken
         val secondGroupJoinCommand = createRollingPaperJoinCommand(shareToken = secondGroupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1604,7 +1604,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val groupJoinCommand = createRollingPaperJoinCommand(shareToken = groupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1662,6 +1662,52 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "주인과 친구를 삭제한 사이면 포스트잇을 쓴 사용자의 상세와 목록 조회에서 나에게 받기를 제외한다.")
+    fun deletedFriendAuthorRollingPaperTest() {
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            shareToken = shareToken,
+            anonymous = false
+        )
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            targetUserSeq = OTHER_USER_SEQ
+        )
+        val command = FriendDeleteCommand(
+            friendUserSeq = OTHER_USER_SEQ,
+            deletedAt = REQUESTED_AT
+        )
+        friendCommandService.deleteFriend(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = command
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+                rollingPaperId = rollingPaperId,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            cursor = cursor
+        )
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertTrue(rollingPaperSummaries.isEmpty()) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "목록을 조회하면 롤링 페이퍼마다 주인 여부, 주인 닉네임, 삭제되거나 숨김 처리되지 않은 포스트잇을 작성 순서대로 응답한다.")
     fun rollingPaperSummariesPostItsTest() {
         val groupRollingPaperCreateCommand = createRollingPaperCreateCommand(
@@ -1669,7 +1715,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val groupJoinCommand = createRollingPaperJoinCommand(shareToken = groupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
@@ -1703,7 +1749,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             command = postItDeleteCommand
         )
-        val groupRollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).seq!!
+        val groupRollingPaperSeq = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).seq!!
         val hiddenPostIt = createHiddenPostIt(rollingPaperSeq = groupRollingPaperSeq)
         transactionTemplate.execute {
             rollingPaperPostItCommandRepository.save(postIt = hiddenPostIt)
@@ -1733,7 +1779,7 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             paperType = GROUP
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
+        val groupShareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
         val groupJoinCommand = createRollingPaperJoinCommand(shareToken = groupShareToken)
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),

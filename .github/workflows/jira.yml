@@ -1,0 +1,19 @@
+name: Complete Jira Ticket
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - dev
+      - main
+
+permissions:
+  pull-requests: read
+
+jobs:
+  jira:
+    uses: thanksletter/.github/.github/workflows/complete-jira-ticket.yml@main
+    secrets:
+      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}

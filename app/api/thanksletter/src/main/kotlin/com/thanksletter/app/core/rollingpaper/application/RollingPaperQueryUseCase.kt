@@ -55,11 +55,11 @@ interface RollingPaperQueryUseCase {
         tlUser: ThanksLetterUser
     )
 
-    fun findRollingPaperEntityByShareToken(shareToken: String): RollingPaperJpaEntity
+    fun findRollingPaperByShareToken(shareToken: String): RollingPaperJpaEntity
 
-    fun findRollingPaperEntityByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity
+    fun findRollingPaperByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity
 
-    fun findRollingPaperEntityByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity
+    fun findRollingPaperByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity
 
-    fun findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity
+    fun findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity
 }
