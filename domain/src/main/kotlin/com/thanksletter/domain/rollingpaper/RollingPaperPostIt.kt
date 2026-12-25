@@ -8,7 +8,8 @@ class RollingPaperPostIt(
     val rollingPaperSeq: Long,
     val authorUserSeq: Long?,
     val deleted: Boolean,
-    val deletedAt: Instant?
+    val deletedAt: Instant?,
+    val deleterUserSeq: Long?
 ) {
 
     companion object {
@@ -27,22 +28,16 @@ class RollingPaperPostIt(
                 || (!rollingPaper.group && rollingPaper.isOwnedBy(userSeq = userSeq))
     }
 
-    fun isRestorableBy(
-        userSeq: Long,
-        rollingPaper: RollingPaper
-    ): Boolean {
-        return isDeletableBy(
-            userSeq = userSeq,
-            rollingPaper = rollingPaper
-        )
-    }
-
     fun isDeletableBy(
         userSeq: Long,
         rollingPaper: RollingPaper
     ): Boolean {
         return authorUserSeq == userSeq
                 || rollingPaper.isOwnedBy(userSeq = userSeq)
+    }
+
+    fun isDeletedBy(userSeq: Long): Boolean {
+        return deleterUserSeq == userSeq
     }
 
     fun isRestorableAt(restoredAt: Instant): Boolean {

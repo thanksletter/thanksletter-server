@@ -92,7 +92,7 @@ internal class RollingPaperFacadeIntegrationTest : DatabaseTestBase() {
     fun closedShareTokenFriendRejectionTest() {
         val shareToken = createSharedRollingPaperWithUsers()
         val command = RollingPaperLinkStatusUpdateCommand(
-            rollingPaperId = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = shareToken).rollingPaperId,
+            rollingPaperId = rollingPaperQueryService.findRollingPaperByShareToken(shareToken = shareToken).rollingPaperId,
             linkStatus = CLOSED
         )
         rollingPaperCommandService.updateRollingPaperLinkStatus(
@@ -200,6 +200,6 @@ internal class RollingPaperFacadeIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = command)
-        return rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
+        return rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken
     }
 }

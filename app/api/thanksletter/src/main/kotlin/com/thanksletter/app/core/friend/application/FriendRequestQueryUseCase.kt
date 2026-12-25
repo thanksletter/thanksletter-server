@@ -6,7 +6,7 @@ import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestJpaEntity
 
 interface FriendRequestQueryUseCase {
-    fun findFriendRequestEntityByFriendRequestSeq(friendRequestSeq: Long): FriendRequestJpaEntity
+    fun findFriendRequestByFriendRequestSeq(friendRequestSeq: Long): FriendRequestJpaEntity
 
     fun findFriendRequestByRequesterUserSeqAndReceiverUserSeq(
         requesterUserSeq: Long,

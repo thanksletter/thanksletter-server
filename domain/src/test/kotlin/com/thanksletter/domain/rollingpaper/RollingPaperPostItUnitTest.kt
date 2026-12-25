@@ -31,7 +31,8 @@ class RollingPaperPostItUnitTest : DescribeSpec(body = {
             rollingPaperSeq = rollingPaper.seq,
             authorUserSeq = authorUserSeq,
             deleted = deletedAt != null,
-            deletedAt = deletedAt
+            deletedAt = deletedAt,
+            deleterUserSeq = deletedAt?.let { rollingPaperUserSeq }
         )
     }
 
@@ -97,6 +98,34 @@ class RollingPaperPostItUnitTest : DescribeSpec(body = {
                 )
 
                 deletable shouldBe false
+            }
+        }
+    }
+
+    describe(name = "포스트잇을 삭제한 사용자 확인") {
+        context(name = "포스트잇을 삭제한 사용자면") {
+            it(name = "삭제한 사용자로 판단한다.") {
+                val postIt = createPostIt(
+                    authorUserSeq = authorUserSeq,
+                    deletedAt = deletedAt
+                )
+
+                val deleter = postIt.isDeletedBy(userSeq = rollingPaperUserSeq)
+
+                deleter shouldBe true
+            }
+        }
+
+        context(name = "작성자여도 포스트잇을 삭제하지 않았으면") {
+            it(name = "삭제한 사용자로 판단하지 않는다.") {
+                val postIt = createPostIt(
+                    authorUserSeq = authorUserSeq,
+                    deletedAt = deletedAt
+                )
+
+                val deleter = postIt.isDeletedBy(userSeq = authorUserSeq)
+
+                deleter shouldBe false
             }
         }
     }

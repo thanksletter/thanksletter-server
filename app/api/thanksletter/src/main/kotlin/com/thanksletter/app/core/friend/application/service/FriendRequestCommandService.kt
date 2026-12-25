@@ -321,7 +321,7 @@ class FriendRequestCommandService(
         tlUser: ThanksLetterUser,
         friendRequestSeq: Long
     ): FriendRequestJpaEntity {
-        val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
+        val friendRequest = friendRequestQueryService.findFriendRequestByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
         if (!friendRequest.isReceivedBy(userSeq = tlUser.userSeq)) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,

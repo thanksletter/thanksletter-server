@@ -70,7 +70,10 @@ class RollingPaperPostItJpaEntity(
     val hiddenAt: LocalDateTime? = null,
 
     @Column(name = "deleted_at")
-    private var _deletedAt: LocalDateTime? = null
+    private var _deletedAt: LocalDateTime? = null,
+
+    @Column(name = "deleter_user_seq")
+    private var _deleterUserSeq: Long? = null
 ) : BaseEntity() {
 
     companion object {
@@ -142,12 +145,19 @@ class RollingPaperPostItJpaEntity(
         this._rotation = rotation
     }
 
-    fun updateDeletedStatus(
-        deleted: Boolean,
-        deletedAt: Instant?
+    fun delete(
+        deleterUserSeq: Long,
+        deletedAt: Instant
     ) {
-        this._deleted = deleted
-        this._deletedAt = deletedAt?.let { LocalDateTime.ofInstant(it, UTC) }
+        this._deleted = true
+        this._deletedAt = LocalDateTime.ofInstant(deletedAt, UTC)
+        this._deleterUserSeq = deleterUserSeq
+    }
+
+    fun restore() {
+        this._deleted = false
+        this._deletedAt = null
+        this._deleterUserSeq = null
     }
 
     fun toEntity(): RollingPaperPostIt {
@@ -156,7 +166,8 @@ class RollingPaperPostItJpaEntity(
             rollingPaperSeq = rollingPaperSeq,
             authorUserSeq = authorUserSeq,
             deleted = _deleted,
-            deletedAt = _deletedAt?.toInstant(UTC)
+            deletedAt = _deletedAt?.toInstant(UTC),
+            deleterUserSeq = _deleterUserSeq
         )
     }
 }

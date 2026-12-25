@@ -152,7 +152,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
             paperType = GROUP
         )
         rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         shareToken = rollingPaper.shareToken
         rollingPaperSeq = rollingPaper.seq!!
         val rollingPaperJoinCommand = createRollingPaperJoinCommand()

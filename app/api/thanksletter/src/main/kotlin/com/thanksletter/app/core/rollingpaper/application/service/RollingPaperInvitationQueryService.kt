@@ -37,7 +37,7 @@ class RollingPaperInvitationQueryService(
         tlUser: ThanksLetterUser,
         rollingPaperId: String
     ): List<Long> {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         validator.validateMember(
             rollingPaper = rollingPaper,
             tlUser = tlUser,

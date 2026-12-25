@@ -26,7 +26,7 @@ class FriendFacade(
         tlUser: ThanksLetterUser,
         friendRequestSeq: Long
     ) {
-        val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
+        val friendRequest = friendRequestQueryService.findFriendRequestByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
         friendRequestCommandService.acceptFriendRequest(
             tlUser = tlUser,
             requesterUserSeq = friendRequest.requesterUserSeq,
@@ -38,7 +38,7 @@ class FriendFacade(
         tlUser: ThanksLetterUser,
         friendRequestSeq: Long
     ) {
-        val friendRequest = friendRequestQueryService.findFriendRequestEntityByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
+        val friendRequest = friendRequestQueryService.findFriendRequestByFriendRequestSeq(friendRequestSeq = friendRequestSeq)
         friendRequestCommandService.declineFriendRequest(
             tlUser = tlUser,
             requesterUserSeq = friendRequest.requesterUserSeq,

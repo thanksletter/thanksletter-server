@@ -39,7 +39,7 @@ class RollingPaperQueryService(
         rollingPaperId: String,
         tlUser: ThanksLetterUser
     ): RollingPaperDetailDto {
-        val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         validator.validateViewer(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -62,7 +62,7 @@ class RollingPaperQueryService(
         shareToken: String,
         tlUser: ThanksLetterUser
     ): RollingPaperDetailDto {
-        val rollingPaper = findRollingPaperEntityByShareToken(shareToken = shareToken)
+        val rollingPaper = findRollingPaperByShareToken(shareToken = shareToken)
         validator.validateParticipant(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -97,7 +97,7 @@ class RollingPaperQueryService(
         shareToken: String,
         tlUser: ThanksLetterUser
     ): RollingPaperSharePreviewDto {
-        val rollingPaper = findRollingPaperEntityByShareToken(shareToken = shareToken)
+        val rollingPaper = findRollingPaperByShareToken(shareToken = shareToken)
         if (!rollingPaper.isGroup()) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
@@ -122,7 +122,7 @@ class RollingPaperQueryService(
 
     @Transactional(readOnly = true)
     override fun findRollingPaperShareLinkPreviewByShareToken(shareToken: String): RollingPaperShareLinkPreviewDto {
-        val rollingPaper = findRollingPaperEntityByShareToken(shareToken = shareToken)
+        val rollingPaper = findRollingPaperByShareToken(shareToken = shareToken)
         if (rollingPaper.isLinkClosed()) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
@@ -136,7 +136,7 @@ class RollingPaperQueryService(
 
     @Transactional(readOnly = true)
     override fun findShareLinkOwnerByShareToken(shareToken: String): RollingPaperShareOwnerDto {
-        val rollingPaper = findRollingPaperEntityByShareToken(shareToken = shareToken)
+        val rollingPaper = findRollingPaperByShareToken(shareToken = shareToken)
         if (rollingPaper.isLinkClosed()) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
@@ -151,7 +151,7 @@ class RollingPaperQueryService(
         rollingPaperId: String,
         tlUser: ThanksLetterUser
     ): List<RollingPaperMemberDto> {
-        val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         validator.validateMember(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -216,7 +216,7 @@ class RollingPaperQueryService(
         rollingPaperId: String,
         tlUser: ThanksLetterUser
     ): String {
-        val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -260,7 +260,7 @@ class RollingPaperQueryService(
         rollingPaperId: String,
         tlUser: ThanksLetterUser
     ) {
-        val rollingPaper = findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         validator.validateParticipant(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -269,25 +269,25 @@ class RollingPaperQueryService(
     }
 
     @Transactional(readOnly = true)
-    override fun findRollingPaperEntityByShareToken(shareToken: String): RollingPaperJpaEntity {
+    override fun findRollingPaperByShareToken(shareToken: String): RollingPaperJpaEntity {
         return rollingPaperQueryRepository.findActiveByShareToken(shareToken = shareToken)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 
     @Transactional(readOnly = true)
-    override fun findRollingPaperEntityByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity {
+    override fun findRollingPaperByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity {
         return rollingPaperQueryRepository.findActiveByRollingPaperId(rollingPaperId = rollingPaperId)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 
     @Transactional(readOnly = true)
-    override fun findRollingPaperEntityByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity {
+    override fun findRollingPaperByRollingPaperSeq(rollingPaperSeq: Long): RollingPaperJpaEntity {
         return rollingPaperQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
 
     @Transactional(readOnly = true)
-    override fun findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity {
+    override fun findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId: String): RollingPaperJpaEntity {
         return rollingPaperQueryRepository.findByRollingPaperId(rollingPaperId = rollingPaperId)
             ?: throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
     }
