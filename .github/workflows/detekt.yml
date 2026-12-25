@@ -25,14 +25,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: JDK 설치
+      - name: Set up JDK
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Gradle 설정
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
-      - name: 정적 분석
+      - name: Run detekt
         run: ./gradlew detektMain detektTest --continue
