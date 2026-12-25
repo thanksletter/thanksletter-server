@@ -2,8 +2,8 @@ package com.thanksletter.app.test.guestnote.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
 import com.thanksletter.app.core.guestnote.persistence.GuestNoteOpenQueryRepository
 import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.LINK_TOKEN_LENGTH

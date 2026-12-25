@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.friend.presentation
 
-import com.thanksletter.app.core.friend.application.command.FriendMemoUpdateCommand
-import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendMemoUpdateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.friend.presentation.request.FriendMemoUpdateRequest
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST

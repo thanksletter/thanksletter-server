@@ -1,7 +1,7 @@
 package com.thanksletter.app.test.user.unittest
 
-import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserPaperGuideUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserNotificationUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserPaperGuideUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR

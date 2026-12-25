@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.note.presentation.response
 
-import com.thanksletter.app.core.note.application.dto.NoteSentDetailResultDto
+import com.thanksletter.app.core.note.application.dto.query.NoteSentDetailResultDto
 import java.time.Instant
 import java.time.ZoneOffset.UTC
 

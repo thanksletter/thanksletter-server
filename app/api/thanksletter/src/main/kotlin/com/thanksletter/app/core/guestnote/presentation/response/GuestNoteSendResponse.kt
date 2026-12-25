@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.guestnote.presentation.response
 
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
 import java.time.Instant
 
 class GuestNoteSendResponse(

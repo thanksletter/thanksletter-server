@@ -2,7 +2,7 @@ package com.thanksletter.app.test.user.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
-import com.thanksletter.app.core.user.application.dto.AuthorizationDto
+import com.thanksletter.app.core.user.application.dto.command.AuthorizationDto
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.LOGIN_STATE_COOKIE_NAME

@@ -3,9 +3,9 @@ package com.thanksletter.app.test.guestnote.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteSentSummaryDto
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH

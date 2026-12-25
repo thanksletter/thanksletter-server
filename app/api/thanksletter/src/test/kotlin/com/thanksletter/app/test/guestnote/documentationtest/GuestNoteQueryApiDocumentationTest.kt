@@ -2,7 +2,7 @@ package com.thanksletter.app.test.guestnote.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
-import com.thanksletter.app.core.guestnote.application.dto.GuestNotePreviewDto
+import com.thanksletter.app.core.guestnote.application.dto.query.GuestNotePreviewDto
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_NOT_FOUND
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteSentSummaryDto

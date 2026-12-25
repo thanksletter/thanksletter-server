@@ -1,15 +1,15 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperInvitationCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperJoinCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperLinkStatusUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItLayoutUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItReportCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperSharedPostItCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperInvitationCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperJoinRequest

@@ -1,18 +1,17 @@
 package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItLayoutUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItReportCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED

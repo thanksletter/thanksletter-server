@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.presentation.response
 
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkPreviewDto
+import com.thanksletter.app.core.rollingpaper.application.dto.query.RollingPaperShareLinkPreviewDto
 
 class RollingPaperShareLinkPreviewResponse(
     val title: String,

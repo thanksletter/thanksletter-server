@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.presentation.response
 
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperShareLinkDto
 
 class RollingPaperShareLinkResponse(
     val shareToken: String,

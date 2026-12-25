@@ -1,9 +1,9 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDeletedDto
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberLeftDto
-import com.thanksletter.app.core.user.application.dto.LoginSessionDeletedDto
-import com.thanksletter.app.core.user.application.dto.UserLoginSessionsDeletedDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperDeletedDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperMemberLeftDto
+import com.thanksletter.app.core.user.application.dto.command.LoginSessionDeletedDto
+import com.thanksletter.app.core.user.application.dto.command.UserLoginSessionsDeletedDto
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 import org.springframework.transaction.event.TransactionalEventListener

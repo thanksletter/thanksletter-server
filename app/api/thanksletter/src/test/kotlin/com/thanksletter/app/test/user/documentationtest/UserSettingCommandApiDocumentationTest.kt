@@ -6,7 +6,7 @@ import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOA
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.user.application.UserCommandUseCase
-import com.thanksletter.app.core.user.application.dto.ProfileImageUploadDto
+import com.thanksletter.app.core.user.application.dto.command.ProfileImageUploadDto
 import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.app.core.user.presentation.request.ProfileImageUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.ProfileImageUploadRequest

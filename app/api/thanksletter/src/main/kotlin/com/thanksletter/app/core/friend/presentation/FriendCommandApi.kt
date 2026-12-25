@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.friend.presentation
 
-import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendDeleteCommand
 import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.request.FriendMemoUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT

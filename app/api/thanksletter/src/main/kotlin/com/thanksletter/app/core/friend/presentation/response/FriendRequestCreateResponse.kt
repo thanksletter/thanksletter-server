@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.friend.presentation.response
 
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult
 
 class FriendRequestCreateResponse(
     val result: FriendRequestResult

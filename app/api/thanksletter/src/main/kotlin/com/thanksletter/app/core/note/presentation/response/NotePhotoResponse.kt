@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.note.presentation.response
 
-import com.thanksletter.app.core.note.application.dto.NotePhotoDto
+import com.thanksletter.app.core.note.application.dto.query.NotePhotoDto
 
 class NotePhotoResponse(
     val fileId: String,

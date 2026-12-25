@@ -1,8 +1,8 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperJoinRequest

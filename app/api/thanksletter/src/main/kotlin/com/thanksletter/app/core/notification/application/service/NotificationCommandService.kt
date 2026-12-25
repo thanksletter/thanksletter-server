@@ -1,9 +1,9 @@
 package com.thanksletter.app.core.notification.application.service
 
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
-import com.thanksletter.app.core.notification.application.dto.NotificationCreatedDto
-import com.thanksletter.app.core.notification.application.dto.NotificationDto
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreatedDto
+import com.thanksletter.app.core.notification.application.dto.query.NotificationDto
 import com.thanksletter.app.core.notification.exception.NotificationCodeAndMessage.NOTIFICATION_NOT_FOUND
 import com.thanksletter.app.core.notification.exception.NotificationTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase

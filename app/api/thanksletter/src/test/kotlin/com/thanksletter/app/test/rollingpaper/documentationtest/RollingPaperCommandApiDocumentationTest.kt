@@ -3,8 +3,8 @@ package com.thanksletter.app.test.rollingpaper.documentationtest
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareFriendDto
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperShareFriendDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperShareLinkDto
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_JOIN_LOCKED

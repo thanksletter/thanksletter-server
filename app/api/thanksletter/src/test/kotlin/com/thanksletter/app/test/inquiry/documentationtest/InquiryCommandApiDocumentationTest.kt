@@ -7,7 +7,7 @@ import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_U
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_LIMIT_EXCEEDED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
-import com.thanksletter.app.core.inquiry.application.dto.InquiryPhotoUploadDto
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUploadDto
 import com.thanksletter.app.core.inquiry.facade.InquiryFacade
 import com.thanksletter.app.core.inquiry.presentation.request.InquiryPhotoUploadRequest
 import com.thanksletter.app.core.inquiry.presentation.request.InquiryPhotoUploadsRequest

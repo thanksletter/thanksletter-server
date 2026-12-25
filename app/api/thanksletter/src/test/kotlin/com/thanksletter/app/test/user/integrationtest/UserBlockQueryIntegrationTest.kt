@@ -4,7 +4,7 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
 import com.thanksletter.app.core.user.application.UserBlockQueryUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
-import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserBlockCreateCommand
 import com.thanksletter.modules.api.paging.Cursor
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals

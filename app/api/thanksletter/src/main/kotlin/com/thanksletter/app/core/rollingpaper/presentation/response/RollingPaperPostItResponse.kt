@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.presentation.response
 
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperPostItDto
+import com.thanksletter.app.core.rollingpaper.application.dto.query.RollingPaperPostItDto
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize

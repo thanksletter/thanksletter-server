@@ -3,10 +3,10 @@ package com.thanksletter.app.test.note.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
-import com.thanksletter.app.core.note.application.command.NoteGuestNoteCreateCommand
-import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
-import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
-import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteGuestNoteCreateCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePermanentDeleteCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteRestoreCommand
 import com.thanksletter.app.core.note.exception.NoteNotFoundException
 import com.thanksletter.app.core.note.facade.NoteRetentionFacade
 import com.thanksletter.modules.api.paging.Cursor

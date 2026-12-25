@@ -2,7 +2,7 @@ package com.thanksletter.app.test.notification.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.notification.application.NotificationQueryUseCase
-import com.thanksletter.app.core.notification.application.dto.NotificationDto
+import com.thanksletter.app.core.notification.application.dto.query.NotificationDto
 import com.thanksletter.app.test.notification.documentationtest.snippet.NotificationQuerySnippet.createNotificationsHandler
 import com.thanksletter.app.test.notification.documentationtest.snippet.NotificationQuerySnippet.createUnreadCountHandler
 import com.thanksletter.domain.notification.NotificationType.FRIEND_ADDED

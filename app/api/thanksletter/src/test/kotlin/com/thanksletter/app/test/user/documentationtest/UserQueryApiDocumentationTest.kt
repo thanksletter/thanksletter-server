@@ -2,8 +2,8 @@ package com.thanksletter.app.test.user.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
-import com.thanksletter.app.core.user.application.dto.UserProfileDto
-import com.thanksletter.app.core.user.application.dto.UserSummaryDto
+import com.thanksletter.app.core.user.application.dto.query.UserProfileDto
+import com.thanksletter.app.core.user.application.dto.query.UserSummaryDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.UserProfileImageFacade

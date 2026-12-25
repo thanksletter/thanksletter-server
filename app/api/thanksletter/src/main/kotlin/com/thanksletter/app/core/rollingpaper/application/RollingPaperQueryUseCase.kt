@@ -1,11 +1,11 @@
 package com.thanksletter.app.core.rollingpaper.application
 
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDetailDto
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberDto
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkPreviewDto
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareOwnerDto
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSharePreviewDto
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperSummaryDto
+import com.thanksletter.app.core.rollingpaper.application.dto.query.RollingPaperDetailDto
+import com.thanksletter.app.core.rollingpaper.application.dto.query.RollingPaperMemberDto
+import com.thanksletter.app.core.rollingpaper.application.dto.query.RollingPaperShareLinkPreviewDto
+import com.thanksletter.app.core.rollingpaper.application.dto.query.RollingPaperShareOwnerDto
+import com.thanksletter.app.core.rollingpaper.application.dto.query.RollingPaperSharePreviewDto
+import com.thanksletter.app.core.rollingpaper.application.dto.query.RollingPaperSummaryDto
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity

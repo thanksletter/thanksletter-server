@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.image.application
 
-import com.thanksletter.app.core.image.application.dto.ImageUploadDto
+import com.thanksletter.app.core.image.application.dto.query.ImageUploadDto
 import java.time.Duration
 
 interface ImageFileStorageUseCase {

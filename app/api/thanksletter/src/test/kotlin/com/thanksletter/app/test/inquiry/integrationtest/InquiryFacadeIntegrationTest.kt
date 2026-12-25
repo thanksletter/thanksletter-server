@@ -7,9 +7,9 @@ import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_U
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.inquiry.application.InquiryQueryUseCase
-import com.thanksletter.app.core.inquiry.application.command.InquiryPhotoUploadCommand
-import com.thanksletter.app.core.inquiry.application.command.InquiryRegisterCommand
-import com.thanksletter.app.core.inquiry.application.dto.InquiryPhotoUploadDto
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUploadCommand
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUploadDto
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryRegisterCommand
 import com.thanksletter.app.core.inquiry.exception.InquiryCodeAndMessage.INQUIRY_NOT_FOUND
 import com.thanksletter.app.core.inquiry.exception.InquiryTypeException
 import com.thanksletter.app.core.inquiry.facade.InquiryFacade

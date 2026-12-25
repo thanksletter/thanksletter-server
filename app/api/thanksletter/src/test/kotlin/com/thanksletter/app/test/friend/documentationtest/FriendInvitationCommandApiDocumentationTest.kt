@@ -1,8 +1,8 @@
 package com.thanksletter.app.test.friend.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
-import com.thanksletter.app.core.friend.application.dto.FriendInvitationDto
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.FRIEND
+import com.thanksletter.app.core.friend.application.dto.command.FriendInvitationDto
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult.FRIEND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException

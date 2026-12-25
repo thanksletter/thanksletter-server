@@ -5,11 +5,11 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
-import com.thanksletter.app.core.user.application.command.LoginCommand
-import com.thanksletter.app.core.user.application.command.UserCreateCommand
-import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
-import com.thanksletter.app.core.user.application.dto.LoginResultDto
+import com.thanksletter.app.core.user.application.dto.command.LoginCommand
+import com.thanksletter.app.core.user.application.dto.command.LoginResultDto
+import com.thanksletter.app.core.user.application.dto.command.UserCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE

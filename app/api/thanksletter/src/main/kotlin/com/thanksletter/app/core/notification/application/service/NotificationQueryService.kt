@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.notification.application.service
 
 import com.thanksletter.app.core.notification.application.NotificationQueryUseCase
-import com.thanksletter.app.core.notification.application.dto.NotificationDto
+import com.thanksletter.app.core.notification.application.dto.query.NotificationDto
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.rdb.core.notification.repository.NotificationQueryRepository

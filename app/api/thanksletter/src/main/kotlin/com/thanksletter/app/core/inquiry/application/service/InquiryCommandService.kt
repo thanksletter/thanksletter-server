@@ -1,9 +1,9 @@
 package com.thanksletter.app.core.inquiry.application.service
 
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
-import com.thanksletter.app.core.image.application.command.ImageAttachCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
 import com.thanksletter.app.core.inquiry.application.InquiryCommandUseCase
-import com.thanksletter.app.core.inquiry.application.command.InquiryRegisterCommand
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryRegisterCommand
 import com.thanksletter.domain.image.ImageType.INQUIRY
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.DistributedLock

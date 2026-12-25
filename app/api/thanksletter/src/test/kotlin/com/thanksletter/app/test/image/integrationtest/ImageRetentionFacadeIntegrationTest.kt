@@ -3,8 +3,8 @@ package com.thanksletter.app.test.image.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
-import com.thanksletter.app.core.image.application.command.ImageAttachCommand
-import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
 import com.thanksletter.app.core.image.application.service.ImageFileStorageService
 import com.thanksletter.app.core.image.exception.FileStorageUnavailableException
 import com.thanksletter.app.core.image.exception.ImageUploadNotFoundException

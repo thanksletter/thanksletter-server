@@ -1,8 +1,8 @@
 package com.thanksletter.app.core.friend.application.service
 
 import com.thanksletter.app.core.friend.application.FriendInvitationQueryUseCase
-import com.thanksletter.app.core.friend.application.dto.FriendInvitationInviterDto
-import com.thanksletter.app.core.friend.application.dto.FriendInvitationPreviewDto
+import com.thanksletter.app.core.friend.application.dto.query.FriendInvitationInviterDto
+import com.thanksletter.app.core.friend.application.dto.query.FriendInvitationPreviewDto
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
