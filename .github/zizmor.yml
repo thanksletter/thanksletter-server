@@ -1,0 +1,6 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "thanksletter/*": ref-pin
+        "*": hash-pin
