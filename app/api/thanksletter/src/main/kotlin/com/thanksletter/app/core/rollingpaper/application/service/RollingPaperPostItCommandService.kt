@@ -27,9 +27,9 @@ import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperJpaEntity.Companion.ID_LENGTH
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.ANONYMOUS_AUTHOR_NAME
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity.Companion.AUTHOR_NAME_MAX_LENGTH
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberCommandRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItCommandRepository

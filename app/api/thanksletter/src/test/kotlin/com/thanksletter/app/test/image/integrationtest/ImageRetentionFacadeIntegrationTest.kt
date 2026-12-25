@@ -129,9 +129,11 @@ internal class ImageRetentionFacadeIntegrationTest : DatabaseTestBase() {
         assertEquals(1, facade.deleteUnattachedImages(NOW))
         assertTrue(queries.findUnattachedImageUploadSeqs(0L, NOW, 10).isEmpty())
         verify(exactly = 1) {
-            s3.deleteObjects(match<DeleteObjectsRequest> { request ->
-                request.delete().objects().map { it.key() } == listOf("notes/$SECOND.png")
-            })
+            s3.deleteObjects(
+                match<DeleteObjectsRequest> { request ->
+                    request.delete().objects().map { it.key() } == listOf("notes/$SECOND.png")
+                }
+            )
         }
     }
 

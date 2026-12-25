@@ -15,8 +15,8 @@ import com.thanksletter.app.core.guestnote.presentation.GuestNoteClientValidator
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteAcceptRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
-import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator.FILE_ID_INVALID_MESSAGE
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator.FILE_IDS_TOO_MANY_MESSAGE
+import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator.FILE_ID_INVALID_MESSAGE
 import com.thanksletter.app.core.note.presentation.NoteClientValidator
 import com.thanksletter.app.core.note.presentation.NoteClientValidator.Companion.INVALID_DRAFT_MESSAGE
 import com.thanksletter.domain.note.NotePhotoPolicy.MAX_COUNT
