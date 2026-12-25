@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.guestnote.application
 
-import com.thanksletter.app.core.guestnote.application.dto.GuestNotePreviewDto
+import com.thanksletter.app.core.guestnote.application.dto.query.GuestNotePreviewDto
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteOpenDto
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteSentSummaryDto
 import com.thanksletter.modules.api.paging.Cursor

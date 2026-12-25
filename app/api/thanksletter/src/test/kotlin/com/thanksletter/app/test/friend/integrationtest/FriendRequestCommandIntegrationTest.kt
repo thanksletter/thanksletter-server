@@ -6,10 +6,10 @@ import com.thanksletter.app.core.friend.application.FriendCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
-import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
-import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.FRIEND
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.REQUESTED
+import com.thanksletter.app.core.friend.application.dto.command.FriendDeleteCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestCreateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult.FRIEND
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult.REQUESTED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_HANDLED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_SENT
@@ -21,8 +21,8 @@ import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.notification.application.NotificationQueryUseCase
 import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
-import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
-import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserInvitationAutoFriendUpdateCommand
 import com.thanksletter.domain.friend.FriendRequestStatus.ACCEPTED
 import com.thanksletter.domain.friend.FriendRequestStatus.DECLINED
 import com.thanksletter.domain.friend.FriendRequestStatus.PENDING

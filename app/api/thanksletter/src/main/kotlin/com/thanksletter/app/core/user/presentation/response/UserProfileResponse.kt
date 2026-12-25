@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.user.presentation.response
 
-import com.thanksletter.app.core.user.application.dto.UserProfileDto
+import com.thanksletter.app.core.user.application.dto.query.UserProfileDto
 import java.time.Instant
 import java.time.ZoneOffset.UTC
 

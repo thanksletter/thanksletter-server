@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.notification.application
 
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
 

@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.friend.presentation
 
-import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendDeleteCommand
 import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.request.FriendMemoUpdateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
@@ -22,23 +22,6 @@ class FriendCommandApi(
     private val validator: FriendClientValidator
 ) {
 
-    @DeleteMapping(path = ["/{friendUserSeq}"])
-    fun deleteFriendByFriendUserSeq(
-        @LoginOnly thanksLetterUser: ThanksLetterUser,
-        @PathVariable(name = "friendUserSeq") friendUserSeq: Long
-    ): ApiResponse<Unit> {
-        validator.validateFriendUserSeq(friendUserSeq = friendUserSeq)
-        val command = FriendDeleteCommand(
-            friendUserSeq = friendUserSeq,
-            deletedAt = Instant.now()
-        )
-        friendFacade.deleteFriend(
-            tlUser = thanksLetterUser,
-            command = command
-        )
-        return ApiResponse.from(codeAndMessage = NO_CONTENT)
-    }
-
     @PutMapping(path = ["/{friendUserSeq}/memo"])
     fun updateFriendMemoByFriendUserSeq(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
@@ -50,6 +33,23 @@ class FriendCommandApi(
             request = request
         )
         friendFacade.updateFriendMemo(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @DeleteMapping(path = ["/{friendUserSeq}"])
+    fun deleteFriendByFriendUserSeq(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "friendUserSeq") friendUserSeq: Long
+    ): ApiResponse<Unit> {
+        validator.validateFriendUserSeq(friendUserSeq = friendUserSeq)
+        val command = FriendDeleteCommand(
+            friendUserSeq = friendUserSeq,
+            deletedAt = Instant.now()
+        )
+        friendFacade.deleteFriend(
             tlUser = thanksLetterUser,
             command = command
         )

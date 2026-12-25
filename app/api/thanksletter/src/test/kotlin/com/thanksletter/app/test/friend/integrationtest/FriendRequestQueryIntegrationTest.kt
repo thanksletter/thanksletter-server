@@ -3,10 +3,10 @@ package com.thanksletter.app.test.friend.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
-import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
-import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserBlockCreateCommand
 import com.thanksletter.modules.api.paging.Cursor
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertAll

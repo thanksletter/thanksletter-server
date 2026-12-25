@@ -3,9 +3,9 @@ package com.thanksletter.app.test.guestnote.documentationtest
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteAcceptResultDto
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteOpenResultDto
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.query.GuestNoteOpenResultDto
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_ALREADY_ACCEPTED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_EXPIRED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_LOCKED
@@ -17,7 +17,7 @@ import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteAcceptRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest
-import com.thanksletter.app.core.note.application.dto.NotePhotoDto
+import com.thanksletter.app.core.note.application.dto.query.NotePhotoDto
 import com.thanksletter.app.test.guestnote.documentationtest.snippet.GuestNoteCommandSnippet.createGuestNoteAcceptHandler
 import com.thanksletter.app.test.guestnote.documentationtest.snippet.GuestNoteCommandSnippet.createGuestNoteOpenHandler
 import com.thanksletter.app.test.guestnote.documentationtest.snippet.GuestNoteCommandSnippet.createGuestNoteSendHandler

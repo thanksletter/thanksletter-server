@@ -3,10 +3,10 @@ package com.thanksletter.app.core.user.application.service
 import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
-import com.thanksletter.app.core.user.application.dto.UserPreviewDto
-import com.thanksletter.app.core.user.application.dto.UserProfileDto
-import com.thanksletter.app.core.user.application.dto.UserProfileImageDto
-import com.thanksletter.app.core.user.application.dto.UserSummaryDto
+import com.thanksletter.app.core.user.application.dto.query.UserPreviewDto
+import com.thanksletter.app.core.user.application.dto.query.UserProfileDto
+import com.thanksletter.app.core.user.application.dto.query.UserProfileImageDto
+import com.thanksletter.app.core.user.application.dto.query.UserSummaryDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.persistence.UserStatsQueryRepository

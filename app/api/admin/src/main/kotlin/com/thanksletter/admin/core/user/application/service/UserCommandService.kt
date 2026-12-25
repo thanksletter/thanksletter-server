@@ -1,7 +1,7 @@
 package com.thanksletter.admin.core.user.application.service
 
-import com.thanksletter.admin.core.user.application.command.SocialProfileUpdateCommand
-import com.thanksletter.admin.core.user.application.command.UserCreateCommand
+import com.thanksletter.admin.core.user.application.dto.command.SocialProfileUpdateCommand
+import com.thanksletter.admin.core.user.application.dto.command.UserCreateCommand
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.USER_UID_GENERATION_FAILED
 import com.thanksletter.admin.core.user.exception.UserTypeException

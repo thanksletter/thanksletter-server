@@ -1,9 +1,9 @@
 package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
-import com.thanksletter.app.core.user.application.command.TokenIssueCommand
-import com.thanksletter.app.core.user.application.dto.LoginSessionDeletedDto
-import com.thanksletter.app.core.user.application.dto.UserLoginSessionsDeletedDto
+import com.thanksletter.app.core.user.application.dto.command.LoginSessionDeletedDto
+import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.dto.command.UserLoginSessionsDeletedDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.token.ThanksLetterToken

@@ -1,7 +1,7 @@
 package com.thanksletter.app.test.guestnote.unittest
 
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteOpenCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteOpenCommand
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade

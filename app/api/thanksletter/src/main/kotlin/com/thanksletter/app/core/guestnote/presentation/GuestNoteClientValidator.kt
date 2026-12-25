@@ -1,8 +1,8 @@
 package com.thanksletter.app.core.guestnote.presentation
 
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteOpenCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteOpenCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteAcceptRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteOpenRequest
 import com.thanksletter.app.core.guestnote.presentation.request.GuestNoteSendRequest

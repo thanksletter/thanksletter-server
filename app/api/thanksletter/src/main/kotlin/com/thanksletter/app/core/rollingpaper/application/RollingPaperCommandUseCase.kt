@@ -1,12 +1,12 @@
 package com.thanksletter.app.core.rollingpaper.application
 
-import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.PersonalRollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperJoinCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperLinkStatusUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperUpdateCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface RollingPaperCommandUseCase {

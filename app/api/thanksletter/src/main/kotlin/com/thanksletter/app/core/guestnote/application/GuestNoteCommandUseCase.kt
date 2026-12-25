@@ -1,10 +1,10 @@
 package com.thanksletter.app.core.guestnote.application
 
-import com.thanksletter.app.core.guestnote.application.command.GuestNotePasswordFailureCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteTransferCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteAcceptResultDto
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNotePasswordFailureCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteTransferCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
 

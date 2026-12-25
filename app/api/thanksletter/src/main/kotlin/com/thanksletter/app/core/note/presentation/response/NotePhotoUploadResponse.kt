@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.note.presentation.response
 
-import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
 import java.time.Instant
 
 class NotePhotoUploadResponse(

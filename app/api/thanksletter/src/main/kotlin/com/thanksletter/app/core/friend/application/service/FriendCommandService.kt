@@ -1,8 +1,8 @@
 package com.thanksletter.app.core.friend.application.service
 
 import com.thanksletter.app.core.friend.application.FriendCommandUseCase
-import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
-import com.thanksletter.app.core.friend.application.command.FriendMemoUpdateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendDeleteCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendMemoUpdateCommand
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase

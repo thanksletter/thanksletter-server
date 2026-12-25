@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.friend.presentation
 
-import com.thanksletter.app.core.friend.application.command.FriendInvitationAcceptCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendInvitationAcceptCommand
 import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.response.FriendInvitationResponse
 import com.thanksletter.app.core.friend.presentation.response.FriendRequestCreateResponse

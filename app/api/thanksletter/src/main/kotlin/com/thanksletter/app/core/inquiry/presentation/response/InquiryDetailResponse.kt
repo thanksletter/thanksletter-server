@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.inquiry.presentation.response
 
-import com.thanksletter.app.core.inquiry.application.dto.InquiryDetailResultDto
+import com.thanksletter.app.core.inquiry.application.dto.query.InquiryDetailResultDto
 import com.thanksletter.domain.inquiry.InquiryType
 import java.time.Instant
 import java.time.ZoneOffset.UTC

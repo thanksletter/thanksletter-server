@@ -1,6 +1,6 @@
 package com.thanksletter.admin.core.user.presentation
 
-import com.thanksletter.admin.core.user.application.command.LoginCommand
+import com.thanksletter.admin.core.user.application.dto.command.LoginCommand
 import com.thanksletter.admin.core.user.facade.UserFacade
 import com.thanksletter.admin.core.user.presentation.response.AuthorizationUrlResponse
 import com.thanksletter.admin.core.user.presentation.response.TokenResponse

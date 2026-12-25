@@ -6,9 +6,9 @@ import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.notification.application.NotificationQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.PersonalRollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException

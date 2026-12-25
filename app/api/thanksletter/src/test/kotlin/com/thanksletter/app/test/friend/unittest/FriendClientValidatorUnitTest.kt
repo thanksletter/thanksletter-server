@@ -1,6 +1,6 @@
 package com.thanksletter.app.test.friend.unittest
 
-import com.thanksletter.app.core.friend.application.command.FriendMemoUpdateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendMemoUpdateCommand
 import com.thanksletter.app.core.friend.presentation.FriendClientValidator
 import com.thanksletter.app.core.friend.presentation.request.FriendMemoUpdateRequest
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest

@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.friend.application
 
-import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
-import com.thanksletter.app.core.friend.application.command.FriendMemoUpdateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendDeleteCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendMemoUpdateCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface FriendCommandUseCase {

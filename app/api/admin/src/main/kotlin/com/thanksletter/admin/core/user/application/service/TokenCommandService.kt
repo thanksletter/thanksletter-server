@@ -1,6 +1,6 @@
 package com.thanksletter.admin.core.user.application.service
 
-import com.thanksletter.admin.core.user.application.command.TokenIssueCommand
+import com.thanksletter.admin.core.user.application.dto.command.TokenIssueCommand
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import com.thanksletter.modules.auth.token.TokenProvider
 import com.thanksletter.storage.memory.core.user.LoginSessionCommandRepository

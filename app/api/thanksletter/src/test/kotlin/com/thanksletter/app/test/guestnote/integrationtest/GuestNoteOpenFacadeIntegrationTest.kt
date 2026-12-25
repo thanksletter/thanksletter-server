@@ -3,9 +3,9 @@ package com.thanksletter.app.test.guestnote.integrationtest
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteOpenCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteOpenCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_EXPIRED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_LOCKED
@@ -14,8 +14,8 @@ import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUE
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
 import com.thanksletter.app.core.guestnote.persistence.GuestNoteOpenQueryRepository
-import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
-import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy

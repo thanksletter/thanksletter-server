@@ -12,10 +12,10 @@ import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOA
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
-import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
-import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
-import com.thanksletter.app.core.note.application.command.NoteSendCommand
-import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
+import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
+import com.thanksletter.app.core.note.application.dto.command.NoteSendCommand
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT

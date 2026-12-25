@@ -2,19 +2,19 @@ package com.thanksletter.app.core.guestnote.facade
 
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteOpenCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteTransferCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteAcceptResultDto
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteOpenResultDto
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteOpenCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteTransferCommand
+import com.thanksletter.app.core.guestnote.application.dto.query.GuestNoteOpenResultDto
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteOpenDto
 import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
-import com.thanksletter.app.core.note.application.dto.NotePhotoDto
+import com.thanksletter.app.core.note.application.dto.query.NotePhotoDto
 import com.thanksletter.domain.image.ImageType.GUEST_NOTE
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.note.NotePhotoPolicy.VIEW_URL_EXPIRATION

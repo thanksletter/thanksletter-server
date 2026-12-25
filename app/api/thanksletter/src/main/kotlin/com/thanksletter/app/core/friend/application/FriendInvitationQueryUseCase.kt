@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.friend.application
 
-import com.thanksletter.app.core.friend.application.dto.FriendInvitationInviterDto
-import com.thanksletter.app.core.friend.application.dto.FriendInvitationPreviewDto
+import com.thanksletter.app.core.friend.application.dto.query.FriendInvitationInviterDto
+import com.thanksletter.app.core.friend.application.dto.query.FriendInvitationPreviewDto
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface FriendInvitationQueryUseCase {

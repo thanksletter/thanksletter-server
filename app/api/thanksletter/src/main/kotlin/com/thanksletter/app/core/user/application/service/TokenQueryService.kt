@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
-import com.thanksletter.app.core.user.application.dto.LoginSessionDto
+import com.thanksletter.app.core.user.application.dto.query.LoginSessionDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.token.TokenProvider

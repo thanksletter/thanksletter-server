@@ -2,10 +2,10 @@ package com.thanksletter.app.core.friend.application.service
 
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
-import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.FRIEND
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.REQUESTED
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestCreateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult.FRIEND
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult.REQUESTED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_HANDLED
@@ -14,7 +14,7 @@ import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.domain.notification.NotificationType.FRIEND_ADDED
 import com.thanksletter.domain.notification.NotificationType.FRIEND_REQUEST_RECEIVED

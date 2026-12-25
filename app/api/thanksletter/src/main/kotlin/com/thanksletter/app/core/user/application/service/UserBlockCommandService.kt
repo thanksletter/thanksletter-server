@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
-import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_BLOCKED_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND

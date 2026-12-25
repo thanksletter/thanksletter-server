@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.guestnote.presentation.response
 
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteAcceptResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptResultDto
 
 class GuestNoteAcceptResponse(
     val noteSeq: Long,

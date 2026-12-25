@@ -3,11 +3,11 @@ package com.thanksletter.app.test.user.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
-import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserPaperGuideUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserStatusMessageUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserFriendListVisibilityUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserInvitationAutoFriendUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserPaperGuideUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserStatusMessageUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.domain.user.PaperGuide

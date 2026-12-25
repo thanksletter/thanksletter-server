@@ -5,7 +5,7 @@ import com.thanksletter.app.common.DatabaseTestBase.Companion.SHORT_URL_BASE_URL
 import com.thanksletter.app.common.DatabaseTestBase.Companion.SHORT_URL_REDIRECT_BASE_URL
 import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
 import com.thanksletter.app.core.shorturl.application.ShortUrlQueryUseCase
-import com.thanksletter.app.core.shorturl.application.command.ShortUrlCreateCommand
+import com.thanksletter.app.core.shorturl.application.dto.command.ShortUrlCreateCommand
 import com.thanksletter.app.core.shorturl.exception.ShortUrlCodeAndMessage.SHORT_URL_NOT_FOUND
 import com.thanksletter.app.core.shorturl.exception.ShortUrlTypeException
 import com.thanksletter.domain.shorturl.ShortUrlTargetType.FRIEND_INVITATION

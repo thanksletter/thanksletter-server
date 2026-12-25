@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.user.presentation.response
 
-import com.thanksletter.app.core.user.application.dto.ProfileImageUploadDto
+import com.thanksletter.app.core.user.application.dto.command.ProfileImageUploadDto
 import java.time.Instant
 
 class ProfileImageUploadResponse(

@@ -1,12 +1,12 @@
 package com.thanksletter.app.core.guestnote.application.service
 
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNotePasswordFailureCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNotePasswordFailureCommand
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteTransferCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteAcceptResultDto
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteTransferCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_ALREADY_ACCEPTED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_EXPIRED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_NOT_FOUND
@@ -16,9 +16,9 @@ import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.GuestNoteTransferQueryRepository
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteTransferDto
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
-import com.thanksletter.app.core.image.application.command.ImageAttachCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
-import com.thanksletter.app.core.note.application.command.NoteGuestNoteCreateCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteGuestNoteCreateCommand
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy
 import com.thanksletter.domain.guestnote.GuestNoteLockPolicy

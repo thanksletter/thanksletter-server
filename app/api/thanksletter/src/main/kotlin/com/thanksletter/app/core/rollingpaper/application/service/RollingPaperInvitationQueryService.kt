@@ -2,7 +2,6 @@ package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
 import com.thanksletter.app.core.rollingpaper.persistence.RollingPaperInvitationSummaryQueryRepository
 import com.thanksletter.app.core.rollingpaper.persistence.dto.RollingPaperInvitationSummaryDto
 import com.thanksletter.modules.api.paging.Cursor

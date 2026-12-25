@@ -1,11 +1,11 @@
 package com.thanksletter.admin.core.user.facade
 
-import com.thanksletter.admin.core.user.application.command.LoginCommand
-import com.thanksletter.admin.core.user.application.command.SocialProfileUpdateCommand
-import com.thanksletter.admin.core.user.application.command.TokenIssueCommand
-import com.thanksletter.admin.core.user.application.command.UserCreateCommand
-import com.thanksletter.admin.core.user.application.dto.AuthorizationDto
-import com.thanksletter.admin.core.user.application.dto.SocialUserDto
+import com.thanksletter.admin.core.user.application.dto.command.AuthorizationDto
+import com.thanksletter.admin.core.user.application.dto.command.LoginCommand
+import com.thanksletter.admin.core.user.application.dto.command.SocialProfileUpdateCommand
+import com.thanksletter.admin.core.user.application.dto.command.SocialUserDto
+import com.thanksletter.admin.core.user.application.dto.command.TokenIssueCommand
+import com.thanksletter.admin.core.user.application.dto.command.UserCreateCommand
 import com.thanksletter.admin.core.user.application.service.LoginStateCommandService
 import com.thanksletter.admin.core.user.application.service.LoginStateCommandService.Companion.LOGIN_STATE_EXPIRATION
 import com.thanksletter.admin.core.user.application.service.TokenCommandService
@@ -14,7 +14,6 @@ import com.thanksletter.admin.core.user.application.service.UserQueryService
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.admin.core.user.exception.UserTypeException
-import com.thanksletter.admin.core.user.external.oauth.KakaoOAuthManager
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import java.time.Instant
 import java.util.UUID

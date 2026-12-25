@@ -2,8 +2,8 @@ package com.thanksletter.app.test.friend.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.friend.application.FriendInvitationQueryUseCase
-import com.thanksletter.app.core.friend.application.dto.FriendInvitationInviterDto
-import com.thanksletter.app.core.friend.application.dto.FriendInvitationPreviewDto
+import com.thanksletter.app.core.friend.application.dto.query.FriendInvitationInviterDto
+import com.thanksletter.app.core.friend.application.dto.query.FriendInvitationPreviewDto
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendInvitationQuerySnippet.createFriendInvitationInviterHandler

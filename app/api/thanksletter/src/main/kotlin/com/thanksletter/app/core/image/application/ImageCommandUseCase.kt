@@ -1,8 +1,8 @@
 package com.thanksletter.app.core.image.application
 
-import com.thanksletter.app.core.image.application.command.ImageAttachCommand
-import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
-import com.thanksletter.app.core.image.application.dto.ImageUploadCleanupDto
+import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageUploadCleanupDto
+import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
 import com.thanksletter.domain.image.ImageType
 
 interface ImageCommandUseCase {

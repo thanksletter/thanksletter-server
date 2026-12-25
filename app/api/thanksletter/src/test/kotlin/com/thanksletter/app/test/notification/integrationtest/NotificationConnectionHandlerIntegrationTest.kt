@@ -3,14 +3,14 @@ package com.thanksletter.app.test.notification.integrationtest
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
 import com.thanksletter.app.core.notification.presentation.NotificationConnectionEvent
 import com.thanksletter.app.core.notification.presentation.NotificationConnectionEventType
 import com.thanksletter.app.core.notification.presentation.NotificationSessionRegistry
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
-import com.thanksletter.app.core.user.application.command.TokenIssueCommand
-import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.dto.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.app.test.rollingpaper.integrationtest.MessageListener
 import com.thanksletter.domain.notification.NotificationType.NOTE_RECEIVED

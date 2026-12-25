@@ -3,7 +3,7 @@ package com.thanksletter.app.test.inquiry.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.inquiry.application.InquiryCommandUseCase
 import com.thanksletter.app.core.inquiry.application.InquiryQueryUseCase
-import com.thanksletter.app.core.inquiry.application.command.InquiryRegisterCommand
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryRegisterCommand
 import com.thanksletter.domain.inquiry.InquiryType.USAGE
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.storage.rdb.core.inquiry.entity.InquiryJpaEntity

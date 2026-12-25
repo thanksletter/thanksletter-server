@@ -3,7 +3,7 @@ package com.thanksletter.app.test.user.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
-import com.thanksletter.app.core.user.application.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.domain.user.TermsCode

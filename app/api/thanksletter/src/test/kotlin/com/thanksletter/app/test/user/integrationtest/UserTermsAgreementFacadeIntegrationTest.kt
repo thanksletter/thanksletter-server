@@ -6,8 +6,8 @@ import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
-import com.thanksletter.app.core.user.application.command.TokenIssueCommand
-import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.dto.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND

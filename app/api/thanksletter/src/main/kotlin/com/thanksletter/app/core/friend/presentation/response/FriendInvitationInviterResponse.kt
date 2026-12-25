@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.friend.presentation.response
 
-import com.thanksletter.app.core.friend.application.dto.FriendInvitationInviterDto
+import com.thanksletter.app.core.friend.application.dto.query.FriendInvitationInviterDto
 
 class FriendInvitationInviterResponse(
     val inviterUserSeq: Long,

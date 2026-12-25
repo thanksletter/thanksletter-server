@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.image.application.service
 
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
-import com.thanksletter.app.core.image.application.dto.ImageUploadDto
+import com.thanksletter.app.core.image.application.dto.query.ImageUploadDto
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.domain.image.ImageType

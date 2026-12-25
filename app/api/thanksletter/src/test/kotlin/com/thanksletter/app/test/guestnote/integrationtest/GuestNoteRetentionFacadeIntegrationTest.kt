@@ -2,12 +2,12 @@ package com.thanksletter.app.test.guestnote.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
-import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
 import com.thanksletter.app.core.note.facade.NoteRetentionFacade
 import com.thanksletter.app.core.note.facade.NoteRetentionFacade.Companion.BATCH_SIZE
 import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy.LINK_VALID_DURATION

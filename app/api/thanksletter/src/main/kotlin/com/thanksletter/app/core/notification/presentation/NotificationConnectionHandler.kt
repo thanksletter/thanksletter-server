@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.websocket.WebSocketConnectionHandler
 import com.thanksletter.app.common.websocket.WebSocketExecutors
-import com.thanksletter.app.core.notification.application.dto.NotificationDto
+import com.thanksletter.app.core.notification.application.dto.query.NotificationDto
 import com.thanksletter.app.core.notification.presentation.NotificationConnectionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
 import com.thanksletter.app.core.notification.presentation.NotificationConnectionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.notification.presentation.NotificationConnectionEventType.CLOSE_LOGIN_SESSION

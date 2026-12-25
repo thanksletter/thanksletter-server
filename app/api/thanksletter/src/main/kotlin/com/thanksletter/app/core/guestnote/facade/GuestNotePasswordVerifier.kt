@@ -2,7 +2,7 @@ package com.thanksletter.app.core.guestnote.facade
 
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNotePasswordFailureCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNotePasswordFailureCommand
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteOpenDto

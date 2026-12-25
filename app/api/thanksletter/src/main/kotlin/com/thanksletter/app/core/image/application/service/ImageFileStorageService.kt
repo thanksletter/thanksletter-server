@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.image.application.service
 
 import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
-import com.thanksletter.app.core.image.application.dto.ImageUploadDto
+import com.thanksletter.app.core.image.application.dto.query.ImageUploadDto
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.FILE_STORAGE_UNAVAILABLE
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
 import com.thanksletter.app.core.image.exception.ImageTypeException

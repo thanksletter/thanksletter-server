@@ -8,8 +8,8 @@ import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_IN
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
-import com.thanksletter.app.core.user.application.command.SocialProfileUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.SocialProfileUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserBlockCreateCommand
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.social.SocialProfile
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO

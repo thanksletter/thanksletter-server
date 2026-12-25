@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.notification.presentation.response
 
-import com.thanksletter.app.core.notification.application.dto.NotificationDto
+import com.thanksletter.app.core.notification.application.dto.query.NotificationDto
 import com.thanksletter.domain.notification.NotificationType
 import java.time.Instant
 import java.time.ZoneOffset.UTC

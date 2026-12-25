@@ -1,8 +1,8 @@
 package com.thanksletter.app.core.notification.presentation
 
-import com.thanksletter.app.core.notification.application.dto.NotificationCreatedDto
-import com.thanksletter.app.core.user.application.dto.LoginSessionDeletedDto
-import com.thanksletter.app.core.user.application.dto.UserLoginSessionsDeletedDto
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreatedDto
+import com.thanksletter.app.core.user.application.dto.command.LoginSessionDeletedDto
+import com.thanksletter.app.core.user.application.dto.command.UserLoginSessionsDeletedDto
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 import org.springframework.transaction.event.TransactionalEventListener
