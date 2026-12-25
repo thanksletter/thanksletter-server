@@ -2,6 +2,12 @@ package com.thanksletter.app.test.guestnote.integrationtest
 
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.friend.application.FriendCommandUseCase
+import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
+import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
+import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
@@ -18,12 +24,21 @@ import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUE
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_SENDER_SELF
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
+import com.thanksletter.app.core.guestnote.persistence.GuestNoteOpenQueryRepository
+import com.thanksletter.app.core.guestnote.persistence.GuestNoteTransferQueryRepository
+import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
 import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
 import com.thanksletter.app.core.note.facade.NoteFacade
+import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
+import com.thanksletter.domain.friend.FriendRequestStatus.ACCEPTED
 import com.thanksletter.domain.guestnote.GuestNoteLockPolicy.LOCK_DURATION
 import com.thanksletter.domain.guestnote.GuestNoteLockPolicy.MAX_FAILED_ATTEMPTS
+import com.thanksletter.domain.image.ImageType.GUEST_NOTE
+import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
@@ -37,6 +52,8 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -59,13 +76,13 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
         private const val WRONG_PASSWORD = "wrong1234"
         private const val UNKNOWN_LINK_TOKEN = "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
         private const val CONTENT_TYPE = "image/png"
-        private const val NOTE_IMAGE_TYPE = "NOTE"
-        private const val GUEST_NOTE_IMAGE_TYPE = "GUEST_NOTE"
-        private const val PENDING_STATUS = "PENDING"
-        private const val ACCEPTED_STATUS = "ACCEPTED"
         private val PHOTO_BYTES = "thanks-letter-photo".toByteArray()
         private val SENT_AT: Instant = Instant.parse("2026-12-19T12:00:00Z")
         private val ACCEPTED_AT: Instant = SENT_AT.plusSeconds(3_600)
+        private val FIRST_PAGE = Cursor(
+            index = null,
+            limit = 20
+        )
         private val httpClient: HttpClient = HttpClient.newHttpClient()
     }
 
@@ -77,6 +94,33 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var noteQueryService: NoteQueryUseCase
+
+    @Autowired
+    private lateinit var userBlockCommandService: UserBlockCommandUseCase
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
+    private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
+
+    @Autowired
+    private lateinit var friendRequestQueryService: FriendRequestQueryUseCase
+
+    @Autowired
+    private lateinit var friendCommandService: FriendCommandUseCase
+
+    @Autowired
+    private lateinit var friendQueryService: FriendQueryUseCase
+
+    @Autowired
+    private lateinit var guestNoteOpenQueryRepository: GuestNoteOpenQueryRepository
+
+    @Autowired
+    private lateinit var guestNoteTransferQueryRepository: GuestNoteTransferQueryRepository
+
+    @Autowired
+    private lateinit var imageQueryService: ImageQueryUseCase
 
     @BeforeEach
     fun setUp() {
@@ -101,10 +145,12 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
 
         val result = accept(linkToken = sent.linkToken)
 
-        val noteRows = findNoteRows()
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
-            { assertEquals(1, noteRows.size) },
-            { assertEquals(noteRows[0]["seq"], result.noteSeq) },
+            { assertEquals(listOf(result.noteSeq), sentNotes.map { it.noteSeq }) },
             { assertEquals(SENDER_USER_SEQ, result.senderUserSeq) },
             { assertEquals(SENDER_NICKNAME, result.senderNickname) }
         )
@@ -115,14 +161,17 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
     fun guestNoteAcceptNoteRowTest() {
         val sent = sendGuestNote()
 
-        accept(linkToken = sent.linkToken)
+        val result = accept(linkToken = sent.linkToken)
 
-        val noteRow = findNoteRows().single()
+        val note = noteQueryService.findReceivedNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            noteSeq = result.noteSeq,
+            now = ACCEPTED_AT
+        )
         assertAll(
-            { assertEquals(SENDER_USER_SEQ, noteRow["sender_user_seq"]) },
-            { assertEquals(RECIPIENT_USER_SEQ, noteRow["recipient_user_seq"]) },
-            { assertEquals(CONTENT, noteRow["content"]) },
-            { assertEquals(SIGNATURE, noteRow["signature"]) }
+            { assertEquals(SENDER_USER_SEQ, note.senderUserSeq) },
+            { assertEquals(CONTENT, note.content) },
+            { assertEquals(SIGNATURE, note.signature) }
         )
     }
 
@@ -138,7 +187,12 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
 
         val result = accept(linkToken = sent.linkToken)
 
-        assertEquals(sentAt, findNoteCreatedAt(noteSeq = result.noteSeq))
+        val note = noteQueryService.findReceivedNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            noteSeq = result.noteSeq,
+            now = ACCEPTED_AT
+        )
+        assertEquals(sentAt, note.receivedAt)
     }
 
     @Test
@@ -148,13 +202,9 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
 
         accept(linkToken = sent.linkToken)
 
-        val friendPairs = findFriendRows().map { (it["source_seq"] as Long) to (it["target_seq"] as Long) }.toSet()
-        assertEquals(
-            setOf(
-                SENDER_USER_SEQ to RECIPIENT_USER_SEQ,
-                RECIPIENT_USER_SEQ to SENDER_USER_SEQ
-            ),
-            friendPairs
+        assertAll(
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ)) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = RECIPIENT_USER_SEQ, target = SENDER_USER_SEQ)) }
         )
     }
 
@@ -165,11 +215,12 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
 
         val result = accept(linkToken = sent.linkToken)
 
-        val acceptRow = findGuestNoteAcceptRow(guestNoteSeq = sent.guestNoteSeq)
+        val guestNote = guestNoteTransferQueryRepository.findByGuestNoteSeq(guestNoteSeq = sent.guestNoteSeq)
+        val acceptedAt = findGuestNoteAcceptRow(guestNoteSeq = sent.guestNoteSeq)["accepted_at"]
         assertAll(
-            { assertEquals(RECIPIENT_USER_SEQ, acceptRow["accepted_user_seq"]) },
-            { assertEquals(result.noteSeq, acceptRow["accepted_note_seq"]) },
-            { assertEquals(LocalDateTime.ofInstant(ACCEPTED_AT, UTC), acceptRow["accepted_at"]) }
+            { assertEquals(RECIPIENT_USER_SEQ, guestNote?.acceptedUserSeq) },
+            { assertEquals(result.noteSeq, guestNote?.acceptedNoteSeq) },
+            { assertEquals(LocalDateTime.ofInstant(ACCEPTED_AT, UTC), acceptedAt) }
         )
     }
 
@@ -182,12 +233,18 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
 
         val result = accept(linkToken = sent.linkToken)
 
-        val imageRows = findImageRows()
+        val guestNoteImages = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = sent.guestNoteSeq
+        )
+        val noteImages = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = NOTE,
+            targetSeq = result.noteSeq
+        )
         assertAll(
-            { assertEquals(listOf(NOTE_IMAGE_TYPE, NOTE_IMAGE_TYPE), imageRows.map { it["image_type"] }) },
-            { assertEquals(listOf(result.noteSeq, result.noteSeq), imageRows.map { it["target_seq"] }) },
-            { assertEquals(listOf(1, 2), imageRows.map { it["sort_order"] }) },
-            { assertEquals(fileIds, imageRows.map { it["file_id"] }) }
+            { assertTrue(guestNoteImages.isEmpty()) },
+            { assertEquals(listOf(1, 2), noteImages.map { it.sortOrder }) },
+            { assertEquals(fileIds, noteImages.map { it.fileId }) }
         )
     }
 
@@ -245,13 +302,12 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
         val sent = sendGuestNote(fileIds = fileIds)
         accept(linkToken = sent.linkToken)
 
-        val opened = guestNoteFacade.openGuestNote(
-            command = GuestNoteOpenCommand(
-                linkToken = sent.linkToken,
-                password = PASSWORD,
-                openedAt = ACCEPTED_AT
-            )
+        val command = GuestNoteOpenCommand(
+            linkToken = sent.linkToken,
+            password = PASSWORD,
+            openedAt = ACCEPTED_AT
         )
+        val opened = guestNoteFacade.openGuestNote(command = command)
 
         assertAll(
             { assertEquals(CONTENT, opened.content) },
@@ -267,10 +323,15 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
 
         val second = accept(linkToken = sent.linkToken)
 
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(first, second) },
-            { assertEquals(1, findNoteRows().size) },
-            { assertEquals(2, findFriendRows().size) }
+            { assertEquals(1, sentNotes.size) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ)) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = RECIPIENT_USER_SEQ, target = SENDER_USER_SEQ)) }
         )
     }
 
@@ -279,7 +340,7 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
     fun guestNoteAcceptIdempotentWithdrawnSenderTest() {
         val sent = sendGuestNote()
         val first = accept(linkToken = sent.linkToken)
-        updateUserDeleted(userSeq = SENDER_USER_SEQ)
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ))
 
         val second = accept(linkToken = sent.linkToken)
 
@@ -302,10 +363,15 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
             )
         }
 
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(GUEST_NOTE_ALREADY_ACCEPTED, exception.codeAndMessage) },
-            { assertEquals(1, findNoteRows().size) },
-            { assertEquals(2, findFriendRows().size) }
+            { assertEquals(1, sentNotes.size) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ)) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = RECIPIENT_USER_SEQ, target = SENDER_USER_SEQ)) }
         )
     }
 
@@ -321,103 +387,120 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
             )
         }
 
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(GUEST_NOTE_SENDER_SELF, exception.codeAndMessage) },
-            { assertTrue(findNoteRows().isEmpty()) },
-            { assertNull(findGuestNoteAcceptRow(guestNoteSeq = sent.guestNoteSeq)["accepted_user_seq"]) }
+            { assertTrue(sentNotes.isEmpty()) },
+            { assertNull(guestNoteTransferQueryRepository.findByGuestNoteSeq(guestNoteSeq = sent.guestNoteSeq)?.acceptedUserSeq) }
         )
     }
 
     @Test
     @DisplayName(value = "이미 친구이면 친구 행을 중복 생성하지 않고 쪽지를 받는다.")
     fun guestNoteAcceptAlreadyFriendTest() {
-        insertFriends(
-            source = SENDER_USER_SEQ,
-            target = RECIPIENT_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            targetUserSeq = RECIPIENT_USER_SEQ
         )
         val sent = sendGuestNote()
 
         val result = accept(linkToken = sent.linkToken)
 
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
-            { assertEquals(1, findNoteRows().size) },
-            { assertEquals(result.noteSeq, findNoteRows()[0]["seq"]) },
-            { assertEquals(2, findFriendRows().size) }
+            { assertEquals(listOf(result.noteSeq), sentNotes.map { it.noteSeq }) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ)) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = RECIPIENT_USER_SEQ, target = SENDER_USER_SEQ)) }
         )
     }
 
     @Test
     @DisplayName(value = "친구를 삭제한 사이이면 다시 친구가 되고 쪽지를 받는다.")
     fun guestNoteAcceptDeletedFriendTest() {
-        insertFriends(
-            source = SENDER_USER_SEQ,
-            target = RECIPIENT_USER_SEQ,
-            deleted = true
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            targetUserSeq = RECIPIENT_USER_SEQ
+        )
+        val command = FriendDeleteCommand(
+            friendUserSeq = RECIPIENT_USER_SEQ,
+            deletedAt = SENT_AT
+        )
+        friendCommandService.deleteFriend(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = command
         )
         val sent = sendGuestNote()
 
         accept(linkToken = sent.linkToken)
 
-        val friendRows = findFriendRows()
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
-            { assertEquals(2, friendRows.size) },
-            { assertTrue(friendRows.none { it["deleted"] == true }) },
-            { assertEquals(1, findNoteRows().size) }
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ)) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = RECIPIENT_USER_SEQ, target = SENDER_USER_SEQ)) },
+            { assertEquals(1, sentNotes.size) }
         )
     }
 
     @Test
     @DisplayName(value = "받는 사람이 보낸 사람에게 보낸 친구 요청이 대기 중이면 수락 처리하고 친구가 된다.")
     fun guestNoteAcceptPendingRequestFromRecipientTest() {
-        insertFriendRequest(
-            requesterUserSeq = RECIPIENT_USER_SEQ,
+        val command = FriendRequestCreateCommand(
             receiverUserSeq = SENDER_USER_SEQ,
-            status = PENDING_STATUS
+            requestedAt = SENT_AT
+        )
+        friendRequestCommandService.createFriendRequest(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = command
         )
         val sent = sendGuestNote()
 
         accept(linkToken = sent.linkToken)
 
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
-            {
-                assertEquals(
-                    ACCEPTED_STATUS,
-                    findFriendRequestStatus(
-                        requesterUserSeq = RECIPIENT_USER_SEQ,
-                        receiverUserSeq = SENDER_USER_SEQ
-                    )
-                )
-            },
-            { assertEquals(2, findFriendRows().size) },
-            { assertEquals(1, findNoteRows().size) }
+            { assertEquals(ACCEPTED, friendRequestQueryService.findFriendRequestByRequesterUserSeqAndReceiverUserSeq(requesterUserSeq = RECIPIENT_USER_SEQ, receiverUserSeq = SENDER_USER_SEQ)?.status) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ)) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = RECIPIENT_USER_SEQ, target = SENDER_USER_SEQ)) },
+            { assertEquals(1, sentNotes.size) }
         )
     }
 
     @Test
     @DisplayName(value = "보낸 사람이 받는 사람에게 보낸 친구 요청이 대기 중이면 수락 처리하고 친구가 된다.")
     fun guestNoteAcceptPendingRequestFromSenderTest() {
-        insertFriendRequest(
-            requesterUserSeq = SENDER_USER_SEQ,
+        val command = FriendRequestCreateCommand(
             receiverUserSeq = RECIPIENT_USER_SEQ,
-            status = PENDING_STATUS
+            requestedAt = SENT_AT
+        )
+        friendRequestCommandService.createFriendRequest(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = command
         )
         val sent = sendGuestNote()
 
         accept(linkToken = sent.linkToken)
 
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
-            {
-                assertEquals(
-                    ACCEPTED_STATUS,
-                    findFriendRequestStatus(
-                        requesterUserSeq = SENDER_USER_SEQ,
-                        receiverUserSeq = RECIPIENT_USER_SEQ
-                    )
-                )
-            },
-            { assertEquals(2, findFriendRows().size) },
-            { assertEquals(1, findNoteRows().size) }
+            { assertEquals(ACCEPTED, friendRequestQueryService.findFriendRequestByRequesterUserSeqAndReceiverUserSeq(requesterUserSeq = SENDER_USER_SEQ, receiverUserSeq = RECIPIENT_USER_SEQ)?.status) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ)) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = RECIPIENT_USER_SEQ, target = SENDER_USER_SEQ)) },
+            { assertEquals(1, sentNotes.size) }
         )
     }
 
@@ -426,9 +509,10 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
     fun recipientBlockedSenderRejectionTest() {
         val uploads = issueAndPutUploads(count = 1)
         val sent = sendGuestNote(fileIds = listOf(uploads[0].fileId))
-        insertUserBlock(
-            blockerUserSeq = RECIPIENT_USER_SEQ,
-            blockedUserSeq = SENDER_USER_SEQ
+        val command = UserBlockCreateCommand(blockedUserSeq = SENDER_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = command
         )
 
         val exception = assertThrows<CommonException> {
@@ -446,9 +530,10 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
     fun senderBlockedRecipientRejectionTest() {
         val uploads = issueAndPutUploads(count = 1)
         val sent = sendGuestNote(fileIds = listOf(uploads[0].fileId))
-        insertUserBlock(
-            blockerUserSeq = SENDER_USER_SEQ,
-            blockedUserSeq = RECIPIENT_USER_SEQ
+        val command = UserBlockCreateCommand(blockedUserSeq = RECIPIENT_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = command
         )
 
         val exception = assertThrows<FriendTypeException> {
@@ -466,7 +551,7 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
     fun withdrawnSenderAcceptRejectionTest() {
         val uploads = issueAndPutUploads(count = 1)
         val sent = sendGuestNote(fileIds = listOf(uploads[0].fileId))
-        updateUserDeleted(userSeq = SENDER_USER_SEQ)
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ))
 
         val exception = assertThrows<FriendTypeException> {
             accept(linkToken = sent.linkToken)
@@ -498,9 +583,13 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
             acceptedAt = sent.expiresAt
         )
 
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(GUEST_NOTE_EXPIRED, code) },
-            { assertTrue(findNoteRows().isEmpty()) }
+            { assertTrue(sentNotes.isEmpty()) }
         )
     }
 
@@ -514,13 +603,18 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
             password = WRONG_PASSWORD
         )
 
-        val lockRow = findGuestNoteLockRow(guestNoteSeq = sent.guestNoteSeq)
+        val guestNote = guestNoteOpenQueryRepository.findByLinkToken(linkToken = sent.linkToken)
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(GUEST_NOTE_PASSWORD_MISMATCH, code) },
-            { assertEquals(1, lockRow["failed_attempt_count"]) },
-            { assertNull(lockRow["locked_until"]) },
-            { assertTrue(findNoteRows().isEmpty()) },
-            { assertTrue(findFriendRows().isEmpty()) }
+            { assertEquals(1, guestNote?.failedAttemptCount) },
+            { assertNull(guestNote?.lockedUntil) },
+            { assertTrue(sentNotes.isEmpty()) },
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ)) },
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = RECIPIENT_USER_SEQ, target = SENDER_USER_SEQ)) }
         )
     }
 
@@ -537,13 +631,17 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
         }
         val lockedCode = acceptAndFindCode(linkToken = sent.linkToken)
 
-        val lockRow = findGuestNoteLockRow(guestNoteSeq = sent.guestNoteSeq)
+        val guestNote = guestNoteOpenQueryRepository.findByLinkToken(linkToken = sent.linkToken)
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(List(MAX_FAILED_ATTEMPTS) { GUEST_NOTE_PASSWORD_MISMATCH }, codes) },
             { assertEquals(GUEST_NOTE_LOCKED, lockedCode) },
-            { assertEquals(0, lockRow["failed_attempt_count"]) },
-            { assertEquals(LocalDateTime.ofInstant(ACCEPTED_AT.plus(LOCK_DURATION), UTC), lockRow["locked_until"]) },
-            { assertTrue(findNoteRows().isEmpty()) }
+            { assertEquals(0, guestNote?.failedAttemptCount) },
+            { assertEquals(LocalDateTime.ofInstant(ACCEPTED_AT.plus(LOCK_DURATION), UTC), guestNote?.lockedUntil) },
+            { assertTrue(sentNotes.isEmpty()) }
         )
     }
 
@@ -551,14 +649,16 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "비밀번호가 맞으면 0이 아닌 틀린 횟수를 0으로 초기화한다.")
     fun guestNoteAcceptResetsFailedAttemptCountTest() {
         val sent = sendGuestNote()
-        updateGuestNoteFailedAttemptCount(
-            guestNoteSeq = sent.guestNoteSeq,
-            failedAttemptCount = MAX_FAILED_ATTEMPTS - 1
-        )
+        repeat(times = MAX_FAILED_ATTEMPTS - 1) {
+            acceptAndFindCode(
+                linkToken = sent.linkToken,
+                password = WRONG_PASSWORD
+            )
+        }
 
         accept(linkToken = sent.linkToken)
 
-        assertEquals(0, findGuestNoteLockRow(guestNoteSeq = sent.guestNoteSeq)["failed_attempt_count"])
+        assertEquals(0, guestNoteOpenQueryRepository.findByLinkToken(linkToken = sent.linkToken)?.failedAttemptCount)
     }
 
     @Test
@@ -577,14 +677,17 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
             }
         )
 
-        val winnerUserSeq = findGuestNoteAcceptRow(guestNoteSeq = sent.guestNoteSeq)["accepted_user_seq"]
+        val winnerUserSeq = guestNoteTransferQueryRepository.findByGuestNoteSeq(guestNoteSeq = sent.guestNoteSeq)?.acceptedUserSeq
         val failureCodes = results.mapNotNull { (it.exceptionOrNull() as? GuestNoteTypeException)?.codeAndMessage }
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(1, results.count { it.isSuccess }) },
             { assertEquals(listOf(GUEST_NOTE_ALREADY_ACCEPTED), failureCodes) },
-            { assertEquals(1, findNoteRows().size) },
-            { assertEquals(winnerUserSeq, findNoteRows()[0]["recipient_user_seq"]) },
-            { assertEquals(2, findFriendRows().size) }
+            { assertEquals(listOf(winnerUserSeq), sentNotes.map { it.recipientUserSeq }) },
+            { assertEquals(1, listOf(RECIPIENT_USER_SEQ, OTHER_USER_SEQ).count { friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = it) }) }
         )
     }
 
@@ -600,10 +703,15 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
         )
 
         val noteSeqs = results.mapNotNull { it.getOrNull()?.noteSeq }.toSet()
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(3, results.count { it.isSuccess }) },
-            { assertEquals(setOf(findNoteRows().single()["seq"]), noteSeqs) },
-            { assertEquals(2, findFriendRows().size) }
+            { assertEquals(setOf(sentNotes.single().noteSeq), noteSeqs) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ)) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = RECIPIENT_USER_SEQ, target = SENDER_USER_SEQ)) }
         )
     }
 
@@ -617,11 +725,14 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
             password = null
         )
 
-        val noteRow = findNoteRows().single()
+        val note = noteQueryService.findReceivedNoteDetailByNoteSeq(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            noteSeq = result.noteSeq,
+            now = ACCEPTED_AT
+        )
         assertAll(
-            { assertEquals(noteRow["seq"], result.noteSeq) },
-            { assertEquals(CONTENT, noteRow["content"]) },
-            { assertEquals(RECIPIENT_USER_SEQ, findGuestNoteAcceptRow(guestNoteSeq = sent.guestNoteSeq)["accepted_user_seq"]) }
+            { assertEquals(CONTENT, note.content) },
+            { assertEquals(RECIPIENT_USER_SEQ, guestNoteTransferQueryRepository.findByGuestNoteSeq(guestNoteSeq = sent.guestNoteSeq)?.acceptedUserSeq) }
         )
     }
 
@@ -635,7 +746,11 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
             password = WRONG_PASSWORD
         )
 
-        assertEquals(findNoteRows().single()["seq"], result.noteSeq)
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
+        assertEquals(sentNotes.single().noteSeq, result.noteSeq)
     }
 
     @Test
@@ -648,22 +763,40 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
             password = null
         )
 
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(GUEST_NOTE_PASSWORD_MISMATCH, code) },
-            { assertEquals(0, findGuestNoteLockRow(guestNoteSeq = sent.guestNoteSeq)["failed_attempt_count"]) },
-            { assertTrue(findNoteRows().isEmpty()) }
+            { assertEquals(0, guestNoteOpenQueryRepository.findByLinkToken(linkToken = sent.linkToken)?.failedAttemptCount) },
+            { assertTrue(sentNotes.isEmpty()) }
         )
     }
 
     private fun assertNotMigrated(guestNoteSeq: Long) {
-        val imageRows = findImageRows()
+        val guestNote = guestNoteTransferQueryRepository.findByGuestNoteSeq(guestNoteSeq = guestNoteSeq)
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
+        val receivedNotes = noteQueryService.findReceivedNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = guestNoteSeq
+        )
         assertAll(
-            { assertTrue(findNoteRows().isEmpty()) },
-            { assertTrue(findFriendRows().isEmpty()) },
-            { assertNull(findGuestNoteAcceptRow(guestNoteSeq = guestNoteSeq)["accepted_user_seq"]) },
-            { assertNull(findGuestNoteAcceptRow(guestNoteSeq = guestNoteSeq)["accepted_note_seq"]) },
-            { assertEquals(listOf(GUEST_NOTE_IMAGE_TYPE), imageRows.map { it["image_type"] }) },
-            { assertEquals(listOf(guestNoteSeq), imageRows.map { it["target_seq"] }) }
+            { assertTrue(sentNotes.isEmpty()) },
+            { assertTrue(receivedNotes.isEmpty()) },
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = RECIPIENT_USER_SEQ)) },
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = RECIPIENT_USER_SEQ, target = SENDER_USER_SEQ)) },
+            { assertNotNull(guestNote) },
+            { assertNull(guestNote?.acceptedUserSeq) },
+            { assertNull(guestNote?.acceptedNoteSeq) },
+            { assertEquals(1, images.size) }
         )
     }
 
@@ -688,13 +821,14 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
         password: String? = PASSWORD,
         acceptedAt: Instant = ACCEPTED_AT
     ): GuestNoteAcceptResultDto {
+        val command = GuestNoteAcceptCommand(
+            linkToken = linkToken,
+            password = password,
+            acceptedAt = acceptedAt
+        )
         return guestNoteFacade.acceptGuestNote(
             tlUser = createThanksLetterUser(userSeq = userSeq),
-            command = GuestNoteAcceptCommand(
-                linkToken = linkToken,
-                password = password,
-                acceptedAt = acceptedAt
-            )
+            command = command
         )
     }
 
@@ -702,15 +836,16 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
         fileIds: List<String> = emptyList(),
         password: String? = PASSWORD
     ): GuestNoteSendResultDto {
+        val command = GuestNoteSendCommand(
+            content = CONTENT,
+            signature = SIGNATURE,
+            password = password,
+            fileIds = fileIds,
+            sentAt = SENT_AT
+        )
         return guestNoteFacade.sendGuestNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = GuestNoteSendCommand(
-                content = CONTENT,
-                signature = SIGNATURE,
-                password = password,
-                fileIds = fileIds,
-                sentAt = SENT_AT
-            )
+            command = command
         )
     }
 

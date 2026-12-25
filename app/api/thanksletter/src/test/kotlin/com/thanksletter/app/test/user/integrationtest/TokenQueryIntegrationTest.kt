@@ -37,7 +37,8 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "로그인 세션이 있는 액세스 토큰이면 토큰의 사용자를 응답한다.")
     fun loginUserFindTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
 
         val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
 
@@ -67,7 +68,8 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "액세스 토큰 대신 리프레시 토큰으로 요청하면 LoginRequiredException이 발생한다.")
     fun refreshTokenRejectionTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
 
         val exception = assertThrows<UserTypeException> {
             tokenQueryService.findLoginUserByAccessToken(accessToken = token.refreshToken)
@@ -79,7 +81,8 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "로그인 세션이 있어도 액세스 토큰이 만료됐으면 LoginRequiredException이 발생한다.")
     fun expiredAccessTokenRejectionTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
         val expiredTokenProvider = TokenProvider(
             jwtProperties = jwtProperties.copy(accessExpiredTime = EXPIRED_TIME),
@@ -102,7 +105,8 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "액세스 토큰이 유효해도 로그인 세션이 삭제됐으면 LoginRequiredException이 발생한다.")
     fun deletedLoginSessionRejectionTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
         deleteLoginSession(
             userSeq = loginUser.userSeq,
@@ -119,7 +123,8 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "로그인 세션이 있으면 로그인 세션 확인을 통과한다.")
     fun loginSessionValidationTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
 
         assertDoesNotThrow {
@@ -133,7 +138,8 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "로그아웃한 로그인 세션을 확인하면 LoginRequiredException이 발생한다.")
     fun loggedOutLoginSessionValidationTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
         tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = token.refreshToken)
 

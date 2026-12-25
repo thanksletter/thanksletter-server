@@ -1,7 +1,10 @@
 package com.thanksletter.app.test.user.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
 import com.thanksletter.app.core.user.application.UserBlockQueryUseCase
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
 import com.thanksletter.modules.api.paging.Cursor
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -24,6 +27,12 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
     @Autowired
     private lateinit var userBlockQueryService: UserBlockQueryUseCase
 
+    @Autowired
+    private lateinit var userBlockCommandService: UserBlockCommandUseCase
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
     @BeforeEach
     fun setUp() {
         listOf(
@@ -43,9 +52,10 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "차단 목록을 조회하면 최근에 차단한 순서로 닉네임을 응답한다.")
     fun userBlockSummariesTest() {
         listOf(FIRST_BLOCKED_USER_SEQ, SECOND_BLOCKED_USER_SEQ).forEach {
-            insertUserBlock(
-                blockerUserSeq = BLOCKER_USER_SEQ,
-                blockedUserSeq = it
+            val command = UserBlockCreateCommand(blockedUserSeq = it)
+            userBlockCommandService.blockUser(
+                tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+                command = command
             )
         }
 
@@ -66,18 +76,23 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "차단을 해제한 사용자와 탈퇴한 사용자는 목록에 포함되지 않는다.")
     fun unblockedAndWithdrawnUserExclusionTest() {
-        insertUserBlock(
-            blockerUserSeq = BLOCKER_USER_SEQ,
+        val firstUserBlockCreateCommand = UserBlockCreateCommand(blockedUserSeq = FIRST_BLOCKED_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+            command = firstUserBlockCreateCommand
+        )
+        userBlockCommandService.unblockUserByBlockedUserSeq(
+            tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
             blockedUserSeq = FIRST_BLOCKED_USER_SEQ
         )
-        updateUserBlockDeleted()
         listOf(SECOND_BLOCKED_USER_SEQ, THIRD_BLOCKED_USER_SEQ).forEach {
-            insertUserBlock(
-                blockerUserSeq = BLOCKER_USER_SEQ,
-                blockedUserSeq = it
+            val secondUserBlockCreateCommand = UserBlockCreateCommand(blockedUserSeq = it)
+            userBlockCommandService.blockUser(
+                tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+                command = secondUserBlockCreateCommand
             )
         }
-        updateUserDeleted(userSeq = THIRD_BLOCKED_USER_SEQ)
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = THIRD_BLOCKED_USER_SEQ))
 
         val userBlocks = userBlockQueryService.findUserBlockSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
@@ -94,9 +109,10 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "다음 페이지 정보를 전달하면 그보다 먼저 차단한 사용자를 조회 개수만큼 조회한다.")
     fun userBlockSummariesFetchLimitTest() {
         listOf(FIRST_BLOCKED_USER_SEQ, SECOND_BLOCKED_USER_SEQ, THIRD_BLOCKED_USER_SEQ).forEach {
-            insertUserBlock(
-                blockerUserSeq = BLOCKER_USER_SEQ,
-                blockedUserSeq = it
+            val command = UserBlockCreateCommand(blockedUserSeq = it)
+            userBlockCommandService.blockUser(
+                tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
+                command = command
             )
         }
         val firstPage = userBlockQueryService.findUserBlockSummariesByCursor(
@@ -124,9 +140,10 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "다른 사용자가 나를 차단한 정보는 내 목록에 포함되지 않는다.")
     fun blockedByOtherUserExclusionTest() {
-        insertUserBlock(
-            blockerUserSeq = FIRST_BLOCKED_USER_SEQ,
-            blockedUserSeq = BLOCKER_USER_SEQ
+        val command = UserBlockCreateCommand(blockedUserSeq = BLOCKER_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = FIRST_BLOCKED_USER_SEQ),
+            command = command
         )
 
         val userBlocks = userBlockQueryService.findUserBlockSummariesByCursor(

@@ -3,14 +3,23 @@ package com.thanksletter.app.test.rollingpaper.integrationtest
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEvent
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType
 import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorSessionRegistry
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
+import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
+import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
+import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.auth.token.ThanksLetterToken
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.WebSocket
@@ -19,12 +28,12 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CompletionException
 import java.util.concurrent.TimeUnit
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -43,7 +52,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
         private const val OWNER_USER_SEQ = 1L
         private const val MEMBER_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
-        private const val ROLLING_PAPER_ID = "rpAbc12345"
+        private const val TERMS_NOT_AGREED_USER_SEQ = 4L
         private const val OTHER_ORIGIN = "https://other.example.com"
         private const val CURSOR_MESSAGE = "{\"x\":120,\"y\":340}"
         private const val INVALID_MESSAGE = "cursor"
@@ -56,6 +65,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
         private const val ROLLING_PAPER_CURSOR_CHANNEL = "rolling-paper-cursor"
         private const val OTHER_INSTANCE_ID = "other-instance"
         private const val REGISTRATION_POLL_MILLIS = 20L
+        private val JOINED_AT: Instant = Instant.parse("2026-12-21T12:00:00Z")
         private val RECEIVE_TIMEOUT: Duration = Duration.ofSeconds(5)
         private val SILENCE_TIMEOUT: Duration = Duration.ofMillis(500)
     }
@@ -70,6 +80,12 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
     private lateinit var rollingPaperCommandService: RollingPaperCommandUseCase
 
     @Autowired
+    private lateinit var rollingPaperQueryService: RollingPaperQueryUseCase
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
     private lateinit var objectMapper: ObjectMapper
 
     @Autowired
@@ -80,39 +96,53 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
 
     private val httpClient = HttpClient.newHttpClient()
 
+    private lateinit var rollingPaperId: String
+
+    private lateinit var rollingPaperJoinCommand: RollingPaperJoinCommand
+
     private val webSockets = mutableListOf<WebSocket>()
 
     @BeforeEach
     fun setUp() {
-        val rollingPaperSeq = insertRollingPaper(
-            rollingPaperId = ROLLING_PAPER_ID,
-            userSeq = OWNER_USER_SEQ,
-            deleted = false
-        )
-        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = OWNER_USER_SEQ
-        )
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = MEMBER_USER_SEQ
-        )
         insertUserSocialAccount(
             userSeq = OWNER_USER_SEQ,
             nickname = "지민"
         )
-        insertCurrentTermsAgreements(userSeq = OWNER_USER_SEQ)
         insertUserSocialAccount(
             userSeq = MEMBER_USER_SEQ,
             nickname = "민서"
         )
-        insertCurrentTermsAgreements(userSeq = MEMBER_USER_SEQ)
         insertUserSocialAccount(
             userSeq = OTHER_USER_SEQ,
             nickname = "서준"
         )
-        insertCurrentTermsAgreements(userSeq = OTHER_USER_SEQ)
+        val userTermsAgreementCreateCommand = UserTermsAgreementCreateCommand(termsCodes = TermsCode.entries.toSet())
+        listOf(OWNER_USER_SEQ, MEMBER_USER_SEQ, OTHER_USER_SEQ).forEach {
+            userCommandService.agreeTerms(
+                tlUser = createThanksLetterUser(userSeq = it),
+                command = userTermsAgreementCreateCommand
+            )
+        }
+        val rollingPaperCreateCommand = RollingPaperCreateCommand(
+            userSeq = OWNER_USER_SEQ,
+            paperType = GROUP,
+            title = "생일",
+            description = null,
+            backgroundColor = CREAM,
+            backgroundPattern = DOTS,
+            password = null
+        )
+        rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
+        rollingPaperJoinCommand = RollingPaperJoinCommand(
+            shareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken,
+            password = null,
+            joinedAt = JOINED_AT
+        )
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = rollingPaperJoinCommand
+        )
     }
 
     @AfterEach
@@ -176,7 +206,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
 
         rollingPaperCommandService.removeRollingPaperMember(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            rollingPaperId = ROLLING_PAPER_ID,
+            rollingPaperId = rollingPaperId,
             memberUserSeq = MEMBER_USER_SEQ
         )
 
@@ -197,7 +227,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
 
         rollingPaperCommandService.leaveRollingPaper(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
-            rollingPaperId = ROLLING_PAPER_ID
+            rollingPaperId = rollingPaperId
         )
 
         assertEquals(POLICY_VIOLATION_STATUS_CODE, memberListener.closedStatusCode.get(RECEIVE_TIMEOUT.toSeconds(), TimeUnit.SECONDS))
@@ -217,12 +247,13 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
             listener = memberListener
         )
 
+        val command = RollingPaperDeleteCommand(
+            rollingPaperId = rollingPaperId,
+            deletedAt = Instant.now()
+        )
         rollingPaperCommandService.deleteRollingPaper(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            command = RollingPaperDeleteCommand(
-                rollingPaperId = ROLLING_PAPER_ID,
-                deletedAt = Instant.now()
-            )
+            command = command
         )
 
         assertAll(
@@ -311,7 +342,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
             event = RollingPaperCursorEvent(
                 type = RollingPaperCursorEventType.MESSAGE,
                 instanceId = OTHER_INSTANCE_ID,
-                rollingPaperId = ROLLING_PAPER_ID,
+                rollingPaperId = rollingPaperId,
                 connectionId = "other-connection",
                 message = message
             )
@@ -333,7 +364,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
             event = RollingPaperCursorEvent(
                 type = RollingPaperCursorEventType.CLOSE_MEMBER,
                 instanceId = OTHER_INSTANCE_ID,
-                rollingPaperId = ROLLING_PAPER_ID,
+                rollingPaperId = rollingPaperId,
                 userSeq = MEMBER_USER_SEQ
             )
         )
@@ -357,11 +388,19 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "약관에 동의하지 않은 멤버가 연결하면 403으로 거절된다.")
     fun termsNotAgreedMemberConnectionTest() {
-        deleteUserTermsAgreements(userSeq = MEMBER_USER_SEQ)
+        insertUserSocialAccount(
+            userSeq = TERMS_NOT_AGREED_USER_SEQ,
+            nickname = "하은"
+        )
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = TERMS_NOT_AGREED_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = rollingPaperJoinCommand
+        )
 
         val exception = assertThrows<CompletionException> {
             connect(
-                userSeq = MEMBER_USER_SEQ,
+                userSeq = TERMS_NOT_AGREED_USER_SEQ,
                 listener = MessageListener()
             )
         }
@@ -385,7 +424,8 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "허용하지 않은 출처에서 연결하면 403으로 거절된다.")
     fun otherOriginConnectionTest() {
-        val accessToken = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = MEMBER_USER_SEQ)).accessToken
+        val command = TokenIssueCommand(userSeq = MEMBER_USER_SEQ)
+        val accessToken = tokenCommandService.issueToken(command = command).accessToken
 
         val exception = assertThrows<CompletionException> {
             httpClient.newWebSocketBuilder()
@@ -399,7 +439,8 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
     }
 
     private fun issueToken(userSeq: Long): ThanksLetterToken {
-        return tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
+        val command = TokenIssueCommand(userSeq = userSeq)
+        return tokenCommandService.issueToken(command = command)
     }
 
     private fun connect(
@@ -416,7 +457,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
         token: ThanksLetterToken,
         listener: MessageListener
     ): WebSocket {
-        val connectionCount = sessionRegistry.findConnections(rollingPaperId = ROLLING_PAPER_ID).count { it.active }
+        val connectionCount = sessionRegistry.findConnections(rollingPaperId = rollingPaperId).count { it.active }
         val webSocket = httpClient.newWebSocketBuilder()
             .header("Origin", ALLOWED_ORIGIN)
             .header("Cookie", "$ACCESS_TOKEN_COOKIE_NAME=${token.accessToken}")
@@ -429,7 +470,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
 
     private fun awaitConnectionCount(count: Int) {
         val deadline = System.nanoTime() + RECEIVE_TIMEOUT.toNanos()
-        while (sessionRegistry.findConnections(rollingPaperId = ROLLING_PAPER_ID).count { it.active } != count) {
+        while (sessionRegistry.findConnections(rollingPaperId = rollingPaperId).count { it.active } != count) {
             check(System.nanoTime() < deadline) { "커서 공유 연결이 등록되지 않았습니다." }
             Thread.sleep(REGISTRATION_POLL_MILLIS)
         }
@@ -440,7 +481,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
     }
 
     private fun cursorUri(): URI {
-        return URI.create("ws://localhost:$port/api/rolling-papers/$ROLLING_PAPER_ID/cursors")
+        return URI.create("ws://localhost:$port/api/rolling-papers/$rollingPaperId/cursors")
     }
 
     private fun handshakeStatusCode(exception: CompletionException): Int {
