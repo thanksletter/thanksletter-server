@@ -1,8 +1,8 @@
 package com.thanksletter.admin.common.configuration.external
 
+import java.time.Duration
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.util.unit.DataSize
-import java.time.Duration
 
 @ConfigurationProperties(prefix = "oauth.kakao")
 data class KakaoOAuthProperties(

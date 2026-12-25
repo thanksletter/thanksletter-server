@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.allopen.gradle.AllOpenExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KaptExtension
 import org.jetbrains.kotlin.noarg.gradle.NoArgExtension
+import org.jlleitschuh.gradle.ktlint.KtlintExtension
 import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 plugins {
@@ -14,6 +15,7 @@ plugins {
     kotlin("plugin.noarg") apply false
     id("io.spring.dependency-management") apply false
     id("org.springframework.boot") apply false
+    id("org.jlleitschuh.gradle.ktlint") apply false
     id("com.google.cloud.tools.jib") apply false
     id("org.jetbrains.kotlinx.kover") apply false
 }
@@ -30,6 +32,7 @@ allprojects {
 configure(subprojects.filter { it.childProjects.isEmpty() }) {
     apply(plugin = "java")
     apply(plugin = "java-library")
+    apply(plugin = "org.jlleitschuh.gradle.ktlint")
     apply(plugin = "org.springframework.boot")
     apply(plugin = "org.jetbrains.kotlin.jvm")
     apply(plugin = "org.jetbrains.kotlin.kapt")
@@ -91,6 +94,12 @@ configure(subprojects.filter { it.childProjects.isEmpty() }) {
         annotation("jakarta.persistence.Entity")
         annotation("jakarta.persistence.MappedSuperclass")
         annotation("jakarta.persistence.Embeddable")
+    }
+
+    configure<KtlintExtension> {
+        filter {
+            exclude { it.file.path.contains("/build/") }
+        }
     }
 
     configure<KaptExtension> {

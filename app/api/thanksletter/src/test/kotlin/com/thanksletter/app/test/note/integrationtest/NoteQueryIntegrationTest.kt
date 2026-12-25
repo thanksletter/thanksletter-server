@@ -781,10 +781,11 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(listOf(otherNoteSeq), notes.map { it.noteSeq })
-        assertEquals(1L, noteQueryService.countTrashNotes(
+        val trashNoteCount = noteQueryService.countTrashNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             now = NOW
-        ))
+        )
+        assertEquals(1L, trashNoteCount)
     }
 
     @Test
@@ -835,10 +836,11 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
 
         assertEquals(listOf(trashNoteSeq), notes.map { it.noteSeq })
-        assertEquals(1L, noteQueryService.countTrashNotes(
+        val trashNoteCount = noteQueryService.countTrashNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             now = NOW
-        ))
+        )
+        assertEquals(1L, trashNoteCount)
     }
 
     @Test

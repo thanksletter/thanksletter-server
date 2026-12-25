@@ -31,31 +31,31 @@ class NotePreviewUnitTest : DescribeSpec(body = {
 
         context(name = "40번째 글자가 가족 이모지 👨‍👩‍👧이고 뒤에 글자가 더 있으면") {
             it(name = "가족 이모지를 나누지 않고 40번째 글자로 포함한다.") {
-                val content = "${textBeforeLastLetter}👨‍👩‍👧나"
+                val content = "$textBeforeLastLetter👨‍👩‍👧나"
 
                 val preview = NotePreview.truncate(contentHead = content)
 
-                preview shouldBe "${textBeforeLastLetter}👨‍👩‍👧"
+                preview shouldBe "$textBeforeLastLetter👨‍👩‍👧"
             }
         }
 
         context(name = "40번째 글자가 국기 이모지 🇰🇷이고 뒤에 글자가 더 있으면") {
             it(name = "국기 이모지를 나누지 않고 40번째 글자로 포함한다.") {
-                val content = "${textBeforeLastLetter}🇰🇷나"
+                val content = "$textBeforeLastLetter🇰🇷나"
 
                 val preview = NotePreview.truncate(contentHead = content)
 
-                preview shouldBe "${textBeforeLastLetter}🇰🇷"
+                preview shouldBe "$textBeforeLastLetter🇰🇷"
             }
         }
 
         context(name = "40번째 글자가 피부색을 바꾼 이모지 👍🏽이고 뒤에 글자가 더 있으면") {
             it(name = "피부색을 바꾼 이모지를 나누지 않고 40번째 글자로 포함한다.") {
-                val content = "${textBeforeLastLetter}👍🏽나"
+                val content = "$textBeforeLastLetter👍🏽나"
 
                 val preview = NotePreview.truncate(contentHead = content)
 
-                preview shouldBe "${textBeforeLastLetter}👍🏽"
+                preview shouldBe "$textBeforeLastLetter👍🏽"
             }
         }
 

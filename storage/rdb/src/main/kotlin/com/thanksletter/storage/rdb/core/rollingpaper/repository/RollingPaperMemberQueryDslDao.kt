@@ -1,8 +1,8 @@
 package com.thanksletter.storage.rdb.core.rollingpaper.repository
 
 import com.querydsl.jpa.impl.JPAQueryFactory
-import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.QRollingPaperMemberJpaEntity.rollingPaperMemberJpaEntity as rpm
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperMemberJpaEntity
 import org.springframework.stereotype.Repository
 
 @Repository
