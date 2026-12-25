@@ -9,6 +9,7 @@ import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.user.entity.UserBlockJpaEntity
 import com.thanksletter.storage.rdb.core.user.repository.UserBlockCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserBlockQueryRepository
@@ -24,6 +25,11 @@ class UserBlockCommandService(
 ) : UserBlockCommandUseCase {
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["userSeq", "blockedUserSeq"],
+        sorted = true
+    )
     override fun blockUser(
         tlUser: ThanksLetterUser,
         command: UserBlockCreateCommand
@@ -54,6 +60,11 @@ class UserBlockCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["userSeq", "blockedUserSeq"],
+        sorted = true
+    )
     override fun unblockUserByBlockedUserSeq(
         tlUser: ThanksLetterUser,
         blockedUserSeq: Long

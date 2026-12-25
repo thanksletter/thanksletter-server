@@ -1,47 +1,26 @@
 package com.thanksletter.app.core.friend.facade
 
-import com.thanksletter.app.core.friend.application.FriendCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendInvitationCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendInvitationQueryUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
-import com.thanksletter.app.core.friend.application.dto.command.FriendDeleteCommand
 import com.thanksletter.app.core.friend.application.dto.command.FriendInvitationAcceptCommand
 import com.thanksletter.app.core.friend.application.dto.command.FriendInvitationDto
-import com.thanksletter.app.core.friend.application.dto.command.FriendMemoUpdateCommand
-import com.thanksletter.app.core.friend.application.dto.command.FriendRequestCreateCommand
 import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult
 import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
 import com.thanksletter.app.core.shorturl.application.dto.command.ShortUrlCreateCommand
 import com.thanksletter.domain.shorturl.ShortUrlTargetType.FRIEND_INVITATION
 import com.thanksletter.modules.auth.user.ThanksLetterUser
-import com.thanksletter.modules.lock.DistributedLock
 import org.springframework.stereotype.Component
 
 @Component
 class FriendFacade(
     private val friendRequestCommandService: FriendRequestCommandUseCase,
     private val friendRequestQueryService: FriendRequestQueryUseCase,
-    private val friendCommandService: FriendCommandUseCase,
     private val friendInvitationCommandService: FriendInvitationCommandUseCase,
     private val friendInvitationQueryService: FriendInvitationQueryUseCase,
     private val shortUrlCommandService: ShortUrlCommandUseCase
 ) {
-
-    @DistributedLock(
-        name = "friend",
-        keys = ["userSeq", "receiverUserSeq"],
-        sorted = true
-    )
-    fun createFriendRequest(
-        tlUser: ThanksLetterUser,
-        command: FriendRequestCreateCommand
-    ): FriendRequestResult {
-        return friendRequestCommandService.createFriendRequest(
-            tlUser = tlUser,
-            command = command
-        )
-    }
 
     fun acceptFriendRequest(
         tlUser: ThanksLetterUser,
@@ -64,51 +43,6 @@ class FriendFacade(
             tlUser = tlUser,
             requesterUserSeq = friendRequest.requesterUserSeq,
             friendRequestSeq = friendRequestSeq
-        )
-    }
-
-    @DistributedLock(
-        name = "friend",
-        keys = ["userSeq", "friendUserSeq"],
-        sorted = true
-    )
-    fun deleteFriend(
-        tlUser: ThanksLetterUser,
-        command: FriendDeleteCommand
-    ) {
-        friendCommandService.deleteFriend(
-            tlUser = tlUser,
-            command = command
-        )
-    }
-
-    @DistributedLock(
-        name = "friend",
-        keys = ["userSeq", "friendUserSeq"],
-        sorted = true
-    )
-    fun updateFriendMemo(
-        tlUser: ThanksLetterUser,
-        command: FriendMemoUpdateCommand
-    ) {
-        friendCommandService.updateFriendMemo(
-            tlUser = tlUser,
-            command = command
-        )
-    }
-
-    @DistributedLock(
-        name = "friend",
-        keys = ["userSeq", "friendUserSeq"],
-        sorted = true
-    )
-    fun deleteFriendMemoByFriendUserSeq(
-        tlUser: ThanksLetterUser,
-        friendUserSeq: Long
-    ) {
-        friendCommandService.deleteFriendMemoByFriendUserSeq(
-            tlUser = tlUser,
-            friendUserSeq = friendUserSeq
         )
     }
 

@@ -41,7 +41,7 @@ class RollingPaperPostItCommandApi(
             rollingPaperId = rollingPaperId,
             request = request
         )
-        val postItId = rollingPaperFacade.createRollingPaperPostIt(
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
             tlUser = thanksLetterUser,
             command = command
         )

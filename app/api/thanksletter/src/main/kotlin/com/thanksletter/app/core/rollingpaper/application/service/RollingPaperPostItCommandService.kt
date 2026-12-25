@@ -59,6 +59,10 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-post-it-create",
+        keys = ["userSeq", "rollingPaperId"]
+    )
     override fun createRollingPaperPostIt(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItCreateCommand

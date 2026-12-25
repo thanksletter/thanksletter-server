@@ -43,7 +43,7 @@ class RollingPaperCommandApi(
             userSeq = thanksLetterUser.userSeq,
             request = request
         )
-        val rollingPaperId = rollingPaperFacade.createRollingPaper(command = command)
+        val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = command)
         val payload = RollingPaperCreateResponse.from(rollingPaperId = rollingPaperId)
         return ApiResponse.of(
             codeAndMessage = CREATED,

@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.presentation
 
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
 import com.thanksletter.app.core.rollingpaper.presentation.request.RollingPaperInvitationCreateRequest
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperInvitationCreateResponse
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping(path = ["/api/rolling-papers"])
 class RollingPaperInvitationCommandApi(
     private val rollingPaperFacade: RollingPaperFacade,
+    private val rollingPaperInvitationCommandService: RollingPaperInvitationCommandUseCase,
     private val validator: RollingPaperClientValidator
 ) {
 
@@ -32,7 +34,7 @@ class RollingPaperInvitationCommandApi(
             rollingPaperId = rollingPaperId,
             request = request
         )
-        val invitationSeq = rollingPaperFacade.createRollingPaperInvitation(
+        val invitationSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
             tlUser = thanksLetterUser,
             command = command
         )
@@ -79,7 +81,7 @@ class RollingPaperInvitationCommandApi(
             rollingPaperId = rollingPaperId,
             inviteeUserSeq = inviteeUserSeq
         )
-        rollingPaperFacade.cancelRollingPaperInvitation(
+        rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
             tlUser = thanksLetterUser,
             rollingPaperId = rollingPaperId,
             inviteeUserSeq = inviteeUserSeq
