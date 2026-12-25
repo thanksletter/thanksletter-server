@@ -18,6 +18,7 @@ pluginManagement {
             when (requested.id.id) {
                 "org.springframework.boot" -> useVersion(extra["springBootVersion"] as String)
                 "io.spring.dependency-management" -> useVersion(extra["springDependencyManagementVersion"] as String)
+                "org.jlleitschuh.gradle.ktlint" -> useVersion(extra["ktlintVersion"] as String)
                 "com.epages.restdocs-api-spec" -> useVersion(extra["restdocsApiSpecVersion"] as String)
                 "com.google.cloud.tools.jib" -> useVersion(extra["jibVersion"] as String)
                 "org.jetbrains.kotlinx.kover" -> useVersion(extra["koverVersion"] as String)
