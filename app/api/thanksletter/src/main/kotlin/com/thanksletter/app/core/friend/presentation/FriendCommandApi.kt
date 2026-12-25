@@ -22,23 +22,6 @@ class FriendCommandApi(
     private val validator: FriendClientValidator
 ) {
 
-    @DeleteMapping(path = ["/{friendUserSeq}"])
-    fun deleteFriendByFriendUserSeq(
-        @LoginOnly thanksLetterUser: ThanksLetterUser,
-        @PathVariable(name = "friendUserSeq") friendUserSeq: Long
-    ): ApiResponse<Unit> {
-        validator.validateFriendUserSeq(friendUserSeq = friendUserSeq)
-        val command = FriendDeleteCommand(
-            friendUserSeq = friendUserSeq,
-            deletedAt = Instant.now()
-        )
-        friendFacade.deleteFriend(
-            tlUser = thanksLetterUser,
-            command = command
-        )
-        return ApiResponse.from(codeAndMessage = NO_CONTENT)
-    }
-
     @PutMapping(path = ["/{friendUserSeq}/memo"])
     fun updateFriendMemoByFriendUserSeq(
         @LoginOnly thanksLetterUser: ThanksLetterUser,
@@ -50,6 +33,23 @@ class FriendCommandApi(
             request = request
         )
         friendFacade.updateFriendMemo(
+            tlUser = thanksLetterUser,
+            command = command
+        )
+        return ApiResponse.from(codeAndMessage = NO_CONTENT)
+    }
+
+    @DeleteMapping(path = ["/{friendUserSeq}"])
+    fun deleteFriendByFriendUserSeq(
+        @LoginOnly thanksLetterUser: ThanksLetterUser,
+        @PathVariable(name = "friendUserSeq") friendUserSeq: Long
+    ): ApiResponse<Unit> {
+        validator.validateFriendUserSeq(friendUserSeq = friendUserSeq)
+        val command = FriendDeleteCommand(
+            friendUserSeq = friendUserSeq,
+            deletedAt = Instant.now()
+        )
+        friendFacade.deleteFriend(
             tlUser = thanksLetterUser,
             command = command
         )
