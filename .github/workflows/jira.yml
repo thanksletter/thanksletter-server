@@ -1,4 +1,4 @@
-name: Jira 티켓 완료
+name: Complete Jira Ticket
 
 on:
   pull_request:
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: 티켓에 PR 링크 추가 후 완료로 변경
+      - name: Link PR and complete ticket
         env:
           JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
           JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
@@ -50,6 +50,17 @@ jobs:
           failed=0
           for ticket in $tickets; do
             issue_url="$JIRA_BASE_URL/rest/api/3/issue/$ticket"
+
+            level=$(jira "$issue_url?fields=issuetype" | jq -r '.fields.issuetype.hierarchyLevel // empty' || true)
+            if [ -z "$level" ]; then
+              echo "::error::$ticket 티켓을 조회하지 못했습니다."
+              failed=1
+              continue
+            fi
+            if [ "$level" -gt 0 ]; then
+              echo "::warning::$ticket 티켓은 에픽이므로 변경하지 않습니다."
+              continue
+            fi
 
             link=$(jq -n --arg url "$PR_URL" --arg title "$PR_TITLE" \
               '{globalId: $url, object: {url: $url, title: $title}}')
