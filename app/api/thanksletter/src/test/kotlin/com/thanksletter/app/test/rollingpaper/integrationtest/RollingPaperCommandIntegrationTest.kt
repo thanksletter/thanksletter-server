@@ -10,6 +10,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitation
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.dto.command.PersonalRollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperInvitationCreateCommand
@@ -19,6 +20,7 @@ import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPap
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperRestoreCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperUpdateCommand
+import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_JOIN_LOCKED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_MEMBER_NOT_FOUND
@@ -40,6 +42,7 @@ import com.thanksletter.domain.shorturl.ShortUrlTargetType.ROLLING_PAPER_SHARE
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.lock.exception.LockTypeException
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.MINT
@@ -72,9 +75,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.transaction.support.TransactionTemplate
 
-@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 공유 링크 참여, 삭제, 복구, 나가기, 멤버 내보내기 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 롤링 페이퍼 생성, 수정, 공유 링크 공개 상태 변경, 공유 링크 재발급, 공유 링크 참여, 삭제, 복구, 나가기, 멤버 내보내기 통합 테스트")
 internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -90,6 +94,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         private const val MISSING_ROLLING_PAPER_ID = "zZ9yY8xX7w"
         private val SHARE_TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{32}$")
         private const val TITLE = "생일"
+        private const val PAGE_LIMIT = 10
         private const val UPDATED_TITLE = "개발팀 송년회"
         private const val UPDATED_DESCRIPTION = "한 해 고마웠어요"
         private val DELETED_AT: Instant = Instant.parse("2026-11-27T12:00:00.123456Z")
@@ -147,6 +152,9 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
     @Autowired
     private lateinit var shortUrlQueryRepository: ShortUrlQueryRepository
 
+    @Autowired
+    private lateinit var passwordEncoder: PasswordEncoder
+
     @BeforeEach
     fun setUp() {
         insertUserSocialAccount(
@@ -160,6 +168,105 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         insertUserSocialAccount(
             userSeq = MEMBER_USER_SEQ,
             nickname = "민서"
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 롤링 페이퍼를 생성하면 생성자가 멤버로 저장된다.")
+    fun groupRollingPaperCreateMemberTest() {
+        val command = createRollingPaperCreateCommand(
+            paperType = GROUP,
+            password = null
+        )
+        val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = command)
+
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        assertAll(
+            { assertEquals(GROUP, rollingPaper.paperType) },
+            { assertNull(rollingPaper.passwordHash) },
+            { assertEquals(listOf(OWNER_USER_SEQ), rollingPaperMemberQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!).map { it.userSeq }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "비밀번호를 설정한 함께 쓰기 롤링 페이퍼를 생성하면 비밀번호 해시가 저장된다.")
+    fun groupRollingPaperPasswordHashTest() {
+        val command = createRollingPaperCreateCommand(
+            paperType = GROUP,
+            password = JOIN_PASSWORD
+        )
+        val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = command)
+
+        val passwordHash = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).passwordHash
+        assertAll(
+            { assertTrue(passwordHash != JOIN_PASSWORD) },
+            { assertTrue(passwordEncoder.matches(JOIN_PASSWORD, passwordHash)) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "함께 쓰기 롤링 페이퍼는 여러 장 생성할 수 있다.")
+    fun multipleGroupRollingPaperCreateTest() {
+        val command = createRollingPaperCreateCommand(
+            paperType = GROUP,
+            password = null
+        )
+        repeat(times = 3) {
+            rollingPaperCommandService.createRollingPaper(command = command)
+        }
+
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
+        val rollingPapers = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = cursor
+        )
+        assertEquals(3, rollingPapers.size)
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 롤링 페이퍼가 없으면 직접 생성할 수 있고 멤버는 저장하지 않는다.")
+    fun personalRollingPaperCreateTest() {
+        val command = createRollingPaperCreateCommand(
+            paperType = PERSONAL,
+            password = null
+        )
+        val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = command)
+
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        assertAll(
+            { assertEquals(PERSONAL, rollingPaper.paperType) },
+            { assertEquals(emptyList<Long>(), rollingPaperMemberQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaper.seq!!).map { it.userSeq }) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "나에게 받기 롤링 페이퍼가 이미 있으면 RollingPaperTypeException이 발생한다.")
+    fun duplicatePersonalRollingPaperCreateRejectionTest() {
+        val personalRollingPaperCreateCommand = PersonalRollingPaperCreateCommand(userSeq = OWNER_USER_SEQ)
+        rollingPaperCommandService.createPersonalRollingPaperIfAbsent(command = personalRollingPaperCreateCommand)
+
+        val command = createRollingPaperCreateCommand(
+            paperType = PERSONAL,
+            password = null
+        )
+        val exception = assertThrows<RollingPaperTypeException> {
+            rollingPaperCommandService.createRollingPaper(command = command)
+        }
+
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
+        val rollingPapers = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            cursor = cursor
+        )
+        assertAll(
+            { assertEquals(PERSONAL_ROLLING_PAPER_ALREADY_EXISTS, exception.codeAndMessage) },
+            { assertEquals(1, rollingPapers.size) }
         )
     }
 

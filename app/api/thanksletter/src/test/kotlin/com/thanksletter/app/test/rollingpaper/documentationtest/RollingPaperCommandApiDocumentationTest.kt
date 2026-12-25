@@ -104,7 +104,7 @@ internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase()
     @Test
     @DisplayName(value = "함께 쓰기 롤링 페이퍼 생성에 성공하면 201 응답을 받는다.")
     fun groupRollingPaperCreateCreatedDocumentationTest() {
-        every { rollingPaperFacade.createRollingPaper(command = any()) } returns ROLLING_PAPER_ID
+        every { rollingPaperCommandService.createRollingPaper(command = any()) } returns ROLLING_PAPER_ID
 
         mockMvc.perform(
             post(CREATE_PATH)
@@ -118,7 +118,7 @@ internal class RollingPaperCommandApiDocumentationTest : DocumentationTestBase()
     @Test
     @DisplayName(value = "나에게 받기 롤링 페이퍼가 이미 있으면 409 응답을 받는다.")
     fun personalRollingPaperCreateConflictDocumentationTest() {
-        every { rollingPaperFacade.createRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_ALREADY_EXISTS)
+        every { rollingPaperCommandService.createRollingPaper(command = any()) } throws RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_ALREADY_EXISTS)
 
         mockMvc.perform(
             post(CREATE_PATH)

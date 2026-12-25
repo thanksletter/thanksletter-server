@@ -8,7 +8,6 @@ import com.thanksletter.app.core.friend.application.dto.command.FriendDeleteComm
 import com.thanksletter.app.core.friend.application.dto.command.FriendMemoUpdateCommand
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
-import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
@@ -41,9 +40,6 @@ internal class FriendCommandIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var friendCommandService: FriendCommandUseCase
-
-    @Autowired
-    private lateinit var friendFacade: FriendFacade
 
     @Autowired
     private lateinit var redissonClient: RedissonClient
@@ -325,13 +321,13 @@ internal class FriendCommandIntegrationTest : DatabaseTestBase() {
             CompletableFuture.supplyAsync {
                 listOf(
                     runCatching {
-                        friendFacade.updateFriendMemo(
+                        friendCommandService.updateFriendMemo(
                             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
                             command = friendMemoUpdateCommand
                         )
                     },
                     runCatching {
-                        friendFacade.deleteFriend(
+                        friendCommandService.deleteFriend(
                             tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
                             command = friendDeleteCommand
                         )

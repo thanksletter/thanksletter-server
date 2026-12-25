@@ -2,9 +2,9 @@ package com.thanksletter.app.test.friend.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
+import com.thanksletter.app.core.friend.application.FriendCommandUseCase
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
-import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.request.FriendMemoUpdateRequest
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendCommandSnippet.createFriendDeleteHandler
 import com.thanksletter.app.test.friend.documentationtest.snippet.FriendCommandSnippet.createFriendMemoDeleteHandler
@@ -33,13 +33,13 @@ internal class FriendCommandApiDocumentationTest : DocumentationTestBase() {
     private lateinit var objectMapper: ObjectMapper
 
     @Autowired
-    private lateinit var friendFacade: FriendFacade
+    private lateinit var friendCommandService: FriendCommandUseCase
 
     @Test
     @DisplayName(value = "친구 삭제에 성공하면 204 응답을 받는다.")
     fun friendDeleteNoContentDocumentationTest() {
         justRun {
-            friendFacade.deleteFriend(
+            friendCommandService.deleteFriend(
                 tlUser = any(),
                 command = any()
             )
@@ -54,7 +54,7 @@ internal class FriendCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "친구가 아닌 사용자를 삭제하면 404 응답을 받는다.")
     fun notFriendDeleteNotFoundDocumentationTest() {
         every {
-            friendFacade.deleteFriend(
+            friendCommandService.deleteFriend(
                 tlUser = any(),
                 command = any()
             )
@@ -69,7 +69,7 @@ internal class FriendCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "친구 메모 저장에 성공하면 204 응답을 받는다.")
     fun friendMemoUpdateNoContentDocumentationTest() {
         justRun {
-            friendFacade.updateFriendMemo(
+            friendCommandService.updateFriendMemo(
                 tlUser = any(),
                 command = any()
             )
@@ -88,7 +88,7 @@ internal class FriendCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "친구가 아닌 사용자의 메모를 저장하면 404 응답을 받는다.")
     fun notFriendMemoUpdateNotFoundDocumentationTest() {
         every {
-            friendFacade.updateFriendMemo(
+            friendCommandService.updateFriendMemo(
                 tlUser = any(),
                 command = any()
             )
@@ -107,7 +107,7 @@ internal class FriendCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "친구 메모 삭제에 성공하면 204 응답을 받는다.")
     fun friendMemoDeleteNoContentDocumentationTest() {
         justRun {
-            friendFacade.deleteFriendMemoByFriendUserSeq(
+            friendCommandService.deleteFriendMemoByFriendUserSeq(
                 tlUser = any(),
                 friendUserSeq = any()
             )
@@ -122,7 +122,7 @@ internal class FriendCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "친구가 아닌 사용자의 메모를 삭제하면 404 응답을 받는다.")
     fun notFriendMemoDeleteNotFoundDocumentationTest() {
         every {
-            friendFacade.deleteFriendMemoByFriendUserSeq(
+            friendCommandService.deleteFriendMemoByFriendUserSeq(
                 tlUser = any(),
                 friendUserSeq = any()
             )

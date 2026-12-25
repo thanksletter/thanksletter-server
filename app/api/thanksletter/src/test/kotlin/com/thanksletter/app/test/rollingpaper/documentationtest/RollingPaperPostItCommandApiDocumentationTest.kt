@@ -99,7 +99,7 @@ internal class RollingPaperPostItCommandApiDocumentationTest : DocumentationTest
     @DisplayName(value = "포스트잇 작성에 성공하면 201 응답을 받는다.")
     fun postItCreateCreatedDocumentationTest() {
         every {
-            rollingPaperFacade.createRollingPaperPostIt(
+            rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = any(),
                 command = any()
             )
@@ -118,7 +118,7 @@ internal class RollingPaperPostItCommandApiDocumentationTest : DocumentationTest
     @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 포스트잇을 작성하면 403 응답을 받는다.")
     fun forbiddenPostItCreateDocumentationTest() {
         every {
-            rollingPaperFacade.createRollingPaperPostIt(
+            rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = any(),
                 command = any()
             )
@@ -140,7 +140,7 @@ internal class RollingPaperPostItCommandApiDocumentationTest : DocumentationTest
     @DisplayName(value = "존재하지 않거나 삭제된 롤링 페이퍼에 포스트잇을 작성하면 404 응답을 받는다.")
     fun missingRollingPaperPostItCreateNotFoundDocumentationTest() {
         every {
-            rollingPaperFacade.createRollingPaperPostIt(
+            rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = any(),
                 command = any()
             )
