@@ -6,6 +6,9 @@ import org.springframework.transaction.support.DefaultTransactionStatus
 
 class FakeTransactionManager : AbstractPlatformTransactionManager() {
 
+    var startedCount = 0
+        private set
+
     override fun doGetTransaction(): Any {
         return Any()
     }
@@ -14,6 +17,7 @@ class FakeTransactionManager : AbstractPlatformTransactionManager() {
         transaction: Any,
         definition: TransactionDefinition
     ) {
+        startedCount++
     }
 
     override fun doCommit(status: DefaultTransactionStatus) {

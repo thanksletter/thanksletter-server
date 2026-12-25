@@ -67,7 +67,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         private const val REPORT_DETAIL = "욕설이 포함되어 있습니다."
         private val POST_IT_ID_PATTERN = Regex(pattern = "^[A-Za-z0-9]{10}$")
         private const val REISSUED_SHARE_TOKEN = "rpAbc12345yyyyyyyyyyyyyyyyyyyyyy"
-        private const val ROLLING_PAPER_LOCK_KEY_PREFIX = "lock:rolling-paper-write:"
+        private const val ROLLING_PAPER_LOCK_KEY_PREFIX = "lock:rolling-paper:"
         private const val LOCK_HOLD_MILLIS = 500L
         private const val LOCK_WAIT_SECONDS = 5L
     }

@@ -32,31 +32,12 @@ internal class RollingPaperInvitationQueryDslDao(
             .fetchOne()
     }
 
-    override fun findActiveSeqByRollingPaperIdAndInviteeUserSeq(
-        rollingPaperId: String,
-        inviteeUserSeq: Long
-    ): Long? {
-        return queryFactory.select(rpi.seq)
+    override fun findActiveRollingPaperIdBySeq(seq: Long): String? {
+        return queryFactory.select(rp.rollingPaperId)
             .from(rpi)
             .join(rp).on(rp.seq.eq(rpi.rollingPaperSeq))
             .where(
-                rp.rollingPaperId.eq(rollingPaperId),
-                rpi.inviteeUserSeq.eq(inviteeUserSeq),
-                rpi._deleted.isFalse
-            )
-            .fetchOne()
-    }
-
-    override fun findActiveSeqByShareTokenAndInviteeUserSeq(
-        shareToken: String,
-        inviteeUserSeq: Long
-    ): Long? {
-        return queryFactory.select(rpi.seq)
-            .from(rpi)
-            .join(rp).on(rp.seq.eq(rpi.rollingPaperSeq))
-            .where(
-                rp._shareToken.eq(shareToken),
-                rpi.inviteeUserSeq.eq(inviteeUserSeq),
+                rpi.seq.eq(seq),
                 rpi._deleted.isFalse
             )
             .fetchOne()

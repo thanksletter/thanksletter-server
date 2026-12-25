@@ -79,8 +79,8 @@ class RollingPaperPostItCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-write",
-        keys = ["#rollingPaperId"],
+        name = "rolling-paper",
+        keys = ["rollingPaperId"],
         waitTime = 3
     )
     override fun createSharedRollingPaperPostIt(
@@ -138,8 +138,8 @@ class RollingPaperPostItCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-post-it-write",
-        keys = ["#command.postItId"],
+        name = "rolling-paper-post-it",
+        keys = ["postItId"],
         waitTime = 3
     )
     override fun updateRollingPaperPostItLayout(
@@ -176,8 +176,8 @@ class RollingPaperPostItCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-post-it-write",
-        keys = ["#command.postItId"],
+        name = "rolling-paper-post-it",
+        keys = ["postItId"],
         waitTime = 3
     )
     override fun deleteRollingPaperPostIt(
@@ -208,8 +208,8 @@ class RollingPaperPostItCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-post-it-write",
-        keys = ["#command.postItId"],
+        name = "rolling-paper-post-it",
+        keys = ["postItId"],
         waitTime = 3
     )
     override fun restoreRollingPaperPostIt(
@@ -243,8 +243,8 @@ class RollingPaperPostItCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-post-it-write",
-        keys = ["#command.postItId"],
+        name = "rolling-paper-post-it",
+        keys = ["postItId"],
         waitTime = 3
     )
     override fun reportRollingPaperPostIt(

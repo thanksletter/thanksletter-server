@@ -54,7 +54,7 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
         private const val CONTENT = "늘 도와줘서 고마워"
         private const val SIGNATURE = "지민"
         private const val MISSING_NOTE_SEQ = 999L
-        private const val USER_LOCK_KEY_PREFIX = "lock:user-write:"
+        private const val USER_LOCK_KEY_PREFIX = "lock:user:"
         private const val LOCK_HOLD_MILLIS = 500L
         private const val LOCK_WAIT_SECONDS = 5L
         private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)

@@ -59,7 +59,7 @@ class UserCommandService(
     @Transactional(timeout = USER_CREATE_TIMEOUT_SECONDS)
     @DistributedLock(
         name = "social-account",
-        keys = ["#command.providerCode() + ':' + #command.providerSubject()"],
+        keys = ["providerCode", "providerSubject"],
         waitTime = 3
     )
     override fun createUserIfAbsent(command: UserCreateCommand): Long {
@@ -99,8 +99,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun replaceRandomNickname(
@@ -121,8 +121,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateFriendListVisibility(
@@ -136,8 +136,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateInvitationAutoFriend(
@@ -151,8 +151,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateNotification(
@@ -169,8 +169,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updatePaperGuide(
@@ -184,8 +184,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateNickname(
@@ -205,8 +205,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateStatusMessage(
@@ -220,8 +220,8 @@ class UserCommandService(
 
     @Transactional(isolation = READ_COMMITTED)
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateProfileImage(
@@ -242,8 +242,8 @@ class UserCommandService(
 
     @Transactional(isolation = READ_COMMITTED)
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun deleteProfileImage(tlUser: ThanksLetterUser) {
@@ -254,7 +254,7 @@ class UserCommandService(
     @Transactional
     @DistributedLock(
         name = "rolling-paper-create",
-        keys = ["#tlUser.userSeq"],
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun agreeTerms(
@@ -282,8 +282,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun cancelSignUp(tlUser: ThanksLetterUser) {
@@ -298,8 +298,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun withdrawUser(tlUser: ThanksLetterUser) {

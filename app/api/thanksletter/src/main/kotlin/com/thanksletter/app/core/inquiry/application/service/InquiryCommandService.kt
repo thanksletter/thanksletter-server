@@ -20,8 +20,8 @@ class InquiryCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun registerInquiry(

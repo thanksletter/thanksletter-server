@@ -3,7 +3,6 @@ package com.thanksletter.app.core.guestnote.application.service
 import com.thanksletter.app.core.guestnote.application.GuestNoteRetentionCommandUseCase
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.domain.image.ImageType.GUEST_NOTE
-import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.guestnote.repository.GuestNoteCommandRepository
 import com.thanksletter.storage.rdb.core.guestnote.repository.GuestNoteQueryRepository
 import java.time.Instant
@@ -22,11 +21,6 @@ class GuestNoteRetentionCommandService(
 ) : GuestNoteRetentionCommandUseCase {
 
     @Transactional(isolation = READ_COMMITTED)
-    @DistributedLock(
-        name = "guest-note-retention",
-        keys = ["'unaccepted'"],
-        leaseTime = 60
-    )
     override fun deleteExpiredUnacceptedGuestNotes(
         expiredBefore: Instant,
         size: Int
@@ -53,11 +47,6 @@ class GuestNoteRetentionCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
-    @DistributedLock(
-        name = "guest-note-retention",
-        keys = ["'accepted'"],
-        leaseTime = 60
-    )
     override fun deleteExpiredAcceptedGuestNotes(
         expiredBefore: Instant,
         size: Int

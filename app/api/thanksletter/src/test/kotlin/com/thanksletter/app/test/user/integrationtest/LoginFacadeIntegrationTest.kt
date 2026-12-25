@@ -327,7 +327,7 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
             Long::class.java,
             SUBJECT
         )
-        val lock = redissonClient.getLock("lock:user-write:$userSeq")
+        val lock = redissonClient.getLock("lock:user:$userSeq")
         val locked = CountDownLatch(1)
         val release = CountDownLatch(1)
         val holder = Thread {

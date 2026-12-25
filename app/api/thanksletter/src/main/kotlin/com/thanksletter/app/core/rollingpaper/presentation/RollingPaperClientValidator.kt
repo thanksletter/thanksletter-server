@@ -40,34 +40,11 @@ class RollingPaperClientValidator {
         private const val ROTATION_MAX = 180
     }
 
-    fun validatePostItId(postItId: String) {
-        if (!ID_PATTERN.matches(input = postItId)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "포스트잇 Id가 올바르지 않습니다."
-            )
-        }
-    }
-
-    fun validateRollingPaperId(rollingPaperId: String) {
-        if (!ID_PATTERN.matches(input = rollingPaperId)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
-            )
-        }
-    }
-
     fun validateRollingPaperMemberRemoveRequest(
         rollingPaperId: String,
         memberUserSeq: Long
     ) {
-        if (!ID_PATTERN.matches(input = rollingPaperId)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
-            )
-        }
+        validateRollingPaperId(rollingPaperId = rollingPaperId)
         if (memberUserSeq <= 0) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -80,12 +57,7 @@ class RollingPaperClientValidator {
         rollingPaperId: String,
         inviteeUserSeq: Long
     ) {
-        if (!ID_PATTERN.matches(input = rollingPaperId)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
-            )
-        }
+        validateRollingPaperId(rollingPaperId = rollingPaperId)
         if (inviteeUserSeq <= 0) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -116,12 +88,7 @@ class RollingPaperClientValidator {
         rollingPaperId: String,
         request: RollingPaperInvitationCreateRequest
     ): RollingPaperInvitationCreateCommand {
-        if (!ID_PATTERN.matches(input = rollingPaperId)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
-            )
-        }
+        validateRollingPaperId(rollingPaperId = rollingPaperId)
         val inviteeUserSeq = request.inviteeUserSeq
         if (inviteeUserSeq == null || inviteeUserSeq <= 0) {
             throw CommonException.of(
@@ -167,12 +134,7 @@ class RollingPaperClientValidator {
         rollingPaperId: String,
         request: RollingPaperPostItCreateRequest
     ): RollingPaperPostItCreateCommand {
-        if (!ID_PATTERN.matches(input = rollingPaperId)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
-            )
-        }
+        validateRollingPaperId(rollingPaperId = rollingPaperId)
         validatePostItCreateFields(request = request)
         return RollingPaperPostItCreateCommand(
             rollingPaperId = rollingPaperId,
@@ -221,12 +183,7 @@ class RollingPaperClientValidator {
         postItId: String,
         request: RollingPaperPostItUpdateRequest
     ): RollingPaperPostItUpdateCommand {
-        if (!ID_PATTERN.matches(input = postItId)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "포스트잇 Id가 올바르지 않습니다."
-            )
-        }
+        validatePostItId(postItId = postItId)
         if (request.content.isBlank() || POST_IT_CONTENT_MAX_LENGTH < request.content.codePointCount(0, request.content.length)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
@@ -254,12 +211,7 @@ class RollingPaperClientValidator {
         postItId: String,
         request: RollingPaperPostItLayoutUpdateRequest
     ): RollingPaperPostItLayoutUpdateCommand {
-        if (!ID_PATTERN.matches(input = postItId)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "포스트잇 Id가 올바르지 않습니다."
-            )
-        }
+        validatePostItId(postItId = postItId)
         val positionX = request.positionX
         val positionY = request.positionY
         val rotation = request.rotation
@@ -293,12 +245,7 @@ class RollingPaperClientValidator {
         postItId: String,
         request: RollingPaperPostItReportRequest
     ): RollingPaperPostItReportCommand {
-        if (!ID_PATTERN.matches(input = postItId)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "포스트잇 Id가 올바르지 않습니다."
-            )
-        }
+        validatePostItId(postItId = postItId)
         val detail = request.detail
         if (detail != null && DETAIL_MAX_LENGTH < detail.codePointCount(0, detail.length)) {
             throw CommonException.of(
@@ -342,12 +289,7 @@ class RollingPaperClientValidator {
         rollingPaperId: String,
         request: RollingPaperUpdateRequest
     ): RollingPaperUpdateCommand {
-        if (!ID_PATTERN.matches(input = rollingPaperId)) {
-            throw CommonException.of(
-                codeAndMessage = BAD_REQUEST,
-                detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
-            )
-        }
+        validateRollingPaperId(rollingPaperId = rollingPaperId)
         validateTitleAndDescription(
             title = request.title,
             description = request.description
@@ -365,16 +307,29 @@ class RollingPaperClientValidator {
         rollingPaperId: String,
         request: RollingPaperLinkStatusUpdateRequest
     ): RollingPaperLinkStatusUpdateCommand {
+        validateRollingPaperId(rollingPaperId = rollingPaperId)
+        return RollingPaperLinkStatusUpdateCommand(
+            rollingPaperId = rollingPaperId,
+            linkStatus = request.linkStatus
+        )
+    }
+
+    fun validateRollingPaperId(rollingPaperId: String) {
         if (!ID_PATTERN.matches(input = rollingPaperId)) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
                 detailMessage = "롤링 페이퍼 Id가 올바르지 않습니다."
             )
         }
-        return RollingPaperLinkStatusUpdateCommand(
-            rollingPaperId = rollingPaperId,
-            linkStatus = request.linkStatus
-        )
+    }
+
+    fun validatePostItId(postItId: String) {
+        if (!ID_PATTERN.matches(input = postItId)) {
+            throw CommonException.of(
+                codeAndMessage = BAD_REQUEST,
+                detailMessage = "포스트잇 Id가 올바르지 않습니다."
+            )
+        }
     }
 
     private fun validateTitleAndDescription(

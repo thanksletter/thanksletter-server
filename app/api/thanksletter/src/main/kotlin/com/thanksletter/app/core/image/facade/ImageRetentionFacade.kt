@@ -28,7 +28,7 @@ class ImageRetentionFacade(
     @Transactional(propagation = NEVER)
     @DistributedLock(
         name = "image-retention",
-        keys = ["'all'"],
+        fixedKey = "all",
         leaseTime = 30,
         timeUnit = MINUTES
     )

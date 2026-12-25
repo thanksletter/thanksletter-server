@@ -72,7 +72,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         private const val JOIN_SHARE_TOKEN = "rpAbc12345xxxxxxxxxxxxxxxxxxxxxx"
         private const val JOIN_PASSWORD = "1234"
         private const val WRONG_JOIN_PASSWORD = "9999"
-        private const val JOIN_LOCK_KEY_PREFIX = "lock:rolling-paper-join:"
+        private const val MEMBER_LOCK_KEY_PREFIX = "lock:rolling-paper-member:"
         private const val CONCURRENT_REQUEST_COUNT = 5
         private const val CONCURRENT_ROUND_COUNT = 5
         private val JOINED_AT: Instant = Instant.parse("2026-12-21T12:00:00Z")
@@ -1089,7 +1089,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val rollingPaperId = rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             rollingPaperId = ROLLING_PAPER_ID,
-            invitationSeq = null,
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
                 password = null,
@@ -1121,7 +1120,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             rollingPaperId = ROLLING_PAPER_ID,
-            invitationSeq = null,
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
                 password = JOIN_PASSWORD,
@@ -1156,7 +1154,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 rollingPaperId = ROLLING_PAPER_ID,
-                invitationSeq = null,
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
                     password = WRONG_JOIN_PASSWORD,
@@ -1185,7 +1182,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 rollingPaperId = ROLLING_PAPER_ID,
-                invitationSeq = null,
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
                     password = null,
@@ -1210,7 +1206,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 rollingPaperId = ROLLING_PAPER_ID,
-                invitationSeq = null,
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
                     password = null,
@@ -1235,7 +1230,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 rollingPaperId = ROLLING_PAPER_ID,
-                invitationSeq = null,
                 command = RollingPaperJoinCommand(
                     shareToken = JOIN_SHARE_TOKEN,
                     password = null,
@@ -1256,7 +1250,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         val rollingPaperId = rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             rollingPaperId = ROLLING_PAPER_ID,
-            invitationSeq = null,
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
                 password = null,
@@ -1286,7 +1279,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             rollingPaperId = ROLLING_PAPER_ID,
-            invitationSeq = null,
             command = RollingPaperJoinCommand(
                 shareToken = JOIN_SHARE_TOKEN,
                 password = null,
@@ -1315,7 +1307,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 rollingPaperId = ROLLING_PAPER_ID,
-                invitationSeq = null,
                 command = createJoinCommand(
                     password = null,
                     joinedAt = JOINED_AT
@@ -1345,7 +1336,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             rollingPaperId = ROLLING_PAPER_ID,
-            invitationSeq = null,
             command = createJoinCommand(
                 password = null,
                 joinedAt = JOINED_AT
@@ -1463,7 +1453,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 rollingPaperId = ROLLING_PAPER_ID,
-                invitationSeq = null,
                 command = createJoinCommand(
                     password = JOIN_PASSWORD,
                     joinedAt = JOINED_AT.plus(LOCK_DURATION).minusSeconds(1)
@@ -1486,7 +1475,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             rollingPaperId = ROLLING_PAPER_ID,
-            invitationSeq = null,
             command = createJoinCommand(
                 password = JOIN_PASSWORD,
                 joinedAt = JOINED_AT.plus(LOCK_DURATION)
@@ -1505,7 +1493,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             rollingPaperId = ROLLING_PAPER_ID,
-            invitationSeq = null,
             command = createJoinCommand(
                 password = JOIN_PASSWORD,
                 joinedAt = JOINED_AT
@@ -1525,7 +1512,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
         rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             rollingPaperId = ROLLING_PAPER_ID,
-            invitationSeq = null,
             command = createJoinCommand(
                 password = JOIN_PASSWORD,
                 joinedAt = JOINED_AT
@@ -1549,7 +1535,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 rollingPaperId = ROLLING_PAPER_ID,
-                invitationSeq = null,
                 command = createJoinCommand(
                     password = null,
                     joinedAt = JOINED_AT
@@ -1603,7 +1588,7 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperId = ROLLING_PAPER_ID
         )
 
-        val lock = redissonClient.getLock("$JOIN_LOCK_KEY_PREFIX$OTHER_USER_SEQ:$ROLLING_PAPER_ID")
+        val lock = redissonClient.getLock("$MEMBER_LOCK_KEY_PREFIX$ROLLING_PAPER_ID:$OTHER_USER_SEQ")
         lock.lock()
 
         val result = try {
@@ -1689,7 +1674,6 @@ internal class RollingPaperCommandIntegrationTest : DatabaseTestBase() {
             rollingPaperCommandService.joinRollingPaperByShareToken(
                 tlUser = createThanksLetterUser(userSeq = userSeq),
                 rollingPaperId = ROLLING_PAPER_ID,
-                invitationSeq = null,
                 command = createJoinCommand(
                     password = WRONG_JOIN_PASSWORD,
                     joinedAt = JOINED_AT

@@ -21,7 +21,7 @@ class NoteRetentionFacade(
 
     @DistributedLock(
         name = "note-retention",
-        keys = ["'all'"],
+        fixedKey = "all",
         leaseTime = 30,
         timeUnit = MINUTES
     )

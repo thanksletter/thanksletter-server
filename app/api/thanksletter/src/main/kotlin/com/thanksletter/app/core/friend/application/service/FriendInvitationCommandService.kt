@@ -25,7 +25,7 @@ class FriendInvitationCommandService(
     @Transactional
     @DistributedLock(
         name = "friend-invitation",
-        keys = ["#tlUser.userSeq"]
+        keys = ["userSeq"]
     )
     override fun issueFriendInvitation(tlUser: ThanksLetterUser): String {
         val friendInvitation = friendInvitationQueryRepository.findActiveByInviterUserSeq(inviterUserSeq = tlUser.userSeq)

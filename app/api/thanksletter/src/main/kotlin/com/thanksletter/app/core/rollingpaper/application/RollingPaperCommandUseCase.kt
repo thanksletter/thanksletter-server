@@ -42,7 +42,6 @@ interface RollingPaperCommandUseCase {
     fun joinRollingPaperByShareToken(
         tlUser: ThanksLetterUser,
         rollingPaperId: String,
-        invitationSeq: Long?,
         command: RollingPaperJoinCommand
     ): String
 

@@ -31,7 +31,7 @@ class RollingPaperFacade(
 
     @DistributedLock(
         name = "rolling-paper-create",
-        keys = ["#command.userSeq"]
+        keys = ["userSeq"]
     )
     fun createRollingPaper(command: RollingPaperCreateCommand): String {
         return rollingPaperCommandService.createRollingPaper(command = command)
@@ -61,7 +61,7 @@ class RollingPaperFacade(
 
     @DistributedLock(
         name = "rolling-paper-post-it-create",
-        keys = ["#tlUser.userSeq + ':' + #command.rollingPaperId"]
+        keys = ["userSeq", "rollingPaperId"]
     )
     fun createRollingPaperPostIt(
         tlUser: ThanksLetterUser,
@@ -75,7 +75,8 @@ class RollingPaperFacade(
 
     @DistributedLock(
         name = "rolling-paper-shared-post-it-create",
-        keys = ["#tlUser.userSeq + ':' + #command.shareToken"]
+        keys = ["userSeq", "shareToken"],
+        leaseTime = 10
     )
     fun createSharedRollingPaperPostIt(
         tlUser: ThanksLetterUser,
@@ -110,21 +111,12 @@ class RollingPaperFacade(
         )
     }
 
-    @DistributedLock(
-        name = "rolling-paper-invitation",
-        keys = ["#command.rollingPaperId + ':' + #command.inviteeUserSeq"]
-    )
     fun createRollingPaperInvitation(
         tlUser: ThanksLetterUser,
         command: RollingPaperInvitationCreateCommand
     ): Long {
-        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByRollingPaperIdAndInviteeUserSeq(
-            rollingPaperId = command.rollingPaperId,
-            inviteeUserSeq = command.inviteeUserSeq
-        )
         return rollingPaperInvitationCommandService.createRollingPaperInvitation(
             tlUser = tlUser,
-            invitationSeq = invitationSeq,
             command = command
         )
     }
@@ -134,14 +126,9 @@ class RollingPaperFacade(
         command: RollingPaperJoinCommand
     ): String {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
-        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByShareTokenAndInviteeUserSeq(
-            shareToken = command.shareToken,
-            inviteeUserSeq = tlUser.userSeq
-        )
         return rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = tlUser,
             rollingPaperId = rollingPaper.rollingPaperId,
-            invitationSeq = invitationSeq,
             command = command
         )
     }
@@ -150,8 +137,10 @@ class RollingPaperFacade(
         tlUser: ThanksLetterUser,
         invitationSeq: Long
     ) {
+        val rollingPaperId = rollingPaperInvitationCommandService.findRollingPaperIdByInvitationSeq(invitationSeq = invitationSeq)
         rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
             tlUser = tlUser,
+            rollingPaperId = rollingPaperId,
             invitationSeq = invitationSeq
         )
     }
@@ -160,8 +149,10 @@ class RollingPaperFacade(
         tlUser: ThanksLetterUser,
         invitationSeq: Long
     ) {
+        val rollingPaperId = rollingPaperInvitationCommandService.findRollingPaperIdByInvitationSeq(invitationSeq = invitationSeq)
         rollingPaperInvitationCommandService.declineRollingPaperInvitation(
             tlUser = tlUser,
+            rollingPaperId = rollingPaperId,
             invitationSeq = invitationSeq
         )
     }
@@ -171,14 +162,10 @@ class RollingPaperFacade(
         rollingPaperId: String,
         inviteeUserSeq: Long
     ) {
-        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByRollingPaperIdAndInviteeUserSeq(
-            rollingPaperId = rollingPaperId,
-            inviteeUserSeq = inviteeUserSeq
-        )
         rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
             tlUser = tlUser,
             rollingPaperId = rollingPaperId,
-            invitationSeq = invitationSeq
+            inviteeUserSeq = inviteeUserSeq
         )
     }
 

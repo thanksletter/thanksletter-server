@@ -239,7 +239,6 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
 
         rollingPaperInvitationCommandService.createRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            invitationSeq = null,
             command = RollingPaperInvitationCreateCommand(
                 rollingPaperId = ROLLING_PAPER_ID,
                 inviteeUserSeq = RECIPIENT_USER_SEQ

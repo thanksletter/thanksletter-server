@@ -15,8 +15,9 @@ class UserTermsAgreementFacade(
 
     @DistributedLock(
         name = "terms-agreement",
-        keys = ["#tlUser.userSeq"],
-        waitTime = 3
+        keys = ["userSeq"],
+        waitTime = 3,
+        leaseTime = 10
     )
     fun agreeTerms(
         tlUser: ThanksLetterUser,
@@ -30,8 +31,9 @@ class UserTermsAgreementFacade(
 
     @DistributedLock(
         name = "terms-agreement",
-        keys = ["#tlUser.userSeq"],
-        waitTime = 3
+        keys = ["userSeq"],
+        waitTime = 3,
+        leaseTime = 10
     )
     fun cancelSignUp(tlUser: ThanksLetterUser) {
         userCommandService.cancelSignUp(tlUser = tlUser)

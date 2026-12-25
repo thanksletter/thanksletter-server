@@ -134,8 +134,8 @@ class RollingPaperCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-write",
-        keys = ["#rollingPaperId"],
+        name = "rolling-paper",
+        keys = ["rollingPaperId"],
         waitTime = 3
     )
     override fun reissueRollingPaperShareToken(
@@ -158,8 +158,8 @@ class RollingPaperCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-write",
-        keys = ["#command.rollingPaperId"],
+        name = "rolling-paper",
+        keys = ["rollingPaperId"],
         waitTime = 3
     )
     override fun deleteRollingPaper(
@@ -187,8 +187,8 @@ class RollingPaperCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-write",
-        keys = ["#command.rollingPaperId"],
+        name = "rolling-paper",
+        keys = ["rollingPaperId"],
         waitTime = 3
     )
     override fun restoreRollingPaper(
@@ -215,22 +215,13 @@ class RollingPaperCommandService(
 
     @Transactional(noRollbackFor = [RollingPaperPasswordMismatchException::class])
     @DistributedLock(
-        name = "rolling-paper-join",
-        keys = ["#tlUser.userSeq + ':' + #rollingPaperId"]
-    )
-    @DistributedLock(
-        name = "rolling-paper-invitation-answer",
-        keys = ["#invitationSeq"]
-    )
-    @DistributedLock(
-        name = "rolling-paper-member-write",
-        keys = ["#rollingPaperId + ':' + #tlUser.userSeq"],
+        name = "rolling-paper-member",
+        keys = ["rollingPaperId", "userSeq"],
         waitTime = 3
     )
     override fun joinRollingPaperByShareToken(
         tlUser: ThanksLetterUser,
         rollingPaperId: String,
-        invitationSeq: Long?,
         command: RollingPaperJoinCommand
     ): String {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
@@ -288,8 +279,8 @@ class RollingPaperCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-member-write",
-        keys = ["#rollingPaperId + ':' + #tlUser.userSeq"],
+        name = "rolling-paper-member",
+        keys = ["rollingPaperId", "userSeq"],
         waitTime = 3
     )
     override fun leaveRollingPaper(
@@ -321,8 +312,8 @@ class RollingPaperCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-member-write",
-        keys = ["#rollingPaperId + ':' + #memberUserSeq"],
+        name = "rolling-paper-member",
+        keys = ["rollingPaperId", "memberUserSeq"],
         waitTime = 3
     )
     override fun removeRollingPaperMember(

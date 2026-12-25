@@ -60,8 +60,8 @@ class GuestNoteCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun sendGuestNote(
@@ -112,7 +112,8 @@ class GuestNoteCommandService(
     @Transactional(isolation = READ_COMMITTED)
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.senderUserSeq)"],
+        keys = ["userSeq", "senderUserSeq"],
+        sorted = true,
         waitTime = 3
     )
     override fun transferGuestNote(
@@ -181,8 +182,8 @@ class GuestNoteCommandService(
 
     @Transactional(isolation = READ_COMMITTED)
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun deleteSentGuestNote(
