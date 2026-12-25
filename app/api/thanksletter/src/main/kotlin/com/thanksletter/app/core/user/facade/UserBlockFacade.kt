@@ -13,7 +13,8 @@ class UserBlockFacade(
 
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.blockedUserSeq)"]
+        keys = ["userSeq", "blockedUserSeq"],
+        sorted = true
     )
     fun blockUser(
         tlUser: ThanksLetterUser,
@@ -27,7 +28,8 @@ class UserBlockFacade(
 
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #blockedUserSeq)"]
+        keys = ["userSeq", "blockedUserSeq"],
+        sorted = true
     )
     fun unblockUserByBlockedUserSeq(
         tlUser: ThanksLetterUser,

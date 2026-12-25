@@ -20,7 +20,7 @@ class GuestNotePasswordVerifier(
 
     @DistributedLock(
         name = "guest-note-open",
-        keys = ["#linkToken"],
+        keys = ["linkToken"],
         waitTime = 3
     )
     fun findVerifiedGuestNote(

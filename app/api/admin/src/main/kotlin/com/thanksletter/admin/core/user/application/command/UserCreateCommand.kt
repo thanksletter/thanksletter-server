@@ -12,6 +12,14 @@ data class UserCreateCommand(
     val createdAt: Instant
 ) {
 
+    fun providerCode(): String {
+        return socialAccount.providerCode()
+    }
+
+    fun providerSubject(): String {
+        return socialAccount.subject
+    }
+
     fun toUserEntity(
         uid: String,
         nickname: String

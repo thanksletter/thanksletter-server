@@ -8,7 +8,6 @@ import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREA
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.domain.image.ImageType
-import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.image.entity.ImageJpaEntity
 import com.thanksletter.storage.rdb.core.image.entity.ImageUploadJpaEntity
 import com.thanksletter.storage.rdb.core.image.repository.ImageCommandRepository
@@ -129,11 +128,6 @@ class ImageCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
-    @DistributedLock(
-        name = "image-retention",
-        keys = ["'unattached'"],
-        leaseTime = 60
-    )
     override fun claimUnattachedImageUploads(imageUploadSeqs: List<Long>): List<ImageUploadCleanupDto> {
         if (imageUploadSeqs.isEmpty()) {
             return emptyList()

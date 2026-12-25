@@ -61,8 +61,8 @@ class NoteCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun sendNote(
@@ -301,8 +301,8 @@ class NoteCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun deleteNoteDraft(
@@ -324,8 +324,8 @@ class NoteCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun saveNoteDraft(
@@ -437,7 +437,7 @@ class NoteCommandService(
     @Transactional
     @DistributedLock(
         name = "note-report",
-        keys = ["#tlUser.userSeq + ':' + #command.noteSeq"],
+        keys = ["userSeq", "noteSeq"],
         waitTime = 3
     )
     override fun reportReceivedNote(

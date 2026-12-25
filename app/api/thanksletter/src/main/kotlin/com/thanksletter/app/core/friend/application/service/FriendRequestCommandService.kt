@@ -127,7 +127,8 @@ class FriendRequestCommandService(
     @Transactional
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #inviterUserSeq)"]
+        keys = ["userSeq", "inviterUserSeq"],
+        sorted = true
     )
     override fun createFriendByInvitation(
         tlUser: ThanksLetterUser,
@@ -174,7 +175,8 @@ class FriendRequestCommandService(
     @Transactional
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #ownerUserSeq)"],
+        keys = ["userSeq", "ownerUserSeq"],
+        sorted = true,
         waitTime = 3
     )
     override fun createFriendByShareLink(
@@ -256,7 +258,8 @@ class FriendRequestCommandService(
     @Transactional
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #requesterUserSeq)"]
+        keys = ["userSeq", "requesterUserSeq"],
+        sorted = true
     )
     override fun acceptFriendRequest(
         tlUser: ThanksLetterUser,
@@ -294,7 +297,8 @@ class FriendRequestCommandService(
     @Transactional
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #requesterUserSeq)"]
+        keys = ["userSeq", "requesterUserSeq"],
+        sorted = true
     )
     override fun declineFriendRequest(
         tlUser: ThanksLetterUser,

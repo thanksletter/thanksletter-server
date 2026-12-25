@@ -30,7 +30,8 @@ class FriendFacade(
 
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.receiverUserSeq)"]
+        keys = ["userSeq", "receiverUserSeq"],
+        sorted = true
     )
     fun createFriendRequest(
         tlUser: ThanksLetterUser,
@@ -68,7 +69,8 @@ class FriendFacade(
 
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.friendUserSeq)"]
+        keys = ["userSeq", "friendUserSeq"],
+        sorted = true
     )
     fun deleteFriend(
         tlUser: ThanksLetterUser,
@@ -82,7 +84,8 @@ class FriendFacade(
 
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.friendUserSeq)"]
+        keys = ["userSeq", "friendUserSeq"],
+        sorted = true
     )
     fun updateFriendMemo(
         tlUser: ThanksLetterUser,
@@ -96,7 +99,8 @@ class FriendFacade(
 
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #friendUserSeq)"]
+        keys = ["userSeq", "friendUserSeq"],
+        sorted = true
     )
     fun deleteFriendMemoByFriendUserSeq(
         tlUser: ThanksLetterUser,

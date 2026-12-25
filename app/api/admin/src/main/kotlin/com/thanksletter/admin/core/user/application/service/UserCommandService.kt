@@ -28,7 +28,7 @@ class UserCommandService(
     @Transactional
     @DistributedLock(
         name = "social-account",
-        keys = ["#command.socialAccount.providerCode() + ':' + #command.socialAccount.subject"],
+        keys = ["providerCode", "providerSubject"],
         waitTime = 3
     )
     fun createUserIfAbsent(command: UserCreateCommand): Long {
