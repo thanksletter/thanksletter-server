@@ -1,4 +1,4 @@
-name: 서버 배포
+name: Server Deploy
 
 on:
   push:
@@ -27,11 +27,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: secret 커밋 확인
+      - name: Resolve secret commit
         id: secret
         run: echo "sha=$(git rev-parse HEAD:secret)" >> "$GITHUB_OUTPUT"
 
-      - name: secret 받기
+      - name: Checkout secret
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: thanksletter/secret
@@ -40,16 +40,16 @@ jobs:
           ssh-key: ${{ secrets.SECRET_REPO_DEPLOY_KEY }}
           persist-credentials: false
 
-      - name: JDK 설치
+      - name: Set up JDK
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Gradle 설정
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
-      - name: 빌드와 테스트
+      - name: Build and test
         run: ./gradlew build
 
   deploy-dev:
@@ -70,11 +70,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: secret 커밋 확인
+      - name: Resolve secret commit
         id: secret
         run: echo "sha=$(git rev-parse HEAD:secret)" >> "$GITHUB_OUTPUT"
 
-      - name: secret 받기
+      - name: Checkout secret
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: thanksletter/secret
@@ -83,16 +83,16 @@ jobs:
           ssh-key: ${{ secrets.SECRET_REPO_DEPLOY_KEY }}
           persist-credentials: false
 
-      - name: JDK 설치
+      - name: Set up JDK
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Gradle 설정
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
-      - name: AWS 권한 받기
+      - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
@@ -100,11 +100,11 @@ jobs:
           role-duration-seconds: 3600
           mask-aws-account-id: true
 
-      - name: ECR 로그인
+      - name: Log in to ECR
         id: ecr
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
 
-      - name: 같은 태그 이미지 확인
+      - name: Check existing image
         id: tag
         env:
           IMAGE_TAG: ${{ env.DEPLOY_PROFILE }}-${{ github.sha }}
@@ -121,13 +121,13 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 이미지 빌드 후 ECR에 push
+      - name: Build and push image
         if: ${{ steps.tag.outputs.exists == 'false' }}
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/thanksletter-api:${{ env.DEPLOY_PROFILE }}-${{ github.sha }}
         run: ./gradlew :app:api:thanksletter:jib -PdeployProfile="$DEPLOY_PROFILE" -Djib.to.image="$IMAGE"
 
-      - name: 새 이미지로 작업 정의 등록
+      - name: Register task definition
         id: task
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/thanksletter-api:${{ env.DEPLOY_PROFILE }}-${{ github.sha }}
@@ -153,12 +153,12 @@ jobs:
             --output text)
           echo "arn=$arn" >> "$GITHUB_OUTPUT"
 
-      - name: ECS 서비스 배포
+      - name: Deploy ECS service
         env:
           TASK_DEFINITION: ${{ steps.task.outputs.arn }}
         run: aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$TASK_DEFINITION" > /dev/null
 
-      - name: 배포 완료 대기
+      - name: Wait for deployment
         env:
           TASK_DEFINITION: ${{ steps.task.outputs.arn }}
         run: |
@@ -193,7 +193,7 @@ jobs:
           echo "::error::배포가 제한 시간 안에 끝나지 않았습니다."
           exit 1
 
-      - name: 슬랙 배포 완료 알림
+      - name: Notify deployment success
         env:
           SLACK_WEBHOOK_URL: ${{ env.DEPLOY_PROFILE == 'prod' && secrets.PROD_DEPLOY_WEBHOOK || secrets.DEV_DEPLOY_WEBHOOK }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
@@ -244,7 +244,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: 슬랙 배포 실패 알림
+      - name: Notify deployment failure
         env:
           SLACK_WEBHOOK_URL: ${{ github.ref_name == 'main' && secrets.PROD_DEPLOY_WEBHOOK || secrets.DEV_DEPLOY_WEBHOOK }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
