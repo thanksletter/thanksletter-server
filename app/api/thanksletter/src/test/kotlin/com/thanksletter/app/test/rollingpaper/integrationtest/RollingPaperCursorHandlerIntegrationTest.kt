@@ -7,9 +7,9 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCa
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperJoinCommand
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEvent
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorSessionRegistry
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEvent
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorSessionRegistry
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
@@ -338,15 +338,14 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
         )
         val message = "{\"userSeq\":$OWNER_USER_SEQ,\"payload\":$CURSOR_MESSAGE}"
 
-        publishOtherInstanceEvent(
-            event = RollingPaperCursorEvent(
-                type = RollingPaperCursorEventType.MESSAGE,
-                instanceId = OTHER_INSTANCE_ID,
-                rollingPaperId = rollingPaperId,
-                connectionId = "other-connection",
-                message = message
-            )
+        val event = RollingPaperCursorEvent(
+            type = RollingPaperCursorEventType.MESSAGE,
+            instanceId = OTHER_INSTANCE_ID,
+            rollingPaperId = rollingPaperId,
+            connectionId = "other-connection",
+            message = message
         )
+        publishOtherInstanceEvent(event = event)
 
         assertEquals(objectMapper.readTree(message), objectMapper.readTree(listener.receive(timeout = RECEIVE_TIMEOUT)))
     }
@@ -360,14 +359,13 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
             listener = listener
         )
 
-        publishOtherInstanceEvent(
-            event = RollingPaperCursorEvent(
-                type = RollingPaperCursorEventType.CLOSE_MEMBER,
-                instanceId = OTHER_INSTANCE_ID,
-                rollingPaperId = rollingPaperId,
-                userSeq = MEMBER_USER_SEQ
-            )
+        val event = RollingPaperCursorEvent(
+            type = RollingPaperCursorEventType.CLOSE_MEMBER,
+            instanceId = OTHER_INSTANCE_ID,
+            rollingPaperId = rollingPaperId,
+            userSeq = MEMBER_USER_SEQ
         )
+        publishOtherInstanceEvent(event = event)
 
         assertEquals(POLICY_VIOLATION_STATUS_CODE, listener.closedStatusCode.get(RECEIVE_TIMEOUT.toSeconds(), TimeUnit.SECONDS))
     }

@@ -147,12 +147,13 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
         assertAll(
             { assertEquals(1, notes.size) },
@@ -175,12 +176,13 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val friends = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
         assertTrue(friends.none { it.userSeq == USER_SEQ })
     }
@@ -209,12 +211,13 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
         )
         notificationCommandService.createNotification(command = command)
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notifications = notificationQueryService.findNotificationsByCursor(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
         assertAll(
             { assertEquals(1, notifications.size) },

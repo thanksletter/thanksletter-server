@@ -4,9 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
 import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionEvent
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionEventType
-import com.thanksletter.app.core.notification.presentation.NotificationSessionRegistry
+import com.thanksletter.app.core.notification.websocket.NotificationConnectionEvent
+import com.thanksletter.app.core.notification.websocket.NotificationConnectionEventType
+import com.thanksletter.app.core.notification.websocket.NotificationSessionRegistry
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
@@ -158,14 +158,13 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         connect(userSeq = RECIPIENT_USER_SEQ, listener = listener)
         val message = "{\"type\":\"NOTIFICATION_CREATED\",\"notification\":{\"notificationSeq\":7}}"
 
-        publishOtherInstanceEvent(
-            event = NotificationConnectionEvent(
-                type = NotificationConnectionEventType.NOTIFICATION,
-                instanceId = OTHER_INSTANCE_ID,
-                userSeq = RECIPIENT_USER_SEQ,
-                message = message
-            )
+        val event = NotificationConnectionEvent(
+            type = NotificationConnectionEventType.NOTIFICATION,
+            instanceId = OTHER_INSTANCE_ID,
+            userSeq = RECIPIENT_USER_SEQ,
+            message = message
         )
+        publishOtherInstanceEvent(event = event)
 
         assertEquals(objectMapper.readTree(message), objectMapper.readTree(listener.receive(timeout = RECEIVE_TIMEOUT)))
     }

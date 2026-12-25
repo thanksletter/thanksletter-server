@@ -6,7 +6,7 @@ import com.ninjasquad.springmockk.MockkBean
 import com.redis.testcontainers.RedisContainer
 import com.thanksletter.admin.core.user.presentation.LoginCommandApi.Companion.LOGIN_STATE_COOKIE_NAME
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
-import com.thanksletter.external.oauth.kakao.dto.KakaoUserDto
+import com.thanksletter.external.oauth.kakao.dto.query.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO

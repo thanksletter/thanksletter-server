@@ -862,12 +862,13 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
             ownerUserSeq = RECEIVER_USER_SEQ
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = NOTIFICATION_LIMIT
+        )
         val notifications = notificationQueryService.findNotificationsByCursor(
             tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = NOTIFICATION_LIMIT
-            )
+            cursor = cursor
         )
         assertAll(
             { assertTrue(friendAdded) },

@@ -556,20 +556,22 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "UID로 사용자를 조회하면 회원 번호와 닉네임을 응답한다.")
     fun userByUidFindTest() {
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "uid-subject"
+        )
+        val socialProfile = SocialProfile(
+            nickname = SEARCHED_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
         val userCreateCommand = UserCreateCommand(
-            socialAccount = SocialAccount(
-                provider = KAKAO,
-                subject = "uid-subject"
-            ),
-            socialProfile = SocialProfile(
-                nickname = SEARCHED_NICKNAME,
-                profileImageUrl = null,
-                email = null,
-                gender = null,
-                ageRange = null,
-                birthday = null,
-                birthdayType = null
-            ),
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
             createdAt = CREATED_AT
         )
         val userSeq = userCommandService.createUserIfAbsent(command = userCreateCommand)
@@ -589,20 +591,22 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "UID를 소문자로 입력해도 사용자를 조회한다.")
     fun lowercaseUidFindTest() {
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "uid-subject"
+        )
+        val socialProfile = SocialProfile(
+            nickname = SEARCHED_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
         val userCreateCommand = UserCreateCommand(
-            socialAccount = SocialAccount(
-                provider = KAKAO,
-                subject = "uid-subject"
-            ),
-            socialProfile = SocialProfile(
-                nickname = SEARCHED_NICKNAME,
-                profileImageUrl = null,
-                email = null,
-                gender = null,
-                ageRange = null,
-                birthday = null,
-                birthdayType = null
-            ),
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
             createdAt = CREATED_AT
         )
         val userSeq = userCommandService.createUserIfAbsent(command = userCreateCommand)
@@ -632,20 +636,22 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "UID에 해당하는 사용자가 탈퇴했으면 UserNotFoundException이 발생한다.")
     fun withdrawnUidRejectionTest() {
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "uid-subject"
+        )
+        val socialProfile = SocialProfile(
+            nickname = SEARCHED_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
         val userCreateCommand = UserCreateCommand(
-            socialAccount = SocialAccount(
-                provider = KAKAO,
-                subject = "uid-subject"
-            ),
-            socialProfile = SocialProfile(
-                nickname = SEARCHED_NICKNAME,
-                profileImageUrl = null,
-                email = null,
-                gender = null,
-                ageRange = null,
-                birthday = null,
-                birthdayType = null
-            ),
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
             createdAt = CREATED_AT
         )
         val userSeq = userCommandService.createUserIfAbsent(command = userCreateCommand)
@@ -665,20 +671,22 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "UID에 해당하는 사용자가 나를 차단했으면 UserNotFoundException이 발생한다.")
     fun blockedByUidUserRejectionTest() {
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "uid-subject"
+        )
+        val socialProfile = SocialProfile(
+            nickname = SEARCHED_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
         val userCreateCommand = UserCreateCommand(
-            socialAccount = SocialAccount(
-                provider = KAKAO,
-                subject = "uid-subject"
-            ),
-            socialProfile = SocialProfile(
-                nickname = SEARCHED_NICKNAME,
-                profileImageUrl = null,
-                email = null,
-                gender = null,
-                ageRange = null,
-                birthday = null,
-                birthdayType = null
-            ),
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
             createdAt = CREATED_AT
         )
         val userSeq = userCommandService.createUserIfAbsent(command = userCreateCommand)

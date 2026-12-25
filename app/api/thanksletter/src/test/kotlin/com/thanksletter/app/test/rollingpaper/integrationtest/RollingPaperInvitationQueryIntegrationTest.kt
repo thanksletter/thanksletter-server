@@ -256,12 +256,13 @@ internal class RollingPaperInvitationQueryIntegrationTest : DatabaseTestBase() {
     }
 
     private fun findReceivedInvitations(): List<RollingPaperInvitationSummaryDto> {
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         return rollingPaperInvitationQueryService.findReceivedRollingPaperInvitationSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
     }
 }

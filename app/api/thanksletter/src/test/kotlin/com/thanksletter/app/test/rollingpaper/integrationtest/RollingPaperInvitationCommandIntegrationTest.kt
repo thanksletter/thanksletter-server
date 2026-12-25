@@ -1153,12 +1153,13 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
     }
 
     private fun findReceivedInvitationSeqs(): List<Long> {
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val invitations = rollingPaperInvitationQueryService.findReceivedRollingPaperInvitationSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
         return invitations.map { it.invitationSeq }
     }

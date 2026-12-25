@@ -82,12 +82,13 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -121,12 +122,13 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
         )
         userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = THIRD_FRIEND_USER_SEQ))
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(SECOND_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -141,20 +143,22 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
                 targetUserSeq = it
             )
         }
+        val firstCursor = Cursor(
+            index = null,
+            limit = 1
+        )
         val firstPage = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 1
-            )
+            cursor = firstCursor
         )
 
+        val cursor = Cursor(
+            index = firstPage.first().friendSeq,
+            limit = 1
+        )
         val secondPage = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = firstPage.first().friendSeq,
-                limit = 1
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -171,12 +175,13 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(emptyList<Long>(), friendSummaries.map { it.userSeq })
@@ -190,13 +195,14 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             userSeq = FIRST_FRIEND_USER_SEQ,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(SECOND_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -242,13 +248,14 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             userSeq = USER_SEQ,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -290,13 +297,14 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             userSeq = FIRST_FRIEND_USER_SEQ,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(SECOND_FRIEND_USER_SEQ, USER_SEQ), friendSummaries.map { it.userSeq })
@@ -312,13 +320,14 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
         )
 
         val exception = assertThrows<FriendTypeException> {
+            val cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
             friendQueryService.findFriendSummariesByUserSeqAndCursor(
                 tlUser = createThanksLetterUser(userSeq = USER_SEQ),
                 userSeq = FIRST_FRIEND_USER_SEQ,
-                cursor = Cursor(
-                    index = null,
-                    limit = PAGE_LIMIT
-                )
+                cursor = cursor
             )
         }
 
@@ -342,12 +351,13 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(SECOND_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -370,12 +380,13 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             blockedUserSeq = FIRST_FRIEND_USER_SEQ
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -394,12 +405,13 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -438,12 +450,13 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             command = secondFriendMemoUpdateCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -473,13 +486,14 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             command = friendMemoUpdateCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             userSeq = USER_SEQ,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -521,13 +535,14 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
             command = secondFriendMemoUpdateCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             userSeq = FIRST_FRIEND_USER_SEQ,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertAll(

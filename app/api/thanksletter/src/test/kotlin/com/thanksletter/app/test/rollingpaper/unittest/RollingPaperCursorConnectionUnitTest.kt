@@ -1,6 +1,6 @@
 package com.thanksletter.app.test.rollingpaper.unittest
 
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorConnection
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorConnection
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every

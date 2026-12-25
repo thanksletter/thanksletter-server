@@ -211,12 +211,13 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
             index = null,
             size = PAGE_SIZE
         )
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_SIZE
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_SIZE
-            )
+            cursor = cursor
         )
         assertAll(
             { assertEquals(listOf(FRIEND_ADDED), notificationsAfterOff.map { it.notificationType }) },
@@ -483,12 +484,13 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
         )
         notificationCommandService.createNotification(command = otherNotificationCreateCommand)
         val tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ)
+        val notificationsCursor = Cursor(
+            index = null,
+            limit = PAGE_SIZE
+        )
         val notifications = notificationQueryService.findNotificationsByCursor(
             tlUser = tlUser,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_SIZE
-            )
+            cursor = notificationsCursor
         )
 
         notificationCommandService.readNotification(
@@ -499,12 +501,13 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
         val unreadCountAfterRead = notificationQueryService.countUnreadNotifications(tlUser = tlUser)
         notificationCommandService.readAllNotifications(tlUser = tlUser, readAt = READ_AT)
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_SIZE
+        )
         val readNotifications = notificationQueryService.findNotificationsByCursor(
             tlUser = tlUser,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_SIZE
-            )
+            cursor = cursor
         )
         assertAll(
             { assertEquals(2, unreadCountAfterRead) },
@@ -525,12 +528,13 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
         )
         notificationCommandService.createNotification(command = command)
         val otherUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+        val notificationSeqCursor = Cursor(
+            index = null,
+            limit = PAGE_SIZE
+        )
         val notificationSeq = notificationQueryService.findNotificationsByCursor(
             tlUser = otherUser,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_SIZE
-            )
+            cursor = notificationSeqCursor
         ).single().notificationSeq
 
         val exception = assertThrows<NotificationTypeException> {
@@ -541,12 +545,13 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
             )
         }
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_SIZE
+        )
         val notifications = notificationQueryService.findNotificationsByCursor(
             tlUser = otherUser,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_SIZE
-            )
+            cursor = cursor
         )
         assertAll(
             { assertEquals(NOTIFICATION_NOT_FOUND, exception.codeAndMessage) },
@@ -565,12 +570,13 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
         )
         notificationCommandService.createNotification(command = command)
         val tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ)
+        val notificationSeqCursor = Cursor(
+            index = null,
+            limit = PAGE_SIZE
+        )
         val notificationSeq = notificationQueryService.findNotificationsByCursor(
             tlUser = tlUser,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_SIZE
-            )
+            cursor = notificationSeqCursor
         ).single().notificationSeq
         notificationCommandService.readNotification(tlUser = tlUser, notificationSeq = notificationSeq, readAt = READ_AT)
 
@@ -580,12 +586,13 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
             readAt = READ_AT.plusSeconds(60)
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_SIZE
+        )
         val notifications = notificationQueryService.findNotificationsByCursor(
             tlUser = tlUser,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_SIZE
-            )
+            cursor = cursor
         )
         assertEquals("2026-12-20T12:00", notifications.single().readAt.toString())
     }

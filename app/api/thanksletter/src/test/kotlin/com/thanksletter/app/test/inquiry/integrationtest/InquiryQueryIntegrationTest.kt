@@ -64,12 +64,13 @@ internal class InquiryQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 2
+        )
         val inquiries = inquiryQueryService.findInquirySummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 2
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -94,12 +95,13 @@ internal class InquiryQueryIntegrationTest : DatabaseTestBase() {
             )
         }
 
+        val cursor = Cursor(
+            index = inquirySeqs[1],
+            limit = 2
+        )
         val inquiries = inquiryQueryService.findInquirySummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = inquirySeqs[1],
-                limit = 2
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(inquirySeqs[0]), inquiries.map { it.seq })
@@ -129,12 +131,13 @@ internal class InquiryQueryIntegrationTest : DatabaseTestBase() {
         )
         transactionTemplate.executeWithoutResult { inquiryCommandRepository.save(inquiry = answeredInquiry) }
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val inquiries = inquiryQueryService.findInquirySummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertAll(

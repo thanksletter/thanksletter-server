@@ -88,12 +88,11 @@ internal class TokenQueryIntegrationTest : DatabaseTestBase() {
             jwtProperties = jwtProperties.copy(accessExpiredTime = EXPIRED_TIME),
             tokenClaimCipher = TokenClaimCipher(jwtProperties = jwtProperties)
         )
-        val expiredToken = expiredTokenProvider.createToken(
-            accessTokenClaims = AccessTokenClaims(
-                userSeq = loginUser.userSeq,
-                sessionId = loginUser.sessionId
-            )
+        val accessTokenClaims = AccessTokenClaims(
+            userSeq = loginUser.userSeq,
+            sessionId = loginUser.sessionId
         )
+        val expiredToken = expiredTokenProvider.createToken(accessTokenClaims = accessTokenClaims)
 
         val exception = assertThrows<UserTypeException> {
             tokenQueryService.findLoginUserByAccessToken(accessToken = expiredToken.accessToken)
