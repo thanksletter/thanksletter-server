@@ -1,0 +1,129 @@
+build:
+    maxIssues: 0
+
+config:
+    validation: true
+    warningsAsErrors: true
+
+output-reports:
+    active: true
+    exclude:
+        - 'TxtOutputReport'
+        - 'XmlOutputReport'
+
+complexity:
+    active: true
+    ComplexCondition:
+        active: true
+        threshold: 8
+    ComplexInterface:
+        active: false
+        threshold: 10
+        includeStaticDeclarations: false
+        includePrivateDeclarations: false
+    CyclomaticComplexMethod:
+        active: true
+        threshold: 15
+        ignoreSingleWhenExpression: false
+        ignoreSimpleWhenEntries: true
+        ignoreNestingFunctions: false
+        nestingFunctions:
+            - 'also'
+            - 'apply'
+            - 'forEach'
+            - 'isNotNull'
+            - 'ifNull'
+            - 'let'
+            - 'run'
+            - 'use'
+            - 'with'
+    LargeClass:
+        active: true
+        threshold: 500
+        excludes:
+            - '**/test/**'
+    LongMethod:
+        active: true
+        threshold: 100
+        excludes:
+            - '**/test/**'
+    LongParameterList:
+        active: true
+        functionThreshold: 50
+        constructorThreshold: 70
+        ignoreDefaultParameters: false
+        ignoreDataClasses: true
+    NestedBlockDepth:
+        active: true
+        threshold: 4
+    TooManyFunctions:
+        active: true
+        thresholdInFiles: 50
+        thresholdInClasses: 50
+        thresholdInInterfaces: 20
+        thresholdInObjects: 20
+        thresholdInEnums: 5
+        ignoreDeprecated: true
+        ignorePrivate: true
+        ignoreOverridden: false
+
+coroutines:
+    active: true
+    GlobalCoroutineUsage:
+        active: true
+    RedundantSuspendModifier:
+        active: true
+    SleepInsteadOfDelay:
+        active: true
+    SuspendFunWithFlowReturnType:
+        active: true
+
+empty-blocks:
+    active: true
+    EmptyClassBlock:
+        active: false
+    EmptyFunctionBlock:
+        active: false
+    EmptyKtFile:
+        active: false
+
+naming:
+    active: true
+    VariableMaxLength:
+        maximumVariableNameLength: 25
+    VariableMinLength:
+        minimumVariableNameLength: 3
+    VariableNaming:
+        active: true
+        variablePattern: '[_a-z][A-Za-z0-9]*'
+    BooleanPropertyNaming:
+        active: false
+    NonBooleanPropertyPrefixedWithIs:
+        active: true
+    ConstructorParameterNaming:
+      active: true
+      parameterPattern: '[_a-z][A-Za-z0-9]*'
+      privateParameterPattern: '[_a-z][A-Za-z0-9]*'
+
+exceptions:
+  TooGenericExceptionThrown:
+    active: false
+  TooGenericExceptionCaught:
+    active: false
+  SwallowedException:
+    active: false
+
+performance:
+    active: true
+    SpreadOperator:
+        active: false
+
+potential-bugs:
+    active: true
+    HasPlatformType:
+        active: true
+    UnsafeCallOnNullableType:
+        active: false
+
+style:
+    active: false

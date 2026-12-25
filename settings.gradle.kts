@@ -19,6 +19,7 @@ pluginManagement {
                 "org.springframework.boot" -> useVersion(extra["springBootVersion"] as String)
                 "io.spring.dependency-management" -> useVersion(extra["springDependencyManagementVersion"] as String)
                 "com.epages.restdocs-api-spec" -> useVersion(extra["restdocsApiSpecVersion"] as String)
+                "io.gitlab.arturbosch.detekt" -> useVersion(extra["detektVersion"] as String)
                 "com.google.cloud.tools.jib" -> useVersion(extra["jibVersion"] as String)
                 "org.jetbrains.kotlinx.kover" -> useVersion(extra["koverVersion"] as String)
             }
