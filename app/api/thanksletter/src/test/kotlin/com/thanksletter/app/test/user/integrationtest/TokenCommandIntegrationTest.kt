@@ -36,7 +36,8 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "리프레시 토큰으로 로그아웃하면 같은 세션의 액세스 토큰으로 로그인 사용자를 확인할 수 없다.")
     fun logoutLoginSessionDeletionTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
 
         tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = token.refreshToken)
 
@@ -49,8 +50,9 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "리프레시 토큰으로 로그아웃해도 같은 사용자의 다른 로그인 세션은 유지된다.")
     fun otherLoginSessionKeepTest() {
-        val logoutToken = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
-        val otherToken = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val logoutToken = tokenCommandService.issueToken(command = command)
+        val otherToken = tokenCommandService.issueToken(command = command)
 
         tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = logoutToken.refreshToken)
 
@@ -61,8 +63,9 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "리프레시 토큰으로 로그아웃하면 사용자 로그인 세션 목록에서도 해당 세션이 삭제된다.")
     fun logoutUserLoginSessionListDeletionTest() {
-        val logoutToken = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
-        val otherToken = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val logoutToken = tokenCommandService.issueToken(command = command)
+        val otherToken = tokenCommandService.issueToken(command = command)
         val otherUser = tokenQueryService.findLoginUserByAccessToken(accessToken = otherToken.accessToken)
 
         tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = logoutToken.refreshToken)
@@ -73,7 +76,8 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "리프레시 토큰 대신 액세스 토큰으로 로그아웃하면 로그인 세션은 유지된다.")
     fun accessTokenLogoutSessionKeepTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
 
         tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = token.accessToken)
 
@@ -92,7 +96,8 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "리프레시 토큰으로 재발급하면 같은 로그인 세션의 새 토큰을 응답한다.")
     fun tokenReissueTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
 
         val reissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
@@ -108,7 +113,8 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "재발급하면 로그인 세션 만료 시간이 다시 연장된다.")
     fun loginSessionExpirationExtensionTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
         updateLoginSessionExpiration(
             userSeq = loginUser.userSeq,
@@ -128,7 +134,8 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "직전 리프레시 토큰으로 10초 안에 다시 재발급하면 현재 리프레시 토큰을 응답한다.")
     fun previousRefreshTokenGraceReissueTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val reissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
 
         val graceReissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
@@ -143,7 +150,8 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "유예 시간이 지난 직전 리프레시 토큰으로 재발급하면 LoginRequiredException이 발생하고 로그인 세션이 삭제된다.")
     fun expiredPreviousRefreshTokenRejectionTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val reissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
         val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = reissuedToken.accessToken)
         expirePreviousRefreshToken(
@@ -167,7 +175,8 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "두 번 전에 사용한 리프레시 토큰으로 재발급하면 LoginRequiredException이 발생한다.")
     fun olderRefreshTokenRejectionTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val reissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
         tokenCommandService.reissueToken(refreshToken = reissuedToken.refreshToken)
 
@@ -191,7 +200,8 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "액세스 토큰으로 재발급하면 LoginRequiredException이 발생한다.")
     fun accessTokenReissueRejectionTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
 
         val exception = assertThrows<UserTypeException> {
             tokenCommandService.reissueToken(refreshToken = token.accessToken)
@@ -203,7 +213,8 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "로그아웃한 로그인 세션의 리프레시 토큰으로 재발급하면 LoginRequiredException이 발생한다.")
     fun loggedOutRefreshTokenRejectionTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = token.refreshToken)
 
         val exception = assertThrows<UserTypeException> {
@@ -216,7 +227,8 @@ internal class TokenCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "삭제된 로그인 세션에 약관 동의 버전을 기록해도 로그인 세션이 다시 생성되지 않는다.")
     fun deletedLoginSessionAgreedTermsVersionsUpdateTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
         tokenCommandService.deleteLoginSessionByRefreshToken(refreshToken = token.refreshToken)
 

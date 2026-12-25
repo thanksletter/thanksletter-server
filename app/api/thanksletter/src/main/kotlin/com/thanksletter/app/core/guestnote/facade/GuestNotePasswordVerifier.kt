@@ -55,12 +55,11 @@ class GuestNotePasswordVerifier(
             guestNote.passwordHash
         )
         if (!matched) {
-            guestNoteCommandService.recordGuestNotePasswordFailure(
-                command = GuestNotePasswordFailureCommand(
-                    guestNoteSeq = guestNote.guestNoteSeq,
-                    failedAt = verifiedAt
-                )
+            val command = GuestNotePasswordFailureCommand(
+                guestNoteSeq = guestNote.guestNoteSeq,
+                failedAt = verifiedAt
             )
+            guestNoteCommandService.recordGuestNotePasswordFailure(command = command)
             throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_PASSWORD_MISMATCH)
         }
         if (0 < guestNote.failedAttemptCount) {

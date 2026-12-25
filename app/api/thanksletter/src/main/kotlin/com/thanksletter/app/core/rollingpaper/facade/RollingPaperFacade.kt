@@ -170,12 +170,11 @@ class RollingPaperFacade(
     }
 
     private fun createShareLink(shareToken: String): RollingPaperShareLinkDto {
-        val shortUrl = shortUrlCommandService.createShortUrl(
-            command = ShortUrlCreateCommand(
-                targetType = ROLLING_PAPER_SHARE,
-                targetToken = shareToken
-            )
+        val command = ShortUrlCreateCommand(
+            targetType = ROLLING_PAPER_SHARE,
+            targetToken = shareToken
         )
+        val shortUrl = shortUrlCommandService.createShortUrl(command = command)
         return RollingPaperShareLinkDto(
             shareToken = shareToken,
             shortUrl = shortUrl

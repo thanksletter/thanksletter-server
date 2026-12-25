@@ -142,12 +142,13 @@ class FriendRequestCommandService(
             )
         }
         if (userQueryService.findInvitationAutoFriendByUserSeq(userSeq = inviterUserSeq) != true) {
+            val command = FriendRequestCreateCommand(
+                receiverUserSeq = inviterUserSeq,
+                requestedAt = requestedAt
+            )
             return createFriendRequest(
                 tlUser = tlUser,
-                command = FriendRequestCreateCommand(
-                    receiverUserSeq = inviterUserSeq,
-                    requestedAt = requestedAt
-                )
+                command = command
             )
         }
         rejectBlockedTarget(
@@ -334,26 +335,24 @@ class FriendRequestCommandService(
         requesterUserSeq: Long,
         receiverUserSeq: Long
     ) {
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = receiverUserSeq,
-                type = FRIEND_REQUEST_RECEIVED,
-                actorUserSeq = requesterUserSeq
-            )
+        val command = NotificationCreateCommand(
+            userSeq = receiverUserSeq,
+            type = FRIEND_REQUEST_RECEIVED,
+            actorUserSeq = requesterUserSeq
         )
+        notificationCommandService.createNotification(command = command)
     }
 
     private fun notifyFriendAdded(
         actorUserSeq: Long,
         userSeq: Long
     ) {
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = userSeq,
-                type = FRIEND_ADDED,
-                actorUserSeq = actorUserSeq
-            )
+        val command = NotificationCreateCommand(
+            userSeq = userSeq,
+            type = FRIEND_ADDED,
+            actorUserSeq = actorUserSeq
         )
+        notificationCommandService.createNotification(command = command)
     }
 
     private fun rejectBlockedTarget(

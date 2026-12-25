@@ -3,13 +3,17 @@ package com.thanksletter.app.test.user.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
+import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.REFRESH_TOKEN_COOKIE_NAME
 import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.auth.token.ThanksLetterToken
+import com.thanksletter.storage.rdb.core.user.entity.UserTermsAgreementJpaEntity
+import com.thanksletter.storage.rdb.core.user.repository.UserTermsAgreementCommandRepository
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -24,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.transaction.support.TransactionTemplate
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @DisplayName(value = "[IntegrationTest] 약관 동의 사용자 확인 통합 테스트")
@@ -52,6 +57,15 @@ internal class LoginUserFacadeIntegrationTest : DatabaseTestBase() {
     @Autowired
     private lateinit var tokenQueryService: TokenQueryUseCase
 
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
+    private lateinit var userTermsAgreementCommandRepository: UserTermsAgreementCommandRepository
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
     private val httpClient = HttpClient.newHttpClient()
 
     private lateinit var token: ThanksLetterToken
@@ -62,7 +76,8 @@ internal class LoginUserFacadeIntegrationTest : DatabaseTestBase() {
             userSeq = USER_SEQ,
             nickname = "지민"
         )
-        token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        token = tokenCommandService.issueToken(command = command)
     }
 
     @Test
@@ -122,7 +137,11 @@ internal class LoginUserFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "약관 동의 정보가 없는 기존 로그인 세션도 약관에 동의한 사용자이면 이용할 수 있다.")
     fun existingLoginSessionAccessTest() {
-        insertCurrentTermsAgreements(userSeq = USER_SEQ)
+        val command = UserTermsAgreementCreateCommand(termsCodes = TermsCode.entries.toSet())
+        userCommandService.agreeTerms(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
+        )
 
         assertEquals(OK_STATUS_CODE, request(path = FRIENDS_PATH))
     }
@@ -130,7 +149,11 @@ internal class LoginUserFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "약관 동의를 한 번 확인한 로그인 세션은 토큰을 재발급해도 약관 동의 기록을 다시 조회하지 않는다.")
     fun termsAgreedLoginSessionReuseTest() {
-        insertCurrentTermsAgreements(userSeq = USER_SEQ)
+        val command = UserTermsAgreementCreateCommand(termsCodes = TermsCode.entries.toSet())
+        userCommandService.agreeTerms(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
+        )
         assertEquals(OK_STATUS_CODE, request(path = FRIENDS_PATH))
         deleteUserTermsAgreements(userSeq = USER_SEQ)
 
@@ -162,7 +185,11 @@ internal class LoginUserFacadeIntegrationTest : DatabaseTestBase() {
             sessionId = loginUser.sessionId,
             agreedTermsVersions = OLD_AGREED_TERMS_VERSIONS
         )
-        insertCurrentTermsAgreements(userSeq = USER_SEQ)
+        val command = UserTermsAgreementCreateCommand(termsCodes = TermsCode.entries.toSet())
+        userCommandService.agreeTerms(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
+        )
 
         val statusCode = request(path = FRIENDS_PATH)
 
@@ -179,16 +206,19 @@ internal class LoginUserFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "이전 버전 약관에만 동의한 사용자는 403으로 거절된다.")
     fun oldVersionTermsAgreedRequestRejectionTest() {
-        insertUserTermsAgreement(
-            userSeq = USER_SEQ,
-            termsCode = SERVICE.name,
-            termsVersion = SERVICE.version
+        val userTermsAgreements = listOf(
+            UserTermsAgreementJpaEntity(
+                userSeq = USER_SEQ,
+                termsCode = SERVICE.name,
+                termsVersion = SERVICE.version
+            ),
+            UserTermsAgreementJpaEntity(
+                userSeq = USER_SEQ,
+                termsCode = PRIVACY.name,
+                termsVersion = "0.9"
+            )
         )
-        insertUserTermsAgreement(
-            userSeq = USER_SEQ,
-            termsCode = PRIVACY.name,
-            termsVersion = "0.9"
-        )
+        transactionTemplate.executeWithoutResult { userTermsAgreementCommandRepository.saveAll(userTermsAgreements = userTermsAgreements) }
 
         assertEquals(FORBIDDEN_STATUS_CODE, request(path = FRIENDS_PATH))
     }

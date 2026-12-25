@@ -2,7 +2,14 @@ package com.thanksletter.app.test.rollingpaper.integrationtest
 
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
+import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
@@ -16,18 +23,30 @@ import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessa
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperTypeException
 import com.thanksletter.app.core.rollingpaper.facade.RollingPaperFacade
+import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
+import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
+import com.thanksletter.domain.rollingpaper.RollingPaperLinkStatus.CLOSED
 import com.thanksletter.domain.rollingpaper.RollingPaperPostIt.Companion.RESTORABLE_DURATION
 import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportReason.ABUSE
 import com.thanksletter.domain.rollingpaper.RollingPaperPostItReportStatus.RECEIVED
+import com.thanksletter.domain.rollingpaper.RollingPaperType
+import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
+import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.BLUE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.PINK
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.TEXT
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.L
 import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.S
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperMemberQueryRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItCommandRepository
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItQueryRepository
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
@@ -44,6 +63,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.support.TransactionTemplate
 
 @DisplayName(value = "[IntegrationTest] 롤링 페이퍼 포스트잇 작성, 수정, 삭제, 복구, 신고 통합 테스트")
 internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
@@ -52,21 +72,18 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         private const val OWNER_USER_SEQ = 1L
         private const val AUTHOR_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
-        private const val ROLLING_PAPER_ID = "rpAbc12345"
-        private const val SHARE_TOKEN = "rpAbc12345xxxxxxxxxxxxxxxxxxxxxx"
-        private const val DELETED_ROLLING_PAPER_ID = "rpDel12345"
         private const val POST_IT_ID = "aB3xK9pQ2m"
         private const val MISSING_POST_IT_ID = "zZ9yY8xX7w"
         private const val CONCURRENT_REQUEST_COUNT = 5
+        private val JOINED_AT: Instant = Instant.parse("2026-11-23T11:00:00Z")
         private val DELETED_AT: Instant = Instant.parse("2026-11-23T12:00:00.123456Z")
+        private const val OWNER_NICKNAME = "가람"
         private const val NICKNAME = "지민"
         private const val INPUT_AUTHOR_NAME = "민서"
         private const val CONTENT = "올해도 고마웠어"
-        private const val CONTENT_BEFORE_UPDATE = "고마워"
         private const val UPDATED_CONTENT = "내년에도 잘 부탁해"
         private const val REPORT_DETAIL = "욕설이 포함되어 있습니다."
         private val POST_IT_ID_PATTERN = Regex(pattern = "^[A-Za-z0-9]{10}$")
-        private const val REISSUED_SHARE_TOKEN = "rpAbc12345yyyyyyyyyyyyyyyyyyyyyy"
         private const val ROLLING_PAPER_LOCK_KEY_PREFIX = "lock:rolling-paper:"
         private const val LOCK_HOLD_MILLIS = 500L
         private const val LOCK_WAIT_SECONDS = 5L
@@ -76,160 +93,180 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     private lateinit var rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase
 
     @Autowired
+    private lateinit var rollingPaperPostItQueryService: RollingPaperPostItQueryUseCase
+
+    @Autowired
+    private lateinit var rollingPaperCommandService: RollingPaperCommandUseCase
+
+    @Autowired
+    private lateinit var rollingPaperQueryService: RollingPaperQueryUseCase
+
+    @Autowired
+    private lateinit var rollingPaperPostItCommandRepository: RollingPaperPostItCommandRepository
+
+    @Autowired
+    private lateinit var rollingPaperPostItQueryRepository: RollingPaperPostItQueryRepository
+
+    @Autowired
+    private lateinit var rollingPaperMemberQueryRepository: RollingPaperMemberQueryRepository
+
+    @Autowired
     private lateinit var rollingPaperFacade: RollingPaperFacade
 
     @Autowired
     private lateinit var redissonClient: RedissonClient
 
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    private lateinit var userBlockCommandService: UserBlockCommandUseCase
+
+    private lateinit var rollingPaperId: String
+    private lateinit var shareToken: String
     private var rollingPaperSeq = 0L
+    private lateinit var groupRollingPaperId: String
+    private lateinit var groupShareToken: String
 
     @BeforeEach
     fun setUp() {
-        rollingPaperSeq = insertRollingPaper(
-            rollingPaperId = ROLLING_PAPER_ID,
+        insertUserSocialAccount(
             userSeq = OWNER_USER_SEQ,
-            deleted = false
+            nickname = OWNER_NICKNAME
         )
+        insertUserSocialAccount(
+            userSeq = AUTHOR_USER_SEQ,
+            nickname = NICKNAME
+        )
+        val personalRollingPaperCreateCommand = createRollingPaperCreateCommand(paperType = PERSONAL)
+        rollingPaperId = rollingPaperCommandService.createRollingPaper(command = personalRollingPaperCreateCommand)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        shareToken = rollingPaper.shareToken
+        rollingPaperSeq = rollingPaper.seq!!
+        val groupRollingPaperCreateCommand = createRollingPaperCreateCommand(paperType = GROUP)
+        groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
+        groupShareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId).shareToken
     }
 
     @Test
     @DisplayName(value = "이름을 입력하지 않고 포스트잇을 작성하면 카카오 닉네임이 작성자 이름으로 저장된다.")
     fun nicknamePostItCreateTest() {
-        insertUserSocialAccount(
-            userSeq = AUTHOR_USER_SEQ,
-            nickname = NICKNAME
+        val command = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = null
         )
-
         val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            rollingPaperId = ROLLING_PAPER_ID,
-            command = createSharedPostItCreateCommand(
-                anonymous = false,
-                authorName = null
-            )
+            rollingPaperId = rollingPaperId,
+            command = command
         )
 
-        val postIt = findPostItRow(postItId = postItId)
+        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
         assertAll(
             { assertTrue(POST_IT_ID_PATTERN.matches(input = postItId)) },
-            { assertEquals(rollingPaperSeq, postIt["rolling_paper_seq"]) },
-            { assertEquals(AUTHOR_USER_SEQ, postIt["author_user_seq"]) },
-            { assertEquals(NICKNAME, postIt["author_name"]) },
-            { assertEquals(CONTENT, postIt["content"]) },
-            { assertEquals(PINK.name, postIt["color_code"]) },
-            { assertEquals(NOTE.name, postIt["display_style"]) },
-            { assertEquals(L.name, postIt["text_size"]) }
+            { assertEquals(rollingPaperSeq, postIt.rollingPaperSeq) },
+            { assertEquals(AUTHOR_USER_SEQ, postIt.authorUserSeq) },
+            { assertEquals(NICKNAME, postIt.authorName) },
+            { assertEquals(CONTENT, postIt.content) },
+            { assertEquals(PINK, postIt.colorCode) },
+            { assertEquals(NOTE, postIt.displayStyle) },
+            { assertEquals(L, postIt.textSize) }
         )
     }
 
     @Test
     @DisplayName(value = "다른 사용자의 나에게 받기에 포스트잇을 작성하면 멤버로 등록되고, 나간 뒤 다시 작성하면 다시 멤버가 된다.")
     fun personalRollingPaperMemberPostItCreateTest() {
-        insertUserSocialAccount(
-            userSeq = AUTHOR_USER_SEQ,
-            nickname = NICKNAME
-        )
-
-        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
-            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            rollingPaperId = ROLLING_PAPER_ID,
-            command = createSharedPostItCreateCommand(
-                anonymous = false,
-                authorName = null
-            )
-        )
-        val joinedMemberUserSeqs = findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)
-        updateRollingPaperMemberDeleted(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val command = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = null
         )
         rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            rollingPaperId = ROLLING_PAPER_ID,
-            command = createSharedPostItCreateCommand(
-                anonymous = false,
-                authorName = null
-            )
+            rollingPaperId = rollingPaperId,
+            command = command
+        )
+        val joinedMemberUserSeqs = rollingPaperMemberQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq).map { it.userSeq }
+        rollingPaperCommandService.leaveRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId
+        )
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = command
         )
 
         assertAll(
             { assertEquals(listOf(AUTHOR_USER_SEQ), joinedMemberUserSeqs) },
-            { assertEquals(listOf(AUTHOR_USER_SEQ), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq)) }
+            { assertEquals(listOf(AUTHOR_USER_SEQ), rollingPaperMemberQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq).map { it.userSeq }) }
         )
     }
 
     @Test
     @DisplayName(value = "자신의 나에게 받기에 포스트잇을 작성하면 멤버로 등록되지 않는다.")
     fun ownerPersonalRollingPaperPostItCreateTest() {
-        insertUserSocialAccount(
-            userSeq = OWNER_USER_SEQ,
-            nickname = NICKNAME
+        val command = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = null
         )
-
         rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            rollingPaperId = ROLLING_PAPER_ID,
-            command = createSharedPostItCreateCommand(
-                anonymous = false,
-                authorName = null
-            )
+            rollingPaperId = rollingPaperId,
+            command = command
         )
 
-        assertEquals(emptyList<Long>(), findMemberUserSeqs(rollingPaperSeq = rollingPaperSeq))
+        assertEquals(emptyList<Long>(), rollingPaperMemberQueryRepository.findActiveByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq).map { it.userSeq })
     }
 
     @Test
     @DisplayName(value = "이름을 입력해 포스트잇을 작성하면 입력한 이름이 작성자 이름으로 저장된다.")
     fun inputAuthorNamePostItCreateTest() {
-        insertUserSocialAccount(
-            userSeq = AUTHOR_USER_SEQ,
-            nickname = NICKNAME
+        val command = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-
         val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            rollingPaperId = ROLLING_PAPER_ID,
-            command = createSharedPostItCreateCommand(
-                anonymous = false,
-                authorName = INPUT_AUTHOR_NAME
-            )
+            rollingPaperId = rollingPaperId,
+            command = command
         )
 
-        assertEquals(INPUT_AUTHOR_NAME, findPostItRow(postItId = postItId)["author_name"])
+        assertEquals(INPUT_AUTHOR_NAME, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).authorName)
     }
 
     @Test
     @DisplayName(value = "익명으로 포스트잇을 작성하면 작성자 이름은 익명으로 저장되고 작성한 사용자는 남는다.")
     fun anonymousPostItCreateTest() {
+        val command = createSharedPostItCreateCommand(
+            anonymous = true,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            rollingPaperId = ROLLING_PAPER_ID,
-            command = createSharedPostItCreateCommand(
-                anonymous = true,
-                authorName = INPUT_AUTHOR_NAME
-            )
+            rollingPaperId = rollingPaperId,
+            command = command
         )
 
-        val postIt = findPostItRow(postItId = postItId)
+        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
         assertAll(
-            { assertEquals("익명", postIt["author_name"]) },
-            { assertEquals(AUTHOR_USER_SEQ, postIt["author_user_seq"]) }
+            { assertEquals("익명", postIt.authorName) },
+            { assertEquals(AUTHOR_USER_SEQ, postIt.authorUserSeq) }
         )
     }
 
     @Test
     @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 포스트잇을 작성하면 CommonException이 발생한다.")
     fun nonMemberPostItCreateTest() {
-        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
-
+        val command = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItCreateCommand(
-                    rollingPaperId = ROLLING_PAPER_ID,
-                    anonymous = false,
-                    authorName = INPUT_AUTHOR_NAME
-                )
+                command = command
             )
         }
 
@@ -239,37 +276,47 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "함께 쓰기 멤버는 포스트잇을 작성할 수 있다.")
     fun memberPostItCreateTest() {
-        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val rollingPaperJoinCommand = createRollingPaperJoinCommand()
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            command = rollingPaperJoinCommand
         )
 
+        val command = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = createPostItCreateCommand(
-                rollingPaperId = ROLLING_PAPER_ID,
-                anonymous = false,
-                authorName = INPUT_AUTHOR_NAME
-            )
+            command = command
         )
 
-        assertEquals(AUTHOR_USER_SEQ, findPostItRow(postItId = postItId)["author_user_seq"])
+        assertEquals(AUTHOR_USER_SEQ, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).authorUserSeq)
     }
 
     @Test
     @DisplayName(value = "공유 링크를 공개 중지한 나에게 받기에 주인이 아닌 사용자가 공유 링크로 포스트잇을 작성하면 RollingPaperTypeException이 발생한다.")
     fun closedRollingPaperPostItCreateTest() {
-        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+        val linkStatusUpdateCommand = RollingPaperLinkStatusUpdateCommand(
+            rollingPaperId = rollingPaperId,
+            linkStatus = CLOSED
+        )
+        rollingPaperCommandService.updateRollingPaperLinkStatus(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = linkStatusUpdateCommand
+        )
 
+        val command = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                rollingPaperId = ROLLING_PAPER_ID,
-                command = createSharedPostItCreateCommand(
-                    anonymous = false,
-                    authorName = INPUT_AUTHOR_NAME
-                )
+                rollingPaperId = rollingPaperId,
+                command = command
             )
         }
 
@@ -279,14 +326,15 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "나에게 받기에 참여하지 않은 사용자가 아이디로 포스트잇을 작성하면 CommonException이 발생한다.")
     fun nonMemberPersonalPostItCreateByRollingPaperIdTest() {
+        val command = createPostItCreateCommand(
+            rollingPaperId = rollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItCreateCommand(
-                    rollingPaperId = ROLLING_PAPER_ID,
-                    anonymous = false,
-                    authorName = INPUT_AUTHOR_NAME
-                )
+                command = command
             )
         }
 
@@ -296,43 +344,55 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "다른 사용자의 나에게 받기에 참여한 멤버는 아이디로 포스트잇을 작성할 수 있다.")
     fun memberPersonalPostItCreateByRollingPaperIdTest() {
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val sharedPostItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = sharedPostItCreateCommand
         )
 
+        val command = createPostItCreateCommand(
+            rollingPaperId = rollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = createPostItCreateCommand(
-                rollingPaperId = ROLLING_PAPER_ID,
-                anonymous = false,
-                authorName = INPUT_AUTHOR_NAME
-            )
+            command = command
         )
 
-        assertEquals(AUTHOR_USER_SEQ, findPostItRow(postItId = postItId)["author_user_seq"])
+        assertEquals(AUTHOR_USER_SEQ, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).authorUserSeq)
     }
 
     @Test
     @DisplayName(value = "나에게 받기에서 나간 사용자가 아이디로 포스트잇을 작성하면 CommonException이 발생한다.")
     fun leftMemberPersonalPostItCreateByRollingPaperIdTest() {
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val sharedPostItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        updateRollingPaperMemberDeleted(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = sharedPostItCreateCommand
+        )
+        rollingPaperCommandService.leaveRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId
         )
 
+        val command = createPostItCreateCommand(
+            rollingPaperId = rollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItCreateCommand(
-                    rollingPaperId = ROLLING_PAPER_ID,
-                    anonymous = false,
-                    authorName = INPUT_AUTHOR_NAME
-                )
+                command = command
             )
         }
 
@@ -342,20 +402,33 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "공유 링크를 공개 중지한 나에게 받기에 참여한 멤버가 아이디로 포스트잇을 작성하면 RollingPaperTypeException이 발생한다.")
     fun closedPersonalPostItCreateByRollingPaperIdTest() {
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val sharedPostItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = sharedPostItCreateCommand
+        )
+        val linkStatusUpdateCommand = RollingPaperLinkStatusUpdateCommand(
+            rollingPaperId = rollingPaperId,
+            linkStatus = CLOSED
+        )
+        rollingPaperCommandService.updateRollingPaperLinkStatus(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = linkStatusUpdateCommand
+        )
 
+        val command = createPostItCreateCommand(
+            rollingPaperId = rollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItCreateCommand(
-                    rollingPaperId = ROLLING_PAPER_ID,
-                    anonymous = false,
-                    authorName = INPUT_AUTHOR_NAME
-                )
+                command = command
             )
         }
 
@@ -365,23 +438,30 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "나에게 받기 주인이 차단한 멤버가 아이디로 포스트잇을 작성하면 RollingPaperTypeException이 발생한다.")
     fun blockedMemberPersonalPostItCreateByRollingPaperIdTest() {
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val sharedPostItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        insertUserBlock(
-            blockerUserSeq = OWNER_USER_SEQ,
-            blockedUserSeq = AUTHOR_USER_SEQ
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = sharedPostItCreateCommand
+        )
+        val userBlockCreateCommand = UserBlockCreateCommand(blockedUserSeq = AUTHOR_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = userBlockCreateCommand
         )
 
+        val command = createPostItCreateCommand(
+            rollingPaperId = rollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItCreateCommand(
-                    rollingPaperId = ROLLING_PAPER_ID,
-                    anonymous = false,
-                    authorName = INPUT_AUTHOR_NAME
-                )
+                command = command
             )
         }
 
@@ -391,23 +471,30 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "나에게 받기 주인을 차단한 멤버가 아이디로 포스트잇을 작성하면 RollingPaperTypeException이 발생한다.")
     fun blockingMemberPersonalPostItCreateByRollingPaperIdTest() {
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val sharedPostItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        insertUserBlock(
-            blockerUserSeq = AUTHOR_USER_SEQ,
-            blockedUserSeq = OWNER_USER_SEQ
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = sharedPostItCreateCommand
+        )
+        val userBlockCreateCommand = UserBlockCreateCommand(blockedUserSeq = OWNER_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = userBlockCreateCommand
         )
 
+        val command = createPostItCreateCommand(
+            rollingPaperId = rollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItCreateCommand(
-                    rollingPaperId = ROLLING_PAPER_ID,
-                    anonymous = false,
-                    authorName = INPUT_AUTHOR_NAME
-                )
+                command = command
             )
         }
 
@@ -417,14 +504,15 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "존재하지 않는 공유 링크로 포스트잇을 작성하면 RollingPaperTypeException이 발생한다.")
     fun missingShareTokenPostItCreateTest() {
+        val command = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                rollingPaperId = ROLLING_PAPER_ID,
-                command = createSharedPostItCreateCommand(
-                    anonymous = false,
-                    authorName = INPUT_AUTHOR_NAME
-                ).copy(shareToken = "z".repeat(n = 32))
+                rollingPaperId = rollingPaperId,
+                command = command.copy(shareToken = "z".repeat(n = 32))
             )
         }
 
@@ -435,38 +523,40 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "닉네임이 10자보다 긴 사용자가 이름 없이 포스트잇을 작성하면 닉네임의 앞 10자가 작성자 이름으로 저장된다.")
     fun longNicknamePostItCreateTest() {
         insertUserSocialAccount(
-            userSeq = AUTHOR_USER_SEQ,
+            userSeq = OTHER_USER_SEQ,
             nickname = "가나다라마바사아자😀카타"
         )
 
+        val command = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = null
+        )
         val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
-            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            rollingPaperId = ROLLING_PAPER_ID,
-            command = createSharedPostItCreateCommand(
-                anonymous = false,
-                authorName = null
-            )
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = command
         )
 
-        assertEquals("가나다라마바사아자😀", findPostItRow(postItId = postItId)["author_name"])
+        assertEquals("가나다라마바사아자😀", rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).authorName)
     }
 
     @Test
     @DisplayName(value = "닉네임이 공백인 사용자가 이름 없이 포스트잇을 작성하면 CommonException이 발생한다.")
     fun blankNicknamePostItCreateTest() {
         insertUserSocialAccount(
-            userSeq = AUTHOR_USER_SEQ,
+            userSeq = OTHER_USER_SEQ,
             nickname = " "
         )
 
+        val command = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = null
+        )
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
-                tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                rollingPaperId = ROLLING_PAPER_ID,
-                command = createSharedPostItCreateCommand(
-                    anonymous = false,
-                    authorName = null
-                )
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+                rollingPaperId = rollingPaperId,
+                command = command
             )
         }
 
@@ -476,37 +566,49 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "공유 링크를 공개 중지해도 나에게 받기 주인은 포스트잇을 작성할 수 있다.")
     fun closedRollingPaperOwnerPostItCreateTest() {
-        updateRollingPaperLinkClosed(rollingPaperId = ROLLING_PAPER_ID)
-
-        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+        val linkStatusUpdateCommand = RollingPaperLinkStatusUpdateCommand(
+            rollingPaperId = rollingPaperId,
+            linkStatus = CLOSED
+        )
+        rollingPaperCommandService.updateRollingPaperLinkStatus(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            command = createPostItCreateCommand(
-                rollingPaperId = ROLLING_PAPER_ID,
-                anonymous = false,
-                authorName = INPUT_AUTHOR_NAME
-            )
+            command = linkStatusUpdateCommand
         )
 
-        assertEquals(OWNER_USER_SEQ, findPostItRow(postItId = postItId)["author_user_seq"])
+        val command = createPostItCreateCommand(
+            rollingPaperId = rollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = command
+        )
+
+        assertEquals(OWNER_USER_SEQ, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).authorUserSeq)
     }
 
     @Test
     @DisplayName(value = "삭제된 롤링 페이퍼에 포스트잇을 작성하면 RollingPaperTypeException이 발생한다.")
     fun deletedRollingPaperPostItCreateTest() {
-        insertRollingPaper(
-            rollingPaperId = DELETED_ROLLING_PAPER_ID,
-            userSeq = OWNER_USER_SEQ,
-            deleted = true
+        val rollingPaperDeleteCommand = RollingPaperDeleteCommand(
+            rollingPaperId = groupRollingPaperId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperCommandService.deleteRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = rollingPaperDeleteCommand
         )
 
+        val command = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.createRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItCreateCommand(
-                    rollingPaperId = DELETED_ROLLING_PAPER_ID,
-                    anonymous = false,
-                    authorName = INPUT_AUTHOR_NAME
-                )
+                command = command
             )
         }
 
@@ -516,324 +618,401 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "작성자가 포스트잇을 수정하면 내용, 색, 모양, 글자 크기, 크기가 변경된다.")
     fun authorPostItUpdateTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = createPostItUpdateCommand(postItId = postItId)
         rollingPaperPostItCommandService.updateRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = createPostItUpdateCommand()
+            command = command
         )
 
-        val postIt = findPostItRow(postItId = POST_IT_ID)
+        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
         assertAll(
-            { assertEquals(UPDATED_CONTENT, postIt["content"]) },
-            { assertEquals(BLUE.name, postIt["color_code"]) },
-            { assertEquals(TEXT.name, postIt["display_style"]) },
-            { assertEquals(S.name, postIt["text_size"]) },
-            { assertEquals(300, postIt["width"]) },
-            { assertEquals(200, postIt["height"]) },
-            { assertEquals(100, postIt["position_x"]) }
+            { assertEquals(UPDATED_CONTENT, postIt.content) },
+            { assertEquals(BLUE, postIt.colorCode) },
+            { assertEquals(TEXT, postIt.displayStyle) },
+            { assertEquals(S, postIt.textSize) },
+            { assertEquals(300, postIt.width) },
+            { assertEquals(200, postIt.height) },
+            { assertEquals(120, postIt.positionX) }
         )
     }
 
     @Test
     @DisplayName(value = "나에게 받기 주인이 다른 사람의 포스트잇을 수정하면 CommonException이 발생한다.")
     fun ownerPostItUpdateForbiddenTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = createPostItUpdateCommand(postItId = postItId)
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.updateRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-                command = createPostItUpdateCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).content) }
         )
     }
 
     @Test
     @DisplayName(value = "함께 쓰기 멤버는 자신의 포스트잇을 수정할 수 있다.")
     fun memberPostItUpdateTest() {
-        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val rollingPaperJoinCommand = createRollingPaperJoinCommand()
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            command = rollingPaperJoinCommand
         )
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItCreateCommand
         )
 
+        val command = createPostItUpdateCommand(postItId = postItId)
         rollingPaperPostItCommandService.updateRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = createPostItUpdateCommand()
+            command = command
         )
 
-        assertEquals(UPDATED_CONTENT, findPostItRow(postItId = POST_IT_ID)["content"])
+        assertEquals(UPDATED_CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).content)
     }
 
     @Test
     @DisplayName(value = "함께 쓰기에서 내보낸 작성자가 포스트잇을 수정하면 CommonException이 발생한다.")
     fun removedMemberPostItUpdateTest() {
-        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val rollingPaperJoinCommand = createRollingPaperJoinCommand()
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            command = rollingPaperJoinCommand
         )
-        updateRollingPaperMemberDeleted(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItCreateCommand
+        )
+        rollingPaperCommandService.removeRollingPaperMember(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            memberUserSeq = AUTHOR_USER_SEQ
         )
 
+        val command = createPostItUpdateCommand(postItId = postItId)
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.updateRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItUpdateCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).content) }
         )
     }
 
     @Test
     @DisplayName(value = "삭제된 포스트잇을 수정하면 RollingPaperTypeException이 발생한다.")
     fun deletedPostItUpdateTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        updatePostItDeletion(
-            postItId = POST_IT_ID,
-            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItDeleteCommand
         )
 
+        val command = createPostItUpdateCommand(postItId = postItId)
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.updateRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItUpdateCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).content) }
         )
     }
 
     @Test
     @DisplayName(value = "관리자가 숨긴 포스트잇을 수정하면 RollingPaperTypeException이 발생한다.")
     fun hiddenPostItUpdateTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
-        )
-        updatePostItHidden(postItId = POST_IT_ID)
+        val postIt = createHiddenPostIt()
+        transactionTemplate.execute {
+            rollingPaperPostItCommandRepository.save(postIt = postIt)
+        }
 
+        val command = createPostItUpdateCommand(postItId = POST_IT_ID)
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.updateRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItUpdateCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = POST_IT_ID).content) }
         )
     }
 
     @Test
     @DisplayName(value = "삭제된 롤링 페이퍼의 포스트잇을 수정하면 RollingPaperTypeException이 발생한다.")
     fun deletedRollingPaperPostItUpdateTest() {
-        val deletedRollingPaperSeq = insertRollingPaper(
-            rollingPaperId = DELETED_ROLLING_PAPER_ID,
-            userSeq = OWNER_USER_SEQ,
-            deleted = true
+        val rollingPaperJoinCommand = createRollingPaperJoinCommand()
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            command = rollingPaperJoinCommand
         )
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = deletedRollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItCreateCommand
+        )
+        val rollingPaperDeleteCommand = RollingPaperDeleteCommand(
+            rollingPaperId = groupRollingPaperId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperCommandService.deleteRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = rollingPaperDeleteCommand
         )
 
+        val command = createPostItUpdateCommand(postItId = postItId)
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.updateRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItUpdateCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(CONTENT_BEFORE_UPDATE, findPostItRow(postItId = POST_IT_ID)["content"]) }
+            { assertEquals(CONTENT, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).content) }
         )
     }
 
     @Test
     @DisplayName(value = "작성자가 포스트잇 배치를 변경하면 위치와 회전 각도만 변경된다.")
     fun authorPostItLayoutUpdateTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = createPostItLayoutUpdateCommand(postItId = postItId)
         rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = createPostItLayoutUpdateCommand()
+            command = command
         )
 
-        val postIt = findPostItRow(postItId = POST_IT_ID)
+        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
         assertAll(
-            { assertEquals(240, postIt["position_x"]) },
-            { assertEquals(160, postIt["position_y"]) },
-            { assertEquals(10.toShort(), (postIt["rotation"] as Number).toShort()) },
-            { assertEquals(CONTENT_BEFORE_UPDATE, postIt["content"]) }
+            { assertEquals(240, postIt.positionX) },
+            { assertEquals(160, postIt.positionY) },
+            { assertEquals(10.toShort(), postIt.rotation) },
+            { assertEquals(CONTENT, postIt.content) }
         )
     }
 
     @Test
     @DisplayName(value = "나에게 받기 주인은 다른 사람의 포스트잇 배치를 변경할 수 있다.")
     fun ownerPostItLayoutUpdateTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = createPostItLayoutUpdateCommand(postItId = postItId)
         rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            command = createPostItLayoutUpdateCommand()
+            command = command
         )
 
-        val postIt = findPostItRow(postItId = POST_IT_ID)
+        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
         assertAll(
-            { assertEquals(240, postIt["position_x"]) },
-            { assertEquals(160, postIt["position_y"]) },
-            { assertEquals(10.toShort(), (postIt["rotation"] as Number).toShort()) },
-            { assertEquals(CONTENT_BEFORE_UPDATE, postIt["content"]) }
+            { assertEquals(240, postIt.positionX) },
+            { assertEquals(160, postIt.positionY) },
+            { assertEquals(10.toShort(), postIt.rotation) },
+            { assertEquals(CONTENT, postIt.content) }
         )
     }
 
     @Test
     @DisplayName(value = "함께 쓰기 주인이 다른 사람의 포스트잇 배치를 변경하면 CommonException이 발생한다.")
     fun groupOwnerPostItLayoutUpdateForbiddenTest() {
-        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val rollingPaperJoinCommand = createRollingPaperJoinCommand()
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            command = rollingPaperJoinCommand
+        )
+        val postItCreateCommand = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItCreateCommand
         )
 
+        val command = createPostItLayoutUpdateCommand(postItId = postItId)
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
                 tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-                command = createPostItLayoutUpdateCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(100, findPostItRow(postItId = POST_IT_ID)["position_x"]) }
+            { assertEquals(120, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).positionX) }
         )
     }
 
     @Test
     @DisplayName(value = "함께 쓰기에서 내보낸 작성자가 포스트잇 배치를 변경하면 CommonException이 발생한다.")
     fun removedMemberPostItLayoutUpdateTest() {
-        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val rollingPaperJoinCommand = createRollingPaperJoinCommand()
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            command = rollingPaperJoinCommand
         )
-        updateRollingPaperMemberDeleted(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItCreateCommand
+        )
+        rollingPaperCommandService.removeRollingPaperMember(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            memberUserSeq = AUTHOR_USER_SEQ
         )
 
+        val command = createPostItLayoutUpdateCommand(postItId = postItId)
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItLayoutUpdateCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(100, findPostItRow(postItId = POST_IT_ID)["position_x"]) }
+            { assertEquals(120, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).positionX) }
         )
     }
 
     @Test
     @DisplayName(value = "권한이 없는 사용자가 포스트잇 배치를 변경하면 CommonException이 발생한다.")
     fun otherUserPostItLayoutUpdateForbiddenTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = createPostItLayoutUpdateCommand(postItId = postItId)
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-                command = createPostItLayoutUpdateCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(100, findPostItRow(postItId = POST_IT_ID)["position_x"]) }
+            { assertEquals(120, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).positionX) }
         )
     }
 
     @Test
     @DisplayName(value = "공유 링크 재발급이 롤링 페이퍼 분산 락을 잡고 있으면 이전 공유 링크로 작성한 포스트잇은 락을 기다린 뒤 ROLLING_PAPER_NOT_FOUND 예외가 발생한다.")
     fun sharedPostItCreateWaitsForShareTokenReissueTest() {
-        val lock = redissonClient.getLock("$ROLLING_PAPER_LOCK_KEY_PREFIX$ROLLING_PAPER_ID")
+        val lock = redissonClient.getLock("$ROLLING_PAPER_LOCK_KEY_PREFIX$rollingPaperId")
         lock.lock()
+        val command = createSharedPostItCreateCommand(
+            anonymous = true,
+            authorName = null
+        )
         val creating = CompletableFuture.supplyAsync {
             runCatching {
                 rollingPaperFacade.createSharedRollingPaperPostIt(
                     tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                    command = createSharedPostItCreateCommand(
-                        anonymous = true,
-                        authorName = null
-                    )
+                    command = command
                 )
             }
         }
         Thread.sleep(LOCK_HOLD_MILLIS)
         val waiting = !creating.isDone
-        jdbcTemplate.update(
-            "UPDATE rolling_paper SET share_token = ? WHERE id = ?",
-            REISSUED_SHARE_TOKEN,
-            ROLLING_PAPER_ID
+        rollingPaperCommandService.reissueRollingPaperShareToken(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            rollingPaperId = rollingPaperId
         )
         lock.unlock()
 
@@ -841,27 +1020,31 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         assertAll(
             { assertTrue(waiting) },
             { assertEquals(ROLLING_PAPER_NOT_FOUND, (failure as RollingPaperTypeException).codeAndMessage) },
-            { assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM rolling_paper_post_it", Int::class.java)) }
+            { assertTrue(rollingPaperPostItQueryRepository.findVisibleByRollingPaperSeq(rollingPaperSeq = rollingPaperSeq).isEmpty()) }
         )
     }
 
     @Test
     @DisplayName(value = "같은 포스트잇의 배치를 동시에 변경하면 한 요청의 위치와 회전 각도가 함께 저장된다.")
     fun concurrentPostItLayoutUpdateTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
         val commands = listOf(
             RollingPaperPostItLayoutUpdateCommand(
-                postItId = POST_IT_ID,
+                postItId = postItId,
                 positionX = 240,
                 positionY = 160,
                 rotation = 10
             ),
             RollingPaperPostItLayoutUpdateCommand(
-                postItId = POST_IT_ID,
+                postItId = postItId,
                 positionX = 100,
                 positionY = 200,
                 rotation = 0
@@ -879,11 +1062,11 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             }
         )
 
-        val postIt = findPostItRow(postItId = POST_IT_ID)
+        val postIt = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId)
         val savedLayout = listOf(
-            postIt["position_x"],
-            postIt["position_y"],
-            (postIt["rotation"] as Number).toInt()
+            postIt.positionX,
+            postIt.positionY,
+            postIt.rotation.toInt()
         )
         val requestedLayouts = commands.map { listOf(it.positionX, it.positionY, it.rotation.toInt()) }
         assertAll(
@@ -895,41 +1078,45 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "관리자가 숨긴 포스트잇의 배치를 변경하면 RollingPaperTypeException이 발생한다.")
     fun hiddenPostItLayoutUpdateTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
-        )
-        updatePostItHidden(postItId = POST_IT_ID)
+        val postIt = createHiddenPostIt()
+        transactionTemplate.execute {
+            rollingPaperPostItCommandRepository.save(postIt = postIt)
+        }
 
+        val command = createPostItLayoutUpdateCommand(postItId = POST_IT_ID)
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.updateRollingPaperPostItLayout(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = createPostItLayoutUpdateCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(100, findPostItRow(postItId = POST_IT_ID)["position_x"]) }
+            { assertEquals(120, rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = POST_IT_ID).positionX) }
         )
     }
 
     @Test
     @DisplayName(value = "포스트잇을 신고하면 접수 상태로 신고 사유와 상세 내용이 저장된다.")
     fun postItReportTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = createPostItReportCommand(postItId = postItId)
         rollingPaperPostItCommandService.reportRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            command = createPostItReportCommand()
+            command = command
         )
 
-        val reports = findPostItReportRows(postItId = POST_IT_ID)
+        val reports = findPostItReportRows(postItId = postItId)
         assertAll(
             { assertEquals(1, reports.size) },
             { assertEquals(OWNER_USER_SEQ, reports.first()["reporter_user_seq"]) },
@@ -942,44 +1129,54 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "같은 사용자가 같은 포스트잇을 다시 신고하면 RollingPaperTypeException이 발생한다.")
     fun duplicatePostItReportTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val command = createPostItReportCommand(postItId = postItId)
         rollingPaperPostItCommandService.reportRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            command = createPostItReportCommand()
+            command = command
         )
 
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.reportRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-                command = createPostItReportCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(POST_IT_ALREADY_REPORTED, exception.codeAndMessage) },
-            { assertEquals(1, findPostItReportRows(postItId = POST_IT_ID).size) }
+            { assertEquals(1, findPostItReportRows(postItId = postItId).size) }
         )
     }
 
     @Test
     @DisplayName(value = "같은 사용자가 같은 포스트잇을 동시에 신고하면 신고는 한 번만 저장된다.")
     fun concurrentPostItReportTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = createPostItReportCommand(postItId = postItId)
         val results = ConcurrencyExecutor.run(
             tasks = List(size = CONCURRENT_REQUEST_COUNT) {
                 {
                     rollingPaperPostItCommandService.reportRollingPaperPostIt(
                         tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-                        command = createPostItReportCommand()
+                        command = command
                     )
                 }
             }
@@ -990,95 +1187,118 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
             { assertEquals(1, results.count { it.isSuccess }) },
             { assertTrue(failures.all { it.codeAndMessage == POST_IT_ALREADY_REPORTED }) },
             { assertEquals(CONCURRENT_REQUEST_COUNT - 1, failures.size) },
-            { assertEquals(1, findPostItReportRows(postItId = POST_IT_ID).size) }
+            { assertEquals(1, findPostItReportRows(postItId = postItId).size) }
         )
     }
 
     @Test
     @DisplayName(value = "다른 사용자는 이미 신고된 포스트잇을 신고할 수 있다.")
     fun otherUserPostItReportTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = createPostItReportCommand(postItId = postItId)
         rollingPaperPostItCommandService.reportRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            command = createPostItReportCommand()
+            command = command
         )
 
         rollingPaperPostItCommandService.reportRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            command = createPostItReportCommand()
+            command = command
         )
 
-        assertEquals(2, findPostItReportRows(postItId = POST_IT_ID).size)
+        assertEquals(2, findPostItReportRows(postItId = postItId).size)
     }
 
     @Test
     @DisplayName(value = "함께 쓰기 멤버가 아닌 사용자가 포스트잇을 신고하면 CommonException이 발생한다.")
     fun nonMemberPostItReportTest() {
-        updateRollingPaperTypeToGroup(rollingPaperId = ROLLING_PAPER_ID)
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val rollingPaperJoinCommand = createRollingPaperJoinCommand()
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            command = rollingPaperJoinCommand
+        )
+        val postItCreateCommand = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItCreateCommand
         )
 
+        val command = createPostItReportCommand(postItId = postItId)
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.reportRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-                command = createPostItReportCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(0, findPostItReportRows(postItId = POST_IT_ID).size) }
+            { assertEquals(0, findPostItReportRows(postItId = postItId).size) }
         )
     }
 
     @Test
     @DisplayName(value = "삭제된 포스트잇을 신고하면 RollingPaperTypeException이 발생한다.")
     fun deletedPostItReportTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        updatePostItDeletion(
-            postItId = POST_IT_ID,
-            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItDeleteCommand
         )
 
+        val command = createPostItReportCommand(postItId = postItId)
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.reportRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-                command = createPostItReportCommand()
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertEquals(0, findPostItReportRows(postItId = POST_IT_ID).size) }
+            { assertEquals(0, findPostItReportRows(postItId = postItId).size) }
         )
     }
 
     @Test
     @DisplayName(value = "관리자가 숨긴 포스트잇을 신고하면 RollingPaperTypeException이 발생한다.")
     fun hiddenPostItReportTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
-        )
-        updatePostItHidden(postItId = POST_IT_ID)
+        val postIt = createHiddenPostIt()
+        transactionTemplate.execute {
+            rollingPaperPostItCommandRepository.save(postIt = postIt)
+        }
 
+        val command = createPostItReportCommand(postItId = POST_IT_ID)
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.reportRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-                command = createPostItReportCommand()
+                command = command
             )
         }
 
@@ -1091,101 +1311,122 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "작성자가 포스트잇을 삭제하면 삭제 시각이 마이크로초까지 저장된다.")
     fun authorPostItDeleteTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = RollingPaperPostItDeleteCommand(
-                postItId = POST_IT_ID,
-                deletedAt = DELETED_AT
-            )
+            command = command
         )
 
         assertAll(
-            { assertTrue(findPostItDeleted(postItId = POST_IT_ID)) },
-            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), findPostItDeletedAt(postItId = POST_IT_ID)) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) },
+            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
         )
     }
 
     @Test
     @DisplayName(value = "롤링 페이퍼 주인은 다른 사람의 포스트잇을 삭제할 수 있다.")
     fun ownerOtherPostItDeleteTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            command = RollingPaperPostItDeleteCommand(
-                postItId = POST_IT_ID,
-                deletedAt = DELETED_AT
-            )
+            command = command
         )
 
-        assertTrue(findPostItDeleted(postItId = POST_IT_ID))
+        assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted)
     }
 
     @Test
     @DisplayName(value = "롤링 페이퍼 주인은 익명 포스트잇을 삭제할 수 있다.")
     fun ownerAnonymousPostItDeleteTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = null
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = true,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            command = RollingPaperPostItDeleteCommand(
-                postItId = POST_IT_ID,
-                deletedAt = DELETED_AT
-            )
+            command = command
         )
 
-        assertTrue(findPostItDeleted(postItId = POST_IT_ID))
+        assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted)
     }
 
     @Test
     @DisplayName(value = "권한이 없는 사용자가 포스트잇을 삭제하면 CommonException이 발생한다.")
     fun otherUserPostItDeleteForbiddenTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-                command = RollingPaperPostItDeleteCommand(
-                    postItId = POST_IT_ID,
-                    deletedAt = DELETED_AT
-                )
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertFalse(findPostItDeleted(postItId = POST_IT_ID)) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
         )
     }
 
     @Test
     @DisplayName(value = "존재하지 않는 포스트잇을 삭제하면 RollingPaperTypeException이 발생한다.")
     fun missingPostItDeleteTest() {
+        val command = RollingPaperPostItDeleteCommand(
+            postItId = MISSING_POST_IT_ID,
+            deletedAt = DELETED_AT
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = RollingPaperPostItDeleteCommand(
-                    postItId = MISSING_POST_IT_ID,
-                    deletedAt = DELETED_AT
-                )
+                command = command
             )
         }
 
@@ -1195,144 +1436,185 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "삭제된 롤링 페이퍼의 포스트잇을 삭제하면 RollingPaperTypeException이 발생한다.")
     fun deletedRollingPaperPostItDeleteTest() {
-        val deletedRollingPaperSeq = insertRollingPaper(
-            rollingPaperId = DELETED_ROLLING_PAPER_ID,
-            userSeq = OWNER_USER_SEQ,
-            deleted = true
+        val rollingPaperJoinCommand = createRollingPaperJoinCommand()
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            command = rollingPaperJoinCommand
         )
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = deletedRollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItCreateCommand
+        )
+        val rollingPaperDeleteCommand = RollingPaperDeleteCommand(
+            rollingPaperId = groupRollingPaperId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperCommandService.deleteRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = rollingPaperDeleteCommand
         )
 
+        val command = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = RollingPaperPostItDeleteCommand(
-                    postItId = POST_IT_ID,
-                    deletedAt = DELETED_AT
-                )
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertFalse(findPostItDeleted(postItId = POST_IT_ID)) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
         )
     }
 
     @Test
     @DisplayName(value = "이미 삭제한 포스트잇을 다시 삭제해도 처음 삭제 시각이 유지된다.")
     fun deletedPostItDeleteAgainTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val firstRollingPaperPostItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
         )
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = RollingPaperPostItDeleteCommand(
-                postItId = POST_IT_ID,
-                deletedAt = DELETED_AT
-            )
+            command = firstRollingPaperPostItDeleteCommand
         )
 
+        val secondRollingPaperPostItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT.plusSeconds(60)
+        )
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = RollingPaperPostItDeleteCommand(
-                postItId = POST_IT_ID,
-                deletedAt = DELETED_AT.plusSeconds(60)
-            )
+            command = secondRollingPaperPostItDeleteCommand
         )
 
-        assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), findPostItDeletedAt(postItId = POST_IT_ID))
+        assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt)
     }
 
     @Test
     @DisplayName(value = "권한이 없는 사용자가 이미 삭제된 포스트잇을 삭제하면 CommonException이 발생한다.")
     fun otherUserDeletedPostItDeleteForbiddenTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        updatePostItDeletion(
-            postItId = POST_IT_ID,
-            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItDeleteCommand
         )
 
+        val command = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT.plusSeconds(60)
+        )
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-                command = RollingPaperPostItDeleteCommand(
-                    postItId = POST_IT_ID,
-                    deletedAt = DELETED_AT.plusSeconds(60)
-                )
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), findPostItDeletedAt(postItId = POST_IT_ID)) }
+            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
         )
     }
 
     @Test
     @DisplayName(value = "복구한 포스트잇을 다시 삭제하면 새 삭제 시각이 저장된다.")
     fun restoredPostItDeleteAgainTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val firstRollingPaperPostItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
         )
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = RollingPaperPostItDeleteCommand(
-                postItId = POST_IT_ID,
-                deletedAt = DELETED_AT
-            )
+            command = firstRollingPaperPostItDeleteCommand
+        )
+        val rollingPaperPostItRestoreCommand = RollingPaperPostItRestoreCommand(
+            postItId = postItId,
+            restoredAt = DELETED_AT.plusSeconds(5)
         )
         rollingPaperPostItCommandService.restoreRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = RollingPaperPostItRestoreCommand(
-                postItId = POST_IT_ID,
-                restoredAt = DELETED_AT.plusSeconds(5)
-            )
+            command = rollingPaperPostItRestoreCommand
         )
 
+        val secondRollingPaperPostItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT.plusSeconds(60)
+        )
         rollingPaperPostItCommandService.deleteRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = RollingPaperPostItDeleteCommand(
-                postItId = POST_IT_ID,
-                deletedAt = DELETED_AT.plusSeconds(60)
-            )
+            command = secondRollingPaperPostItDeleteCommand
         )
 
         assertAll(
-            { assertTrue(findPostItDeleted(postItId = POST_IT_ID)) },
-            { assertEquals(LocalDateTime.ofInstant(DELETED_AT.plusSeconds(60), UTC), findPostItDeletedAt(postItId = POST_IT_ID)) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) },
+            { assertEquals(LocalDateTime.ofInstant(DELETED_AT.plusSeconds(60), UTC), rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
         )
     }
 
     @Test
     @DisplayName(value = "같은 포스트잇의 동시 삭제 요청이 모두 성공한다. 포스트잇이 삭제 상태로 저장된다.")
     fun concurrentPostItDeleteTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
         val results = ConcurrencyExecutor.run(
             tasks = List(size = CONCURRENT_REQUEST_COUNT) { index ->
                 {
+                    val command = RollingPaperPostItDeleteCommand(
+                        postItId = postItId,
+                        deletedAt = DELETED_AT.plusSeconds(index.toLong())
+                    )
                     rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                         tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                        command = RollingPaperPostItDeleteCommand(
-                            postItId = POST_IT_ID,
-                            deletedAt = DELETED_AT.plusSeconds(index.toLong())
-                        )
+                        command = command
                     )
                 }
             }
@@ -1340,129 +1622,166 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertTrue(results.all { it.isSuccess }) },
-            { assertTrue(findPostItDeleted(postItId = POST_IT_ID)) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
         )
     }
 
     @Test
     @DisplayName(value = "삭제한 지 30초가 되는 시각에 복구하면 포스트잇이 복구된다.")
     fun postItRestoreWithinTimeTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        updatePostItDeletion(
-            postItId = POST_IT_ID,
-            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItDeleteCommand
         )
 
+        val command = RollingPaperPostItRestoreCommand(
+            postItId = postItId,
+            restoredAt = DELETED_AT.plus(RESTORABLE_DURATION)
+        )
         rollingPaperPostItCommandService.restoreRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = RollingPaperPostItRestoreCommand(
-                postItId = POST_IT_ID,
-                restoredAt = DELETED_AT.plus(RESTORABLE_DURATION)
-            )
+            command = command
         )
 
         assertAll(
-            { assertFalse(findPostItDeleted(postItId = POST_IT_ID)) },
-            { assertNull(findPostItDeletedAt(postItId = POST_IT_ID)) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) },
+            { assertNull(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
         )
     }
 
     @Test
     @DisplayName(value = "롤링 페이퍼 주인은 다른 사람의 포스트잇을 복구할 수 있다.")
     fun ownerPostItRestoreTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        updatePostItDeletion(
-            postItId = POST_IT_ID,
-            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItDeleteCommand
         )
 
+        val command = RollingPaperPostItRestoreCommand(
+            postItId = postItId,
+            restoredAt = DELETED_AT
+        )
         rollingPaperPostItCommandService.restoreRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            command = RollingPaperPostItRestoreCommand(
-                postItId = POST_IT_ID,
-                restoredAt = DELETED_AT
-            )
+            command = command
         )
 
-        assertFalse(findPostItDeleted(postItId = POST_IT_ID))
+        assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted)
     }
 
     @Test
     @DisplayName(value = "삭제한 지 30초가 지나서 복구하면 RollingPaperTypeException이 발생한다.")
     fun postItRestoreAfterTimeTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        updatePostItDeletion(
-            postItId = POST_IT_ID,
-            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItDeleteCommand
         )
 
+        val command = RollingPaperPostItRestoreCommand(
+            postItId = postItId,
+            restoredAt = DELETED_AT.plus(RESTORABLE_DURATION).plusNanos(1_000)
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.restoreRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = RollingPaperPostItRestoreCommand(
-                    postItId = POST_IT_ID,
-                    restoredAt = DELETED_AT.plus(RESTORABLE_DURATION).plusNanos(1_000)
-                )
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(POST_IT_RESTORE_EXPIRED, exception.codeAndMessage) },
-            { assertTrue(findPostItDeleted(postItId = POST_IT_ID)) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
         )
     }
 
     @Test
     @DisplayName(value = "권한이 없는 사용자가 포스트잇을 복구하면 CommonException이 발생한다.")
     fun otherUserPostItRestoreForbiddenTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        updatePostItDeletion(
-            postItId = POST_IT_ID,
-            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItDeleteCommand
         )
 
+        val command = RollingPaperPostItRestoreCommand(
+            postItId = postItId,
+            restoredAt = DELETED_AT
+        )
         val exception = assertThrows<CommonException> {
             rollingPaperPostItCommandService.restoreRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-                command = RollingPaperPostItRestoreCommand(
-                    postItId = POST_IT_ID,
-                    restoredAt = DELETED_AT
-                )
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertTrue(findPostItDeleted(postItId = POST_IT_ID)) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
         )
     }
 
     @Test
     @DisplayName(value = "존재하지 않는 포스트잇을 복구하면 RollingPaperTypeException이 발생한다.")
     fun missingPostItRestoreTest() {
+        val command = RollingPaperPostItRestoreCommand(
+            postItId = MISSING_POST_IT_ID,
+            restoredAt = DELETED_AT
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.restoreRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = RollingPaperPostItRestoreCommand(
-                    postItId = MISSING_POST_IT_ID,
-                    restoredAt = DELETED_AT
-                )
+                command = command
             )
         }
 
@@ -1472,85 +1791,114 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "삭제되지 않은 포스트잇을 복구하면 변경되지 않는다.")
     fun activePostItRestoreTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
 
+        val command = RollingPaperPostItRestoreCommand(
+            postItId = postItId,
+            restoredAt = DELETED_AT
+        )
         rollingPaperPostItCommandService.restoreRollingPaperPostIt(
             tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-            command = RollingPaperPostItRestoreCommand(
-                postItId = POST_IT_ID,
-                restoredAt = DELETED_AT
-            )
+            command = command
         )
 
         assertAll(
-            { assertFalse(findPostItDeleted(postItId = POST_IT_ID)) },
-            { assertNull(findPostItDeletedAt(postItId = POST_IT_ID)) }
+            { assertFalse(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) },
+            { assertNull(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
         )
     }
 
     @Test
     @DisplayName(value = "삭제된 롤링 페이퍼의 포스트잇을 복구하면 RollingPaperTypeException이 발생한다.")
     fun deletedRollingPaperPostItRestoreTest() {
-        val deletedRollingPaperSeq = insertRollingPaper(
-            rollingPaperId = DELETED_ROLLING_PAPER_ID,
-            userSeq = OWNER_USER_SEQ,
-            deleted = true
+        val rollingPaperJoinCommand = createRollingPaperJoinCommand()
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = groupRollingPaperId,
+            command = rollingPaperJoinCommand
         )
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = deletedRollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createPostItCreateCommand(
+            rollingPaperId = groupRollingPaperId,
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
         )
-        updatePostItDeletion(
-            postItId = POST_IT_ID,
-            deletedAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
+        val postItId = rollingPaperPostItCommandService.createRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItCreateCommand
+        )
+        val postItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperPostItCommandService.deleteRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            command = postItDeleteCommand
+        )
+        val rollingPaperDeleteCommand = RollingPaperDeleteCommand(
+            rollingPaperId = groupRollingPaperId,
+            deletedAt = DELETED_AT
+        )
+        rollingPaperCommandService.deleteRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = rollingPaperDeleteCommand
         )
 
+        val command = RollingPaperPostItRestoreCommand(
+            postItId = postItId,
+            restoredAt = DELETED_AT
+        )
         val exception = assertThrows<RollingPaperTypeException> {
             rollingPaperPostItCommandService.restoreRollingPaperPostIt(
                 tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
-                command = RollingPaperPostItRestoreCommand(
-                    postItId = POST_IT_ID,
-                    restoredAt = DELETED_AT
-                )
+                command = command
             )
         }
 
         assertAll(
             { assertEquals(POST_IT_NOT_FOUND, exception.codeAndMessage) },
-            { assertTrue(findPostItDeleted(postItId = POST_IT_ID)) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) }
         )
     }
 
     @Test
     @DisplayName(value = "포스트잇의 수정과 삭제를 동시에 요청해도 포스트잇은 삭제 상태로 저장된다.")
     fun concurrentPostItUpdateAndDeleteTest() {
-        insertPostIt(
-            postItId = POST_IT_ID,
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = AUTHOR_USER_SEQ
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            anonymous = false,
+            authorName = INPUT_AUTHOR_NAME
+        )
+        val postItId = rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
         )
         val tlUser = createThanksLetterUser(userSeq = AUTHOR_USER_SEQ)
 
+        val postItUpdateCommand = createPostItUpdateCommand(postItId = postItId)
+        val rollingPaperPostItDeleteCommand = RollingPaperPostItDeleteCommand(
+            postItId = postItId,
+            deletedAt = DELETED_AT
+        )
         val results = ConcurrencyExecutor.run(
             tasks = listOf(
                 {
                     rollingPaperPostItCommandService.updateRollingPaperPostIt(
                         tlUser = tlUser,
-                        command = createPostItUpdateCommand()
+                        command = postItUpdateCommand
                     )
                 },
                 {
                     rollingPaperPostItCommandService.deleteRollingPaperPostIt(
                         tlUser = tlUser,
-                        command = RollingPaperPostItDeleteCommand(
-                            postItId = POST_IT_ID,
-                            deletedAt = DELETED_AT
-                        )
+                        command = rollingPaperPostItDeleteCommand
                     )
                 }
             )
@@ -1558,8 +1906,47 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertTrue(results[1].isSuccess) },
-            { assertTrue(findPostItDeleted(postItId = POST_IT_ID)) },
-            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), findPostItDeletedAt(postItId = POST_IT_ID)) }
+            { assertTrue(rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deleted) },
+            { assertEquals(LocalDateTime.ofInstant(DELETED_AT, UTC), rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = postItId).deletedAt) }
+        )
+    }
+
+    private fun createRollingPaperCreateCommand(paperType: RollingPaperType): RollingPaperCreateCommand {
+        return RollingPaperCreateCommand(
+            userSeq = OWNER_USER_SEQ,
+            paperType = paperType,
+            title = "생일",
+            description = null,
+            backgroundColor = CREAM,
+            backgroundPattern = DOTS,
+            password = null
+        )
+    }
+
+    private fun createRollingPaperJoinCommand(): RollingPaperJoinCommand {
+        return RollingPaperJoinCommand(
+            shareToken = groupShareToken,
+            password = null,
+            joinedAt = JOINED_AT
+        )
+    }
+
+    private fun createHiddenPostIt(): RollingPaperPostItJpaEntity {
+        return RollingPaperPostItJpaEntity(
+            postItId = POST_IT_ID,
+            rollingPaperSeq = rollingPaperSeq,
+            authorUserSeq = AUTHOR_USER_SEQ,
+            authorName = NICKNAME,
+            _content = CONTENT,
+            _colorCode = PINK,
+            _displayStyle = NOTE,
+            _textSize = L,
+            _positionX = 120,
+            _positionY = 80,
+            _width = 220,
+            _height = 140,
+            _rotation = -5,
+            hiddenAt = LocalDateTime.ofInstant(DELETED_AT, UTC)
         )
     }
 
@@ -1589,7 +1976,7 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         authorName: String?
     ): RollingPaperSharedPostItCreateCommand {
         return RollingPaperSharedPostItCreateCommand(
-            shareToken = SHARE_TOKEN,
+            shareToken = shareToken,
             anonymous = anonymous,
             authorName = authorName,
             content = CONTENT,
@@ -1604,9 +1991,9 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
     }
 
-    private fun createPostItUpdateCommand(): RollingPaperPostItUpdateCommand {
+    private fun createPostItUpdateCommand(postItId: String): RollingPaperPostItUpdateCommand {
         return RollingPaperPostItUpdateCommand(
-            postItId = POST_IT_ID,
+            postItId = postItId,
             content = UPDATED_CONTENT,
             colorCode = BLUE,
             displayStyle = TEXT,
@@ -1616,18 +2003,18 @@ internal class RollingPaperPostItCommandIntegrationTest : DatabaseTestBase() {
         )
     }
 
-    private fun createPostItLayoutUpdateCommand(): RollingPaperPostItLayoutUpdateCommand {
+    private fun createPostItLayoutUpdateCommand(postItId: String): RollingPaperPostItLayoutUpdateCommand {
         return RollingPaperPostItLayoutUpdateCommand(
-            postItId = POST_IT_ID,
+            postItId = postItId,
             positionX = 240,
             positionY = 160,
             rotation = 10
         )
     }
 
-    private fun createPostItReportCommand(): RollingPaperPostItReportCommand {
+    private fun createPostItReportCommand(postItId: String): RollingPaperPostItReportCommand {
         return RollingPaperPostItReportCommand(
-            postItId = POST_IT_ID,
+            postItId = postItId,
             reasonCode = ABUSE,
             detail = REPORT_DETAIL
         )

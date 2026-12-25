@@ -114,12 +114,11 @@ class FriendFacade(
 
     fun issueFriendInvitation(tlUser: ThanksLetterUser): FriendInvitationDto {
         val token = friendInvitationCommandService.issueFriendInvitation(tlUser = tlUser)
-        val shortUrl = shortUrlCommandService.createShortUrl(
-            command = ShortUrlCreateCommand(
-                targetType = FRIEND_INVITATION,
-                targetToken = token
-            )
+        val command = ShortUrlCreateCommand(
+            targetType = FRIEND_INVITATION,
+            targetToken = token
         )
+        val shortUrl = shortUrlCommandService.createShortUrl(command = command)
         return FriendInvitationDto(
             token = token,
             shortUrl = shortUrl

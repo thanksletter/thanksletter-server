@@ -3,6 +3,7 @@ package com.thanksletter.app.test.note.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.command.NoteGuestNoteCreateCommand
 import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
@@ -27,6 +28,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
     companion object {
         private const val SENDER_USER_SEQ = 1L
         private const val RECIPIENT_USER_SEQ = 2L
+        private const val SIGNATURE = "지민"
         private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)
         private val TRASHED_AT: Instant = Instant.parse("2026-12-03T12:00:00Z")
         private val STORED_TRASHED_AT: LocalDateTime = LocalDateTime.ofInstant(TRASHED_AT, UTC)
@@ -63,8 +65,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
         removeSentNotes(userSeq = SENDER_USER_SEQ, noteSeq = noteSeq)
 
         assertAll(
-            { assertEquals(STORED_TRASHED_AT, findNoteSenderTrashedAt(noteSeq = noteSeq)) },
-            { assertEquals(null, findNoteRecipientTrashedAt(noteSeq = noteSeq)) },
+            { assertEquals(listOf(noteSeq to STORED_TRASHED_AT), findTrashNotes(index = null).map { it.noteSeq to it.trashedAt }) },
             { assertEquals(emptyList<Long>(), findSentNoteSeqs()) },
             { assertEquals(listOf(noteSeq), findReceivedNoteSeqs()) }
         )
@@ -79,24 +80,49 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             removeSentNotes(userSeq = RECIPIENT_USER_SEQ, noteSeq = noteSeq)
         }
 
-        assertEquals(null, findNoteSenderTrashedAt(noteSeq = noteSeq))
+        assertAll(
+            { assertEquals(0L, countTrashNotes()) },
+            { assertEquals(listOf(noteSeq), findSentNoteSeqs()) }
+        )
     }
 
     @Test
     @DisplayName(value = "휴지통 목록은 보낸 쪽지와 받은 쪽지를 최근 순서로 함께 조회하고 다음 페이지로 이어진다.")
     fun mixedTrashNoteSummariesTest() {
         val firstSentNoteSeq = insertSentNote()
-        val receivedNoteSeq = insertNote(
+        val receivedNoteCreateCommand = NoteGuestNoteCreateCommand(
             senderUserSeq = RECIPIENT_USER_SEQ,
             recipientUserSeq = SENDER_USER_SEQ,
             content = "받은 쪽지",
-            createdAt = SENT_AT,
-            readAt = null
+            signature = SIGNATURE,
+            sentAt = SENT_AT.toInstant(UTC)
         )
+        val receivedNoteSeq = noteCommandService.createNoteByGuestNote(command = receivedNoteCreateCommand)
         val secondSentNoteSeq = insertSentNote()
-        updateNoteSenderTrashedAt(noteSeq = firstSentNoteSeq, trashedAt = STORED_TRASHED_AT)
-        updateNoteRecipientTrashedAt(noteSeq = receivedNoteSeq, trashedAt = STORED_TRASHED_AT)
-        updateNoteSenderTrashedAt(noteSeq = secondSentNoteSeq, trashedAt = STORED_TRASHED_AT)
+        val firstSentNoteRemoveCommand = NoteRemoveCommand(
+            noteSeqs = listOf(firstSentNoteSeq),
+            trashedAt = TRASHED_AT
+        )
+        noteCommandService.removeSentNotes(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = firstSentNoteRemoveCommand
+        )
+        val receivedNoteRemoveCommand = NoteRemoveCommand(
+            noteSeqs = listOf(receivedNoteSeq),
+            trashedAt = TRASHED_AT
+        )
+        noteCommandService.removeReceivedNotes(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = receivedNoteRemoveCommand
+        )
+        val secondSentNoteRemoveCommand = NoteRemoveCommand(
+            noteSeqs = listOf(secondSentNoteSeq),
+            trashedAt = TRASHED_AT
+        )
+        noteCommandService.removeSentNotes(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = secondSentNoteRemoveCommand
+        )
 
         val firstPage = findTrashNotes(index = null)
         val secondPage = findTrashNotes(index = firstPage.last().noteSeq)
@@ -115,16 +141,17 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
     fun sentTrashNoteRestoreTest() {
         val noteSeq = insertSentTrashNote()
 
+        val command = NoteRestoreCommand(
+            noteSeqs = listOf(noteSeq),
+            restoredAt = NOW
+        )
         noteCommandService.restoreTrashNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = NoteRestoreCommand(
-                noteSeqs = listOf(noteSeq),
-                restoredAt = NOW
-            )
+            command = command
         )
 
         assertAll(
-            { assertEquals(null, findNoteSenderTrashedAt(noteSeq = noteSeq)) },
+            { assertEquals(0L, countTrashNotes()) },
             { assertEquals(listOf(noteSeq), findSentNoteSeqs()) }
         )
     }
@@ -133,22 +160,36 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "보낸 사람이 복원해도 받은 사람이 휴지통으로 옮긴 시각은 유지한다.")
     fun recipientTrashKeptOnSenderRestoreTest() {
         val noteSeq = insertSentTrashNote()
-        updateNoteRecipientTrashedAt(
-            noteSeq = noteSeq,
-            trashedAt = STORED_TRASHED_AT
+        val noteRemoveCommand = NoteRemoveCommand(
+            noteSeqs = listOf(noteSeq),
+            trashedAt = TRASHED_AT
+        )
+        noteCommandService.removeReceivedNotes(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = noteRemoveCommand
         )
 
+        val command = NoteRestoreCommand(
+            noteSeqs = listOf(noteSeq),
+            restoredAt = NOW
+        )
         noteCommandService.restoreTrashNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = NoteRestoreCommand(
-                noteSeqs = listOf(noteSeq),
-                restoredAt = NOW
-            )
+            command = command
+        )
+        val cursor = Cursor(
+            index = null,
+            limit = 10
+        )
+        val recipientTrashNotes = noteQueryService.findTrashNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            cursor = cursor,
+            now = NOW
         )
 
         assertAll(
-            { assertEquals(null, findNoteSenderTrashedAt(noteSeq = noteSeq)) },
-            { assertEquals(STORED_TRASHED_AT, findNoteRecipientTrashedAt(noteSeq = noteSeq)) }
+            { assertEquals(listOf(noteSeq), findSentNoteSeqs()) },
+            { assertEquals(listOf(noteSeq to STORED_TRASHED_AT), recipientTrashNotes.map { it.noteSeq to it.trashedAt }) }
         )
     }
 
@@ -157,12 +198,13 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
     fun sentTrashNotePermanentDeleteTest() {
         val noteSeq = insertSentTrashNote()
 
+        val command = NotePermanentDeleteCommand(
+            noteSeqs = listOf(noteSeq),
+            deletedAt = NOW
+        )
         noteCommandService.deleteTrashNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = NotePermanentDeleteCommand(
-                noteSeqs = listOf(noteSeq),
-                deletedAt = NOW
-            )
+            command = command
         )
 
         assertAll(
@@ -205,8 +247,22 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
     fun expiredSentTrashNoteDeleteTest() {
         val expiredNoteSeq = insertSentNote()
         val remainingNoteSeq = insertSentNote()
-        updateNoteSenderTrashedAt(noteSeq = expiredNoteSeq, trashedAt = STORED_NOW.minusDays(30))
-        updateNoteSenderTrashedAt(noteSeq = remainingNoteSeq, trashedAt = STORED_NOW.minusDays(30).plusSeconds(1))
+        val expiredNoteRemoveCommand = NoteRemoveCommand(
+            noteSeqs = listOf(expiredNoteSeq),
+            trashedAt = STORED_NOW.minusDays(30).toInstant(UTC)
+        )
+        noteCommandService.removeSentNotes(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = expiredNoteRemoveCommand
+        )
+        val remainingNoteRemoveCommand = NoteRemoveCommand(
+            noteSeqs = listOf(remainingNoteSeq),
+            trashedAt = STORED_NOW.minusDays(30).plusSeconds(1).toInstant(UTC)
+        )
+        noteCommandService.removeSentNotes(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = remainingNoteRemoveCommand
+        )
 
         val result = noteRetentionFacade.deleteExpiredNotes(now = NOW)
 
@@ -222,12 +278,13 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
         userSeq: Long,
         noteSeq: Long
     ) {
+        val command = NoteRemoveCommand(
+            noteSeqs = listOf(noteSeq),
+            trashedAt = TRASHED_AT
+        )
         noteCommandService.removeSentNotes(
             tlUser = createThanksLetterUser(userSeq = userSeq),
-            command = NoteRemoveCommand(
-                noteSeqs = listOf(noteSeq),
-                trashedAt = TRASHED_AT
-            )
+            command = command
         )
     }
 
@@ -259,20 +316,21 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
     }
 
     private fun insertSentNote(): Long {
-        return insertNote(
+        val noteCreateCommand = NoteGuestNoteCreateCommand(
             senderUserSeq = SENDER_USER_SEQ,
             recipientUserSeq = RECIPIENT_USER_SEQ,
             content = "보낸 쪽지",
-            createdAt = SENT_AT,
-            readAt = null
+            signature = SIGNATURE,
+            sentAt = SENT_AT.toInstant(UTC)
         )
+        return noteCommandService.createNoteByGuestNote(command = noteCreateCommand)
     }
 
     private fun insertSentTrashNote(): Long {
         val noteSeq = insertSentNote()
-        updateNoteSenderTrashedAt(
-            noteSeq = noteSeq,
-            trashedAt = STORED_TRASHED_AT
+        removeSentNotes(
+            userSeq = SENDER_USER_SEQ,
+            noteSeq = noteSeq
         )
         return noteSeq
     }

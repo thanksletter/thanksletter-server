@@ -54,18 +54,18 @@ class UserFacade(
         val socialUser = kakaoOAuthManager.findSocialUserByCode(code = command.code)
         val activeUserSeq = userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialUser.socialAccount)
         if (activeUserSeq != null) {
-            userCommandService.updateSocialProfile(
-                command = SocialProfileUpdateCommand(
-                    socialAccount = socialUser.socialAccount,
-                    socialProfile = socialUser.socialProfile
-                )
+            val socialProfileUpdateCommand = SocialProfileUpdateCommand(
+                socialAccount = socialUser.socialAccount,
+                socialProfile = socialUser.socialProfile
             )
+            userCommandService.updateSocialProfile(command = socialProfileUpdateCommand)
         }
         val userSeq = activeUserSeq ?: registerUser(
             socialUser = socialUser,
             createdAt = command.requestedAt
         )
-        return tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
+        val tokenIssueCommand = TokenIssueCommand(userSeq = userSeq)
+        return tokenCommandService.issueToken(command = tokenIssueCommand)
     }
 
     private fun registerUser(
@@ -86,13 +86,12 @@ class UserFacade(
         createdAt: Instant
     ): Long {
         return retryOnUidConflict {
-            userCommandService.createUserIfAbsent(
-                command = UserCreateCommand(
-                    socialAccount = socialUser.socialAccount,
-                    socialProfile = socialUser.socialProfile,
-                    createdAt = createdAt
-                )
+            val command = UserCreateCommand(
+                socialAccount = socialUser.socialAccount,
+                socialProfile = socialUser.socialProfile,
+                createdAt = createdAt
             )
+            userCommandService.createUserIfAbsent(command = command)
         }
     }
 

@@ -266,15 +266,14 @@ class RollingPaperInvitationCommandService(
         rollingPaper: RollingPaperJpaEntity,
         inviteeUserSeq: Long
     ) {
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = inviteeUserSeq,
-                type = ROLLING_PAPER_INVITED,
-                actorUserSeq = tlUser.userSeq,
-                targetId = rollingPaper.rollingPaperId,
-                targetTitle = rollingPaper.title
-            )
+        val command = NotificationCreateCommand(
+            userSeq = inviteeUserSeq,
+            type = ROLLING_PAPER_INVITED,
+            actorUserSeq = tlUser.userSeq,
+            targetId = rollingPaper.rollingPaperId,
+            targetTitle = rollingPaper.title
         )
+        notificationCommandService.createNotification(command = command)
     }
 
     private fun rejoinLeftMember(

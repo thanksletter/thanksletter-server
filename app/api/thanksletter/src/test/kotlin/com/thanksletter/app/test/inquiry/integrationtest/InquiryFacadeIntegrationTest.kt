@@ -1,10 +1,12 @@
 package com.thanksletter.app.test.inquiry.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
+import com.thanksletter.app.core.inquiry.application.InquiryQueryUseCase
 import com.thanksletter.app.core.inquiry.application.command.InquiryPhotoUploadCommand
 import com.thanksletter.app.core.inquiry.application.command.InquiryRegisterCommand
 import com.thanksletter.app.core.inquiry.application.dto.InquiryPhotoUploadDto
@@ -15,6 +17,10 @@ import com.thanksletter.domain.image.ImageType.INQUIRY
 import com.thanksletter.domain.inquiry.InquiryPhotoPolicy.MAX_COUNT
 import com.thanksletter.domain.inquiry.InquiryPhotoPolicy.UPLOAD_URL_EXPIRATION
 import com.thanksletter.domain.inquiry.InquiryType.BUG
+import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.storage.rdb.core.image.repository.ImageUploadQueryRepository
+import com.thanksletter.storage.rdb.core.inquiry.entity.InquiryJpaEntity
+import com.thanksletter.storage.rdb.core.inquiry.repository.InquiryCommandRepository
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -31,6 +37,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.support.TransactionTemplate
 
 @DisplayName(value = "[IntegrationTest] 문의 사진 업로드, 등록, 상세 조회 통합 테스트")
 internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
@@ -44,11 +51,31 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
         private const val CONTENT = "쪽지에 사진을 첨부하면 계속 실패한다고 나옵니다."
         private val PHOTO_BYTES = "thanks-letter-photo".toByteArray()
         private val ISSUED_AT: Instant = Instant.parse("2026-12-21T12:00:00Z")
+        private val UNATTACHED_CREATED_BEFORE: Instant = Instant.parse("2100-01-01T00:00:00Z")
+        private val FIRST_PAGE = Cursor(
+            index = null,
+            limit = 20
+        )
         private val httpClient: HttpClient = HttpClient.newHttpClient()
     }
 
     @Autowired
     private lateinit var inquiryFacade: InquiryFacade
+
+    @Autowired
+    private lateinit var inquiryQueryService: InquiryQueryUseCase
+
+    @Autowired
+    private lateinit var inquiryCommandRepository: InquiryCommandRepository
+
+    @Autowired
+    private lateinit var imageQueryService: ImageQueryUseCase
+
+    @Autowired
+    private lateinit var imageUploadQueryRepository: ImageUploadQueryRepository
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     @Test
     @DisplayName(value = "사진 두 장의 업로드 주소를 발급하면 발급 기록을 저장하고 문의 사진 경로와 5분 뒤 만료 시각을 응답한다.")
@@ -62,10 +89,13 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
             .substringAfter("X-Amz-SignedHeaders=")
             .substringBefore("&")
             .split(";")
-        val uploadRows = findImageUploadRows()
+        val savedUploads = imageUploadQueryRepository.findByUserSeqAndFileIds(
+            userSeq = USER_SEQ,
+            fileIds = uploads.map { it.fileId }
+        )
         assertAll(
-            { assertEquals(uploads.map { it.fileId }, uploadRows.map { it["file_id"] }) },
-            { assertEquals(listOf(USER_SEQ, USER_SEQ), uploadRows.map { it["user_seq"] }) },
+            { assertEquals(uploads.map { it.fileId }, savedUploads.sortedBy { it.seq }.map { it.fileId }) },
+            { assertEquals(listOf(USER_SEQ, USER_SEQ), savedUploads.map { it.userSeq }) },
             { assertEquals("inquiries/${uploads[0].fileId}.png", uploads[0].objectKey) },
             { assertEquals(ISSUED_AT.plus(UPLOAD_URL_EXPIRATION), uploads[0].expiresAt) },
             { assertTrue("if-none-match" in signedHeaders) }
@@ -75,20 +105,28 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "사진 없이 문의를 등록하면 문의를 저장하고 문의 식별자를 반환한다.")
     fun inquiryRegisterWithoutPhotoTest() {
+        val command = createRegisterCommand(fileIds = emptyList())
         val inquirySeq = inquiryFacade.registerInquiry(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            command = createRegisterCommand(fileIds = emptyList())
+            command = command
         )
 
-        val rows = findInquiryRows()
+        val inquiries = inquiryQueryService.findInquirySummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            cursor = FIRST_PAGE
+        )
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = INQUIRY,
+            targetSeq = inquirySeq
+        )
         assertAll(
-            { assertEquals(1, rows.size) },
-            { assertEquals(inquirySeq, rows[0]["seq"]) },
-            { assertEquals(USER_SEQ, rows[0]["user_seq"]) },
-            { assertEquals(BUG.name, rows[0]["inquiry_type"]) },
-            { assertEquals(TITLE, rows[0]["title"]) },
-            { assertEquals(CONTENT, rows[0]["content"]) },
-            { assertTrue(findImageRows().isEmpty()) }
+            { assertEquals(1, inquiries.size) },
+            { assertEquals(inquirySeq, inquiries[0].seq) },
+            { assertEquals(USER_SEQ, inquiries[0].userSeq) },
+            { assertEquals(BUG, inquiries[0].inquiryType) },
+            { assertEquals(TITLE, inquiries[0].title) },
+            { assertEquals(CONTENT, inquiries[0].content) },
+            { assertTrue(images.isEmpty()) }
         )
     }
 
@@ -101,18 +139,25 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
         )
         val fileIds = uploads.map { it.fileId }.reversed()
 
+        val command = createRegisterCommand(fileIds = fileIds)
         val inquirySeq = inquiryFacade.registerInquiry(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            command = createRegisterCommand(fileIds = fileIds)
+            command = command
         )
 
-        val imageRows = findImageRows()
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = INQUIRY,
+            targetSeq = inquirySeq
+        )
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = MAX_COUNT
+        )
         assertAll(
-            { assertEquals(fileIds, imageRows.map { it["file_id"] }) },
-            { assertEquals(List(MAX_COUNT) { INQUIRY.name }, imageRows.map { it["image_type"] }) },
-            { assertEquals(List(MAX_COUNT) { inquirySeq }, imageRows.map { it["target_seq"] }) },
-            { assertEquals((1..MAX_COUNT).toList(), imageRows.map { it["sort_order"] }) },
-            { assertEquals(List(MAX_COUNT) { true }, findImageUploadRows().map { it["attached"] }) }
+            { assertEquals(fileIds, images.map { it.fileId }) },
+            { assertEquals((1..MAX_COUNT).toList(), images.map { it.sortOrder }) },
+            { assertTrue(unattachedImageUploadSeqs.isEmpty()) }
         )
     }
 
@@ -124,16 +169,21 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
             count = 1
         )[0]
 
+        val command = createRegisterCommand(fileIds = listOf(upload.fileId))
         val exception = assertThrows<ImageTypeException> {
             inquiryFacade.registerInquiry(
                 tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-                command = createRegisterCommand(fileIds = listOf(upload.fileId))
+                command = command
             )
         }
 
+        val inquiries = inquiryQueryService.findInquirySummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(IMAGE_NOT_UPLOADED, exception.codeAndMessage) },
-            { assertTrue(findInquiryRows().isEmpty()) }
+            { assertTrue(inquiries.isEmpty()) }
         )
     }
 
@@ -145,26 +195,32 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
             count = 1
         )[0]
 
+        val command = createRegisterCommand(fileIds = listOf(upload.fileId))
         val exception = assertThrows<ImageTypeException> {
             inquiryFacade.registerInquiry(
                 tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-                command = createRegisterCommand(fileIds = listOf(upload.fileId))
+                command = command
             )
         }
 
+        val inquiries = inquiryQueryService.findInquirySummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(IMAGE_UPLOAD_NOT_FOUND, exception.codeAndMessage) },
-            { assertTrue(findInquiryRows().isEmpty()) }
+            { assertTrue(inquiries.isEmpty()) }
         )
     }
 
     @Test
     @DisplayName(value = "발급 기록이 없는 사진 fileId를 첨부하면 IMAGE_UPLOAD_NOT_FOUND 예외가 발생한다.")
     fun unknownPhotoInquiryRegisterRejectionTest() {
+        val command = createRegisterCommand(fileIds = listOf(UNKNOWN_FILE_ID))
         val exception = assertThrows<ImageTypeException> {
             inquiryFacade.registerInquiry(
                 tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-                command = createRegisterCommand(fileIds = listOf(UNKNOWN_FILE_ID))
+                command = command
             )
         }
 
@@ -178,21 +234,26 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
             userSeq = USER_SEQ,
             count = 1
         )[0]
+        val command = createRegisterCommand(fileIds = listOf(upload.fileId))
         inquiryFacade.registerInquiry(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            command = createRegisterCommand(fileIds = listOf(upload.fileId))
+            command = command
         )
 
         val exception = assertThrows<ImageTypeException> {
             inquiryFacade.registerInquiry(
                 tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-                command = createRegisterCommand(fileIds = listOf(upload.fileId))
+                command = command
             )
         }
 
+        val inquiries = inquiryQueryService.findInquirySummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(IMAGE_ALREADY_USED, exception.codeAndMessage) },
-            { assertEquals(1, findInquiryRows().size) }
+            { assertEquals(1, inquiries.size) }
         )
     }
 
@@ -204,9 +265,10 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
             count = 2
         )
         val fileIds = listOf(uploads[1].fileId, uploads[0].fileId)
+        val command = createRegisterCommand(fileIds = fileIds)
         val inquirySeq = inquiryFacade.registerInquiry(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            command = createRegisterCommand(fileIds = fileIds)
+            command = command
         )
 
         val result = inquiryFacade.findInquiryDetail(
@@ -229,20 +291,20 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "답변한 내 문의를 상세 조회하면 답변 내용과 답변 시각을 받는다.")
     fun answeredInquiryDetailTest() {
-        val inquirySeq = inquiryFacade.registerInquiry(
-            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            command = createRegisterCommand(fileIds = emptyList())
-        )
         val answeredAt = LocalDateTime.of(2026, 12, 21, 5, 30)
-        updateInquiryAnswer(
-            inquirySeq = inquirySeq,
-            answerContent = "문제를 수정했습니다.",
-            answeredAt = answeredAt
+        val answeredInquiry = InquiryJpaEntity(
+            userSeq = USER_SEQ,
+            inquiryType = BUG,
+            title = TITLE,
+            content = CONTENT,
+            _answerContent = "문제를 수정했습니다.",
+            _answeredAt = answeredAt
         )
+        transactionTemplate.executeWithoutResult { inquiryCommandRepository.save(inquiry = answeredInquiry) }
 
         val result = inquiryFacade.findInquiryDetail(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            inquirySeq = inquirySeq
+            inquirySeq = answeredInquiry.seq!!
         )
 
         assertAll(
@@ -254,9 +316,10 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "다른 사용자의 문의를 상세 조회하면 INQUIRY_NOT_FOUND 예외가 발생한다.")
     fun otherUserInquiryDetailRejectionTest() {
+        val command = createRegisterCommand(fileIds = emptyList())
         val inquirySeq = inquiryFacade.registerInquiry(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            command = createRegisterCommand(fileIds = emptyList())
+            command = command
         )
 
         val exception = assertThrows<InquiryTypeException> {

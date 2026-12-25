@@ -3,8 +3,16 @@ package com.thanksletter.app.test.friend.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.friend.application.FriendInvitationCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendInvitationQueryUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
+import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.command.SocialProfileUpdateCommand
+import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
+import com.thanksletter.modules.auth.social.SocialAccount
+import com.thanksletter.modules.auth.social.SocialProfile
+import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -35,6 +43,15 @@ internal class FriendInvitationQueryIntegrationTest : DatabaseTestBase() {
 
     private lateinit var token: String
 
+    @Autowired
+    private lateinit var userBlockCommandService: UserBlockCommandUseCase
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
+    private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
+
     @BeforeEach
     fun setUp() {
         insertUserSocialAccount(
@@ -45,7 +62,8 @@ internal class FriendInvitationQueryIntegrationTest : DatabaseTestBase() {
             userSeq = INVITEE_USER_SEQ,
             nickname = "민준"
         )
-        token = friendInvitationCommandService.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
+        token =
+            friendInvitationCommandService.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
     }
 
     @Test
@@ -78,10 +96,9 @@ internal class FriendInvitationQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "이미 친구인 사람의 초대 링크를 조회하면 친구 여부가 참이다.")
     fun friendInviterFindTest() {
-        insertFriends(
-            source = INVITER_USER_SEQ,
-            target = INVITEE_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            targetUserSeq = INVITEE_USER_SEQ
         )
 
         val inviter = friendInvitationQueryService.findFriendInvitationInviter(
@@ -108,9 +125,10 @@ internal class FriendInvitationQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "초대한 사람이 나를 차단했으면 FriendTypeException이 발생한다.")
     fun blockedFriendInvitationFindRejectionTest() {
-        insertUserBlock(
-            blockerUserSeq = INVITER_USER_SEQ,
-            blockedUserSeq = INVITEE_USER_SEQ
+        val command = UserBlockCreateCommand(blockedUserSeq = INVITEE_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = command
         )
 
         val exception = assertThrows<FriendTypeException> {
@@ -126,10 +144,7 @@ internal class FriendInvitationQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "초대한 사람이 탈퇴했으면 FriendTypeException이 발생한다.")
     fun withdrawnInviterFriendInvitationFindRejectionTest() {
-        jdbcTemplate.update(
-            "UPDATE user SET deleted = TRUE WHERE seq = ?",
-            INVITER_USER_SEQ
-        )
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
 
         val exception = assertThrows<FriendTypeException> {
             friendInvitationQueryService.findFriendInvitationInviter(
@@ -144,12 +159,24 @@ internal class FriendInvitationQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "초대 링크 미리보기를 조회하면 초대한 사람의 닉네임과 프로필 사진 주소만 응답한다.")
     fun friendInvitationPreviewFindTest() {
-        jdbcTemplate.update(
-            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
-            INVITER_PROFILE_IMAGE_URL,
-            INVITER_USER_SEQ
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "subject-$INVITER_USER_SEQ"
         )
-
+        val socialProfile = SocialProfile(
+            nickname = INVITER_NICKNAME,
+            profileImageUrl = INVITER_PROFILE_IMAGE_URL,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val command = SocialProfileUpdateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile
+        )
+        userCommandService.updateSocialProfile(command = command)
         val preview = friendInvitationQueryService.findFriendInvitationPreview(token = token)
 
         assertAll(
@@ -161,7 +188,7 @@ internal class FriendInvitationQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "초대한 사람이 탈퇴한 초대 링크 미리보기를 조회하면 닉네임과 프로필 사진 주소는 null이다.")
     fun withdrawnInviterFriendInvitationPreviewFindTest() {
-        updateUserDeleted(userSeq = INVITER_USER_SEQ)
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
 
         val preview = friendInvitationQueryService.findFriendInvitationPreview(token = token)
 

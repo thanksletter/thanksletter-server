@@ -2,6 +2,9 @@ package com.thanksletter.app.test.user.integrationtest
 
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.image.application.ImageCommandUseCase
+import com.thanksletter.app.core.image.application.ImageQueryUseCase
+import com.thanksletter.app.core.image.application.command.ImageAttachCommand
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
@@ -9,11 +12,16 @@ import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.command.ProfileImageUpdateCommand
 import com.thanksletter.app.core.user.application.command.ProfileImageUploadCommand
+import com.thanksletter.app.core.user.application.command.SocialProfileUpdateCommand
 import com.thanksletter.app.core.user.application.dto.ProfileImageUploadDto
 import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.USER_PROFILE
+import com.thanksletter.modules.auth.social.SocialAccount
+import com.thanksletter.modules.auth.social.SocialProfile
+import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
+import com.thanksletter.storage.rdb.core.image.repository.ImageUploadQueryRepository
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -43,6 +51,7 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
         private const val KAKAO_IMAGE_URL = "https://image.example.com/profile.jpg"
         private val PHOTO_BYTES = "thanks-letter-profile".toByteArray()
         private val ISSUED_AT: Instant = Instant.parse("2026-12-06T12:00:00Z")
+        private val UNATTACHED_CREATED_BEFORE: Instant = Instant.parse("2100-01-01T00:00:00Z")
         private val httpClient: HttpClient = HttpClient.newHttpClient()
     }
 
@@ -55,6 +64,15 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
     @Autowired
     private lateinit var userWithdrawalFacade: UserWithdrawalFacade
 
+    @Autowired
+    private lateinit var imageCommandService: ImageCommandUseCase
+
+    @Autowired
+    private lateinit var imageQueryService: ImageQueryUseCase
+
+    @Autowired
+    private lateinit var imageUploadQueryRepository: ImageUploadQueryRepository
+
     @BeforeEach
     fun setUp() {
         insertUserSocialAccount(
@@ -65,11 +83,24 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
             userSeq = OTHER_USER_SEQ,
             nickname = "윤기"
         )
-        jdbcTemplate.update(
-            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
-            KAKAO_IMAGE_URL,
-            USER_SEQ
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "subject-$USER_SEQ"
         )
+        val socialProfile = SocialProfile(
+            nickname = null,
+            profileImageUrl = KAKAO_IMAGE_URL,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val socialProfileUpdateCommand = SocialProfileUpdateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile
+        )
+        userCommandService.updateSocialProfile(command = socialProfileUpdateCommand)
     }
 
     @Test
@@ -80,11 +111,13 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
         updateProfileImage(fileId = upload.fileId)
 
         val userProfile = userProfileImageFacade.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
-        val image = findImageRows().single()
+        val image = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = USER_PROFILE,
+            targetSeq = USER_SEQ
+        ).single()
         assertAll(
             { assertEquals("profiles/${upload.fileId}.png", upload.objectKey) },
-            { assertEquals(USER_PROFILE.name, image["image_type"]) },
-            { assertEquals(USER_SEQ, image["target_seq"]) },
+            { assertEquals(upload.fileId, image.fileId) },
             { assertEquals(upload.fileId, userProfile.profileImageFileId) },
             { assertArrayEquals(PHOTO_BYTES, getPhoto(url = userProfile.profileImageUrl!!)) }
         )
@@ -113,11 +146,24 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
             userSeq = NO_IMAGE_USER_SEQ,
             nickname = "하윤"
         )
-        jdbcTemplate.update(
-            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
-            KAKAO_IMAGE_URL,
-            OTHER_USER_SEQ
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "subject-$OTHER_USER_SEQ"
         )
+        val socialProfile = SocialProfile(
+            nickname = null,
+            profileImageUrl = KAKAO_IMAGE_URL,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val socialProfileUpdateCommand = SocialProfileUpdateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile
+        )
+        userCommandService.updateSocialProfile(command = socialProfileUpdateCommand)
 
         val profileImageUrls = userProfileImageFacade.findProfileImageUrlsByUserSeqs(
             userSeqs = listOf(USER_SEQ, OTHER_USER_SEQ, NO_IMAGE_USER_SEQ)
@@ -139,9 +185,22 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
 
         updateProfileImage(fileId = next.fileId)
 
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = USER_PROFILE,
+            targetSeq = USER_SEQ
+        )
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = 10
+        )
+        val previousUpload = imageUploadQueryRepository.findByUserSeqAndFileIds(
+            userSeq = USER_SEQ,
+            fileIds = listOf(previous.fileId)
+        ).single()
         assertAll(
-            { assertEquals(listOf(next.fileId), findImageRows().map { it["file_id"] }) },
-            { assertEquals(mapOf(previous.fileId to false, next.fileId to true), findAttachedByFileId()) }
+            { assertEquals(listOf(next.fileId), images.map { it.fileId }) },
+            { assertEquals(listOf(previousUpload.seq), unattachedImageUploadSeqs) }
         )
     }
 
@@ -153,9 +212,18 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
 
         updateProfileImage(fileId = upload.fileId)
 
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = USER_PROFILE,
+            targetSeq = USER_SEQ
+        )
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = 10
+        )
         assertAll(
-            { assertEquals(listOf(upload.fileId), findImageRows().map { it["file_id"] }) },
-            { assertEquals(mapOf(upload.fileId to true), findAttachedByFileId()) }
+            { assertEquals(listOf(upload.fileId), images.map { it.fileId }) },
+            { assertTrue(unattachedImageUploadSeqs.isEmpty()) }
         )
     }
 
@@ -186,9 +254,13 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
 
         val exception = assertThrows<ImageTypeException> { updateProfileImage(fileId = notUploaded.fileId) }
 
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = USER_PROFILE,
+            targetSeq = USER_SEQ
+        )
         assertAll(
             { assertEquals(IMAGE_NOT_UPLOADED, exception.codeAndMessage) },
-            { assertEquals(listOf(previous.fileId), findImageRows().map { it["file_id"] }) }
+            { assertEquals(listOf(previous.fileId), images.map { it.fileId }) }
         )
     }
 
@@ -208,10 +280,14 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
         val previous = issueAndPutUpload()
         updateProfileImage(fileId = previous.fileId)
         val notePhoto = issueAndPutUpload()
-        insertImage(
-            imageType = NOTE.name,
+        val command = ImageAttachCommand(
+            imageType = NOTE,
             targetSeq = USER_SEQ,
-            fileId = notePhoto.fileId
+            fileIds = listOf(notePhoto.fileId)
+        )
+        imageCommandService.attachImages(
+            userSeq = USER_SEQ,
+            command = command
         )
 
         val exception = assertThrows<ImageTypeException> { updateProfileImage(fileId = notePhoto.fileId) }
@@ -227,15 +303,23 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "사용자 번호와 같은 번호의 쪽지 사진은 프로필 사진을 삭제해도 유지된다.")
     fun sameTargetSeqNotePhotoKeepTest() {
         val notePhoto = issueAndPutUpload()
-        insertImage(
-            imageType = NOTE.name,
+        val command = ImageAttachCommand(
+            imageType = NOTE,
             targetSeq = USER_SEQ,
-            fileId = notePhoto.fileId
+            fileIds = listOf(notePhoto.fileId)
+        )
+        imageCommandService.attachImages(
+            userSeq = USER_SEQ,
+            command = command
         )
 
         userCommandService.deleteProfileImage(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
-        assertEquals(listOf(notePhoto.fileId), findImageRows().map { it["file_id"] })
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = NOTE,
+            targetSeq = USER_SEQ
+        )
+        assertEquals(listOf(notePhoto.fileId), images.map { it.fileId })
     }
 
     @Test
@@ -245,10 +329,19 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
 
         val results = ConcurrencyExecutor.run(tasks = uploads.map { { updateProfileImage(fileId = it.fileId) } })
 
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = USER_PROFILE,
+            targetSeq = USER_SEQ
+        )
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = 10
+        )
         assertAll(
             { assertTrue(results.all { it.isSuccess }) },
-            { assertEquals(1, findImageRows().size) },
-            { assertEquals(1, findAttachedByFileId().values.count { it == true }) }
+            { assertEquals(1, images.size) },
+            { assertEquals(uploads.size - 1, unattachedImageUploadSeqs.size) }
         )
     }
 
@@ -275,9 +368,13 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
             }
         )
 
+        val imagesByUserSeq = imageQueryService.findImagesByImageTypeAndTargetSeqs(
+            imageType = USER_PROFILE,
+            targetSeqs = userSeqs
+        )
         assertAll(
             { assertTrue(results.all { it.isSuccess }) },
-            { assertEquals(uploads.values.map { it.fileId }, findImageRows().map { it["file_id"] }) }
+            { assertEquals(uploads.mapValues { listOf(it.value.fileId) }, imagesByUserSeq.mapValues { (_, images) -> images.map { it.fileId } }) }
         )
     }
 
@@ -289,9 +386,18 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = USER_PROFILE,
+            targetSeq = USER_SEQ
+        )
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = 10
+        )
         assertAll(
-            { assertEquals(listOf(upload.fileId), findImageRows().map { it["file_id"] }) },
-            { assertEquals(mapOf(upload.fileId to true), findAttachedByFileId()) }
+            { assertEquals(listOf(upload.fileId), images.map { it.fileId }) },
+            { assertTrue(unattachedImageUploadSeqs.isEmpty()) }
         )
     }
 
@@ -299,23 +405,21 @@ internal class UserProfileImageFacadeIntegrationTest : DatabaseTestBase() {
         fileId: String,
         userSeq: Long = USER_SEQ
     ) {
+        val command = ProfileImageUpdateCommand(fileId = fileId)
         userProfileImageFacade.updateProfileImage(
             tlUser = createThanksLetterUser(userSeq = userSeq),
-            command = ProfileImageUpdateCommand(fileId = fileId)
+            command = command
         )
     }
 
-    private fun findAttachedByFileId(): Map<Any?, Any?> {
-        return findImageUploadRows().associate { it["file_id"] to it["attached"] }
-    }
-
     private fun issueUpload(userSeq: Long): ProfileImageUploadDto {
+        val command = ProfileImageUploadCommand(
+            contentType = CONTENT_TYPE,
+            fileSize = PHOTO_BYTES.size.toLong()
+        )
         return userProfileImageFacade.issueProfileImageUpload(
             tlUser = createThanksLetterUser(userSeq = userSeq),
-            command = ProfileImageUploadCommand(
-                contentType = CONTENT_TYPE,
-                fileSize = PHOTO_BYTES.size.toLong()
-            ),
+            command = command,
             issuedAt = ISSUED_AT
         )
     }

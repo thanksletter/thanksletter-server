@@ -92,25 +92,25 @@ class NoteCommandService(
                 targetSeq = it
             )
         }
+        val imageAttachCommand = ImageAttachCommand(
+            imageType = NOTE,
+            targetSeq = noteSeq,
+            fileIds = command.fileIds
+        )
         imageCommandService.attachImages(
             userSeq = senderUserSeq,
-            command = ImageAttachCommand(
-                imageType = NOTE,
-                targetSeq = noteSeq,
-                fileIds = command.fileIds
-            )
+            command = imageAttachCommand
         )
         command.draftId?.let {
             noteDraftCommandRepository.deleteByUserSeqAndDraftId(userSeq = senderUserSeq, draftId = it)
         }
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = recipientUserSeq,
-                type = NOTE_RECEIVED,
-                actorUserSeq = senderUserSeq,
-                targetId = noteSeq.toString()
-            )
+        val notificationCreateCommand = NotificationCreateCommand(
+            userSeq = recipientUserSeq,
+            type = NOTE_RECEIVED,
+            actorUserSeq = senderUserSeq,
+            targetId = noteSeq.toString()
         )
+        notificationCommandService.createNotification(command = notificationCreateCommand)
         return noteSeq
     }
 
@@ -357,13 +357,14 @@ class NoteCommandService(
             imageType = NOTE_DRAFT,
             targetSeq = noteDraftSeq
         )
+        val imageAttachCommand = ImageAttachCommand(
+            imageType = NOTE_DRAFT,
+            targetSeq = noteDraftSeq,
+            fileIds = command.fileIds
+        )
         imageCommandService.attachImages(
             userSeq = tlUser.userSeq,
-            command = ImageAttachCommand(
-                imageType = NOTE_DRAFT,
-                targetSeq = noteDraftSeq,
-                fileIds = command.fileIds
-            )
+            command = imageAttachCommand
         )
     }
 
