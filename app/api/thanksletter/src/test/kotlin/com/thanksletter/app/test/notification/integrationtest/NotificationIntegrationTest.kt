@@ -617,7 +617,7 @@ internal class NotificationIntegrationTest : DatabaseTestBase() {
         anonymous: Boolean
     ) {
         val command = RollingPaperSharedPostItCreateCommand(
-            shareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken,
+            shareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken,
             anonymous = anonymous,
             authorName = null,
             content = "고마워",

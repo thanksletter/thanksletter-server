@@ -106,7 +106,7 @@ class RollingPaperCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperUpdateCommand
     ) {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = command.rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -125,7 +125,7 @@ class RollingPaperCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperLinkStatusUpdateCommand
     ) {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = command.rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -144,7 +144,7 @@ class RollingPaperCommandService(
         tlUser: ThanksLetterUser,
         rollingPaperId: String
     ): String {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = rollingPaperId)
         if (rollingPaper.deleted) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
@@ -168,7 +168,7 @@ class RollingPaperCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperDeleteCommand
     ) {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = command.rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -197,7 +197,7 @@ class RollingPaperCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperRestoreCommand
     ) {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityIncludingDeletedByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperIncludingDeletedByRollingPaperId(rollingPaperId = command.rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -226,7 +226,7 @@ class RollingPaperCommandService(
         rollingPaperId: String,
         command: RollingPaperJoinCommand
     ): String {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByShareToken(shareToken = command.shareToken)
         if (rollingPaper.rollingPaperId != rollingPaperId || !rollingPaper.isGroup()) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
@@ -288,7 +288,7 @@ class RollingPaperCommandService(
         tlUser: ThanksLetterUser,
         rollingPaperId: String
     ) {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
@@ -321,7 +321,7 @@ class RollingPaperCommandService(
         rollingPaperId: String,
         memberUserSeq: Long
     ) {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         validator.validateOwner(
             rollingPaper = rollingPaper,
             tlUser = tlUser,

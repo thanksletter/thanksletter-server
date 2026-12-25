@@ -274,7 +274,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val postItCreateCommand = RollingPaperSharedPostItCreateCommand(
             shareToken = rollingPaper.shareToken,
             anonymous = false,
@@ -383,7 +383,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val postItCreateCommand = RollingPaperSharedPostItCreateCommand(
             shareToken = rollingPaper.shareToken,
             anonymous = false,
@@ -413,7 +413,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
-        val groupRollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId)
+        val groupRollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = groupRollingPaperId)
         val hiddenPostIt = RollingPaperPostItJpaEntity(
             postItId = "postit0001",
             rollingPaperSeq = rollingPaper.seq!!,
@@ -508,7 +508,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val joinedRollingPaperId = rollingPaperCommandService.createRollingPaper(command = joinedRollingPaperCreateCommand)
-        val joinedRollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = joinedRollingPaperId)
+        val joinedRollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = joinedRollingPaperId)
         val rollingPaperJoinCommand = RollingPaperJoinCommand(
             shareToken = joinedRollingPaper.shareToken,
             password = null,
@@ -841,7 +841,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             password = null
         )
         val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         val postItCreateCommand = RollingPaperSharedPostItCreateCommand(
             shareToken = rollingPaper.shareToken,
             anonymous = true,

@@ -67,7 +67,7 @@ class RollingPaperPostItCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItCreateCommand
     ): String {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = command.rollingPaperId)
         validator.validatePostItWriter(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -91,7 +91,7 @@ class RollingPaperPostItCommandService(
         rollingPaperId: String,
         command: RollingPaperSharedPostItCreateCommand
     ): String {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByShareToken(shareToken = command.shareToken)
         if (rollingPaper.rollingPaperId != rollingPaperId) {
             throw RollingPaperTypeException.from(codeAndMessage = ROLLING_PAPER_NOT_FOUND)
         }
@@ -112,13 +112,12 @@ class RollingPaperPostItCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItUpdateCommand
     ) {
-        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
-        if (postItEntity.deleted || postItEntity.isHidden()) {
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = command.postItId)
+        if (postIt.deleted || postIt.isHidden()) {
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
         }
-        val postIt = postItEntity.toEntity()
         val rollingPaper = rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
-        if (!postIt.isEditableBy(userSeq = tlUser.userSeq)) {
+        if (!postIt.toEntity().isEditableBy(userSeq = tlUser.userSeq)) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
                 detailMessage = "포스트잇을 수정할 권한이 없습니다."
@@ -129,7 +128,7 @@ class RollingPaperPostItCommandService(
             tlUser = tlUser,
             detailMessage = "포스트잇을 수정할 권한이 없습니다."
         )
-        postItEntity.updateContent(
+        postIt.updateContent(
             content = command.content,
             colorCode = command.colorCode,
             displayStyle = command.displayStyle,
@@ -149,13 +148,12 @@ class RollingPaperPostItCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItLayoutUpdateCommand
     ) {
-        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
-        if (postItEntity.deleted || postItEntity.isHidden()) {
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = command.postItId)
+        if (postIt.deleted || postIt.isHidden()) {
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
         }
-        val postIt = postItEntity.toEntity()
         val rollingPaper = rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
-        val movable = postIt.isMovableBy(
+        val movable = postIt.toEntity().isMovableBy(
             userSeq = tlUser.userSeq,
             rollingPaper = rollingPaper
         )
@@ -170,7 +168,7 @@ class RollingPaperPostItCommandService(
             tlUser = tlUser,
             detailMessage = "포스트잇 배치를 변경할 권한이 없습니다."
         )
-        postItEntity.updateLayout(
+        postIt.updateLayout(
             positionX = command.positionX,
             positionY = command.positionY,
             rotation = command.rotation
@@ -187,10 +185,9 @@ class RollingPaperPostItCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItDeleteCommand
     ) {
-        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
-        val postIt = postItEntity.toEntity()
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = command.postItId)
         val rollingPaper = rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
-        val deletable = postIt.isDeletableBy(
+        val deletable = postIt.toEntity().isDeletableBy(
             userSeq = tlUser.userSeq,
             rollingPaper = rollingPaper
         )
@@ -203,7 +200,7 @@ class RollingPaperPostItCommandService(
         if (postIt.deleted) {
             return
         }
-        postItEntity.delete(
+        postIt.delete(
             deleterUserSeq = tlUser.userSeq,
             deletedAt = command.deletedAt
         )
@@ -219,10 +216,9 @@ class RollingPaperPostItCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItRestoreCommand
     ) {
-        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
-        val postIt = postItEntity.toEntity()
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = command.postItId)
         val rollingPaper = rollingPaperPostItQueryService.findRollingPaperBySeq(rollingPaperSeq = postIt.rollingPaperSeq)
-        val deletable = postIt.isDeletableBy(
+        val deletable = postIt.toEntity().isDeletableBy(
             userSeq = tlUser.userSeq,
             rollingPaper = rollingPaper
         )
@@ -240,16 +236,17 @@ class RollingPaperPostItCommandService(
         if (!postIt.deleted) {
             return
         }
-        if (!postIt.isDeletedBy(userSeq = tlUser.userSeq)) {
+        val deletedPostIt = postIt.toEntity()
+        if (!deletedPostIt.isDeletedBy(userSeq = tlUser.userSeq)) {
             throw CommonException.of(
                 codeAndMessage = FORBIDDEN,
                 detailMessage = "포스트잇을 복구할 권한이 없습니다."
             )
         }
-        if (!postIt.isRestorableAt(restoredAt = command.restoredAt)) {
+        if (!deletedPostIt.isRestorableAt(restoredAt = command.restoredAt)) {
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_RESTORE_EXPIRED)
         }
-        postItEntity.restore()
+        postIt.restore()
     }
 
     @Transactional
@@ -262,17 +259,17 @@ class RollingPaperPostItCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItReportCommand
     ) {
-        val postItEntity = rollingPaperPostItQueryService.findPostItEntityByPostItId(postItId = command.postItId)
-        if (postItEntity.deleted || postItEntity.isHidden()) {
+        val postIt = rollingPaperPostItQueryService.findPostItByPostItId(postItId = command.postItId)
+        if (postIt.deleted || postIt.isHidden()) {
             throw RollingPaperTypeException.from(codeAndMessage = POST_IT_NOT_FOUND)
         }
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperSeq(rollingPaperSeq = postItEntity.rollingPaperSeq)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperSeq(rollingPaperSeq = postIt.rollingPaperSeq)
         validator.validateParticipant(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
             detailMessage = "포스트잇을 신고할 권한이 없습니다."
         )
-        val postItSeq = postItEntity.seq!!
+        val postItSeq = postIt.seq!!
         val reported = rollingPaperPostItReportQueryRepository.existsByRollingPaperPostItSeqAndReporterUserSeq(
             rollingPaperPostItSeq = postItSeq,
             reporterUserSeq = tlUser.userSeq

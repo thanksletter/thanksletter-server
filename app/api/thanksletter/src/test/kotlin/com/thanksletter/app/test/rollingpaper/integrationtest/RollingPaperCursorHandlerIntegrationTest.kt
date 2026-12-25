@@ -134,7 +134,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
         )
         rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
         rollingPaperJoinCommand = RollingPaperJoinCommand(
-            shareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId).shareToken,
+            shareToken = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId).shareToken,
             password = null,
             joinedAt = JOINED_AT
         )

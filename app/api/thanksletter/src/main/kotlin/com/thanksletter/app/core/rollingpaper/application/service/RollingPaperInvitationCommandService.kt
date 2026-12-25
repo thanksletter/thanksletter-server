@@ -57,7 +57,7 @@ class RollingPaperInvitationCommandService(
         tlUser: ThanksLetterUser,
         command: RollingPaperInvitationCreateCommand
     ): Long {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = command.rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = command.rollingPaperId)
         validator.validateMember(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
@@ -214,7 +214,7 @@ class RollingPaperInvitationCommandService(
         rollingPaperId: String,
         inviteeUserSeq: Long
     ) {
-        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperByRollingPaperId(rollingPaperId = rollingPaperId)
         validator.validateMember(
             rollingPaper = rollingPaper,
             tlUser = tlUser,
