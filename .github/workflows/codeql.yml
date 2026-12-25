@@ -4,11 +4,9 @@ on:
   pull_request:
     branches:
       - dev
-      - main
   push:
     branches:
       - dev
-      - main
   schedule:
     - cron: "0 18 * * 0"
 
