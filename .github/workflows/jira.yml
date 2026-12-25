@@ -8,79 +8,12 @@ on:
       - dev
       - main
 
-permissions: {}
+permissions:
+  pull-requests: read
 
 jobs:
-  complete:
-    if: ${{ github.event.pull_request.merged == true }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Link PR and complete ticket
-        env:
-          JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
-          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
-          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: |
-          if [ -z "$JIRA_BASE_URL" ] || [ -z "$JIRA_EMAIL" ] || [ -z "$JIRA_API_TOKEN" ]; then
-            echo "::error::Jira 연동 설정이 존재하지 않습니다."
-            exit 1
-          fi
-
-          jira() {
-            curl --fail --silent --show-error \
-              --max-time 10 \
-              --user "$JIRA_EMAIL:$JIRA_API_TOKEN" \
-              --header 'Content-Type: application/json' \
-              "$@"
-          }
-
-          tickets=$(printf '%s\n%s\n' "$PR_TITLE" "$PR_BRANCH" \
-            | grep -oiE 'thsltr-[0-9]+' \
-            | tr '[:lower:]' '[:upper:]' \
-            | sort -u || true)
-          if [ -z "$tickets" ]; then
-            echo "::warning::PR에서 티켓 번호를 찾지 못했습니다."
-            exit 0
-          fi
-
-          failed=0
-          for ticket in $tickets; do
-            issue_url="$JIRA_BASE_URL/rest/api/3/issue/$ticket"
-
-            level=$(jira "$issue_url?fields=issuetype" | jq -r '.fields.issuetype.hierarchyLevel // empty' || true)
-            if [ -z "$level" ]; then
-              echo "::error::$ticket 티켓을 조회하지 못했습니다."
-              failed=1
-              continue
-            fi
-            if [ "$level" -gt 0 ]; then
-              echo "::warning::$ticket 티켓은 에픽이므로 변경하지 않습니다."
-              continue
-            fi
-
-            link=$(jq -n --arg url "$PR_URL" --arg title "$PR_TITLE" \
-              '{globalId: $url, object: {url: $url, title: $title}}')
-            if ! jira --request POST --data "$link" "$issue_url/remotelink" > /dev/null; then
-              echo "::error::$ticket 티켓에 PR 링크를 추가하지 못했습니다."
-              failed=1
-            fi
-
-            transition=$(jira "$issue_url/transitions" \
-              | jq -r 'first(.transitions[] | select(.to.name == "완료") | .id) // empty' || true)
-            if [ -z "$transition" ]; then
-              echo "::error::$ticket 티켓을 완료로 변경할 수 없습니다."
-              failed=1
-              continue
-            fi
-            if jira --request POST --data "{\"transition\":{\"id\":\"$transition\"}}" "$issue_url/transitions"; then
-              echo "$ticket 티켓을 완료로 변경했습니다."
-            else
-              echo "::error::$ticket 티켓을 완료로 변경하지 못했습니다."
-              failed=1
-            fi
-          done
-          exit "$failed"
+  jira:
+    uses: thanksletter/.github/.github/workflows/complete-jira-ticket.yml@main
+    secrets:
+      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
