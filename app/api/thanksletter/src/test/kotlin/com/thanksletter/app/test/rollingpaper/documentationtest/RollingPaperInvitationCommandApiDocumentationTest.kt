@@ -2,6 +2,7 @@ package com.thanksletter.app.test.rollingpaper.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ALREADY_ROLLING_PAPER_MEMBER
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_HANDLED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_INVITATION_ALREADY_SENT
@@ -47,11 +48,14 @@ internal class RollingPaperInvitationCommandApiDocumentationTest : Documentation
     @Autowired
     private lateinit var rollingPaperFacade: RollingPaperFacade
 
+    @Autowired
+    private lateinit var rollingPaperInvitationCommandService: RollingPaperInvitationCommandUseCase
+
     @Test
     @DisplayName(value = "롤링 페이퍼 그룹 초대에 성공하면 201 응답을 받는다.")
     fun rollingPaperInvitationCreatedDocumentationTest() {
         every {
-            rollingPaperFacade.createRollingPaperInvitation(
+            rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = any(),
                 command = any()
             )
@@ -70,7 +74,7 @@ internal class RollingPaperInvitationCommandApiDocumentationTest : Documentation
     @DisplayName(value = "친구가 아닌 사용자를 초대하면 403 응답을 받는다.")
     fun nonFriendRollingPaperInvitationForbiddenDocumentationTest() {
         every {
-            rollingPaperFacade.createRollingPaperInvitation(
+            rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = any(),
                 command = any()
             )
@@ -92,7 +96,7 @@ internal class RollingPaperInvitationCommandApiDocumentationTest : Documentation
     @DisplayName(value = "존재하지 않는 롤링 페이퍼에서 초대하면 404 응답을 받는다.")
     fun missingRollingPaperInvitationNotFoundDocumentationTest() {
         every {
-            rollingPaperFacade.createRollingPaperInvitation(
+            rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = any(),
                 command = any()
             )
@@ -111,7 +115,7 @@ internal class RollingPaperInvitationCommandApiDocumentationTest : Documentation
     @DisplayName(value = "이미 멤버인 친구를 초대하면 409 응답을 받는다.")
     fun alreadyMemberRollingPaperInvitationConflictDocumentationTest() {
         every {
-            rollingPaperFacade.createRollingPaperInvitation(
+            rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = any(),
                 command = any()
             )
@@ -130,7 +134,7 @@ internal class RollingPaperInvitationCommandApiDocumentationTest : Documentation
     @DisplayName(value = "대기 중인 초대가 있는 친구를 초대하면 409 응답을 받는다.")
     fun pendingRollingPaperInvitationConflictDocumentationTest() {
         every {
-            rollingPaperFacade.createRollingPaperInvitation(
+            rollingPaperInvitationCommandService.createRollingPaperInvitation(
                 tlUser = any(),
                 command = any()
             )
@@ -275,7 +279,7 @@ internal class RollingPaperInvitationCommandApiDocumentationTest : Documentation
     @DisplayName(value = "롤링 페이퍼 그룹 초대 취소에 성공하면 204 응답을 받는다.")
     fun rollingPaperInvitationCancelNoContentDocumentationTest() {
         every {
-            rollingPaperFacade.cancelRollingPaperInvitation(
+            rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
                 tlUser = any(),
                 rollingPaperId = ROLLING_PAPER_ID,
                 inviteeUserSeq = INVITEE_USER_SEQ
@@ -291,7 +295,7 @@ internal class RollingPaperInvitationCommandApiDocumentationTest : Documentation
     @DisplayName(value = "초대를 보낸 멤버나 함께 쓰기를 만든 사람이 아닌 사용자가 초대를 취소하면 403 응답을 받는다.")
     fun rollingPaperInvitationCancelForbiddenDocumentationTest() {
         every {
-            rollingPaperFacade.cancelRollingPaperInvitation(
+            rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
                 tlUser = any(),
                 rollingPaperId = ROLLING_PAPER_ID,
                 inviteeUserSeq = INVITEE_USER_SEQ
@@ -310,7 +314,7 @@ internal class RollingPaperInvitationCommandApiDocumentationTest : Documentation
     @DisplayName(value = "존재하지 않는 초대를 취소하면 404 응답을 받는다.")
     fun rollingPaperInvitationCancelNotFoundDocumentationTest() {
         every {
-            rollingPaperFacade.cancelRollingPaperInvitation(
+            rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
                 tlUser = any(),
                 rollingPaperId = ROLLING_PAPER_ID,
                 inviteeUserSeq = INVITEE_USER_SEQ
@@ -326,7 +330,7 @@ internal class RollingPaperInvitationCommandApiDocumentationTest : Documentation
     @DisplayName(value = "이미 처리한 초대를 취소하면 409 응답을 받는다.")
     fun rollingPaperInvitationCancelConflictDocumentationTest() {
         every {
-            rollingPaperFacade.cancelRollingPaperInvitation(
+            rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
                 tlUser = any(),
                 rollingPaperId = ROLLING_PAPER_ID,
                 inviteeUserSeq = INVITEE_USER_SEQ

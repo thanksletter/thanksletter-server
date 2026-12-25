@@ -69,6 +69,10 @@ class RollingPaperCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-create",
+        keys = ["userSeq"]
+    )
     override fun createRollingPaper(command: RollingPaperCreateCommand): String {
         if (command.paperType == PERSONAL && rollingPaperQueryRepository.findActivePersonalByUserSeq(userSeq = command.userSeq) != null) {
             throw RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_ALREADY_EXISTS)

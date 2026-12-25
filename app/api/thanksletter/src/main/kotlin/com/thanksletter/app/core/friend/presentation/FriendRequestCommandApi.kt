@@ -1,5 +1,6 @@
 package com.thanksletter.app.core.friend.presentation
 
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.request.FriendRequestCreateRequest
 import com.thanksletter.app.core.friend.presentation.response.FriendRequestCreateResponse
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping(path = ["/api/friends"])
 class FriendRequestCommandApi(
     private val friendFacade: FriendFacade,
+    private val friendRequestCommandService: FriendRequestCommandUseCase,
     private val validator: FriendClientValidator
 ) {
 
@@ -31,7 +33,7 @@ class FriendRequestCommandApi(
             request = request,
             requestedAt = Instant.now()
         )
-        val result = friendFacade.createFriendRequest(
+        val result = friendRequestCommandService.createFriendRequest(
             tlUser = thanksLetterUser,
             command = command
         )

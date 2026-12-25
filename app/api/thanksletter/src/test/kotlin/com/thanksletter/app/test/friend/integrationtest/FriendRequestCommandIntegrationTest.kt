@@ -750,7 +750,7 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
                     )
                 },
                 {
-                    friendFacade.createFriendRequest(
+                    friendRequestCommandService.createFriendRequest(
                         tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
                         command = secondFriendRequestCreateCommand
                     )
@@ -780,13 +780,13 @@ internal class FriendRequestCommandIntegrationTest : DatabaseTestBase() {
         val results = ConcurrencyExecutor.run(
             tasks = listOf(
                 {
-                    friendFacade.createFriendRequest(
+                    friendRequestCommandService.createFriendRequest(
                         tlUser = createThanksLetterUser(userSeq = REQUESTER_USER_SEQ),
                         command = firstFriendRequestCreateCommand
                     )
                 },
                 {
-                    friendFacade.createFriendRequest(
+                    friendRequestCommandService.createFriendRequest(
                         tlUser = createThanksLetterUser(userSeq = RECEIVER_USER_SEQ),
                         command = secondFriendRequestCreateCommand
                     )

@@ -45,6 +45,11 @@ class FriendRequestCommandService(
 ) : FriendRequestCommandUseCase {
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["userSeq", "receiverUserSeq"],
+        sorted = true
+    )
     override fun createFriendRequest(
         tlUser: ThanksLetterUser,
         command: FriendRequestCreateCommand

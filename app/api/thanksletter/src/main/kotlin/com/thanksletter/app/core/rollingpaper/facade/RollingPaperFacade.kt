@@ -5,10 +5,7 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUse
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperInvitationCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperJoinCommand
-import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperShareFriendDto
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperShareLinkDto
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperSharedPostItCreateCommand
@@ -28,14 +25,6 @@ class RollingPaperFacade(
     private val friendRequestCommandService: FriendRequestCommandUseCase,
     private val shortUrlCommandService: ShortUrlCommandUseCase
 ) {
-
-    @DistributedLock(
-        name = "rolling-paper-create",
-        keys = ["userSeq"]
-    )
-    fun createRollingPaper(command: RollingPaperCreateCommand): String {
-        return rollingPaperCommandService.createRollingPaper(command = command)
-    }
 
     fun issueRollingPaperShareLink(
         tlUser: ThanksLetterUser,
@@ -57,20 +46,6 @@ class RollingPaperFacade(
             rollingPaperId = rollingPaperId
         )
         return createShareLink(shareToken = shareToken)
-    }
-
-    @DistributedLock(
-        name = "rolling-paper-post-it-create",
-        keys = ["userSeq", "rollingPaperId"]
-    )
-    fun createRollingPaperPostIt(
-        tlUser: ThanksLetterUser,
-        command: RollingPaperPostItCreateCommand
-    ): String {
-        return rollingPaperPostItCommandService.createRollingPaperPostIt(
-            tlUser = tlUser,
-            command = command
-        )
     }
 
     @DistributedLock(
@@ -111,16 +86,6 @@ class RollingPaperFacade(
         )
     }
 
-    fun createRollingPaperInvitation(
-        tlUser: ThanksLetterUser,
-        command: RollingPaperInvitationCreateCommand
-    ): Long {
-        return rollingPaperInvitationCommandService.createRollingPaperInvitation(
-            tlUser = tlUser,
-            command = command
-        )
-    }
-
     fun joinRollingPaperByShareToken(
         tlUser: ThanksLetterUser,
         command: RollingPaperJoinCommand
@@ -154,18 +119,6 @@ class RollingPaperFacade(
             tlUser = tlUser,
             rollingPaperId = rollingPaperId,
             invitationSeq = invitationSeq
-        )
-    }
-
-    fun cancelRollingPaperInvitation(
-        tlUser: ThanksLetterUser,
-        rollingPaperId: String,
-        inviteeUserSeq: Long
-    ) {
-        rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
-            tlUser = tlUser,
-            rollingPaperId = rollingPaperId,
-            inviteeUserSeq = inviteeUserSeq
         )
     }
 

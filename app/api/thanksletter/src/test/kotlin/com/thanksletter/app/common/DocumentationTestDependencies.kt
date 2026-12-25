@@ -2,8 +2,10 @@ package com.thanksletter.app.common
 
 import com.ninjasquad.springmockk.MockkBean
 import com.thanksletter.app.common.configuration.web.SecurityConfiguration
+import com.thanksletter.app.core.friend.application.FriendCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendInvitationQueryUseCase
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
 import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.FriendClientValidator
@@ -22,6 +24,7 @@ import com.thanksletter.app.core.notification.application.NotificationCommandUse
 import com.thanksletter.app.core.notification.application.NotificationQueryUseCase
 import com.thanksletter.app.core.notification.presentation.NotificationClientValidator
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
@@ -31,12 +34,12 @@ import com.thanksletter.app.core.shorturl.application.ShortUrlQueryUseCase
 import com.thanksletter.app.core.shorturl.presentation.ShortUrlClientValidator
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
+import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
 import com.thanksletter.app.core.user.application.UserBlockQueryUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.app.core.user.facade.LoginUserFacade
-import com.thanksletter.app.core.user.facade.UserBlockFacade
 import com.thanksletter.app.core.user.facade.UserProfileImageFacade
 import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
@@ -60,9 +63,11 @@ import org.springframework.context.annotation.Import
 )
 @MockkBean(
     classes = [
+        FriendCommandUseCase::class,
         FriendFacade::class,
         FriendInvitationQueryUseCase::class,
         FriendQueryUseCase::class,
+        FriendRequestCommandUseCase::class,
         FriendRequestQueryUseCase::class,
         GuestNoteFacade::class,
         GuestNoteCommandUseCase::class,
@@ -78,13 +83,14 @@ import org.springframework.context.annotation.Import
         NotificationQueryUseCase::class,
         RollingPaperCommandUseCase::class,
         RollingPaperFacade::class,
+        RollingPaperInvitationCommandUseCase::class,
         RollingPaperInvitationQueryUseCase::class,
         RollingPaperPostItCommandUseCase::class,
         RollingPaperQueryUseCase::class,
         ShortUrlQueryUseCase::class,
         TokenCommandUseCase::class,
         TokenQueryUseCase::class,
-        UserBlockFacade::class,
+        UserBlockCommandUseCase::class,
         UserBlockQueryUseCase::class,
         UserCommandUseCase::class,
         UserProfileImageFacade::class,

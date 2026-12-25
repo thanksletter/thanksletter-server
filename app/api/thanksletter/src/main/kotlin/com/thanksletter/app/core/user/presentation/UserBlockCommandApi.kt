@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.user.presentation
 
-import com.thanksletter.app.core.user.facade.UserBlockFacade
+import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
 import com.thanksletter.app.core.user.presentation.request.UserBlockCreateRequest
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
 import com.thanksletter.modules.api.response.ApiResponse
@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping(path = ["/api/users/blocks"])
 class UserBlockCommandApi(
-    private val userBlockFacade: UserBlockFacade,
+    private val userBlockCommandService: UserBlockCommandUseCase,
     private val validator: UserClientValidator
 ) {
 
@@ -26,7 +26,7 @@ class UserBlockCommandApi(
         @RequestBody request: UserBlockCreateRequest
     ): ApiResponse<Unit> {
         val command = validator.validateUserBlockCreateRequest(request = request)
-        userBlockFacade.blockUser(
+        userBlockCommandService.blockUser(
             tlUser = thanksLetterUser,
             command = command
         )
@@ -39,7 +39,7 @@ class UserBlockCommandApi(
         @PathVariable(name = "blockedUserSeq") blockedUserSeq: Long
     ): ApiResponse<Unit> {
         validator.validateBlockedUserSeq(blockedUserSeq = blockedUserSeq)
-        userBlockFacade.unblockUserByBlockedUserSeq(
+        userBlockCommandService.unblockUserByBlockedUserSeq(
             tlUser = thanksLetterUser,
             blockedUserSeq = blockedUserSeq
         )

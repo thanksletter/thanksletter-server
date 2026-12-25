@@ -670,7 +670,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         )
         val receivedBeforeCancel = findReceivedInvitationSeqs()
 
-        rollingPaperFacade.cancelRollingPaperInvitation(
+        rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
             rollingPaperId = rollingPaperId,
             inviteeUserSeq = FRIEND_USER_SEQ
@@ -692,7 +692,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
             command = invitationCreateCommand
         )
 
-        rollingPaperFacade.cancelRollingPaperInvitation(
+        rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
             rollingPaperId = rollingPaperId,
             inviteeUserSeq = FRIEND_USER_SEQ
@@ -717,7 +717,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         )
 
         val exception = assertThrows<CommonException> {
-            rollingPaperFacade.cancelRollingPaperInvitation(
+            rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = ANOTHER_MEMBER_USER_SEQ),
                 rollingPaperId = rollingPaperId,
                 inviteeUserSeq = FRIEND_USER_SEQ
@@ -740,7 +740,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         )
 
         val exception = assertThrows<CommonException> {
-            rollingPaperFacade.cancelRollingPaperInvitation(
+            rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
                 rollingPaperId = rollingPaperId,
                 inviteeUserSeq = FRIEND_USER_SEQ
@@ -757,7 +757,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
     @DisplayName(value = "없는 초대를 취소하면 RollingPaperTypeException이 발생한다.")
     fun notFoundInvitationCancelTest() {
         val exception = assertThrows<RollingPaperTypeException> {
-            rollingPaperFacade.cancelRollingPaperInvitation(
+            rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
                 rollingPaperId = rollingPaperId,
                 inviteeUserSeq = MISSING_INVITEE_USER_SEQ
@@ -782,7 +782,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
         )
 
         val exception = assertThrows<RollingPaperTypeException> {
-            rollingPaperFacade.cancelRollingPaperInvitation(
+            rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
                 tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
                 rollingPaperId = rollingPaperId,
                 inviteeUserSeq = FRIEND_USER_SEQ
@@ -803,7 +803,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
             command = invitationCreateCommand
         )
-        rollingPaperFacade.cancelRollingPaperInvitation(
+        rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
             tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
             rollingPaperId = rollingPaperId,
             inviteeUserSeq = FRIEND_USER_SEQ
@@ -840,7 +840,7 @@ internal class RollingPaperInvitationCommandIntegrationTest : DatabaseTestBase()
                     )
                 },
                 {
-                    rollingPaperFacade.cancelRollingPaperInvitation(
+                    rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
                         tlUser = createThanksLetterUser(userSeq = MEMBER_USER_SEQ),
                         rollingPaperId = rollingPaperId,
                         inviteeUserSeq = FRIEND_USER_SEQ
