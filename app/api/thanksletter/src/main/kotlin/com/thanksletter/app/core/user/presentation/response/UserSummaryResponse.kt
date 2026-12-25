@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.user.presentation.response
 
-import com.thanksletter.app.core.user.application.dto.UserSummaryDto
+import com.thanksletter.app.core.user.application.dto.query.UserSummaryDto
 
 class UserSummaryResponse(
     val userSeq: Long,

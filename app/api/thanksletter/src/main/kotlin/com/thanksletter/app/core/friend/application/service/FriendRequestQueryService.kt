@@ -25,6 +25,17 @@ class FriendRequestQueryService(
     }
 
     @Transactional(readOnly = true)
+    override fun findFriendRequestByRequesterUserSeqAndReceiverUserSeq(
+        requesterUserSeq: Long,
+        receiverUserSeq: Long
+    ): FriendRequestJpaEntity? {
+        return friendRequestQueryRepository.findByRequesterUserSeqAndReceiverUserSeq(
+            requesterUserSeq = requesterUserSeq,
+            receiverUserSeq = receiverUserSeq
+        )
+    }
+
+    @Transactional(readOnly = true)
     override fun findReceivedFriendRequestSummariesByCursor(
         tlUser: ThanksLetterUser,
         cursor: Cursor

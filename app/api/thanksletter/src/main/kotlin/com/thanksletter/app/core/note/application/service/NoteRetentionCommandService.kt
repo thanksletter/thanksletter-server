@@ -4,7 +4,6 @@ import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.note.application.NoteRetentionCommandUseCase
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
-import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.note.repository.NoteCommandRepository
 import com.thanksletter.storage.rdb.core.note.repository.NoteDraftCommandRepository
 import com.thanksletter.storage.rdb.core.note.repository.NoteDraftQueryRepository
@@ -27,11 +26,6 @@ class NoteRetentionCommandService(
 ) : NoteRetentionCommandUseCase {
 
     @Transactional(isolation = READ_COMMITTED)
-    @DistributedLock(
-        name = "note-retention",
-        keys = ["'trash'"],
-        leaseTime = 60
-    )
     override fun deleteExpiredTrashNotes(
         trashedBefore: Instant,
         deletedAt: Instant,
@@ -52,11 +46,6 @@ class NoteRetentionCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
-    @DistributedLock(
-        name = "note-retention",
-        keys = ["'sent-trash'"],
-        leaseTime = 60
-    )
     override fun deleteExpiredSentTrashNotes(
         trashedBefore: Instant,
         deletedAt: Instant,
@@ -77,11 +66,6 @@ class NoteRetentionCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
-    @DistributedLock(
-        name = "note-retention",
-        keys = ["'draft'"],
-        leaseTime = 60
-    )
     override fun deleteExpiredNoteDrafts(
         savedBefore: Instant,
         size: Int
@@ -108,11 +92,6 @@ class NoteRetentionCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
-    @DistributedLock(
-        name = "note-retention",
-        keys = ["'sent'"],
-        leaseTime = 60
-    )
     override fun deleteExpiredSentNotes(
         sentBefore: Instant,
         size: Int

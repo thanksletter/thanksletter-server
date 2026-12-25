@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.friend.presentation.response
 
-import com.thanksletter.app.core.friend.application.dto.FriendInvitationDto
+import com.thanksletter.app.core.friend.application.dto.command.FriendInvitationDto
 
 class FriendInvitationResponse(
     val token: String,

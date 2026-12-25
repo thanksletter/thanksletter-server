@@ -10,6 +10,7 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDE
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.storage.rdb.core.friend.entity.FriendJpaEntity
 import com.thanksletter.storage.rdb.core.friend.repository.FriendQueryRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -68,6 +69,17 @@ class FriendQueryService(
                 memo = null
             )
         }
+    }
+
+    @Transactional(readOnly = true)
+    override fun findFriendBySourceAndTarget(
+        source: Long,
+        target: Long
+    ): FriendJpaEntity? {
+        return friendQueryRepository.findBySourceAndTarget(
+            source = source,
+            target = target
+        )
     }
 
     @Transactional(readOnly = true)

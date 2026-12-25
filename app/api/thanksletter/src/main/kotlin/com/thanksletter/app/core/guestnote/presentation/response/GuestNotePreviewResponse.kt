@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.guestnote.presentation.response
 
-import com.thanksletter.app.core.guestnote.application.dto.GuestNotePreviewDto
+import com.thanksletter.app.core.guestnote.application.dto.query.GuestNotePreviewDto
 
 class GuestNotePreviewResponse(
     val senderNickname: String?,

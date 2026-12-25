@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.inquiry.presentation.response
 
-import com.thanksletter.app.core.inquiry.application.dto.InquiryPhotoUploadDto
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUploadDto
 import java.time.Instant
 
 class InquiryPhotoUploadResponse(

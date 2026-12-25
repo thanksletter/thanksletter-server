@@ -4,15 +4,15 @@ import com.thanksletter.app.core.image.application.FileIdGenerator
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
-import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
-import com.thanksletter.app.core.image.application.dto.ImageUploadDto
+import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
+import com.thanksletter.app.core.image.application.dto.query.ImageUploadDto
 import com.thanksletter.app.core.inquiry.application.InquiryCommandUseCase
 import com.thanksletter.app.core.inquiry.application.InquiryQueryUseCase
-import com.thanksletter.app.core.inquiry.application.command.InquiryPhotoUploadCommand
-import com.thanksletter.app.core.inquiry.application.command.InquiryRegisterCommand
-import com.thanksletter.app.core.inquiry.application.dto.InquiryDetailResultDto
-import com.thanksletter.app.core.inquiry.application.dto.InquiryPhotoDto
-import com.thanksletter.app.core.inquiry.application.dto.InquiryPhotoUploadDto
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUploadCommand
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUploadDto
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryRegisterCommand
+import com.thanksletter.app.core.inquiry.application.dto.query.InquiryDetailResultDto
+import com.thanksletter.app.core.inquiry.application.dto.query.InquiryPhotoDto
 import com.thanksletter.app.core.note.application.service.NotePhotoUploadLimiter
 import com.thanksletter.domain.image.ImageType.INQUIRY
 import com.thanksletter.domain.inquiry.InquiryPhotoPolicy
@@ -43,12 +43,13 @@ class InquiryFacade(
         )
         val uploads = commands.map {
             val fileId = FileIdGenerator.generate(createdAt = issuedAt)
+            val objectKey = InquiryPhotoPolicy.createObjectKey(
+                fileId = fileId,
+                contentType = it.contentType
+            )
             ImageUploadDto(
                 fileId = fileId,
-                objectKey = InquiryPhotoPolicy.createObjectKey(
-                    fileId = fileId,
-                    contentType = it.contentType
-                ),
+                objectKey = objectKey,
                 contentType = it.contentType,
                 fileSize = it.fileSize
             )

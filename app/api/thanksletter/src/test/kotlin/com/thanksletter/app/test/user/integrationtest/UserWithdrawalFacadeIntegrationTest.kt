@@ -1,22 +1,34 @@
 package com.thanksletter.app.test.user.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.friend.application.FriendCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.friend.application.dto.command.FriendMemoUpdateCommand
+import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.dto.command.NoteGuestNoteCreateCommand
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.application.NotificationQueryUseCase
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
-import com.thanksletter.app.core.user.application.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.dto.command.UserStatusMessageUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
-import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.domain.notification.NotificationType.FRIEND_ADDED
 import com.thanksletter.modules.api.paging.Cursor
-import java.time.LocalDateTime
+import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
+import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountQueryRepository
+import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -36,7 +48,7 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
         private const val MEMO = "대학 동기"
         private const val NICKNAME = "지민"
         private const val STATUS_MESSAGE = "요즘 감사한 일이 많아요"
-        private val SENT_AT: LocalDateTime = LocalDateTime.of(2026, 1, 1, 9, 0)
+        private val SENT_AT: Instant = Instant.parse("2026-01-01T09:00:00Z")
     }
 
     @Autowired
@@ -59,6 +71,27 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var notificationCommandService: NotificationCommandUseCase
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
+    private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
+
+    @Autowired
+    private lateinit var friendCommandService: FriendCommandUseCase
+
+    @Autowired
+    private lateinit var userQueryRepository: UserQueryRepository
+
+    @Autowired
+    private lateinit var userSocialAccountQueryRepository: UserSocialAccountQueryRepository
+
+    @Autowired
+    private lateinit var noteCommandService: NoteCommandUseCase
+
+    @Autowired
+    private lateinit var notificationQueryService: NotificationQueryUseCase
 
     @BeforeEach
     fun setUp() {
@@ -89,32 +122,38 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
     fun socialAccountDeletionTest() {
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
+        val withdrawn = userQueryRepository.existsDeletedByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = "subject-$USER_SEQ"
+        )
         assertAll(
-            { assertEquals(1L, countUserSocialAccountsByUserSeq(userSeq = USER_SEQ)) },
-            { assertEquals(listOf(true), findUserSocialAccountDeletedByUserSeq(userSeq = USER_SEQ)) },
-            { assertEquals(listOf(false), findUserSocialAccountDeletedByUserSeq(userSeq = OTHER_USER_SEQ)) }
+            { assertTrue(withdrawn) },
+            { assertNull(userSocialAccountQueryRepository.findActiveByUserSeq(userSeq = USER_SEQ)) },
+            { assertNotNull(userSocialAccountQueryRepository.findActiveByUserSeq(userSeq = OTHER_USER_SEQ)) }
         )
     }
 
     @Test
     @DisplayName(value = "탈퇴한 사용자가 보낸 쪽지는 받은 사람에게 보낸 사람 이름 없이 보인다.")
     fun withdrawnSenderNicknameHiddenTest() {
-        insertNote(
+        val command = NoteGuestNoteCreateCommand(
             senderUserSeq = USER_SEQ,
             recipientUserSeq = OTHER_USER_SEQ,
             content = "고마워",
-            createdAt = SENT_AT,
-            readAt = null
+            signature = NICKNAME,
+            sentAt = SENT_AT
         )
+        noteCommandService.createNoteByGuestNote(command = command)
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
         assertAll(
             { assertEquals(1, notes.size) },
@@ -125,24 +164,25 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "탈퇴한 사용자는 친구 목록에 보이지 않는다.")
     fun withdrawnFriendHiddenTest() {
-        insertFriends(
-            source = USER_SEQ,
-            target = OTHER_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = OTHER_USER_SEQ
         )
-        updateUserStatusMessage(
-            userSeq = USER_SEQ,
-            statusMessage = STATUS_MESSAGE
+        val command = UserStatusMessageUpdateCommand(statusMessage = STATUS_MESSAGE)
+        userCommandService.updateStatusMessage(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
         )
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val friends = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
         assertTrue(friends.none { it.userSeq == USER_SEQ })
     }
@@ -164,26 +204,33 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
     fun withdrawnActorNotificationNicknameHiddenTest() {
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = OTHER_USER_SEQ,
-                type = FRIEND_ADDED,
-                actorUserSeq = USER_SEQ
-            )
+        val command = NotificationCreateCommand(
+            userSeq = OTHER_USER_SEQ,
+            type = FRIEND_ADDED,
+            actorUserSeq = USER_SEQ
         )
+        notificationCommandService.createNotification(command = command)
 
-        val messages = findNotificationMessages(userSeq = OTHER_USER_SEQ)
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+        val notifications = notificationQueryService.findNotificationsByCursor(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            cursor = cursor
+        )
         assertAll(
-            { assertEquals(1, messages.size) },
-            { assertFalse(messages[0].contains(NICKNAME)) }
+            { assertEquals(1, notifications.size) },
+            { assertFalse(notifications[0].message.contains(NICKNAME)) }
         )
     }
 
     @Test
     @DisplayName(value = "여러 기기에서 로그인한 사용자가 탈퇴하면 모든 로그인 세션이 삭제된다.")
     fun allLoginSessionDeletionTest() {
-        val firstToken = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
-        val secondToken = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val firstToken = tokenCommandService.issueToken(command = command)
+        val secondToken = tokenCommandService.issueToken(command = command)
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
@@ -203,7 +250,8 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "토큰을 재발급한 로그인 세션도 탈퇴하면 삭제된다.")
     fun reissuedLoginSessionDeletionTest() {
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
         val reissuedToken = tokenCommandService.reissueToken(refreshToken = token.refreshToken)
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
@@ -217,7 +265,8 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "탈퇴해도 다른 사용자의 로그인 세션은 유지된다.")
     fun otherUserLoginSessionKeepTest() {
-        val otherToken = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = OTHER_USER_SEQ))
+        val command = TokenIssueCommand(userSeq = OTHER_USER_SEQ)
+        val otherToken = tokenCommandService.issueToken(command = command)
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
@@ -229,7 +278,8 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "이미 탈퇴한 사용자가 다시 탈퇴를 요청하면 남아 있는 로그인 세션을 삭제한다.")
     fun repeatedWithdrawalLoginSessionDeletionTest() {
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = USER_SEQ))
+        val command = TokenIssueCommand(userSeq = USER_SEQ)
+        val token = tokenCommandService.issueToken(command = command)
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
@@ -242,9 +292,10 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "탈퇴해도 상태 메시지는 삭제하지 않는다.")
     fun statusMessageKeepTest() {
-        updateUserStatusMessage(
-            userSeq = USER_SEQ,
-            statusMessage = STATUS_MESSAGE
+        val command = UserStatusMessageUpdateCommand(statusMessage = STATUS_MESSAGE)
+        userCommandService.updateStatusMessage(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
         )
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
@@ -255,38 +306,49 @@ internal class UserWithdrawalFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "탈퇴해도 내가 작성한 메모와 나에 대한 메모는 삭제하지 않는다.")
     fun friendMemoKeepTest() {
-        insertFriends(
-            source = USER_SEQ,
-            target = OTHER_USER_SEQ,
-            deleted = false
+        insertUserSocialAccount(
+            userSeq = THIRD_USER_SEQ,
+            nickname = "민서"
         )
-        insertFriends(
-            source = OTHER_USER_SEQ,
-            target = THIRD_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = OTHER_USER_SEQ
         )
-        updateFriendMemo(
-            source = USER_SEQ,
-            target = OTHER_USER_SEQ,
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            targetUserSeq = THIRD_USER_SEQ
+        )
+        val firstFriendMemoUpdateCommand = FriendMemoUpdateCommand(
+            friendUserSeq = OTHER_USER_SEQ,
             memo = MEMO
         )
-        updateFriendMemo(
-            source = OTHER_USER_SEQ,
-            target = USER_SEQ,
+        friendCommandService.updateFriendMemo(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = firstFriendMemoUpdateCommand
+        )
+        val secondFriendMemoUpdateCommand = FriendMemoUpdateCommand(
+            friendUserSeq = USER_SEQ,
             memo = MEMO
         )
-        updateFriendMemo(
-            source = OTHER_USER_SEQ,
-            target = THIRD_USER_SEQ,
+        friendCommandService.updateFriendMemo(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = secondFriendMemoUpdateCommand
+        )
+        val thirdFriendMemoUpdateCommand = FriendMemoUpdateCommand(
+            friendUserSeq = THIRD_USER_SEQ,
             memo = MEMO
+        )
+        friendCommandService.updateFriendMemo(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = thirdFriendMemoUpdateCommand
         )
 
         userWithdrawalFacade.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
         assertAll(
-            { assertEquals(MEMO, findFriendMemo(source = USER_SEQ, target = OTHER_USER_SEQ)) },
-            { assertEquals(MEMO, findFriendMemo(source = OTHER_USER_SEQ, target = USER_SEQ)) },
-            { assertEquals(MEMO, findFriendMemo(source = OTHER_USER_SEQ, target = THIRD_USER_SEQ)) }
+            { assertEquals(MEMO, friendQueryService.findFriendBySourceAndTarget(source = USER_SEQ, target = OTHER_USER_SEQ)!!.memo) },
+            { assertEquals(MEMO, friendQueryService.findFriendBySourceAndTarget(source = OTHER_USER_SEQ, target = USER_SEQ)!!.memo) },
+            { assertEquals(MEMO, friendQueryService.findFriendBySourceAndTarget(source = OTHER_USER_SEQ, target = THIRD_USER_SEQ)!!.memo) }
         )
     }
 }

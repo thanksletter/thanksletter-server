@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.shorturl.application.service
 
 import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
-import com.thanksletter.app.core.shorturl.application.command.ShortUrlCreateCommand
+import com.thanksletter.app.core.shorturl.application.dto.command.ShortUrlCreateCommand
 import com.thanksletter.app.core.shorturl.configuration.ShortUrlProperties
 import com.thanksletter.app.core.shorturl.exception.ShortUrlCodeAndMessage.SHORT_URL_GENERATION_FAILED
 import com.thanksletter.app.core.shorturl.exception.ShortUrlCodeAndMessage.SHORT_URL_REVOKED

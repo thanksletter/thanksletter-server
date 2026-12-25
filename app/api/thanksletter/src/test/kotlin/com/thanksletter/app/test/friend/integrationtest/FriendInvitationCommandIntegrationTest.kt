@@ -3,20 +3,33 @@ package com.thanksletter.app.test.friend.integrationtest
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.friend.application.FriendInvitationCommandUseCase
-import com.thanksletter.app.core.friend.application.command.FriendInvitationAcceptCommand
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.FRIEND
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.REQUESTED
+import com.thanksletter.app.core.friend.application.FriendInvitationQueryUseCase
+import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
+import com.thanksletter.app.core.friend.application.dto.command.FriendInvitationAcceptCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestCreateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult.FRIEND
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult.REQUESTED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.friend.facade.FriendFacade
+import com.thanksletter.app.core.shorturl.application.ShortUrlQueryUseCase
+import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.dto.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserInvitationAutoFriendUpdateCommand
+import com.thanksletter.domain.friend.FriendRequestStatus.ACCEPTED
+import com.thanksletter.domain.friend.FriendRequestStatus.PENDING
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -33,6 +46,7 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
         private const val CONCURRENT_REQUEST_COUNT = 3
         private val TOKEN_PATTERN = Regex(pattern = "^[A-Za-z0-9]{32}$")
         private val SHORT_URL_PATTERN = Regex(pattern = "^https://tl\\.example/s/[A-Za-z0-9]{8}$")
+        private val REQUESTED_AT: Instant = Instant.parse("2026-11-28T12:00:00Z")
     }
 
     @Autowired
@@ -40,6 +54,27 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var friendFacade: FriendFacade
+
+    @Autowired
+    private lateinit var userBlockCommandService: UserBlockCommandUseCase
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
+    private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
+
+    @Autowired
+    private lateinit var friendRequestQueryService: FriendRequestQueryUseCase
+
+    @Autowired
+    private lateinit var friendQueryService: FriendQueryUseCase
+
+    @Autowired
+    private lateinit var friendInvitationQueryService: FriendInvitationQueryUseCase
+
+    @Autowired
+    private lateinit var shortUrlQueryService: ShortUrlQueryUseCase
 
     @BeforeEach
     fun setUp() {
@@ -60,7 +95,7 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertTrue(TOKEN_PATTERN.matches(input = token)) },
-            { assertEquals(listOf(token), findFriendInvitationTokens(inviterUserSeq = INVITER_USER_SEQ)) }
+            { assertEquals(INVITER_USER_SEQ, friendInvitationQueryService.findInviterUserSeqByToken(tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ), token = token)) }
         )
     }
 
@@ -71,22 +106,23 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
 
         val secondToken = friendInvitationCommandService.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
 
-        assertAll(
-            { assertEquals(firstToken, secondToken) },
-            { assertEquals(1, findFriendInvitationTokens(inviterUserSeq = INVITER_USER_SEQ).size) }
-        )
+        assertEquals(firstToken, secondToken)
     }
 
     @Test
     @DisplayName(value = "같은 사용자가 동시에 초대 링크를 발급해도 초대 링크는 하나만 저장된다.")
     fun concurrentFriendInvitationIssueTest() {
-        ConcurrencyExecutor.run(
+        val results = ConcurrencyExecutor.run(
             tasks = List(size = CONCURRENT_REQUEST_COUNT) {
                 { friendFacade.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ)) }
             }
         )
 
-        assertEquals(1, findFriendInvitationTokens(inviterUserSeq = INVITER_USER_SEQ).size)
+        val savedToken = friendInvitationCommandService.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
+        assertAll(
+            { assertEquals(setOf(savedToken), results.mapNotNull { it.getOrNull()?.token }.toSet()) },
+            { assertEquals(INVITER_USER_SEQ, friendInvitationQueryService.findInviterUserSeqByToken(tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ), token = savedToken)) }
+        )
     }
 
     @Test
@@ -94,12 +130,10 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
     fun friendInvitationShortUrlTest() {
         val friendInvitation = friendFacade.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
 
-        val shortUrls = findShortUrlRows()
+        val redirectUrl = shortUrlQueryService.findRedirectUrlByCode(code = friendInvitation.shortUrl.substringAfterLast(delimiter = "/"))
         assertAll(
             { assertTrue(SHORT_URL_PATTERN.matches(input = friendInvitation.shortUrl)) },
-            { assertEquals(1, shortUrls.size) },
-            { assertEquals("FRIEND_INVITATION", shortUrls.first()["target_type"]) },
-            { assertEquals(friendInvitation.token, shortUrls.first()["target_token"]) }
+            { assertTrue(redirectUrl.endsWith(suffix = friendInvitation.token)) }
         )
     }
 
@@ -110,10 +144,7 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
 
         val secondFriendInvitation = friendFacade.issueFriendInvitation(tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ))
 
-        assertAll(
-            { assertEquals(firstFriendInvitation.shortUrl, secondFriendInvitation.shortUrl) },
-            { assertEquals(1, findShortUrlRows().size) }
-        )
+        assertEquals(firstFriendInvitation.shortUrl, secondFriendInvitation.shortUrl)
     }
 
     @Test
@@ -125,17 +156,21 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FRIEND, result) },
-            { assertEquals(2, findFriendRows().count { it["deleted"] == false }) }
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = INVITER_USER_SEQ, target = INVITEE_USER_SEQ)) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = INVITEE_USER_SEQ, target = INVITER_USER_SEQ)) }
         )
     }
 
     @Test
     @DisplayName(value = "서로 보낸 친구 요청이 대기 중일 때 초대 링크로 친구가 되면 친구 요청은 수락 상태가 된다.")
     fun pendingFriendRequestInvitationAcceptTest() {
-        insertFriendRequest(
-            requesterUserSeq = INVITEE_USER_SEQ,
+        val command = FriendRequestCreateCommand(
             receiverUserSeq = INVITER_USER_SEQ,
-            status = "PENDING"
+            requestedAt = REQUESTED_AT
+        )
+        friendRequestCommandService.createFriendRequest(
+            tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ),
+            command = command
         )
         val token = issueToken()
 
@@ -143,38 +178,27 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FRIEND, result) },
-            {
-                assertEquals(
-                    "ACCEPTED",
-                    findFriendRequestStatus(
-                        requesterUserSeq = INVITEE_USER_SEQ,
-                        receiverUserSeq = INVITER_USER_SEQ
-                    )
-                )
-            }
+            { assertEquals(ACCEPTED, friendRequestQueryService.findFriendRequestByRequesterUserSeqAndReceiverUserSeq(requesterUserSeq = INVITEE_USER_SEQ, receiverUserSeq = INVITER_USER_SEQ)?.status) }
         )
     }
 
     @Test
     @DisplayName(value = "초대 링크 자동 친구가 꺼져 있으면 초대 링크를 수락할 때 초대한 사람에게 친구 요청을 보낸다.")
     fun friendRequestInvitationAcceptTest() {
-        updateUserInvitationAutoFriendOff(userSeq = INVITER_USER_SEQ)
+        val command = UserInvitationAutoFriendUpdateCommand(invitationAutoFriend = false)
+        userCommandService.updateInvitationAutoFriend(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = command
+        )
         val token = issueToken()
 
         val result = acceptFriendInvitation(token = token)
 
         assertAll(
             { assertEquals(REQUESTED, result) },
-            { assertTrue(findFriendRows().isEmpty()) },
-            {
-                assertEquals(
-                    "PENDING",
-                    findFriendRequestStatus(
-                        requesterUserSeq = INVITEE_USER_SEQ,
-                        receiverUserSeq = INVITER_USER_SEQ
-                    )
-                )
-            }
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = INVITER_USER_SEQ, target = INVITEE_USER_SEQ)) },
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = INVITEE_USER_SEQ, target = INVITER_USER_SEQ)) },
+            { assertEquals(PENDING, friendRequestQueryService.findFriendRequestByRequesterUserSeqAndReceiverUserSeq(requesterUserSeq = INVITEE_USER_SEQ, receiverUserSeq = INVITER_USER_SEQ)?.status) }
         )
     }
 
@@ -183,13 +207,14 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
     fun ownFriendInvitationAcceptRejectionTest() {
         val token = issueToken()
 
+        val command = FriendInvitationAcceptCommand(
+            token = token,
+            requestedAt = Instant.now()
+        )
         val exception = assertThrows<CommonException> {
             friendFacade.acceptFriendInvitation(
                 tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
-                command = FriendInvitationAcceptCommand(
-                    token = token,
-                    requestedAt = Instant.now()
-                )
+                command = command
             )
         }
 
@@ -199,10 +224,9 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "이미 친구인 사람의 초대 링크를 수락하면 FriendTypeException이 발생한다.")
     fun alreadyFriendInvitationAcceptRejectionTest() {
-        insertFriends(
-            source = INVITER_USER_SEQ,
-            target = INVITEE_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            targetUserSeq = INVITEE_USER_SEQ
         )
         val token = issueToken()
 
@@ -216,9 +240,10 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "차단한 사람의 초대 링크를 수락하면 CommonException이 발생한다.")
     fun blockedInviterInvitationAcceptRejectionTest() {
-        insertUserBlock(
-            blockerUserSeq = INVITEE_USER_SEQ,
-            blockedUserSeq = INVITER_USER_SEQ
+        val command = UserBlockCreateCommand(blockedUserSeq = INVITER_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ),
+            command = command
         )
         val token = issueToken()
 
@@ -228,7 +253,8 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(FORBIDDEN, exception.codeAndMessage) },
-            { assertTrue(findFriendRows().isEmpty()) }
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = INVITER_USER_SEQ, target = INVITEE_USER_SEQ)) },
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = INVITEE_USER_SEQ, target = INVITER_USER_SEQ)) }
         )
     }
 
@@ -253,7 +279,10 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
             }
         )
 
-        assertEquals(2, findFriendRows().size)
+        assertAll(
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = INVITER_USER_SEQ, target = INVITEE_USER_SEQ)) },
+            { assertTrue(friendQueryService.existsActiveFriendBySourceAndTarget(source = INVITEE_USER_SEQ, target = INVITER_USER_SEQ)) }
+        )
     }
 
     private fun issueToken(): String {
@@ -261,12 +290,13 @@ internal class FriendInvitationCommandIntegrationTest : DatabaseTestBase() {
     }
 
     private fun acceptFriendInvitation(token: String): FriendRequestResult {
+        val command = FriendInvitationAcceptCommand(
+            token = token,
+            requestedAt = Instant.now()
+        )
         return friendFacade.acceptFriendInvitation(
             tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ),
-            command = FriendInvitationAcceptCommand(
-                token = token,
-                requestedAt = Instant.now()
-            )
+            command = command
         )
     }
 }

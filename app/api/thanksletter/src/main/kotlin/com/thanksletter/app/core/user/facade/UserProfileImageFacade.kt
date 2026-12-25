@@ -4,15 +4,15 @@ import com.thanksletter.app.core.image.application.FileIdGenerator
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
-import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
-import com.thanksletter.app.core.image.application.dto.ImageUploadDto
+import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
+import com.thanksletter.app.core.image.application.dto.query.ImageUploadDto
 import com.thanksletter.app.core.note.application.service.NotePhotoUploadLimiter
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
-import com.thanksletter.app.core.user.application.command.ProfileImageUpdateCommand
-import com.thanksletter.app.core.user.application.command.ProfileImageUploadCommand
-import com.thanksletter.app.core.user.application.dto.ProfileImageUploadDto
-import com.thanksletter.app.core.user.application.dto.UserProfileDto
+import com.thanksletter.app.core.user.application.dto.command.ProfileImageUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.ProfileImageUploadCommand
+import com.thanksletter.app.core.user.application.dto.command.ProfileImageUploadDto
+import com.thanksletter.app.core.user.application.dto.query.UserProfileDto
 import com.thanksletter.domain.image.ImageType.USER_PROFILE
 import com.thanksletter.domain.user.ProfileImagePolicy
 import com.thanksletter.domain.user.ProfileImagePolicy.UPLOAD_URL_EXPIRATION
@@ -45,12 +45,13 @@ class UserProfileImageFacade(
             count = UPLOAD_COUNT
         )
         val fileId = FileIdGenerator.generate(createdAt = issuedAt)
+        val objectKey = ProfileImagePolicy.createObjectKey(
+            fileId = fileId,
+            contentType = command.contentType
+        )
         val upload = ImageUploadDto(
             fileId = fileId,
-            objectKey = ProfileImagePolicy.createObjectKey(
-                fileId = fileId,
-                contentType = command.contentType
-            ),
+            objectKey = objectKey,
             contentType = command.contentType,
             fileSize = command.fileSize
         )

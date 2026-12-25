@@ -1,7 +1,7 @@
 package com.thanksletter.admin.core.user.application.service
 
-import com.thanksletter.admin.core.user.application.command.SocialProfileUpdateCommand
-import com.thanksletter.admin.core.user.application.command.UserCreateCommand
+import com.thanksletter.admin.core.user.application.dto.command.SocialProfileUpdateCommand
+import com.thanksletter.admin.core.user.application.dto.command.UserCreateCommand
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.USER_UID_GENERATION_FAILED
 import com.thanksletter.admin.core.user.exception.UserTypeException
@@ -28,7 +28,7 @@ class UserCommandService(
     @Transactional
     @DistributedLock(
         name = "social-account",
-        keys = ["#command.socialAccount.providerCode() + ':' + #command.socialAccount.subject"],
+        keys = ["providerCode", "providerSubject"],
         waitTime = 3
     )
     fun createUserIfAbsent(command: UserCreateCommand): Long {
@@ -43,13 +43,14 @@ class UserCommandService(
         if (nickname.isNullOrBlank()) {
             throw UserTypeException.from(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)
         }
+        val shortenedNickname = NicknameShortener.shorten(
+            nickname = nickname,
+            maxLength = NICKNAME_MAX_LENGTH
+        )
         val user = userCommandRepository.save(
             user = command.toUserEntity(
                 uid = generateUniqueUid(createdAt = command.createdAt),
-                nickname = NicknameShortener.shorten(
-                    nickname = nickname,
-                    maxLength = NICKNAME_MAX_LENGTH
-                )
+                nickname = shortenedNickname
             )
         )
         val userSeq = user.seq!!

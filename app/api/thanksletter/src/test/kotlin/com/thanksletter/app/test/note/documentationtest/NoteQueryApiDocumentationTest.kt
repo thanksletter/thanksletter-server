@@ -2,10 +2,10 @@ package com.thanksletter.app.test.note.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
-import com.thanksletter.app.core.note.application.dto.NoteDraftResultDto
-import com.thanksletter.app.core.note.application.dto.NotePhotoDto
-import com.thanksletter.app.core.note.application.dto.NoteReceivedDetailResultDto
-import com.thanksletter.app.core.note.application.dto.NoteSentDetailResultDto
+import com.thanksletter.app.core.note.application.dto.query.NoteDraftResultDto
+import com.thanksletter.app.core.note.application.dto.query.NotePhotoDto
+import com.thanksletter.app.core.note.application.dto.query.NoteReceivedDetailResultDto
+import com.thanksletter.app.core.note.application.dto.query.NoteSentDetailResultDto
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteTypeException

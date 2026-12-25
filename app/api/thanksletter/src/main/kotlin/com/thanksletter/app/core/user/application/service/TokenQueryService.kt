@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
-import com.thanksletter.app.core.user.application.dto.LoginSessionDto
+import com.thanksletter.app.core.user.application.dto.query.LoginSessionDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.auth.token.TokenProvider
@@ -29,11 +29,12 @@ class TokenQueryService(
             userSeq = accessTokenClaims.userSeq,
             sessionId = accessTokenClaims.sessionId
         ) ?: throw UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
+        val tlUser = ThanksLetterUser.of(
+            userSeq = accessTokenClaims.userSeq,
+            sessionId = accessTokenClaims.sessionId
+        )
         return LoginSessionDto(
-            tlUser = ThanksLetterUser.of(
-                userSeq = accessTokenClaims.userSeq,
-                sessionId = accessTokenClaims.sessionId
-            ),
+            tlUser = tlUser,
             agreedTermsVersions = loginSession.agreedTermsVersions
         )
     }

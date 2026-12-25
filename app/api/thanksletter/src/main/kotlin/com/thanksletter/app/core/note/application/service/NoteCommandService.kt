@@ -2,15 +2,15 @@ package com.thanksletter.app.core.note.application.service
 
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
-import com.thanksletter.app.core.image.application.command.ImageAttachCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
-import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
-import com.thanksletter.app.core.note.application.command.NoteGuestNoteCreateCommand
-import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
-import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
-import com.thanksletter.app.core.note.application.command.NoteReportCommand
-import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
-import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteGuestNoteCreateCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePermanentDeleteCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteReportCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteRestoreCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteSendCommand
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_LIMIT_EXCEEDED
@@ -18,7 +18,7 @@ import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUN
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
 import com.thanksletter.domain.note.NoteDraftPolicy
@@ -61,8 +61,8 @@ class NoteCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun sendNote(
@@ -73,15 +73,14 @@ class NoteCommandService(
         val recipientUserSeq = command.recipientUserSeq
         command.draftId?.let { validateUnsentDraft(userSeq = senderUserSeq, draftId = it) }
         validateRecipient(senderUserSeq = senderUserSeq, recipientUserSeq = recipientUserSeq)
-        val note = noteCommandRepository.save(
-            note = NoteJpaEntity(
-                senderUserSeq = senderUserSeq,
-                recipientUserSeq = recipientUserSeq,
-                content = command.content,
-                draftId = command.draftId,
-                signature = command.signature
-            )
+        val newNote = NoteJpaEntity(
+            senderUserSeq = senderUserSeq,
+            recipientUserSeq = recipientUserSeq,
+            content = command.content,
+            draftId = command.draftId,
+            signature = command.signature
         )
+        val note = noteCommandRepository.save(note = newNote)
         val noteSeq = note.seq!!
         // 같은 작성 건의 임시 저장 사진을 먼저 떼어 내야 발송한 쪽지에 다시 연결할 수 있다.
         command.draftId?.let {
@@ -92,38 +91,37 @@ class NoteCommandService(
                 targetSeq = it
             )
         }
+        val imageAttachCommand = ImageAttachCommand(
+            imageType = NOTE,
+            targetSeq = noteSeq,
+            fileIds = command.fileIds
+        )
         imageCommandService.attachImages(
             userSeq = senderUserSeq,
-            command = ImageAttachCommand(
-                imageType = NOTE,
-                targetSeq = noteSeq,
-                fileIds = command.fileIds
-            )
+            command = imageAttachCommand
         )
         command.draftId?.let {
             noteDraftCommandRepository.deleteByUserSeqAndDraftId(userSeq = senderUserSeq, draftId = it)
         }
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = recipientUserSeq,
-                type = NOTE_RECEIVED,
-                actorUserSeq = senderUserSeq,
-                targetId = noteSeq.toString()
-            )
+        val notificationCreateCommand = NotificationCreateCommand(
+            userSeq = recipientUserSeq,
+            type = NOTE_RECEIVED,
+            actorUserSeq = senderUserSeq,
+            targetId = noteSeq.toString()
         )
+        notificationCommandService.createNotification(command = notificationCreateCommand)
         return noteSeq
     }
 
     @Transactional
     override fun createNoteByGuestNote(command: NoteGuestNoteCreateCommand): Long {
-        val note = noteCommandRepository.save(
-            note = NoteJpaEntity(
-                senderUserSeq = command.senderUserSeq,
-                recipientUserSeq = command.recipientUserSeq,
-                content = command.content,
-                signature = command.signature
-            )
+        val newNote = NoteJpaEntity(
+            senderUserSeq = command.senderUserSeq,
+            recipientUserSeq = command.recipientUserSeq,
+            content = command.content,
+            signature = command.signature
         )
+        val note = noteCommandRepository.save(note = newNote)
         val noteSeq = note.seq!!
         noteCommandRepository.changeCreatedAtByNoteSeq(
             noteSeq = noteSeq,
@@ -301,8 +299,8 @@ class NoteCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun deleteNoteDraft(
@@ -324,8 +322,8 @@ class NoteCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun saveNoteDraft(
@@ -357,13 +355,14 @@ class NoteCommandService(
             imageType = NOTE_DRAFT,
             targetSeq = noteDraftSeq
         )
+        val imageAttachCommand = ImageAttachCommand(
+            imageType = NOTE_DRAFT,
+            targetSeq = noteDraftSeq,
+            fileIds = command.fileIds
+        )
         imageCommandService.attachImages(
             userSeq = tlUser.userSeq,
-            command = ImageAttachCommand(
-                imageType = NOTE_DRAFT,
-                targetSeq = noteDraftSeq,
-                fileIds = command.fileIds
-            )
+            command = imageAttachCommand
         )
     }
 
@@ -437,7 +436,7 @@ class NoteCommandService(
     @Transactional
     @DistributedLock(
         name = "note-report",
-        keys = ["#tlUser.userSeq + ':' + #command.noteSeq"],
+        keys = ["userSeq", "noteSeq"],
         waitTime = 3
     )
     override fun reportReceivedNote(
@@ -459,13 +458,12 @@ class NoteCommandService(
         if (reported == 0L) {
             throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
         }
-        noteReportCommandRepository.save(
-            noteReport = NoteReportJpaEntity(
-                noteSeq = command.noteSeq,
-                reporterUserSeq = tlUser.userSeq,
-                reasonCode = command.reasonCode,
-                detail = command.detail
-            )
+        val noteReport = NoteReportJpaEntity(
+            noteSeq = command.noteSeq,
+            reporterUserSeq = tlUser.userSeq,
+            reasonCode = command.reasonCode,
+            detail = command.detail
         )
+        noteReportCommandRepository.save(noteReport = noteReport)
     }
 }

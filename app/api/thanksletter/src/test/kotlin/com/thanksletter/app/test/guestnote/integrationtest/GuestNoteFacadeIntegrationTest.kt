@@ -2,29 +2,38 @@ package com.thanksletter.app.test.guestnote.integrationtest
 
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.friend.application.FriendQueryUseCase
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteOpenCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteTransferCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteOpenResultDto
+import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteOpenCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteTransferCommand
+import com.thanksletter.app.core.guestnote.application.dto.query.GuestNoteOpenResultDto
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_ALREADY_ACCEPTED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_EXPIRED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
+import com.thanksletter.app.core.guestnote.persistence.GuestNoteTransferQueryRepository
+import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
-import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
-import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
-import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
+import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy.LINK_VALID_DURATION
 import com.thanksletter.domain.guestnote.GuestNoteLockPolicy.MAX_FAILED_ATTEMPTS
 import com.thanksletter.domain.image.ImageType.GUEST_NOTE
-import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
+import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity
+import com.thanksletter.storage.rdb.core.guestnote.repository.GuestNoteCommandRepository
+import com.thanksletter.storage.rdb.core.guestnote.repository.GuestNoteQueryRepository
+import com.thanksletter.storage.rdb.core.image.repository.ImageUploadQueryRepository
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -35,6 +44,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -43,7 +53,8 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.dao.DuplicateKeyException
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.transaction.support.TransactionTemplate
 
 @DisplayName(value = "[IntegrationTest] 비회원 쪽지 사진 첨부 통합 테스트")
 internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
@@ -52,9 +63,15 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
         private const val SENDER_USER_SEQ = 1L
         private const val OTHER_USER_SEQ = 2L
         private const val DRAFT_ID = "615d7027-7dc2-49b7-a952-9e341fb39337"
+        private const val DUPLICATED_LINK_TOKEN = "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
         private const val CONTENT_TYPE = "image/png"
         private val PHOTO_BYTES = "thanks-letter-photo".toByteArray()
         private val SENT_AT: Instant = Instant.parse("2026-12-19T12:00:00Z")
+        private val UNATTACHED_CREATED_BEFORE: Instant = Instant.parse("2100-01-01T00:00:00Z")
+        private val FIRST_PAGE = Cursor(
+            index = null,
+            limit = 20
+        )
         private val httpClient: HttpClient = HttpClient.newHttpClient()
     }
 
@@ -70,6 +87,33 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
     @Autowired
     private lateinit var noteCommandService: NoteCommandUseCase
 
+    @Autowired
+    private lateinit var friendQueryService: FriendQueryUseCase
+
+    @Autowired
+    private lateinit var guestNoteQueryRepository: GuestNoteQueryRepository
+
+    @Autowired
+    private lateinit var guestNoteCommandRepository: GuestNoteCommandRepository
+
+    @Autowired
+    private lateinit var guestNoteQueryService: GuestNoteQueryUseCase
+
+    @Autowired
+    private lateinit var guestNoteTransferQueryRepository: GuestNoteTransferQueryRepository
+
+    @Autowired
+    private lateinit var noteQueryService: NoteQueryUseCase
+
+    @Autowired
+    private lateinit var imageQueryService: ImageQueryUseCase
+
+    @Autowired
+    private lateinit var imageUploadQueryRepository: ImageUploadQueryRepository
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
     @BeforeEach
     fun setUp() {
         insertUserSocialAccount(
@@ -84,16 +128,19 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
         val uploads = issueAndPutUploads(count = 2)
         val fileIds = listOf(uploads[1].fileId, uploads[0].fileId)
 
+        val command = createSendCommand(fileIds = fileIds)
         val result = guestNoteFacade.sendGuestNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createSendCommand(fileIds = fileIds)
+            command = command
         )
 
-        val images = findImageRows()
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = result.guestNoteSeq
+        )
         assertAll(
-            { assertEquals(listOf(GUEST_NOTE.name, GUEST_NOTE.name), images.map { it["image_type"] }) },
-            { assertEquals(listOf(result.guestNoteSeq, result.guestNoteSeq), images.map { it["target_seq"] }) },
-            { assertEquals(fileIds, images.map { it["file_id"] }) }
+            { assertEquals(listOf(1, 2), images.map { it.sortOrder }) },
+            { assertEquals(fileIds, images.map { it.fileId }) }
         )
     }
 
@@ -102,17 +149,28 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
     fun notUploadedPhotoGuestNoteSendRejectionTest() {
         val upload = issueUploads(count = 1)[0]
 
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
         val exception = assertThrows<ImageTypeException> {
             guestNoteFacade.sendGuestNote(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                command = createSendCommand(fileIds = listOf(upload.fileId))
+                command = command
             )
         }
 
+        val guestNotes = guestNoteQueryService.findSentGuestNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE,
+            now = SENT_AT
+        )
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = 10
+        )
         assertAll(
             { assertEquals(IMAGE_NOT_UPLOADED, exception.codeAndMessage) },
-            { assertTrue(findGuestNoteRows().isEmpty()) },
-            { assertTrue(findImageRows().isEmpty()) }
+            { assertTrue(guestNotes.isEmpty()) },
+            { assertEquals(1, unattachedImageUploadSeqs.size) }
         )
     }
 
@@ -122,18 +180,33 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
         val uploads = issueAndPutUploads(count = 2)
         saveNoteDraft(fileIds = uploads.map { it.fileId })
 
+        val command = createSendCommand(fileIds = listOf(uploads[1].fileId))
         val result = guestNoteFacade.sendGuestNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createSendCommand(fileIds = listOf(uploads[1].fileId)).copy(draftId = DRAFT_ID)
+            command = command.copy(draftId = DRAFT_ID)
         )
 
-        val image = findImageRows().single()
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = result.guestNoteSeq
+        )
+        val unusedUpload = imageUploadQueryRepository.findByUserSeqAndFileIds(
+            userSeq = SENDER_USER_SEQ,
+            fileIds = listOf(uploads[0].fileId)
+        ).single()
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = 10
+        )
+        val noteDrafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT
+        )
         assertAll(
-            { assertEquals(GUEST_NOTE.name, image["image_type"]) },
-            { assertEquals(result.guestNoteSeq, image["target_seq"]) },
-            { assertEquals(uploads[1].fileId, image["file_id"]) },
-            { assertEquals(listOf(false, true), findImageUploadRows().map { it["attached"] }) },
-            { assertTrue(findNoteDraftRows().isEmpty()) }
+            { assertEquals(listOf(uploads[1].fileId), images.map { it.fileId }) },
+            { assertEquals(listOf(unusedUpload.seq), unattachedImageUploadSeqs) },
+            { assertTrue(noteDrafts.isEmpty()) }
         )
     }
 
@@ -143,9 +216,10 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
         val upload = issueAndPutUploads(count = 1)[0]
         saveNoteDraft(fileIds = listOf(upload.fileId))
         val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
-        guestNoteFacade.sendGuestNote(
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
+        val sent = guestNoteFacade.sendGuestNote(
             tlUser = user,
-            command = createSendCommand(fileIds = listOf(upload.fileId)).copy(draftId = DRAFT_ID)
+            command = command.copy(draftId = DRAFT_ID)
         )
 
         noteCommandService.deleteNoteDraft(
@@ -153,9 +227,18 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             draftId = DRAFT_ID
         )
 
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = sent.guestNoteSeq
+        )
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = 10
+        )
         assertAll(
-            { assertEquals(listOf(GUEST_NOTE.name), findImageRows().map { it["image_type"] }) },
-            { assertEquals(listOf(true), findImageUploadRows().map { it["attached"] }) }
+            { assertEquals(listOf(upload.fileId), images.map { it.fileId }) },
+            { assertTrue(unattachedImageUploadSeqs.isEmpty()) }
         )
     }
 
@@ -166,22 +249,37 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             userSeq = OTHER_USER_SEQ,
             nickname = "서연"
         )
-        insertNoteDraft(
-            userSeq = OTHER_USER_SEQ,
+        val noteDraftSaveCommand = NoteDraftSaveCommand(
             recipientUserSeq = null,
             content = "작성 중",
-            savedAt = LocalDateTime.ofInstant(SENT_AT, UTC),
+            signature = null,
+            fileIds = emptyList(),
+            savedAt = SENT_AT,
             draftId = DRAFT_ID
         )
-
-        guestNoteFacade.sendGuestNote(
-            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createSendCommand(fileIds = emptyList()).copy(draftId = DRAFT_ID)
+        noteCommandService.saveNoteDraft(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = noteDraftSaveCommand
         )
 
+        val command = createSendCommand(fileIds = emptyList())
+        guestNoteFacade.sendGuestNote(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = command.copy(draftId = DRAFT_ID)
+        )
+
+        val guestNotes = guestNoteQueryService.findSentGuestNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE,
+            now = SENT_AT
+        )
+        val noteDrafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            now = SENT_AT
+        )
         assertAll(
-            { assertEquals(1, findGuestNoteRows().size) },
-            { assertEquals(listOf(OTHER_USER_SEQ), findNoteDraftRows().map { it["user_seq"] }) }
+            { assertEquals(1, guestNotes.size) },
+            { assertEquals(listOf(DRAFT_ID), noteDrafts.map { it.draftId }) }
         )
     }
 
@@ -191,18 +289,28 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
         val upload = issueAndPutUploads(count = 1)[0]
         saveNoteDraft(fileIds = listOf(upload.fileId))
 
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
         val exception = assertThrows<ImageTypeException> {
             guestNoteFacade.sendGuestNote(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                command = createSendCommand(fileIds = listOf(upload.fileId))
+                command = command
             )
         }
 
+        val guestNotes = guestNoteQueryService.findSentGuestNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE,
+            now = SENT_AT
+        )
+        val noteDraft = noteFacade.findNoteDraftByDraftId(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            draftId = DRAFT_ID,
+            now = SENT_AT
+        )
         assertAll(
             { assertEquals(IMAGE_ALREADY_USED, exception.codeAndMessage) },
-            { assertTrue(findGuestNoteRows().isEmpty()) },
-            { assertEquals(1, findNoteDraftRows().size) },
-            { assertEquals(listOf(NOTE_DRAFT.name), findImageRows().map { it["image_type"] }) }
+            { assertTrue(guestNotes.isEmpty()) },
+            { assertEquals(listOf(upload.fileId), noteDraft.photos.map { it.fileId }) }
         )
     }
 
@@ -211,25 +319,46 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
     fun draftRemainsAfterGuestNoteSendFailureTest() {
         val uploads = issueAndPutUploads(count = 2)
         val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
-        guestNoteFacade.sendGuestNote(
+        val firstSendCommand = createSendCommand(fileIds = listOf(uploads[0].fileId))
+        val firstSent = guestNoteFacade.sendGuestNote(
             tlUser = user,
-            command = createSendCommand(fileIds = listOf(uploads[0].fileId))
+            command = firstSendCommand
         )
         saveNoteDraft(fileIds = listOf(uploads[1].fileId))
 
         val exception = assertThrows<ImageTypeException> {
+            val secondSendCommand = createSendCommand(fileIds = uploads.map { it.fileId })
             guestNoteFacade.sendGuestNote(
                 tlUser = user,
-                command = createSendCommand(fileIds = uploads.map { it.fileId }).copy(draftId = DRAFT_ID)
+                command = secondSendCommand.copy(draftId = DRAFT_ID)
             )
         }
 
+        val guestNotes = guestNoteQueryService.findSentGuestNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE,
+            now = SENT_AT
+        )
+        val noteDraft = noteFacade.findNoteDraftByDraftId(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            draftId = DRAFT_ID,
+            now = SENT_AT
+        )
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = firstSent.guestNoteSeq
+        )
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = 10
+        )
         assertAll(
             { assertEquals(IMAGE_ALREADY_USED, exception.codeAndMessage) },
-            { assertEquals(1, findGuestNoteRows().size) },
-            { assertEquals(1, findNoteDraftRows().size) },
-            { assertEquals(listOf(GUEST_NOTE.name, NOTE_DRAFT.name), findImageRows().map { it["image_type"] }) },
-            { assertEquals(listOf(true, true), findImageUploadRows().map { it["attached"] }) }
+            { assertEquals(listOf(firstSent.guestNoteSeq), guestNotes.map { it.guestNoteSeq }) },
+            { assertEquals(listOf(uploads[0].fileId), images.map { it.fileId }) },
+            { assertEquals(listOf(uploads[1].fileId), noteDraft.photos.map { it.fileId }) },
+            { assertTrue(unattachedImageUploadSeqs.isEmpty()) }
         )
     }
 
@@ -238,12 +367,13 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
     fun concurrentDraftSaveGuestNoteSendTest() {
         val upload = issueAndPutUploads(count = 1)[0]
         saveNoteDraft(fileIds = listOf(upload.fileId))
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
         val tasks: List<() -> Unit> = listOf(
             { saveNoteDraft(fileIds = listOf(upload.fileId)) },
             {
                 guestNoteFacade.sendGuestNote(
                     tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                    command = createSendCommand(fileIds = listOf(upload.fileId)).copy(draftId = DRAFT_ID)
+                    command = command.copy(draftId = DRAFT_ID)
                 )
                 Unit
             }
@@ -254,11 +384,24 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
         results[0].exceptionOrNull()?.let {
             assertEquals(IMAGE_ALREADY_USED, (it as ImageTypeException).codeAndMessage)
         }
+        val guestNotes = guestNoteQueryService.findSentGuestNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE,
+            now = SENT_AT
+        )
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = guestNotes.single().guestNoteSeq
+        )
+        val noteDrafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT
+        )
         assertAll(
             { assertTrue(results[1].isSuccess) },
-            { assertEquals(1, findGuestNoteRows().size) },
-            { assertEquals(listOf(GUEST_NOTE.name), findImageRows().map { it["image_type"] }) },
-            { assertTrue(findNoteDraftRows().isEmpty()) }
+            { assertEquals(1, guestNotes.size) },
+            { assertEquals(listOf(upload.fileId), images.map { it.fileId }) },
+            { assertTrue(noteDrafts.isEmpty()) }
         )
     }
 
@@ -278,11 +421,25 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             command = command.copy(sentAt = SENT_AT.plusSeconds(60))
         )
 
+        val guestNotes = guestNoteQueryService.findSentGuestNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE,
+            now = SENT_AT
+        )
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = first.guestNoteSeq
+        )
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = 10
+        )
         assertAll(
             { assertEquals(first, second) },
-            { assertEquals(1, findGuestNoteRows().size) },
-            { assertEquals(listOf(upload.fileId), findImageRows().map { it["file_id"] }) },
-            { assertEquals(listOf(true), findImageUploadRows().map { it["attached"] }) }
+            { assertEquals(1, guestNotes.size) },
+            { assertEquals(listOf(upload.fileId), images.map { it.fileId }) },
+            { assertTrue(unattachedImageUploadSeqs.isEmpty()) }
         )
     }
 
@@ -344,8 +501,12 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             linkToken = first.linkToken,
             password = null
         )
+        val guestNote = guestNoteQueryRepository.findBySenderUserSeqAndDraftId(
+            senderUserSeq = SENDER_USER_SEQ,
+            draftId = DRAFT_ID
+        )!!
         assertAll(
-            { assertNull(findGuestNoteRows().single()["password_hash"]) },
+            { assertNull(guestNote.passwordHash) },
             { assertEquals(command.content, opened.content) }
         )
     }
@@ -391,16 +552,17 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             tlUser = user,
             command = command
         )
+        val noteDraftSaveCommand = NoteDraftSaveCommand(
+            recipientUserSeq = null,
+            content = "변경한 본문",
+            signature = null,
+            fileIds = listOf(uploads[1].fileId),
+            savedAt = SENT_AT,
+            draftId = DRAFT_ID
+        )
         noteCommandService.saveNoteDraft(
             tlUser = user,
-            command = NoteDraftSaveCommand(
-                recipientUserSeq = null,
-                content = "변경한 본문",
-                signature = null,
-                fileIds = listOf(uploads[1].fileId),
-                savedAt = SENT_AT,
-                draftId = DRAFT_ID
-            )
+            command = noteDraftSaveCommand
         )
 
         guestNoteFacade.sendGuestNote(
@@ -416,12 +578,25 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             linkToken = first.linkToken,
             password = command.password
         )
+        val unusedUpload = imageUploadQueryRepository.findByUserSeqAndFileIds(
+            userSeq = SENDER_USER_SEQ,
+            fileIds = listOf(uploads[0].fileId)
+        ).single()
+        val unattachedImageUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = UNATTACHED_CREATED_BEFORE,
+            size = 10
+        )
+        val noteDrafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = SENT_AT
+        )
         assertAll(
             { assertEquals("변경한 본문", opened.content) },
             { assertEquals("민서", opened.signature) },
             { assertEquals(listOf(uploads[1].fileId), opened.photos.map { it.fileId }) },
-            { assertEquals(listOf(false, true), findImageUploadRows().map { it["attached"] }) },
-            { assertTrue(findNoteDraftRows().isEmpty()) }
+            { assertEquals(listOf(unusedUpload.seq), unattachedImageUploadSeqs) },
+            { assertTrue(noteDrafts.isEmpty()) }
         )
     }
 
@@ -438,15 +613,19 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             tlUser = user,
             command = command
         )
+        val guestNoteAcceptCommand = GuestNoteAcceptCommand(
+            linkToken = first.linkToken,
+            password = command.password,
+            acceptedAt = SENT_AT
+        )
         guestNoteFacade.acceptGuestNote(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            command = GuestNoteAcceptCommand(
-                linkToken = first.linkToken,
-                password = command.password,
-                acceptedAt = SENT_AT
-            )
+            command = guestNoteAcceptCommand
         )
-        val savedRows = findGuestNoteRows()
+        val savedGuestNote = guestNoteQueryRepository.findBySenderUserSeqAndDraftId(
+            senderUserSeq = SENDER_USER_SEQ,
+            draftId = DRAFT_ID
+        )!!
 
         val exception = assertThrows<GuestNoteTypeException> {
             guestNoteFacade.sendGuestNote(
@@ -455,9 +634,18 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             )
         }
 
+        val guestNote = guestNoteQueryRepository.findBySenderUserSeqAndDraftId(
+            senderUserSeq = SENDER_USER_SEQ,
+            draftId = DRAFT_ID
+        )!!
         assertAll(
             { assertEquals(GUEST_NOTE_ALREADY_ACCEPTED, exception.codeAndMessage) },
-            { assertEquals(savedRows, findGuestNoteRows()) }
+            { assertEquals(savedGuestNote.seq, guestNote.seq) },
+            { assertEquals(savedGuestNote.content, guestNote.content) },
+            { assertEquals(savedGuestNote.signature, guestNote.signature) },
+            { assertEquals(savedGuestNote.passwordHash, guestNote.passwordHash) },
+            { assertEquals(savedGuestNote.linkToken, guestNote.linkToken) },
+            { assertEquals(savedGuestNote.expiresAt, guestNote.expiresAt) }
         )
     }
 
@@ -474,7 +662,10 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             tlUser = user,
             command = command
         )
-        val verifiedPasswordHash = findGuestNoteRows().single()["password_hash"] as String
+        val verifiedPasswordHash = guestNoteQueryRepository.findBySenderUserSeqAndDraftId(
+            senderUserSeq = SENDER_USER_SEQ,
+            draftId = DRAFT_ID
+        )!!.passwordHash
         guestNoteFacade.sendGuestNote(
             tlUser = user,
             command = command.copy(
@@ -483,22 +674,28 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             )
         )
 
+        val guestNoteTransferCommand = GuestNoteTransferCommand(
+            guestNoteSeq = sent.guestNoteSeq,
+            senderUserSeq = SENDER_USER_SEQ,
+            verifiedPasswordHash = verifiedPasswordHash,
+            acceptedAt = SENT_AT
+        )
         val exception = assertThrows<GuestNoteTypeException> {
             guestNoteCommandService.transferGuestNote(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-                command = GuestNoteTransferCommand(
-                    guestNoteSeq = sent.guestNoteSeq,
-                    senderUserSeq = SENDER_USER_SEQ,
-                    verifiedPasswordHash = verifiedPasswordHash,
-                    acceptedAt = SENT_AT
-                )
+                command = guestNoteTransferCommand
             )
         }
 
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(GUEST_NOTE_PASSWORD_MISMATCH, exception.codeAndMessage) },
-            { assertTrue(findNoteRows().isEmpty()) },
-            { assertTrue(findFriendRows().isEmpty()) }
+            { assertTrue(sentNotes.isEmpty()) },
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = OTHER_USER_SEQ)) },
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = OTHER_USER_SEQ, target = SENDER_USER_SEQ)) }
         )
     }
 
@@ -520,23 +717,29 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val guestNoteTransferCommand = GuestNoteTransferCommand(
+            guestNoteSeq = sent.guestNoteSeq,
+            senderUserSeq = SENDER_USER_SEQ,
+            verifiedPasswordHash = null,
+            acceptedAt = SENT_AT
+        )
         val exception = assertThrows<GuestNoteTypeException> {
             guestNoteCommandService.transferGuestNote(
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-                command = GuestNoteTransferCommand(
-                    guestNoteSeq = sent.guestNoteSeq,
-                    senderUserSeq = SENDER_USER_SEQ,
-                    verifiedPasswordHash = null,
-                    acceptedAt = SENT_AT
-                )
+                command = guestNoteTransferCommand
             )
         }
 
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE
+        )
         assertAll(
             { assertEquals(GUEST_NOTE_PASSWORD_MISMATCH, exception.codeAndMessage) },
-            { assertNull(findGuestNoteAcceptRow(guestNoteSeq = sent.guestNoteSeq)["accepted_user_seq"]) },
-            { assertTrue(findNoteRows().isEmpty()) },
-            { assertTrue(findFriendRows().isEmpty()) }
+            { assertNull(guestNoteTransferQueryRepository.findByGuestNoteSeq(guestNoteSeq = sent.guestNoteSeq)?.acceptedUserSeq) },
+            { assertTrue(sentNotes.isEmpty()) },
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = SENDER_USER_SEQ, target = OTHER_USER_SEQ)) },
+            { assertFalse(friendQueryService.existsActiveFriendBySourceAndTarget(source = OTHER_USER_SEQ, target = SENDER_USER_SEQ)) }
         )
     }
 
@@ -564,22 +767,32 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "같은 임시 저장 식별자로 동시에 두 번 요청하면 비회원 쪽지를 하나만 저장하고 같은 링크를 응답한다.")
     fun concurrentGuestNoteSendRetryTest() {
         val upload = issueAndPutUploads(count = 1)[0]
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
         val tasks = (1..2).map {
             {
                 guestNoteFacade.sendGuestNote(
                     tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                    command = createSendCommand(fileIds = listOf(upload.fileId)).copy(draftId = DRAFT_ID)
+                    command = command.copy(draftId = DRAFT_ID)
                 )
             }
         }
 
         val results = ConcurrencyExecutor.run(tasks = tasks)
 
+        val guestNotes = guestNoteQueryService.findSentGuestNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE,
+            now = SENT_AT
+        )
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = GUEST_NOTE,
+            targetSeq = guestNotes.single().guestNoteSeq
+        )
         assertAll(
             { assertTrue(results.all { it.isSuccess }) },
             { assertEquals(1, results.map { it.getOrNull()?.linkToken }.distinct().size) },
-            { assertEquals(1, findGuestNoteRows().size) },
-            { assertEquals(1, findImageRows().size) }
+            { assertEquals(1, guestNotes.size) },
+            { assertEquals(1, images.size) }
         )
     }
 
@@ -591,76 +804,80 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             nickname = "서연"
         )
 
+        val command = createSendCommand(fileIds = emptyList())
         val results = listOf(SENDER_USER_SEQ, OTHER_USER_SEQ).map {
             guestNoteFacade.sendGuestNote(
                 tlUser = createThanksLetterUser(userSeq = it),
-                command = createSendCommand(fileIds = emptyList()).copy(draftId = DRAFT_ID)
+                command = command.copy(draftId = DRAFT_ID)
             )
         }
 
+        val senderGuestNotes = guestNoteQueryService.findSentGuestNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = FIRST_PAGE,
+            now = SENT_AT
+        )
+        val otherGuestNotes = guestNoteQueryService.findSentGuestNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            cursor = FIRST_PAGE,
+            now = SENT_AT
+        )
         assertAll(
             { assertNotEquals(results[0].linkToken, results[1].linkToken) },
-            { assertEquals(listOf(SENDER_USER_SEQ, OTHER_USER_SEQ), findGuestNoteRows().map { it["sender_user_seq"] }) }
+            { assertEquals(listOf(results[0].guestNoteSeq), senderGuestNotes.map { it.guestNoteSeq }) },
+            { assertEquals(listOf(results[1].guestNoteSeq), otherGuestNotes.map { it.guestNoteSeq }) }
         )
     }
 
     @Test
     @DisplayName(value = "같은 사용자의 같은 임시 저장 식별자를 두 번 저장하면 데이터베이스가 거절한다.")
     fun guestNoteSenderDraftUniqueTest() {
-        val guestNoteSeqs = (1..2).map {
-            guestNoteFacade.sendGuestNote(
-                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                command = createSendCommand(fileIds = emptyList())
-            ).guestNoteSeq
-        }
-        updateGuestNoteDraftId(
-            guestNoteSeq = guestNoteSeqs[0],
-            draftId = DRAFT_ID
+        val command = createSendCommand(fileIds = emptyList())
+        guestNoteFacade.sendGuestNote(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            command = command.copy(draftId = DRAFT_ID)
+        )
+        val duplicatedGuestNote = GuestNoteJpaEntity(
+            senderUserSeq = SENDER_USER_SEQ,
+            draftId = DRAFT_ID,
+            content = command.content,
+            signature = command.signature,
+            passwordHash = null,
+            linkToken = DUPLICATED_LINK_TOKEN,
+            expiresAt = LocalDateTime.ofInstant(SENT_AT.plus(LINK_VALID_DURATION), UTC)
         )
 
-        assertThrows<DuplicateKeyException> {
-            updateGuestNoteDraftId(
-                guestNoteSeq = guestNoteSeqs[1],
-                draftId = DRAFT_ID
-            )
+        val exception = assertThrows<DataIntegrityViolationException> {
+            transactionTemplate.executeWithoutResult { guestNoteCommandRepository.save(guestNote = duplicatedGuestNote) }
         }
-    }
 
-    private fun updateGuestNoteDraftId(
-        guestNoteSeq: Long,
-        draftId: String
-    ) {
-        jdbcTemplate.update(
-            "UPDATE guest_note SET draft_id = ? WHERE seq = ?",
-            draftId,
-            guestNoteSeq
-        )
+        assertTrue(exception.mostSpecificCause.message!!.contains("uk_guest_note_sender_draft"))
     }
 
     private fun openGuestNote(
         linkToken: String,
         password: String?
     ): GuestNoteOpenResultDto {
-        return guestNoteFacade.openGuestNote(
-            command = GuestNoteOpenCommand(
-                linkToken = linkToken,
-                password = password,
-                openedAt = SENT_AT
-            )
+        val command = GuestNoteOpenCommand(
+            linkToken = linkToken,
+            password = password,
+            openedAt = SENT_AT
         )
+        return guestNoteFacade.openGuestNote(command = command)
     }
 
     private fun saveNoteDraft(fileIds: List<String>) {
+        val command = NoteDraftSaveCommand(
+            recipientUserSeq = null,
+            content = "작성 중",
+            signature = null,
+            fileIds = fileIds,
+            savedAt = SENT_AT,
+            draftId = DRAFT_ID
+        )
         noteFacade.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = NoteDraftSaveCommand(
-                recipientUserSeq = null,
-                content = "작성 중",
-                signature = null,
-                fileIds = fileIds,
-                savedAt = SENT_AT,
-                draftId = DRAFT_ID
-            )
+            command = command
         )
     }
 

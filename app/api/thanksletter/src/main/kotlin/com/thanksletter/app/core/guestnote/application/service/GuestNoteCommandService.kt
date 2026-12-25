@@ -1,12 +1,12 @@
 package com.thanksletter.app.core.guestnote.application.service
 
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNotePasswordFailureCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNotePasswordFailureCommand
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteTransferCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteAcceptResultDto
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteTransferCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_ALREADY_ACCEPTED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_EXPIRED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_NOT_FOUND
@@ -16,9 +16,9 @@ import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.GuestNoteTransferQueryRepository
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteTransferDto
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
-import com.thanksletter.app.core.image.application.command.ImageAttachCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
-import com.thanksletter.app.core.note.application.command.NoteGuestNoteCreateCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteGuestNoteCreateCommand
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy
 import com.thanksletter.domain.guestnote.GuestNoteLockPolicy
@@ -60,8 +60,8 @@ class GuestNoteCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun sendGuestNote(
@@ -94,13 +94,14 @@ class GuestNoteCommandService(
                 draftId = it
             )
         }
+        val imageAttachCommand = ImageAttachCommand(
+            imageType = GUEST_NOTE,
+            targetSeq = guestNoteSeq,
+            fileIds = command.fileIds
+        )
         imageCommandService.attachImages(
             userSeq = senderUserSeq,
-            command = ImageAttachCommand(
-                imageType = GUEST_NOTE,
-                targetSeq = guestNoteSeq,
-                fileIds = command.fileIds
-            )
+            command = imageAttachCommand
         )
         return GuestNoteSendResultDto(
             guestNoteSeq = guestNoteSeq,
@@ -112,7 +113,8 @@ class GuestNoteCommandService(
     @Transactional(isolation = READ_COMMITTED)
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #command.senderUserSeq)"],
+        keys = ["userSeq", "senderUserSeq"],
+        sorted = true,
         waitTime = 3
     )
     override fun transferGuestNote(
@@ -152,15 +154,14 @@ class GuestNoteCommandService(
             tlUser = tlUser,
             targetUserSeq = guestNote.senderUserSeq
         )
-        val noteSeq = noteCommandService.createNoteByGuestNote(
-            command = NoteGuestNoteCreateCommand(
-                senderUserSeq = guestNote.senderUserSeq,
-                recipientUserSeq = recipientUserSeq,
-                content = claimedGuestNote.content,
-                signature = claimedGuestNote.signature,
-                sentAt = guestNote.sentAt.toInstant(UTC)
-            )
+        val noteGuestNoteCreateCommand = NoteGuestNoteCreateCommand(
+            senderUserSeq = guestNote.senderUserSeq,
+            recipientUserSeq = recipientUserSeq,
+            content = claimedGuestNote.content,
+            signature = claimedGuestNote.signature,
+            sentAt = guestNote.sentAt.toInstant(UTC)
         )
+        val noteSeq = noteCommandService.createNoteByGuestNote(command = noteGuestNoteCreateCommand)
         guestNoteCommandRepository.markAcceptedNoteByGuestNoteSeqAndAcceptedUserSeq(
             guestNoteSeq = guestNoteSeq,
             acceptedUserSeq = recipientUserSeq,
@@ -181,8 +182,8 @@ class GuestNoteCommandService(
 
     @Transactional(isolation = READ_COMMITTED)
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun deleteSentGuestNote(
@@ -238,17 +239,16 @@ class GuestNoteCommandService(
         command: GuestNoteSendCommand
     ): GuestNoteJpaEntity {
         val expiresAt = GuestNoteLinkPolicy.calculateExpiresAt(now = command.sentAt).truncatedTo(SECONDS)
-        return guestNoteCommandRepository.save(
-            guestNote = GuestNoteJpaEntity(
-                senderUserSeq = senderUserSeq,
-                draftId = command.draftId,
-                content = command.content,
-                signature = command.signature,
-                passwordHash = command.password?.let { passwordEncoder.encode(it) },
-                linkToken = generateLinkToken(),
-                expiresAt = LocalDateTime.ofInstant(expiresAt, UTC)
-            )
+        val guestNote = GuestNoteJpaEntity(
+            senderUserSeq = senderUserSeq,
+            draftId = command.draftId,
+            content = command.content,
+            signature = command.signature,
+            passwordHash = command.password?.let { passwordEncoder.encode(it) },
+            linkToken = generateLinkToken(),
+            expiresAt = LocalDateTime.ofInstant(expiresAt, UTC)
         )
+        return guestNoteCommandRepository.save(guestNote = guestNote)
     }
 
     private fun changeGuestNote(

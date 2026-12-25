@@ -4,18 +4,18 @@ import com.thanksletter.app.core.image.application.FileIdGenerator
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.ImageFileStorageUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
-import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
-import com.thanksletter.app.core.image.application.dto.ImageUploadDto
+import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
+import com.thanksletter.app.core.image.application.dto.query.ImageUploadDto
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
-import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
-import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
-import com.thanksletter.app.core.note.application.command.NoteSendCommand
-import com.thanksletter.app.core.note.application.dto.NoteDraftResultDto
-import com.thanksletter.app.core.note.application.dto.NotePhotoDto
-import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
-import com.thanksletter.app.core.note.application.dto.NoteReceivedDetailResultDto
-import com.thanksletter.app.core.note.application.dto.NoteSentDetailResultDto
+import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
+import com.thanksletter.app.core.note.application.dto.command.NoteSendCommand
+import com.thanksletter.app.core.note.application.dto.query.NoteDraftResultDto
+import com.thanksletter.app.core.note.application.dto.query.NotePhotoDto
+import com.thanksletter.app.core.note.application.dto.query.NoteReceivedDetailResultDto
+import com.thanksletter.app.core.note.application.dto.query.NoteSentDetailResultDto
 import com.thanksletter.app.core.note.application.service.NotePhotoUploadLimiter
 import com.thanksletter.domain.image.ImageType
 import com.thanksletter.domain.image.ImageType.NOTE
@@ -48,12 +48,13 @@ class NoteFacade(
         )
         val uploads = commands.map {
             val fileId = FileIdGenerator.generate(createdAt = issuedAt)
+            val objectKey = NotePhotoPolicy.createObjectKey(
+                fileId = fileId,
+                contentType = it.contentType
+            )
             ImageUploadDto(
                 fileId = fileId,
-                objectKey = NotePhotoPolicy.createObjectKey(
-                    fileId = fileId,
-                    contentType = it.contentType
-                ),
+                objectKey = objectKey,
                 contentType = it.contentType,
                 fileSize = it.fileSize
             )

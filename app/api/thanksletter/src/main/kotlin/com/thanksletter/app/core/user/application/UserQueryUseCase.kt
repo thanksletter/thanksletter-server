@@ -1,9 +1,9 @@
 package com.thanksletter.app.core.user.application
 
-import com.thanksletter.app.core.user.application.dto.UserPreviewDto
-import com.thanksletter.app.core.user.application.dto.UserProfileDto
-import com.thanksletter.app.core.user.application.dto.UserProfileImageDto
-import com.thanksletter.app.core.user.application.dto.UserSummaryDto
+import com.thanksletter.app.core.user.application.dto.query.UserPreviewDto
+import com.thanksletter.app.core.user.application.dto.query.UserProfileDto
+import com.thanksletter.app.core.user.application.dto.query.UserProfileImageDto
+import com.thanksletter.app.core.user.application.dto.query.UserSummaryDto
 import com.thanksletter.app.core.user.persistence.dto.UserStatsDto
 import com.thanksletter.domain.notification.NotificationType
 import com.thanksletter.modules.auth.social.SocialAccount

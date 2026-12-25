@@ -1,14 +1,13 @@
 package com.thanksletter.app.core.image.application.service
 
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
-import com.thanksletter.app.core.image.application.command.ImageAttachCommand
-import com.thanksletter.app.core.image.application.command.ImageUploadCreateCommand
-import com.thanksletter.app.core.image.application.dto.ImageUploadCleanupDto
+import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageUploadCleanupDto
+import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.domain.image.ImageType
-import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.image.entity.ImageJpaEntity
 import com.thanksletter.storage.rdb.core.image.entity.ImageUploadJpaEntity
 import com.thanksletter.storage.rdb.core.image.repository.ImageCommandRepository
@@ -33,15 +32,14 @@ class ImageCommandService(
         commands: List<ImageUploadCreateCommand>
     ) {
         commands.forEach {
-            imageUploadCommandRepository.save(
-                imageUpload = ImageUploadJpaEntity(
-                    userSeq = userSeq,
-                    fileId = it.fileId,
-                    objectKey = it.objectKey,
-                    contentType = it.contentType,
-                    fileSize = it.fileSize
-                )
+            val imageUpload = ImageUploadJpaEntity(
+                userSeq = userSeq,
+                fileId = it.fileId,
+                objectKey = it.objectKey,
+                contentType = it.contentType,
+                fileSize = it.fileSize
             )
+            imageUploadCommandRepository.save(imageUpload = imageUpload)
         }
     }
 
@@ -71,17 +69,16 @@ class ImageCommandService(
         val uploadsByFileId = uploads.associateBy { it.fileId }
         fileIds.forEachIndexed { index, fileId ->
             val upload = uploadsByFileId.getValue(fileId)
-            imageCommandRepository.save(
-                image = ImageJpaEntity(
-                    imageType = command.imageType,
-                    targetSeq = command.targetSeq,
-                    sortOrder = index + 1,
-                    objectKey = upload.objectKey,
-                    fileId = upload.fileId,
-                    contentType = upload.contentType,
-                    fileSize = upload.fileSize
-                )
+            val image = ImageJpaEntity(
+                imageType = command.imageType,
+                targetSeq = command.targetSeq,
+                sortOrder = index + 1,
+                objectKey = upload.objectKey,
+                fileId = upload.fileId,
+                contentType = upload.contentType,
+                fileSize = upload.fileSize
             )
+            imageCommandRepository.save(image = image)
         }
     }
 
@@ -129,11 +126,6 @@ class ImageCommandService(
     }
 
     @Transactional(isolation = READ_COMMITTED)
-    @DistributedLock(
-        name = "image-retention",
-        keys = ["'unattached'"],
-        leaseTime = 60
-    )
     override fun claimUnattachedImageUploads(imageUploadSeqs: List<Long>): List<ImageUploadCleanupDto> {
         if (imageUploadSeqs.isEmpty()) {
             return emptyList()

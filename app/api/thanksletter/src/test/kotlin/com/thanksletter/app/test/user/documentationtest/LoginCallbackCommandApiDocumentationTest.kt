@@ -2,7 +2,7 @@ package com.thanksletter.app.test.user.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.common.exception.LockCodeAndMessage.REQUEST_IN_PROGRESS
-import com.thanksletter.app.core.user.application.dto.LoginResultDto
+import com.thanksletter.app.core.user.application.dto.command.LoginResultDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE

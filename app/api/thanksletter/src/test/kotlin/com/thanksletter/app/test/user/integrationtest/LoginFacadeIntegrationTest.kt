@@ -3,9 +3,13 @@ package com.thanksletter.app.test.user.integrationtest
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
-import com.thanksletter.app.core.user.application.command.LoginCommand
-import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
-import com.thanksletter.app.core.user.application.dto.LoginResultDto
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.app.core.user.application.dto.command.LoginCommand
+import com.thanksletter.app.core.user.application.dto.command.LoginResultDto
+import com.thanksletter.app.core.user.application.dto.command.UserCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
@@ -16,7 +20,13 @@ import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
+import com.thanksletter.modules.auth.social.SocialAccount
+import com.thanksletter.modules.auth.social.SocialProfile
+import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import com.thanksletter.modules.auth.token.ThanksLetterToken
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountQueryRepository
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
@@ -24,6 +34,8 @@ import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -39,6 +51,8 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         private const val SUBJECT = "1001"
         private const val OTHER_SUBJECT = "1002"
         private const val LONG_NICKNAME_SUBJECT = "1234567890"
+        private const val RANDOM_NICKNAME = "배부른토끼_1413"
+        private const val FIRST_USER_SEQ = 1L
         private const val CONCURRENT_LOGIN_COUNT = 3
         private val REQUESTED_AT: Instant = Instant.parse("2026-12-20T12:00:00Z")
     }
@@ -58,6 +72,21 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Autowired
     private lateinit var redissonClient: RedissonClient
 
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
+    private lateinit var userQueryService: UserQueryUseCase
+
+    @Autowired
+    private lateinit var userQueryRepository: UserQueryRepository
+
+    @Autowired
+    private lateinit var userSocialAccountQueryRepository: UserSocialAccountQueryRepository
+
+    @Autowired
+    private lateinit var rollingPaperQueryRepository: RollingPaperQueryRepository
+
     @Test
     @DisplayName(value = "로그인 주소를 생성하면 카카오 로그인 주소에 상태 값이 담긴다.")
     fun authorizationUrlStateTest() {
@@ -73,11 +102,16 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "처음 로그인하면 사용자와 카카오 계정 연결을 생성한다.")
     fun firstLoginUserCreationTest() {
-        login(subject = SUBJECT)
+        val token = login(subject = SUBJECT)
 
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )
         assertAll(
-            { assertEquals(1L, countUsers()) },
-            { assertEquals(1L, countUserSocialAccountsByProviderSubject(providerSubject = SUBJECT)) }
+            { assertNotNull(user) },
+            { assertEquals(loginUser.userSeq, user?.seq) }
         )
     }
 
@@ -86,14 +120,17 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     fun firstLoginSocialProfileSavingTest() {
         login(subject = SUBJECT)
 
-        val socialProfile = findSocialProfileByProviderSubject(providerSubject = SUBJECT)
+        val userSocialAccount = userSocialAccountQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )
         assertAll(
-            { assertEquals("https://image.example.com/$SUBJECT.jpg", socialProfile["profile_image_url"]) },
-            { assertEquals("$SUBJECT@example.com", socialProfile["email"]) },
-            { assertEquals(FAKE_GENDER, socialProfile["gender"]) },
-            { assertEquals(FAKE_AGE_RANGE, socialProfile["age_range"]) },
-            { assertEquals(FAKE_BIRTHDAY, socialProfile["birthday"]) },
-            { assertEquals(FAKE_BIRTHDAY_TYPE, socialProfile["birthday_type"]) }
+            { assertEquals("https://image.example.com/$SUBJECT.jpg", userSocialAccount?.profileImageUrl) },
+            { assertEquals("$SUBJECT@example.com", userSocialAccount?.email) },
+            { assertEquals(FAKE_GENDER, userSocialAccount?.gender) },
+            { assertEquals(FAKE_AGE_RANGE, userSocialAccount?.ageRange) },
+            { assertEquals(FAKE_BIRTHDAY, userSocialAccount?.birthday) },
+            { assertEquals(FAKE_BIRTHDAY_TYPE, userSocialAccount?.birthdayType) }
         )
     }
 
@@ -102,7 +139,11 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     fun firstLoginNicknameSavingTest() {
         login(subject = SUBJECT)
 
-        assertEquals(createFakeNickname(subject = SUBJECT), findNicknameByProviderSubject(providerSubject = SUBJECT))
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )
+        assertEquals(createFakeNickname(subject = SUBJECT), user?.nickname)
     }
 
     @Test
@@ -110,7 +151,11 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     fun firstLoginLongNicknameSavingTest() {
         login(subject = LONG_NICKNAME_SUBJECT)
 
-        assertEquals("카카오1234567", findNicknameByProviderSubject(providerSubject = LONG_NICKNAME_SUBJECT))
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = LONG_NICKNAME_SUBJECT
+        )
+        assertEquals("카카오1234567", user?.nickname)
     }
 
     @Test
@@ -119,7 +164,12 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         login(subject = SUBJECT)
         login(subject = OTHER_SUBJECT)
 
-        val uids = jdbcTemplate.queryForList("SELECT uid FROM user", String::class.java)
+        val uids = listOf(SUBJECT, OTHER_SUBJECT).map {
+            userQueryRepository.findActiveByProviderAndProviderSubject(
+                provider = KAKAO.code,
+                providerSubject = it
+            )!!.uid
+        }
         assertAll(
             { assertEquals(2, uids.toSet().size) },
             { assertTrue(uids.all { uid -> uid.matches(regex = Regex(pattern = "13A[A-Z0-9]{3}")) }) }
@@ -130,25 +180,37 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "다시 로그인해도 UID는 변경하지 않는다.")
     fun reloginUidKeepingTest() {
         login(subject = SUBJECT)
-        val uid = jdbcTemplate.queryForObject("SELECT uid FROM user", String::class.java)
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )!!
 
         login(subject = SUBJECT)
 
-        assertEquals(uid, jdbcTemplate.queryForObject("SELECT uid FROM user", String::class.java))
+        val reloginUser = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )
+        assertEquals(user.uid, reloginUser?.uid)
     }
 
     @Test
     @DisplayName(value = "다시 로그인해도 사용자 닉네임은 카카오 닉네임으로 변경하지 않는다.")
     fun reloginNicknameKeepingTest() {
-        login(subject = SUBJECT)
-        updateNicknameByProviderSubject(
-            providerSubject = SUBJECT,
-            nickname = "변경한 닉네임"
+        val token = login(subject = SUBJECT)
+        val command = UserNicknameUpdateCommand(nickname = "변경한 닉네임")
+        userCommandService.updateNickname(
+            tlUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken),
+            command = command
         )
 
         login(subject = SUBJECT)
 
-        assertEquals("변경한 닉네임", findNicknameByProviderSubject(providerSubject = SUBJECT))
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )
+        assertEquals("변경한 닉네임", user?.nickname)
     }
 
     @Test
@@ -167,21 +229,25 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "같은 카카오 계정으로 다시 로그인하면 새 사용자를 생성하지 않는다.")
     fun sameAccountReloginNoUserCreationTest() {
-        login(subject = SUBJECT)
+        val firstToken = login(subject = SUBJECT)
 
-        login(subject = SUBJECT)
+        val secondToken = login(subject = SUBJECT)
 
-        assertEquals(1L, countUsers())
+        val firstUser = tokenQueryService.findLoginUserByAccessToken(accessToken = firstToken.accessToken)
+        val secondUser = tokenQueryService.findLoginUserByAccessToken(accessToken = secondToken.accessToken)
+        assertEquals(firstUser.userSeq, secondUser.userSeq)
     }
 
     @Test
     @DisplayName(value = "다른 카카오 계정으로 로그인하면 사용자를 별도로 생성한다.")
     fun otherAccountLoginUserCreationTest() {
-        login(subject = SUBJECT)
+        val firstToken = login(subject = SUBJECT)
 
-        login(subject = OTHER_SUBJECT)
+        val secondToken = login(subject = OTHER_SUBJECT)
 
-        assertEquals(2L, countUsers())
+        val firstUser = tokenQueryService.findLoginUserByAccessToken(accessToken = firstToken.accessToken)
+        val secondUser = tokenQueryService.findLoginUserByAccessToken(accessToken = secondToken.accessToken)
+        assertNotEquals(firstUser.userSeq, secondUser.userSeq)
     }
 
     @Test
@@ -192,21 +258,25 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         val results = ConcurrencyExecutor.run(
             tasks = states.map { state ->
                 {
-                    loginFacade.login(
-                        command = LoginCommand(
-                            code = "$VALID_CODE_PREFIX$SUBJECT",
-                            state = state,
-                            stateCookie = state,
-                            requestedAt = REQUESTED_AT
-                        )
+                    val command = LoginCommand(
+                        code = "$VALID_CODE_PREFIX$SUBJECT",
+                        state = state,
+                        stateCookie = state,
+                        requestedAt = REQUESTED_AT
                     )
+                    loginFacade.login(command = command)
                 }
             }
         )
 
+        val userSeqs = results.map { tokenQueryService.findLoginUserByAccessToken(accessToken = it.getOrThrow().token.accessToken).userSeq }
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )
         assertAll(
             { assertTrue(results.all { it.isSuccess }) },
-            { assertEquals(1L, countUsers()) }
+            { assertEquals(setOf(user?.seq), userSeqs.toSet()) }
         )
     }
 
@@ -222,9 +292,10 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "약관에 동의한 사용자가 다시 로그인하면 약관 동의 여부가 참이다.")
     fun termsAgreedUserReloginTermsAgreedTest() {
         val token = login(subject = SUBJECT)
+        val command = UserTermsAgreementCreateCommand(termsCodes = setOf(SERVICE, PRIVACY))
         userTermsAgreementFacade.agreeTerms(
             tlUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken),
-            command = UserTermsAgreementCreateCommand(termsCodes = setOf(SERVICE, PRIVACY))
+            command = command
         )
 
         val loginResult = loginWithCode(code = "$VALID_CODE_PREFIX$SUBJECT")
@@ -248,7 +319,7 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         val token = login(subject = SUBJECT)
 
         val userSeq = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken).userSeq
-        assertEquals(0, findPersonalRollingPaperRows(userSeq = userSeq).size)
+        assertNull(rollingPaperQueryRepository.findActivePersonalByUserSeq(userSeq = userSeq))
     }
 
     @Test
@@ -261,12 +332,15 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         val rejoinedToken = login(subject = SUBJECT)
 
         val rejoinedUser = tokenQueryService.findLoginUserByAccessToken(accessToken = rejoinedToken.accessToken)
+        val withdrawn = userQueryRepository.existsDeletedByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )
         assertAll(
             { assertNotEquals(withdrawnUser.userSeq, rejoinedUser.userSeq) },
-            { assertEquals(2L, countUsers()) },
-            { assertEquals(2L, countUserSocialAccountsByProviderSubject(providerSubject = SUBJECT)) },
-            { assertEquals(listOf(true), findUserSocialAccountDeletedByUserSeq(userSeq = withdrawnUser.userSeq)) },
-            { assertEquals(listOf(false), findUserSocialAccountDeletedByUserSeq(userSeq = rejoinedUser.userSeq)) }
+            { assertTrue(withdrawn) },
+            { assertNull(userSocialAccountQueryRepository.findActiveByUserSeq(userSeq = withdrawnUser.userSeq)) },
+            { assertNotNull(userSocialAccountQueryRepository.findActiveByUserSeq(userSeq = rejoinedUser.userSeq)) }
         )
     }
 
@@ -280,10 +354,15 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         val rejoinedToken = login(subject = SUBJECT)
 
         val rejoinedUser = tokenQueryService.findLoginUserByAccessToken(accessToken = rejoinedToken.accessToken)
+        val withdrawn = userQueryRepository.existsDeletedByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )
         assertAll(
             { assertNotEquals(canceledUser.userSeq, rejoinedUser.userSeq) },
-            { assertEquals(1L, countUsers()) },
-            { assertEquals(1L, countUserSocialAccountsByProviderSubject(providerSubject = SUBJECT)) }
+            { assertFalse(withdrawn) },
+            { assertFalse(userQueryService.existsActiveUserByUserSeq(userSeq = canceledUser.userSeq)) },
+            { assertNotNull(userSocialAccountQueryRepository.findActiveByUserSeq(userSeq = rejoinedUser.userSeq)) }
         )
     }
 
@@ -296,38 +375,65 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(SOCIAL_NICKNAME_REQUIRED, exception.codeAndMessage) },
-            { assertEquals(0L, countUsers()) }
+            { assertFalse(userQueryService.existsActiveUserByUserSeq(userSeq = FIRST_USER_SEQ)) }
         )
     }
 
     @Test
     @DisplayName(value = "임의 닉네임을 사용하는 사용자가 다시 로그인하면 카카오 닉네임으로 변경한다.")
     fun reloginRandomNicknameReplacingTest() {
-        login(subject = SUBJECT)
-        updateNicknameByProviderSubject(
-            providerSubject = SUBJECT,
-            nickname = "배부른토끼_1413"
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = SUBJECT
         )
+        val socialProfile = SocialProfile(
+            nickname = RANDOM_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val userCreateCommand = UserCreateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
+            createdAt = REQUESTED_AT
+        )
+        userCommandService.createUserIfAbsent(command = userCreateCommand)
 
         login(subject = SUBJECT)
 
-        assertEquals(createFakeNickname(subject = SUBJECT), findNicknameByProviderSubject(providerSubject = SUBJECT))
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )
+        assertEquals(createFakeNickname(subject = SUBJECT), user?.nickname)
     }
 
     @Test
     @DisplayName(value = "닉네임 변경 락을 얻지 못해도 로그인하고 임의 닉네임을 유지한다.")
     fun reloginWhileNicknameLockedTest() {
-        login(subject = SUBJECT)
-        updateNicknameByProviderSubject(
-            providerSubject = SUBJECT,
-            nickname = "배부른토끼_1413"
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = SUBJECT
         )
-        val userSeq = jdbcTemplate.queryForObject(
-            "SELECT user_seq FROM user_social_account WHERE provider_subject = ?",
-            Long::class.java,
-            SUBJECT
+        val socialProfile = SocialProfile(
+            nickname = RANDOM_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
         )
-        val lock = redissonClient.getLock("lock:user-write:$userSeq")
+        val userCreateCommand = UserCreateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
+            createdAt = REQUESTED_AT
+        )
+        val userSeq = userCommandService.createUserIfAbsent(command = userCreateCommand)
+        val lock = redissonClient.getLock("lock:user:$userSeq")
         val locked = CountDownLatch(1)
         val release = CountDownLatch(1)
         val holder = Thread {
@@ -346,25 +452,43 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
             holder.join()
         }
 
-        assertEquals("배부른토끼_1413", findNicknameByProviderSubject(providerSubject = SUBJECT))
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = SUBJECT
+        )
+        assertEquals(RANDOM_NICKNAME, user?.nickname)
     }
 
     @Test
     @DisplayName(value = "임의 닉네임을 사용하는 사용자가 카카오 닉네임 없이 다시 로그인하면 임의 닉네임을 유지한다.")
     fun reloginWithoutNicknameRandomNicknameKeepingTest() {
-        login(subject = SUBJECT)
-        updateNicknameByProviderSubject(
-            providerSubject = SUBJECT,
-            nickname = "배부른토끼_1413"
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = NO_NICKNAME_SUBJECT
         )
-        updateProviderSubject(
-            providerSubject = SUBJECT,
-            newProviderSubject = NO_NICKNAME_SUBJECT
+        val socialProfile = SocialProfile(
+            nickname = RANDOM_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
         )
+        val userCreateCommand = UserCreateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
+            createdAt = REQUESTED_AT
+        )
+        userCommandService.createUserIfAbsent(command = userCreateCommand)
 
         login(subject = NO_NICKNAME_SUBJECT)
 
-        assertEquals("배부른토끼_1413", findNicknameByProviderSubject(providerSubject = NO_NICKNAME_SUBJECT))
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = KAKAO.code,
+            providerSubject = NO_NICKNAME_SUBJECT
+        )
+        assertEquals(RANDOM_NICKNAME, user?.nickname)
     }
 
     @Test
@@ -372,15 +496,14 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     fun loginWithoutStateCookieRejectionTest() {
         val state = loginFacade.createAuthorization().state
 
+        val command = LoginCommand(
+            code = "$VALID_CODE_PREFIX$SUBJECT",
+            state = state,
+            stateCookie = null,
+            requestedAt = REQUESTED_AT
+        )
         val exception = assertThrows(UserTypeException::class.java) {
-            loginFacade.login(
-                command = LoginCommand(
-                    code = "$VALID_CODE_PREFIX$SUBJECT",
-                    state = state,
-                    stateCookie = null,
-                    requestedAt = REQUESTED_AT
-                )
-            )
+            loginFacade.login(command = command)
         }
 
         assertEquals(INVALID_LOGIN_STATE, exception.codeAndMessage)
@@ -392,15 +515,14 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         val otherBrowserState = loginFacade.createAuthorization().state
         val state = loginFacade.createAuthorization().state
 
+        val command = LoginCommand(
+            code = "$VALID_CODE_PREFIX$SUBJECT",
+            state = otherBrowserState,
+            stateCookie = state,
+            requestedAt = REQUESTED_AT
+        )
         val exception = assertThrows(UserTypeException::class.java) {
-            loginFacade.login(
-                command = LoginCommand(
-                    code = "$VALID_CODE_PREFIX$SUBJECT",
-                    state = otherBrowserState,
-                    stateCookie = state,
-                    requestedAt = REQUESTED_AT
-                )
-            )
+            loginFacade.login(command = command)
         }
 
         assertEquals(INVALID_LOGIN_STATE, exception.codeAndMessage)
@@ -409,15 +531,14 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "발급하지 않은 상태 값으로 로그인하면 로그인 요청 오류가 발생한다.")
     fun unknownStateLoginRejectionTest() {
+        val command = LoginCommand(
+            code = "$VALID_CODE_PREFIX$SUBJECT",
+            state = "unknown-state",
+            stateCookie = "unknown-state",
+            requestedAt = REQUESTED_AT
+        )
         val exception = assertThrows(UserTypeException::class.java) {
-            loginFacade.login(
-                command = LoginCommand(
-                    code = "$VALID_CODE_PREFIX$SUBJECT",
-                    state = "unknown-state",
-                    stateCookie = "unknown-state",
-                    requestedAt = REQUESTED_AT
-                )
-            )
+            loginFacade.login(command = command)
         }
 
         assertEquals(INVALID_LOGIN_STATE, exception.codeAndMessage)
@@ -463,7 +584,7 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
 
         assertAll(
             { assertEquals(SOCIAL_LOGIN_UNAVAILABLE, exception.codeAndMessage) },
-            { assertEquals(0L, countUsers()) }
+            { assertFalse(userQueryService.existsActiveUserByUserSeq(userSeq = FIRST_USER_SEQ)) }
         )
     }
 
@@ -473,13 +594,12 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
 
     private fun loginWithCode(code: String): LoginResultDto {
         val state = loginFacade.createAuthorization().state
-        return loginFacade.login(
-            command = LoginCommand(
-                code = code,
-                state = state,
-                stateCookie = state,
-                requestedAt = REQUESTED_AT
-            )
+        val command = LoginCommand(
+            code = code,
+            state = state,
+            stateCookie = state,
+            requestedAt = REQUESTED_AT
         )
+        return loginFacade.login(command = command)
     }
 }

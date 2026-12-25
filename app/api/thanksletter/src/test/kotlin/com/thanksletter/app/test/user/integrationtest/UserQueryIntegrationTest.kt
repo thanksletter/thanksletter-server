@@ -1,13 +1,50 @@
 package com.thanksletter.app.test.user.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.image.application.ImageCommandUseCase
+import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
+import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.dto.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteSendCommand
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperJoinCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperSharedPostItCreateCommand
+import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
+import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.UserQueryUseCase
+import com.thanksletter.app.core.user.application.dto.command.ProfileImageUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.SocialProfileUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserPaperGuideUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserStatusMessageUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
-import com.thanksletter.domain.image.ImageType.USER_PROFILE
+import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
+import com.thanksletter.domain.rollingpaper.RollingPaperType.PERSONAL
+import com.thanksletter.domain.user.PaperGuide
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
+import com.thanksletter.modules.auth.social.SocialAccount
+import com.thanksletter.modules.auth.social.SocialProfile
+import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItColor.YELLOW
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItDisplayStyle.NOTE
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItJpaEntity
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperPostItTextSize.M
+import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperPostItCommandRepository
+import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -18,6 +55,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.support.TransactionTemplate
 
 @DisplayName(value = "[IntegrationTest] 사용자 조회 통합 테스트")
 internal class UserQueryIntegrationTest : DatabaseTestBase() {
@@ -33,11 +71,44 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
         private const val FRIEND_USER_SEQ = 2L
         private const val BLOCKED_USER_SEQ = 3L
         private const val WITHDRAWN_USER_SEQ = 4L
-        private val CREATED_AT: LocalDateTime = LocalDateTime.of(2026, 12, 1, 9, 0)
+        private val CREATED_AT: Instant = Instant.parse("2026-12-01T09:00:00Z")
     }
 
     @Autowired
     private lateinit var userQueryService: UserQueryUseCase
+
+    @Autowired
+    private lateinit var userBlockCommandService: UserBlockCommandUseCase
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
+    private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
+
+    @Autowired
+    private lateinit var userQueryRepository: UserQueryRepository
+
+    @Autowired
+    private lateinit var noteCommandService: NoteCommandUseCase
+
+    @Autowired
+    private lateinit var rollingPaperCommandService: RollingPaperCommandUseCase
+
+    @Autowired
+    private lateinit var rollingPaperQueryService: RollingPaperQueryUseCase
+
+    @Autowired
+    private lateinit var rollingPaperPostItCommandService: RollingPaperPostItCommandUseCase
+
+    @Autowired
+    private lateinit var rollingPaperPostItCommandRepository: RollingPaperPostItCommandRepository
+
+    @Autowired
+    private lateinit var imageCommandService: ImageCommandUseCase
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     @BeforeEach
     fun setUp() {
@@ -50,22 +121,31 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "내 정보를 조회하면 UID, 닉네임, 프로필 사진 주소, 설정 값을 응답한다.")
     fun userProfileFindTest() {
-        jdbcTemplate.update(
-            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
-            PROFILE_IMAGE_URL,
-            USER_SEQ
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "subject-$USER_SEQ"
         )
-        jdbcTemplate.update(
-            "UPDATE user SET uid = ? WHERE seq = ?",
-            UID,
-            USER_SEQ
+        val socialProfile = SocialProfile(
+            nickname = null,
+            profileImageUrl = PROFILE_IMAGE_URL,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
         )
+        val socialProfileUpdateCommand = SocialProfileUpdateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile
+        )
+        userCommandService.updateSocialProfile(command = socialProfileUpdateCommand)
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = USER_SEQ)!!
 
         val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
         assertAll(
             { assertEquals(USER_SEQ, userProfile.userSeq) },
-            { assertEquals(UID, userProfile.uid) },
+            { assertEquals(user.uid, userProfile.uid) },
             { assertEquals(NICKNAME, userProfile.nickname) },
             { assertEquals(PROFILE_IMAGE_URL, userProfile.profileImageUrl) },
             { assertTrue(userProfile.friendListPublic) },
@@ -92,15 +172,10 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "서비스 이용약관과 개인정보 수집·이용 동의 모두 현재 버전에 동의한 사용자면 약관 동의 여부가 참이다.")
     fun termsAgreedTest() {
-        insertUserTermsAgreement(
-            userSeq = USER_SEQ,
-            termsCode = SERVICE.name,
-            termsVersion = SERVICE.version
-        )
-        insertUserTermsAgreement(
-            userSeq = USER_SEQ,
-            termsCode = PRIVACY.name,
-            termsVersion = PRIVACY.version
+        val command = UserTermsAgreementCreateCommand(termsCodes = setOf(SERVICE, PRIVACY))
+        userCommandService.agreeTerms(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
         )
 
         val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
@@ -111,10 +186,10 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "서비스 이용약관에만 동의한 사용자면 약관 동의 여부가 거짓이다.")
     fun serviceTermsOnlyAgreedTest() {
-        insertUserTermsAgreement(
-            userSeq = USER_SEQ,
-            termsCode = SERVICE.name,
-            termsVersion = SERVICE.version
+        val command = UserTermsAgreementCreateCommand(termsCodes = setOf(SERVICE))
+        userCommandService.agreeTerms(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
         )
 
         val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
@@ -125,15 +200,10 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "서비스 이용약관과 개인정보 수집·이용 동의 모두 현재 버전에 동의했으면 현재 약관 동의 확인 결과가 참이다.")
     fun allCurrentTermsAgreementExistsTest() {
-        insertUserTermsAgreement(
-            userSeq = USER_SEQ,
-            termsCode = SERVICE.name,
-            termsVersion = SERVICE.version
-        )
-        insertUserTermsAgreement(
-            userSeq = USER_SEQ,
-            termsCode = PRIVACY.name,
-            termsVersion = PRIVACY.version
+        val command = UserTermsAgreementCreateCommand(termsCodes = setOf(SERVICE, PRIVACY))
+        userCommandService.agreeTerms(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
         )
 
         val termsAgreed = userQueryService.existsAllCurrentTermsAgreementByUserSeq(userSeq = USER_SEQ)
@@ -152,10 +222,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "탈퇴한 사용자면 UserNotFoundException이 발생한다.")
     fun withdrawnUserProfileRejectionTest() {
-        jdbcTemplate.update(
-            "UPDATE user SET deleted = TRUE WHERE seq = ?",
-            USER_SEQ
-        )
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
         val exception = assertThrows<UserTypeException> {
             userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
@@ -171,28 +238,78 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             userSeq = FRIEND_USER_SEQ,
             nickname = "민준"
         )
-        insertFriends(
-            source = USER_SEQ,
-            target = FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = FRIEND_USER_SEQ
         )
-        repeat(times = 2) { insertReceivedNote(senderUserSeq = FRIEND_USER_SEQ) }
-        insertSentNote(recipientUserSeq = FRIEND_USER_SEQ)
-        val rollingPaperSeq = insertRollingPaper(
-            rollingPaperId = "mine000001",
+        val receivedNoteSendCommand = NoteSendCommand(
+            recipientUserSeq = USER_SEQ,
+            content = "고마워",
+            signature = "지민",
+            fileIds = emptyList()
+        )
+        repeat(times = 2) {
+            noteCommandService.sendNote(
+                tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+                command = receivedNoteSendCommand
+            )
+        }
+        val sentNoteSendCommand = NoteSendCommand(
+            recipientUserSeq = FRIEND_USER_SEQ,
+            content = "고마워",
+            signature = "지민",
+            fileIds = emptyList()
+        )
+        noteCommandService.sendNote(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = sentNoteSendCommand
+        )
+        val rollingPaperCreateCommand = RollingPaperCreateCommand(
             userSeq = USER_SEQ,
-            deleted = false
+            paperType = PERSONAL,
+            title = "생일",
+            description = null,
+            backgroundColor = CREAM,
+            backgroundPattern = DOTS,
+            password = null
         )
-        insertPostIt(
-            postItId = "postit0001",
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = FRIEND_USER_SEQ
+        val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val postItCreateCommand = RollingPaperSharedPostItCreateCommand(
+            shareToken = rollingPaper.shareToken,
+            anonymous = false,
+            authorName = null,
+            content = "고마워",
+            colorCode = YELLOW,
+            displayStyle = NOTE,
+            textSize = M,
+            positionX = 100,
+            positionY = 100,
+            width = 220,
+            height = 140,
+            rotation = 0
         )
-        insertPostIt(
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+            rollingPaperId = rollingPaper.rollingPaperId,
+            command = postItCreateCommand
+        )
+        val noAuthorPostIt = RollingPaperPostItJpaEntity(
             postItId = "postit0002",
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = null
+            rollingPaperSeq = rollingPaper.seq!!,
+            authorUserSeq = null,
+            authorName = "지민",
+            _content = "고마워",
+            _colorCode = YELLOW,
+            _displayStyle = NOTE,
+            _textSize = M,
+            _positionX = 100,
+            _positionY = 100,
+            _width = 220,
+            _height = 140,
+            _rotation = 0
         )
+        transactionTemplate.executeWithoutResult { rollingPaperPostItCommandRepository.save(postIt = noAuthorPostIt) }
 
         val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
@@ -216,58 +333,128 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             userSeq = WITHDRAWN_USER_SEQ,
             nickname = "탈퇴"
         )
-        insertUserBlock(
-            blockerUserSeq = USER_SEQ,
-            blockedUserSeq = BLOCKED_USER_SEQ
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = BLOCKED_USER_SEQ
         )
-        insertFriends(
-            source = USER_SEQ,
-            target = BLOCKED_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = WITHDRAWN_USER_SEQ
         )
-        insertFriends(
-            source = USER_SEQ,
-            target = WITHDRAWN_USER_SEQ,
-            deleted = false
+        val receivedNoteSendCommand = NoteSendCommand(
+            recipientUserSeq = USER_SEQ,
+            content = "고마워",
+            signature = "지민",
+            fileIds = emptyList()
         )
-        jdbcTemplate.update(
-            "UPDATE user SET deleted = TRUE WHERE seq = ?",
-            WITHDRAWN_USER_SEQ
+        noteCommandService.sendNote(
+            tlUser = createThanksLetterUser(userSeq = BLOCKED_USER_SEQ),
+            command = receivedNoteSendCommand
         )
-        insertReceivedNote(senderUserSeq = BLOCKED_USER_SEQ)
-        insertSentNote(recipientUserSeq = BLOCKED_USER_SEQ)
-        val trashedNoteSeq = insertReceivedNote(senderUserSeq = WITHDRAWN_USER_SEQ)
-        jdbcTemplate.update(
-            "UPDATE note SET recipient_trashed_at = NOW() WHERE seq = ?",
-            trashedNoteSeq
+        val trashedNoteSeq = noteCommandService.sendNote(
+            tlUser = createThanksLetterUser(userSeq = WITHDRAWN_USER_SEQ),
+            command = receivedNoteSendCommand
         )
-        val rollingPaperSeq = insertRollingPaper(
-            rollingPaperId = "mine000001",
+        val sentNoteSendCommand = NoteSendCommand(
+            recipientUserSeq = BLOCKED_USER_SEQ,
+            content = "고마워",
+            signature = "지민",
+            fileIds = emptyList()
+        )
+        noteCommandService.sendNote(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = sentNoteSendCommand
+        )
+        val noteRemoveCommand = NoteRemoveCommand(
+            noteSeqs = listOf(trashedNoteSeq),
+            trashedAt = CREATED_AT
+        )
+        noteCommandService.removeReceivedNotes(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = noteRemoveCommand
+        )
+        val rollingPaperCreateCommand = RollingPaperCreateCommand(
             userSeq = USER_SEQ,
-            deleted = false
+            paperType = PERSONAL,
+            title = "생일",
+            description = null,
+            backgroundColor = CREAM,
+            backgroundPattern = DOTS,
+            password = null
         )
-        insertPostIt(
+        val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val postItCreateCommand = RollingPaperSharedPostItCreateCommand(
+            shareToken = rollingPaper.shareToken,
+            anonymous = false,
+            authorName = null,
+            content = "고마워",
+            colorCode = YELLOW,
+            displayStyle = NOTE,
+            textSize = M,
+            positionX = 100,
+            positionY = 100,
+            width = 220,
+            height = 140,
+            rotation = 0
+        )
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = BLOCKED_USER_SEQ),
+            rollingPaperId = rollingPaper.rollingPaperId,
+            command = postItCreateCommand
+        )
+        val groupRollingPaperCreateCommand = RollingPaperCreateCommand(
+            userSeq = USER_SEQ,
+            paperType = GROUP,
+            title = "생일",
+            description = null,
+            backgroundColor = CREAM,
+            backgroundPattern = DOTS,
+            password = null
+        )
+        val groupRollingPaperId = rollingPaperCommandService.createRollingPaper(command = groupRollingPaperCreateCommand)
+        val groupRollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = groupRollingPaperId)
+        val hiddenPostIt = RollingPaperPostItJpaEntity(
             postItId = "postit0001",
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = null
+            rollingPaperSeq = rollingPaper.seq!!,
+            authorUserSeq = null,
+            authorName = "지민",
+            _content = "고마워",
+            _colorCode = YELLOW,
+            _displayStyle = NOTE,
+            _textSize = M,
+            _positionX = 100,
+            _positionY = 100,
+            _width = 220,
+            _height = 140,
+            _rotation = 0,
+            hiddenAt = LocalDateTime.ofInstant(CREATED_AT, UTC)
         )
-        updatePostItHidden(postItId = "postit0001")
-        insertPostIt(
-            postItId = "postit0003",
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = BLOCKED_USER_SEQ
-        )
-        val groupRollingPaperSeq = insertRollingPaper(
-            rollingPaperId = "group00001",
-            userSeq = USER_SEQ,
-            deleted = false
-        )
-        updateRollingPaperTypeToGroup(rollingPaperId = "group00001")
-        insertPostIt(
+        val groupPostIt = RollingPaperPostItJpaEntity(
             postItId = "postit0002",
-            rollingPaperSeq = groupRollingPaperSeq,
-            authorUserSeq = null
+            rollingPaperSeq = groupRollingPaper.seq!!,
+            authorUserSeq = null,
+            authorName = "지민",
+            _content = "고마워",
+            _colorCode = YELLOW,
+            _displayStyle = NOTE,
+            _textSize = M,
+            _positionX = 100,
+            _positionY = 100,
+            _width = 220,
+            _height = 140,
+            _rotation = 0
         )
+        transactionTemplate.executeWithoutResult {
+            rollingPaperPostItCommandRepository.save(postIt = hiddenPostIt)
+            rollingPaperPostItCommandRepository.save(postIt = groupPostIt)
+        }
+        val userBlockCreateCommand = UserBlockCreateCommand(blockedUserSeq = BLOCKED_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = userBlockCreateCommand
+        )
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = WITHDRAWN_USER_SEQ))
 
         val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
@@ -283,25 +470,54 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "삭제한 롤링 페이퍼와 참여만 한 롤링 페이퍼는 내가 만든 롤링 페이퍼 개수에서 제외한다.")
     fun ownedRollingPaperCountStatsTest() {
-        insertRollingPaper(
-            rollingPaperId = "mine000001",
+        val personalRollingPaperCreateCommand = RollingPaperCreateCommand(
             userSeq = USER_SEQ,
-            deleted = false
+            paperType = PERSONAL,
+            title = "생일",
+            description = null,
+            backgroundColor = CREAM,
+            backgroundPattern = DOTS,
+            password = null
         )
-        insertRollingPaper(
-            rollingPaperId = "deleted001",
+        rollingPaperCommandService.createRollingPaper(command = personalRollingPaperCreateCommand)
+        val deletedRollingPaperCreateCommand = RollingPaperCreateCommand(
             userSeq = USER_SEQ,
-            deleted = true
+            paperType = GROUP,
+            title = "생일",
+            description = null,
+            backgroundColor = CREAM,
+            backgroundPattern = DOTS,
+            password = null
         )
-        val groupRollingPaperSeq = insertRollingPaper(
-            rollingPaperId = "group00001",
+        val deletedRollingPaperId = rollingPaperCommandService.createRollingPaper(command = deletedRollingPaperCreateCommand)
+        val rollingPaperDeleteCommand = RollingPaperDeleteCommand(
+            rollingPaperId = deletedRollingPaperId,
+            deletedAt = CREATED_AT
+        )
+        rollingPaperCommandService.deleteRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = rollingPaperDeleteCommand
+        )
+        val joinedRollingPaperCreateCommand = RollingPaperCreateCommand(
             userSeq = FRIEND_USER_SEQ,
-            deleted = false
+            paperType = GROUP,
+            title = "생일",
+            description = null,
+            backgroundColor = CREAM,
+            backgroundPattern = DOTS,
+            password = null
         )
-        updateRollingPaperTypeToGroup(rollingPaperId = "group00001")
-        insertRollingPaperMember(
-            rollingPaperSeq = groupRollingPaperSeq,
-            userSeq = USER_SEQ
+        val joinedRollingPaperId = rollingPaperCommandService.createRollingPaper(command = joinedRollingPaperCreateCommand)
+        val joinedRollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = joinedRollingPaperId)
+        val rollingPaperJoinCommand = RollingPaperJoinCommand(
+            shareToken = joinedRollingPaper.shareToken,
+            password = null,
+            joinedAt = CREATED_AT
+        )
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            rollingPaperId = joinedRollingPaperId,
+            command = rollingPaperJoinCommand
         )
 
         val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
@@ -337,38 +553,37 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
         )
     }
 
-    private fun insertReceivedNote(senderUserSeq: Long): Long {
-        return insertNote(
-            senderUserSeq = senderUserSeq,
-            recipientUserSeq = USER_SEQ,
-            content = "고마워",
-            createdAt = CREATED_AT,
-            readAt = null
-        )
-    }
-
-    private fun insertSentNote(recipientUserSeq: Long): Long {
-        return insertNote(
-            senderUserSeq = USER_SEQ,
-            recipientUserSeq = recipientUserSeq,
-            content = "고마워",
-            createdAt = CREATED_AT,
-            readAt = null
-        )
-    }
-
     @Test
     @DisplayName(value = "UID로 사용자를 조회하면 회원 번호와 닉네임을 응답한다.")
     fun userByUidFindTest() {
-        insertUserWithUid(userSeq = FRIEND_USER_SEQ, uid = UID)
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "uid-subject"
+        )
+        val socialProfile = SocialProfile(
+            nickname = SEARCHED_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val userCreateCommand = UserCreateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
+            createdAt = CREATED_AT
+        )
+        val userSeq = userCommandService.createUserIfAbsent(command = userCreateCommand)
+        val uid = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = userSeq)).uid
 
         val user = userQueryService.findUserByUid(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            uid = UID
+            uid = uid
         )
 
         assertAll(
-            { assertEquals(FRIEND_USER_SEQ, user.userSeq) },
+            { assertEquals(userSeq, user.userSeq) },
             { assertEquals(SEARCHED_NICKNAME, user.nickname) }
         )
     }
@@ -376,14 +591,33 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "UID를 소문자로 입력해도 사용자를 조회한다.")
     fun lowercaseUidFindTest() {
-        insertUserWithUid(userSeq = FRIEND_USER_SEQ, uid = UID)
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "uid-subject"
+        )
+        val socialProfile = SocialProfile(
+            nickname = SEARCHED_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val userCreateCommand = UserCreateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
+            createdAt = CREATED_AT
+        )
+        val userSeq = userCommandService.createUserIfAbsent(command = userCreateCommand)
+        val uid = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = userSeq)).uid
 
         val user = userQueryService.findUserByUid(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            uid = UID.lowercase()
+            uid = uid.lowercase()
         )
 
-        assertEquals(FRIEND_USER_SEQ, user.userSeq)
+        assertEquals(userSeq, user.userSeq)
     }
 
     @Test
@@ -402,16 +636,32 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "UID에 해당하는 사용자가 탈퇴했으면 UserNotFoundException이 발생한다.")
     fun withdrawnUidRejectionTest() {
-        insertUserWithUid(userSeq = WITHDRAWN_USER_SEQ, uid = UID)
-        jdbcTemplate.update(
-            "UPDATE user SET deleted = TRUE WHERE seq = ?",
-            WITHDRAWN_USER_SEQ
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "uid-subject"
         )
+        val socialProfile = SocialProfile(
+            nickname = SEARCHED_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val userCreateCommand = UserCreateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
+            createdAt = CREATED_AT
+        )
+        val userSeq = userCommandService.createUserIfAbsent(command = userCreateCommand)
+        val uid = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = userSeq)).uid
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = userSeq))
 
         val exception = assertThrows<UserTypeException> {
             userQueryService.findUserByUid(
                 tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-                uid = UID
+                uid = uid
             )
         }
 
@@ -421,16 +671,36 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "UID에 해당하는 사용자가 나를 차단했으면 UserNotFoundException이 발생한다.")
     fun blockedByUidUserRejectionTest() {
-        insertUserWithUid(userSeq = BLOCKED_USER_SEQ, uid = UID)
-        insertUserBlock(
-            blockerUserSeq = BLOCKED_USER_SEQ,
-            blockedUserSeq = USER_SEQ
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "uid-subject"
+        )
+        val socialProfile = SocialProfile(
+            nickname = SEARCHED_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val userCreateCommand = UserCreateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
+            createdAt = CREATED_AT
+        )
+        val userSeq = userCommandService.createUserIfAbsent(command = userCreateCommand)
+        val uid = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = userSeq)).uid
+        val command = UserBlockCreateCommand(blockedUserSeq = USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = userSeq),
+            command = command
         )
 
         val exception = assertThrows<UserTypeException> {
             userQueryService.findUserByUid(
                 tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-                uid = UID
+                uid = uid
             )
         }
 
@@ -440,11 +710,24 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "직접 등록한 사진이 없는 사용자의 미리보기를 조회하면 닉네임과 카카오 프로필 사진 주소를 응답한다.")
     fun kakaoProfileImageUserPreviewTest() {
-        jdbcTemplate.update(
-            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
-            PROFILE_IMAGE_URL,
-            USER_SEQ
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "subject-$USER_SEQ"
         )
+        val socialProfile = SocialProfile(
+            nickname = null,
+            profileImageUrl = PROFILE_IMAGE_URL,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val socialProfileUpdateCommand = SocialProfileUpdateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile
+        )
+        userCommandService.updateSocialProfile(command = socialProfileUpdateCommand)
 
         val userPreview = userQueryService.findUserPreviewByUserSeq(userSeq = USER_SEQ)
 
@@ -457,34 +740,70 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "직접 등록한 사진이 있는 사용자의 미리보기를 조회하면 카카오 프로필 사진 대신 등록한 사진의 열람 주소를 응답한다.")
     fun uploadedProfileImageUserPreviewTest() {
-        jdbcTemplate.update(
-            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
-            PROFILE_IMAGE_URL,
-            USER_SEQ
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "subject-$USER_SEQ"
         )
-        insertImage(
-            imageType = USER_PROFILE.name,
-            targetSeq = USER_SEQ,
-            fileId = PROFILE_IMAGE_FILE_ID
+        val socialProfile = SocialProfile(
+            nickname = null,
+            profileImageUrl = PROFILE_IMAGE_URL,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val socialProfileUpdateCommand = SocialProfileUpdateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile
+        )
+        userCommandService.updateSocialProfile(command = socialProfileUpdateCommand)
+        val imageUploadCreateCommand = ImageUploadCreateCommand(
+            fileId = PROFILE_IMAGE_FILE_ID,
+            objectKey = "profiles/$PROFILE_IMAGE_FILE_ID.png",
+            contentType = "image/png",
+            fileSize = 10L
+        )
+        imageCommandService.createImageUploads(
+            userSeq = USER_SEQ,
+            commands = listOf(imageUploadCreateCommand)
+        )
+        val profileImageUpdateCommand = ProfileImageUpdateCommand(fileId = PROFILE_IMAGE_FILE_ID)
+        userCommandService.updateProfileImage(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = profileImageUpdateCommand
         )
 
         val userPreview = userQueryService.findUserPreviewByUserSeq(userSeq = USER_SEQ)
 
         assertAll(
             { assertEquals(NICKNAME, userPreview.nickname) },
-            { assertTrue(userPreview.profileImageUrl!!.contains("notes/$PROFILE_IMAGE_FILE_ID.png")) }
+            { assertTrue(userPreview.profileImageUrl!!.contains("profiles/$PROFILE_IMAGE_FILE_ID.png")) }
         )
     }
 
     @Test
     @DisplayName(value = "탈퇴한 사용자의 미리보기를 조회하면 닉네임과 프로필 사진 주소는 null이다.")
     fun withdrawnUserPreviewTest() {
-        jdbcTemplate.update(
-            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
-            PROFILE_IMAGE_URL,
-            USER_SEQ
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "subject-$USER_SEQ"
         )
-        updateUserDeleted(userSeq = USER_SEQ)
+        val socialProfile = SocialProfile(
+            nickname = null,
+            profileImageUrl = PROFILE_IMAGE_URL,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val socialProfileUpdateCommand = SocialProfileUpdateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile
+        )
+        userCommandService.updateSocialProfile(command = socialProfileUpdateCommand)
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
         val userPreview = userQueryService.findUserPreviewByUserSeq(userSeq = USER_SEQ)
 
@@ -508,23 +827,44 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "차단한 사용자의 익명 포스트잇은 작성자를 알 수 없도록 개수에 포함한다.")
     fun blockedAnonymousPostItStatsTest() {
-        insertUserBlock(
-            blockerUserSeq = USER_SEQ,
-            blockedUserSeq = BLOCKED_USER_SEQ
+        insertUserSocialAccount(
+            userSeq = BLOCKED_USER_SEQ,
+            nickname = "차단"
         )
-        val rollingPaperSeq = insertRollingPaper(
-            rollingPaperId = "mine000001",
+        val rollingPaperCreateCommand = RollingPaperCreateCommand(
             userSeq = USER_SEQ,
-            deleted = false
+            paperType = PERSONAL,
+            title = "생일",
+            description = null,
+            backgroundColor = CREAM,
+            backgroundPattern = DOTS,
+            password = null
         )
-        insertPostIt(
-            postItId = "postit0001",
-            rollingPaperSeq = rollingPaperSeq,
-            authorUserSeq = BLOCKED_USER_SEQ
+        val rollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
+        val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = rollingPaperId)
+        val postItCreateCommand = RollingPaperSharedPostItCreateCommand(
+            shareToken = rollingPaper.shareToken,
+            anonymous = true,
+            authorName = null,
+            content = "고마워",
+            colorCode = YELLOW,
+            displayStyle = NOTE,
+            textSize = M,
+            positionX = 100,
+            positionY = 100,
+            width = 220,
+            height = 140,
+            rotation = 0
         )
-        jdbcTemplate.update(
-            "UPDATE rolling_paper_post_it SET author_name = '익명' WHERE id = ?",
-            "postit0001"
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = BLOCKED_USER_SEQ),
+            rollingPaperId = rollingPaper.rollingPaperId,
+            command = postItCreateCommand
+        )
+        val userBlockCreateCommand = UserBlockCreateCommand(blockedUserSeq = BLOCKED_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = userBlockCreateCommand
         )
 
         val userStats = userQueryService.findUserStats(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
@@ -532,46 +872,34 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
         assertEquals(1L, userStats.postItCount)
     }
 
-    private fun insertUserWithUid(
-        userSeq: Long,
-        uid: String
-    ) {
-        insertUserSocialAccount(
-            userSeq = userSeq,
-            nickname = SEARCHED_NICKNAME
-        )
-        jdbcTemplate.update(
-            "UPDATE user SET uid = ? WHERE seq = ?",
-            uid,
-            userSeq
-        )
-    }
-
     @Test
     @DisplayName(value = "내 정보를 조회하면 상태 메시지와 가입 시각을 응답한다.")
     fun statusMessageAndJoinedAtTest() {
-        updateUserStatusMessage(
-            userSeq = USER_SEQ,
-            statusMessage = "요즘 감사한 일이 많아요"
+        val command = UserStatusMessageUpdateCommand(statusMessage = "요즘 감사한 일이 많아요")
+        userCommandService.updateStatusMessage(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
         )
-        jdbcTemplate.update(
-            "UPDATE user SET created_at = ? WHERE seq = ?",
-            CREATED_AT,
-            USER_SEQ
-        )
+        val user = userQueryRepository.findActiveByUserSeq(userSeq = USER_SEQ)!!
 
         val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 
         assertAll(
             { assertEquals("요즘 감사한 일이 많아요", userProfile.statusMessage) },
-            { assertEquals(CREATED_AT, userProfile.joinedAt) }
+            { assertEquals(user.createdAt, userProfile.joinedAt) }
         )
     }
 
     @Test
     @DisplayName(value = "내 정보를 조회하면 롤링 페이퍼 안내 확인 여부를 응답한다.")
     fun paperGuideSeenTest() {
-        updateUserPaperGuideSeen(userSeq = USER_SEQ)
+        PaperGuide.entries.forEach {
+            val command = UserPaperGuideUpdateCommand(guide = it)
+            userCommandService.updatePaperGuide(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                command = command
+            )
+        }
 
         val userProfile = userQueryService.findUserProfile(tlUser = createThanksLetterUser(userSeq = USER_SEQ))
 

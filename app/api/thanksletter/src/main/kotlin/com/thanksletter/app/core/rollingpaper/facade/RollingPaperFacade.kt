@@ -5,15 +5,12 @@ import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUse
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperInvitationCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareFriendDto
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareLinkDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperJoinCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperShareFriendDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperShareLinkDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.shorturl.application.ShortUrlCommandUseCase
-import com.thanksletter.app.core.shorturl.application.command.ShortUrlCreateCommand
+import com.thanksletter.app.core.shorturl.application.dto.command.ShortUrlCreateCommand
 import com.thanksletter.domain.shorturl.ShortUrlTargetType.ROLLING_PAPER_SHARE
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.DistributedLock
@@ -28,14 +25,6 @@ class RollingPaperFacade(
     private val friendRequestCommandService: FriendRequestCommandUseCase,
     private val shortUrlCommandService: ShortUrlCommandUseCase
 ) {
-
-    @DistributedLock(
-        name = "rolling-paper-create",
-        keys = ["#command.userSeq"]
-    )
-    fun createRollingPaper(command: RollingPaperCreateCommand): String {
-        return rollingPaperCommandService.createRollingPaper(command = command)
-    }
 
     fun issueRollingPaperShareLink(
         tlUser: ThanksLetterUser,
@@ -60,22 +49,9 @@ class RollingPaperFacade(
     }
 
     @DistributedLock(
-        name = "rolling-paper-post-it-create",
-        keys = ["#tlUser.userSeq + ':' + #command.rollingPaperId"]
-    )
-    fun createRollingPaperPostIt(
-        tlUser: ThanksLetterUser,
-        command: RollingPaperPostItCreateCommand
-    ): String {
-        return rollingPaperPostItCommandService.createRollingPaperPostIt(
-            tlUser = tlUser,
-            command = command
-        )
-    }
-
-    @DistributedLock(
         name = "rolling-paper-shared-post-it-create",
-        keys = ["#tlUser.userSeq + ':' + #command.shareToken"]
+        keys = ["userSeq", "shareToken"],
+        leaseTime = 10
     )
     fun createSharedRollingPaperPostIt(
         tlUser: ThanksLetterUser,
@@ -110,38 +86,14 @@ class RollingPaperFacade(
         )
     }
 
-    @DistributedLock(
-        name = "rolling-paper-invitation",
-        keys = ["#command.rollingPaperId + ':' + #command.inviteeUserSeq"]
-    )
-    fun createRollingPaperInvitation(
-        tlUser: ThanksLetterUser,
-        command: RollingPaperInvitationCreateCommand
-    ): Long {
-        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByRollingPaperIdAndInviteeUserSeq(
-            rollingPaperId = command.rollingPaperId,
-            inviteeUserSeq = command.inviteeUserSeq
-        )
-        return rollingPaperInvitationCommandService.createRollingPaperInvitation(
-            tlUser = tlUser,
-            invitationSeq = invitationSeq,
-            command = command
-        )
-    }
-
     fun joinRollingPaperByShareToken(
         tlUser: ThanksLetterUser,
         command: RollingPaperJoinCommand
     ): String {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
-        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByShareTokenAndInviteeUserSeq(
-            shareToken = command.shareToken,
-            inviteeUserSeq = tlUser.userSeq
-        )
         return rollingPaperCommandService.joinRollingPaperByShareToken(
             tlUser = tlUser,
             rollingPaperId = rollingPaper.rollingPaperId,
-            invitationSeq = invitationSeq,
             command = command
         )
     }
@@ -150,8 +102,10 @@ class RollingPaperFacade(
         tlUser: ThanksLetterUser,
         invitationSeq: Long
     ) {
+        val rollingPaperId = rollingPaperInvitationCommandService.findRollingPaperIdByInvitationSeq(invitationSeq = invitationSeq)
         rollingPaperInvitationCommandService.acceptRollingPaperInvitation(
             tlUser = tlUser,
+            rollingPaperId = rollingPaperId,
             invitationSeq = invitationSeq
         )
     }
@@ -160,22 +114,8 @@ class RollingPaperFacade(
         tlUser: ThanksLetterUser,
         invitationSeq: Long
     ) {
+        val rollingPaperId = rollingPaperInvitationCommandService.findRollingPaperIdByInvitationSeq(invitationSeq = invitationSeq)
         rollingPaperInvitationCommandService.declineRollingPaperInvitation(
-            tlUser = tlUser,
-            invitationSeq = invitationSeq
-        )
-    }
-
-    fun cancelRollingPaperInvitation(
-        tlUser: ThanksLetterUser,
-        rollingPaperId: String,
-        inviteeUserSeq: Long
-    ) {
-        val invitationSeq = rollingPaperInvitationCommandService.findRollingPaperInvitationSeqByRollingPaperIdAndInviteeUserSeq(
-            rollingPaperId = rollingPaperId,
-            inviteeUserSeq = inviteeUserSeq
-        )
-        rollingPaperInvitationCommandService.cancelRollingPaperInvitation(
             tlUser = tlUser,
             rollingPaperId = rollingPaperId,
             invitationSeq = invitationSeq
@@ -183,12 +123,11 @@ class RollingPaperFacade(
     }
 
     private fun createShareLink(shareToken: String): RollingPaperShareLinkDto {
-        val shortUrl = shortUrlCommandService.createShortUrl(
-            command = ShortUrlCreateCommand(
-                targetType = ROLLING_PAPER_SHARE,
-                targetToken = shareToken
-            )
+        val command = ShortUrlCreateCommand(
+            targetType = ROLLING_PAPER_SHARE,
+            targetToken = shareToken
         )
+        val shortUrl = shortUrlCommandService.createShortUrl(command = command)
         return RollingPaperShareLinkDto(
             shareToken = shareToken,
             shortUrl = shortUrl

@@ -2,8 +2,8 @@ package com.thanksletter.app.test.inquiry.documentationtest
 
 import com.thanksletter.app.common.DocumentationTestBase
 import com.thanksletter.app.core.inquiry.application.InquiryQueryUseCase
-import com.thanksletter.app.core.inquiry.application.dto.InquiryDetailResultDto
-import com.thanksletter.app.core.inquiry.application.dto.InquiryPhotoDto
+import com.thanksletter.app.core.inquiry.application.dto.query.InquiryDetailResultDto
+import com.thanksletter.app.core.inquiry.application.dto.query.InquiryPhotoDto
 import com.thanksletter.app.core.inquiry.exception.InquiryCodeAndMessage.INQUIRY_NOT_FOUND
 import com.thanksletter.app.core.inquiry.exception.InquiryTypeException
 import com.thanksletter.app.core.inquiry.facade.InquiryFacade

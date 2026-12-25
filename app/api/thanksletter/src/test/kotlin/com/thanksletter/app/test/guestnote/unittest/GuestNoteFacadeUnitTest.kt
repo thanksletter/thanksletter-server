@@ -1,7 +1,7 @@
 package com.thanksletter.app.test.guestnote.unittest
 
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteOpenCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteOpenCommand
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
@@ -72,14 +72,13 @@ class GuestNoteFacadeUnitTest : DescribeSpec(body = {
                     imageFileStorageService = mockk()
                 )
 
+                val command = GuestNoteOpenCommand(
+                    linkToken = "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY",
+                    password = "pass1234",
+                    openedAt = Instant.parse("2026-12-19T12:00:00Z")
+                )
                 val exception = shouldThrow<GuestNoteTypeException> {
-                    facade.openGuestNote(
-                        command = GuestNoteOpenCommand(
-                            linkToken = "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY",
-                            password = "pass1234",
-                            openedAt = Instant.parse("2026-12-19T12:00:00Z")
-                        )
-                    )
+                    facade.openGuestNote(command = command)
                 }
 
                 exception.codeAndMessage shouldBe GUEST_NOTE_PASSWORD_MISMATCH

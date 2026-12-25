@@ -97,13 +97,14 @@ class TokenClaimCipher(
         cipherTarget: ByteArray
     ): ByteArray {
         val cipher = Cipher.getInstance(CIPHER_ALGORITHM)
+        val parameterSpec = GCMParameterSpec(
+            TAG_LENGTH,
+            iv
+        )
         cipher.init(
             operationMode,
             secretKeySpec,
-            GCMParameterSpec(
-                TAG_LENGTH,
-                iv
-            )
+            parameterSpec
         )
         return cipher.doFinal(cipherTarget)
     }

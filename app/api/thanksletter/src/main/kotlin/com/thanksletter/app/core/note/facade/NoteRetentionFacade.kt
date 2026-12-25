@@ -2,7 +2,7 @@ package com.thanksletter.app.core.note.facade
 
 import com.thanksletter.app.core.guestnote.application.GuestNoteRetentionCommandUseCase
 import com.thanksletter.app.core.note.application.NoteRetentionCommandUseCase
-import com.thanksletter.app.core.note.application.dto.NoteRetentionResultDto
+import com.thanksletter.app.core.note.application.dto.command.NoteRetentionResultDto
 import com.thanksletter.domain.note.NoteRetention
 import com.thanksletter.modules.lock.DistributedLock
 import java.time.Instant
@@ -21,7 +21,7 @@ class NoteRetentionFacade(
 
     @DistributedLock(
         name = "note-retention",
-        keys = ["'all'"],
+        fixedKey = "all",
         leaseTime = 30,
         timeUnit = MINUTES
     )

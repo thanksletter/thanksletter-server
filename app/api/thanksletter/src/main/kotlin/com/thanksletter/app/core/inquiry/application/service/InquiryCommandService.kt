@@ -1,9 +1,9 @@
 package com.thanksletter.app.core.inquiry.application.service
 
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
-import com.thanksletter.app.core.image.application.command.ImageAttachCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
 import com.thanksletter.app.core.inquiry.application.InquiryCommandUseCase
-import com.thanksletter.app.core.inquiry.application.command.InquiryRegisterCommand
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryRegisterCommand
 import com.thanksletter.domain.image.ImageType.INQUIRY
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.DistributedLock
@@ -20,30 +20,30 @@ class InquiryCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun registerInquiry(
         tlUser: ThanksLetterUser,
         command: InquiryRegisterCommand
     ): Long {
-        val inquiry = inquiryCommandRepository.save(
-            inquiry = InquiryJpaEntity(
-                userSeq = tlUser.userSeq,
-                inquiryType = command.type,
-                title = command.title,
-                content = command.content
-            )
+        val newInquiry = InquiryJpaEntity(
+            userSeq = tlUser.userSeq,
+            inquiryType = command.type,
+            title = command.title,
+            content = command.content
         )
+        val inquiry = inquiryCommandRepository.save(inquiry = newInquiry)
         val inquirySeq = inquiry.seq!!
+        val imageAttachCommand = ImageAttachCommand(
+            imageType = INQUIRY,
+            targetSeq = inquirySeq,
+            fileIds = command.fileIds
+        )
         imageCommandService.attachImages(
             userSeq = tlUser.userSeq,
-            command = ImageAttachCommand(
-                imageType = INQUIRY,
-                targetSeq = inquirySeq,
-                fileIds = command.fileIds
-            )
+            command = imageAttachCommand
         )
         return inquirySeq
     }

@@ -1,12 +1,12 @@
 package com.thanksletter.app.core.note.application
 
-import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
-import com.thanksletter.app.core.note.application.command.NoteGuestNoteCreateCommand
-import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
-import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
-import com.thanksletter.app.core.note.application.command.NoteReportCommand
-import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
-import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteGuestNoteCreateCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePermanentDeleteCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteReportCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteRestoreCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteSendCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
 

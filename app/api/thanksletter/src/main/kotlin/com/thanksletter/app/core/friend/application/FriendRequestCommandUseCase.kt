@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.friend.application
 
-import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestCreateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import java.time.Instant
 

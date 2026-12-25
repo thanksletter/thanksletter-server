@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.guestnote.presentation.response
 
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteOpenResultDto
+import com.thanksletter.app.core.guestnote.application.dto.query.GuestNoteOpenResultDto
 import com.thanksletter.app.core.note.presentation.response.NotePhotoResponse
 import java.time.Instant
 

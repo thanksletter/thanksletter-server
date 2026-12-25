@@ -1,9 +1,9 @@
 package com.thanksletter.app.core.notification.application.service
 
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
-import com.thanksletter.app.core.notification.application.dto.NotificationCreatedDto
-import com.thanksletter.app.core.notification.application.dto.NotificationDto
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreatedDto
+import com.thanksletter.app.core.notification.application.dto.query.NotificationDto
 import com.thanksletter.app.core.notification.exception.NotificationCodeAndMessage.NOTIFICATION_NOT_FOUND
 import com.thanksletter.app.core.notification.exception.NotificationTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
@@ -49,21 +49,19 @@ class NotificationCommandService(
             actorNickname = command.actorName ?: userQueryService.findNicknameByUserSeq(userSeq = command.actorUserSeq),
             targetTitle = command.targetTitle
         )
-        val notification = notificationCommandRepository.save(
-            notification = NotificationJpaEntity(
-                userSeq = command.userSeq,
-                notificationType = command.type,
-                actorUserSeq = command.actorUserSeq,
-                message = message,
-                targetId = command.targetId
-            )
+        val newNotification = NotificationJpaEntity(
+            userSeq = command.userSeq,
+            notificationType = command.type,
+            actorUserSeq = command.actorUserSeq,
+            message = message,
+            targetId = command.targetId
         )
-        eventPublisher.publishEvent(
-            NotificationCreatedDto(
-                userSeq = command.userSeq,
-                notification = NotificationDto.from(notification = notification)
-            )
+        val notification = notificationCommandRepository.save(notification = newNotification)
+        val notificationCreated = NotificationCreatedDto(
+            userSeq = command.userSeq,
+            notification = NotificationDto.from(notification = notification)
         )
+        eventPublisher.publishEvent(notificationCreated)
     }
 
     @Transactional

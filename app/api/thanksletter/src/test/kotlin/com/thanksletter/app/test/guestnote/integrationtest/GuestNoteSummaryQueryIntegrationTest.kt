@@ -1,10 +1,11 @@
 package com.thanksletter.app.test.guestnote.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteAcceptCommand
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteAcceptCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteSentSummaryDto
 import com.thanksletter.domain.note.NotePreview.CONTENT_HEAD_MAX_LENGTH
@@ -35,6 +36,9 @@ internal class GuestNoteSummaryQueryIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var guestNoteFacade: GuestNoteFacade
+
+    @Autowired
+    private lateinit var guestNoteCommandService: GuestNoteCommandUseCase
 
     @BeforeEach
     fun setUp() {
@@ -89,13 +93,14 @@ internal class GuestNoteSummaryQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "받은 사람이 답장하기를 누른 쪽지는 응답하지 않는다.")
     fun acceptedGuestNoteExclusionTest() {
         val sent = sendGuestNote()
+        val command = GuestNoteAcceptCommand(
+            linkToken = sent.linkToken,
+            password = null,
+            acceptedAt = VIEWED_AT
+        )
         guestNoteFacade.acceptGuestNote(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            command = GuestNoteAcceptCommand(
-                linkToken = sent.linkToken,
-                password = null,
-                acceptedAt = VIEWED_AT
-            )
+            command = command
         )
 
         assertEquals(emptyList<GuestNoteSentSummaryDto>(), findSentGuestNotes())
@@ -116,7 +121,10 @@ internal class GuestNoteSummaryQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "삭제된 쪽지는 응답하지 않는다.")
     fun deletedGuestNoteExclusionTest() {
         val sent = sendGuestNote()
-        updateGuestNoteDeleted(guestNoteSeq = sent.guestNoteSeq)
+        guestNoteCommandService.deleteSentGuestNote(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            guestNoteSeq = sent.guestNoteSeq
+        )
 
         assertEquals(emptyList<GuestNoteSentSummaryDto>(), findSentGuestNotes())
     }
@@ -138,15 +146,16 @@ internal class GuestNoteSummaryQueryIntegrationTest : DatabaseTestBase() {
         content: String = CONTENT,
         password: String? = null
     ): GuestNoteSendResultDto {
+        val command = GuestNoteSendCommand(
+            content = content,
+            signature = "지민",
+            password = password,
+            fileIds = emptyList(),
+            sentAt = SENT_AT
+        )
         return guestNoteFacade.sendGuestNote(
             tlUser = createThanksLetterUser(userSeq = senderUserSeq),
-            command = GuestNoteSendCommand(
-                content = content,
-                signature = "지민",
-                password = password,
-                fileIds = emptyList(),
-                sentAt = SENT_AT
-            )
+            command = command
         )
     }
 }

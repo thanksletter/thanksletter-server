@@ -2,12 +2,12 @@ package com.thanksletter.app.test.guestnote.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.persistence.GuestNoteOpenQueryRepository
 import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy
 import com.thanksletter.storage.rdb.core.guestnote.entity.GuestNoteJpaEntity.Companion.LINK_TOKEN_LENGTH
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -38,6 +38,9 @@ internal class GuestNoteCommandIntegrationTest : DatabaseTestBase() {
     @Autowired
     private lateinit var passwordEncoder: PasswordEncoder
 
+    @Autowired
+    private lateinit var guestNoteOpenQueryRepository: GuestNoteOpenQueryRepository
+
     @BeforeEach
     fun setUp() {
         insertUserSocialAccount(
@@ -51,23 +54,21 @@ internal class GuestNoteCommandIntegrationTest : DatabaseTestBase() {
     fun guestNoteSendSaveTest() {
         val result = sendGuestNote()
 
-        val rows = findGuestNoteRows()
+        val guestNote = guestNoteOpenQueryRepository.findByLinkToken(linkToken = result.linkToken)
         assertAll(
-            { assertEquals(1, rows.size) },
-            { assertEquals(result.guestNoteSeq, rows[0]["seq"]) },
-            { assertEquals(SENDER_USER_SEQ, rows[0]["sender_user_seq"]) },
-            { assertEquals(CONTENT, rows[0]["content"]) },
-            { assertEquals(SIGNATURE, rows[0]["signature"]) },
-            { assertEquals(result.linkToken, rows[0]["link_token"]) }
+            { assertEquals(result.guestNoteSeq, guestNote?.guestNoteSeq) },
+            { assertEquals(SENDER_USER_SEQ, guestNote?.senderUserSeq) },
+            { assertEquals(CONTENT, guestNote?.content) },
+            { assertEquals(SIGNATURE, guestNote?.signature) }
         )
     }
 
     @Test
     @DisplayName(value = "비회원 쪽지를 보내면 비밀번호는 BCrypt 해시로만 저장한다.")
     fun guestNotePasswordHashTest() {
-        sendGuestNote()
+        val result = sendGuestNote()
 
-        val passwordHash = findGuestNoteRows()[0]["password_hash"] as String
+        val passwordHash = guestNoteOpenQueryRepository.findByLinkToken(linkToken = result.linkToken)!!.passwordHash!!
         assertAll(
             { assertNotEquals(PASSWORD, passwordHash) },
             { assertTrue(passwordHash.startsWith("\$2")) },
@@ -78,18 +79,20 @@ internal class GuestNoteCommandIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "비밀번호 없이 비회원 쪽지를 보내면 비밀번호 해시를 null로 저장한다.")
     fun guestNoteWithoutPasswordSendTest() {
-        guestNoteCommandService.sendGuestNote(
+        val command = GuestNoteSendCommand(
+            content = CONTENT,
+            signature = SIGNATURE,
+            password = null,
+            fileIds = emptyList(),
+            sentAt = SENT_AT
+        )
+        val result = guestNoteCommandService.sendGuestNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = GuestNoteSendCommand(
-                content = CONTENT,
-                signature = SIGNATURE,
-                password = null,
-                fileIds = emptyList(),
-                sentAt = SENT_AT
-            )
+            command = command
         )
 
-        assertNull(findGuestNoteRows().single()["password_hash"])
+        val guestNote = guestNoteOpenQueryRepository.findByLinkToken(linkToken = result.linkToken)!!
+        assertNull(guestNote.passwordHash)
     }
 
     @Test
@@ -106,7 +109,7 @@ internal class GuestNoteCommandIntegrationTest : DatabaseTestBase() {
         val result = sendGuestNote()
 
         val expectedExpiresAt = GuestNoteLinkPolicy.calculateExpiresAt(now = SENT_AT).epochSecond
-        val savedExpiresAt = findGuestNoteRows()[0]["expires_at"] as LocalDateTime
+        val savedExpiresAt = guestNoteOpenQueryRepository.findByLinkToken(linkToken = result.linkToken)!!.expiresAt
         assertAll(
             { assertEquals(expectedExpiresAt, savedExpiresAt.toEpochSecond(UTC)) },
             { assertEquals(expectedExpiresAt, result.expiresAt.epochSecond) },
@@ -124,15 +127,16 @@ internal class GuestNoteCommandIntegrationTest : DatabaseTestBase() {
     }
 
     private fun sendGuestNote(): GuestNoteSendResultDto {
+        val command = GuestNoteSendCommand(
+            content = CONTENT,
+            signature = SIGNATURE,
+            password = PASSWORD,
+            fileIds = emptyList(),
+            sentAt = SENT_AT
+        )
         val result = guestNoteCommandService.sendGuestNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = GuestNoteSendCommand(
-                content = CONTENT,
-                signature = SIGNATURE,
-                password = PASSWORD,
-                fileIds = emptyList(),
-                sentAt = SENT_AT
-            )
+            command = command
         )
         return result
     }

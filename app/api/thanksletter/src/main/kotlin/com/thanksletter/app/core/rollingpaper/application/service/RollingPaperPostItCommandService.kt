@@ -1,18 +1,17 @@
 package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperPostItQueryUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItDeleteCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItLayoutUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItReportCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItRestoreCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperPostItUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperSharedPostItCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItLayoutUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItReportCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperPostItUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperSharedPostItCreateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_ALREADY_REPORTED
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_NOT_FOUND
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.POST_IT_RESTORE_EXPIRED
@@ -60,6 +59,10 @@ class RollingPaperPostItCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-post-it-create",
+        keys = ["userSeq", "rollingPaperId"]
+    )
     override fun createRollingPaperPostIt(
         tlUser: ThanksLetterUser,
         command: RollingPaperPostItCreateCommand
@@ -79,8 +82,8 @@ class RollingPaperPostItCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-write",
-        keys = ["#rollingPaperId"],
+        name = "rolling-paper",
+        keys = ["rollingPaperId"],
         waitTime = 3
     )
     override fun createSharedRollingPaperPostIt(
@@ -138,8 +141,8 @@ class RollingPaperPostItCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-post-it-write",
-        keys = ["#command.postItId"],
+        name = "rolling-paper-post-it",
+        keys = ["postItId"],
         waitTime = 3
     )
     override fun updateRollingPaperPostItLayout(
@@ -176,8 +179,8 @@ class RollingPaperPostItCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-post-it-write",
-        keys = ["#command.postItId"],
+        name = "rolling-paper-post-it",
+        keys = ["postItId"],
         waitTime = 3
     )
     override fun deleteRollingPaperPostIt(
@@ -208,8 +211,8 @@ class RollingPaperPostItCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-post-it-write",
-        keys = ["#command.postItId"],
+        name = "rolling-paper-post-it",
+        keys = ["postItId"],
         waitTime = 3
     )
     override fun restoreRollingPaperPostIt(
@@ -243,8 +246,8 @@ class RollingPaperPostItCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-post-it-write",
-        keys = ["#command.postItId"],
+        name = "rolling-paper-post-it",
+        keys = ["postItId"],
         waitTime = 3
     )
     override fun reportRollingPaperPostIt(
@@ -316,12 +319,11 @@ class RollingPaperPostItCommandService(
             userSeq = tlUser.userSeq
         )
         if (member == null) {
-            rollingPaperMemberCommandRepository.save(
-                rollingPaperMember = RollingPaperMemberJpaEntity(
-                    rollingPaperSeq = rollingPaper.seq!!,
-                    userSeq = tlUser.userSeq
-                )
+            val rollingPaperMember = RollingPaperMemberJpaEntity(
+                rollingPaperSeq = rollingPaper.seq!!,
+                userSeq = tlUser.userSeq
             )
+            rollingPaperMemberCommandRepository.save(rollingPaperMember = rollingPaperMember)
             return
         }
         if (member.deleted) {
@@ -360,16 +362,15 @@ class RollingPaperPostItCommandService(
         if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
             return
         }
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = rollingPaper.userSeq,
-                type = POST_IT_RECEIVED,
-                actorUserSeq = tlUser.userSeq,
-                actorName = authorName,
-                targetId = rollingPaper.rollingPaperId,
-                targetTitle = rollingPaper.title
-            )
+        val command = NotificationCreateCommand(
+            userSeq = rollingPaper.userSeq,
+            type = POST_IT_RECEIVED,
+            actorUserSeq = tlUser.userSeq,
+            actorName = authorName,
+            targetId = rollingPaper.rollingPaperId,
+            targetTitle = rollingPaper.title
         )
+        notificationCommandService.createNotification(command = command)
     }
 
     private fun generateAlphanumeric(length: Int): String {

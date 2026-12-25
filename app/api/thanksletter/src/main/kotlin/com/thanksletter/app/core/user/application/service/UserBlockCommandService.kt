@@ -1,7 +1,7 @@
 package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
-import com.thanksletter.app.core.user.application.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserBlockCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_BLOCKED_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_BLOCK_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
@@ -9,6 +9,7 @@ import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.user.entity.UserBlockJpaEntity
 import com.thanksletter.storage.rdb.core.user.repository.UserBlockCommandRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserBlockQueryRepository
@@ -24,6 +25,11 @@ class UserBlockCommandService(
 ) : UserBlockCommandUseCase {
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["userSeq", "blockedUserSeq"],
+        sorted = true
+    )
     override fun blockUser(
         tlUser: ThanksLetterUser,
         command: UserBlockCreateCommand
@@ -54,6 +60,11 @@ class UserBlockCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["userSeq", "blockedUserSeq"],
+        sorted = true
+    )
     override fun unblockUserByBlockedUserSeq(
         tlUser: ThanksLetterUser,
         blockedUserSeq: Long
@@ -77,11 +88,10 @@ class UserBlockCommandService(
             userBlock.restore()
             return
         }
-        userBlockCommandRepository.save(
-            userBlock = UserBlockJpaEntity(
-                blockerUserSeq = blockerUserSeq,
-                blockedUserSeq = blockedUserSeq
-            )
+        val newUserBlock = UserBlockJpaEntity(
+            blockerUserSeq = blockerUserSeq,
+            blockedUserSeq = blockedUserSeq
         )
+        userBlockCommandRepository.save(userBlock = newUserBlock)
     }
 }

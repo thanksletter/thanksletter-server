@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.friend.presentation
 
-import com.thanksletter.app.core.friend.application.command.FriendInvitationAcceptCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendInvitationAcceptCommand
 import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.app.core.friend.presentation.response.FriendInvitationResponse
 import com.thanksletter.app.core.friend.presentation.response.FriendRequestCreateResponse
@@ -37,12 +37,13 @@ class FriendInvitationCommandApi(
         @PathVariable token: String
     ): ApiResponse<FriendRequestCreateResponse> {
         validator.validateFriendInvitationToken(token = token)
+        val command = FriendInvitationAcceptCommand(
+            token = token,
+            requestedAt = Instant.now()
+        )
         val result = friendFacade.acceptFriendInvitation(
             tlUser = thanksLetterUser,
-            command = FriendInvitationAcceptCommand(
-                token = token,
-                requestedAt = Instant.now()
-            )
+            command = command
         )
         val payload = FriendRequestCreateResponse.from(result = result)
         return ApiResponse.of(

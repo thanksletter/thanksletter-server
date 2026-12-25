@@ -2,7 +2,8 @@ package com.thanksletter.app.test.friend.documentationtest
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DocumentationTestBase
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.REQUESTED
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult.REQUESTED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_HANDLED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_SENT
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_NOT_FOUND
@@ -41,11 +42,14 @@ internal class FriendRequestCommandApiDocumentationTest : DocumentationTestBase(
     @Autowired
     private lateinit var friendFacade: FriendFacade
 
+    @Autowired
+    private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
+
     @Test
     @DisplayName(value = "친구 요청에 성공하면 201 응답을 받는다.")
     fun friendRequestCreatedDocumentationTest() {
         every {
-            friendFacade.createFriendRequest(
+            friendRequestCommandService.createFriendRequest(
                 tlUser = any(),
                 command = any()
             )
@@ -64,7 +68,7 @@ internal class FriendRequestCommandApiDocumentationTest : DocumentationTestBase(
     @DisplayName(value = "존재하지 않는 사용자에게 친구 요청하면 404 응답을 받는다.")
     fun missingUserFriendRequestNotFoundDocumentationTest() {
         every {
-            friendFacade.createFriendRequest(
+            friendRequestCommandService.createFriendRequest(
                 tlUser = any(),
                 command = any()
             )
@@ -83,7 +87,7 @@ internal class FriendRequestCommandApiDocumentationTest : DocumentationTestBase(
     @DisplayName(value = "이미 친구이거나 이미 요청을 보낸 사용자에게 요청하면 409 응답을 받는다.")
     fun duplicateFriendRequestConflictDocumentationTest() {
         every {
-            friendFacade.createFriendRequest(
+            friendRequestCommandService.createFriendRequest(
                 tlUser = any(),
                 command = any()
             )
@@ -102,7 +106,7 @@ internal class FriendRequestCommandApiDocumentationTest : DocumentationTestBase(
     @DisplayName(value = "친구 요청을 할 수 없는 사용자에게 요청하면 403 응답을 받는다.")
     fun blockedUserFriendRequestForbiddenDocumentationTest() {
         every {
-            friendFacade.createFriendRequest(
+            friendRequestCommandService.createFriendRequest(
                 tlUser = any(),
                 command = any()
             )

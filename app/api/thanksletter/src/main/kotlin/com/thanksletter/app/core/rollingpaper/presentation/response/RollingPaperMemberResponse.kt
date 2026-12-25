@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.presentation.response
 
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberDto
+import com.thanksletter.app.core.rollingpaper.application.dto.query.RollingPaperMemberDto
 
 class RollingPaperMemberResponse(
     val userSeq: Long,

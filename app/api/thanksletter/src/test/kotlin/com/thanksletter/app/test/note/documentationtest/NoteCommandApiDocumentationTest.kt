@@ -6,7 +6,7 @@ import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_U
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_LIMIT_EXCEEDED
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
-import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_LIMIT_EXCEEDED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND

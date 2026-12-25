@@ -1,14 +1,15 @@
 package com.thanksletter.app.core.friend.application.service
 
 import com.thanksletter.app.core.friend.application.FriendCommandUseCase
-import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
-import com.thanksletter.app.core.friend.application.command.FriendMemoUpdateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendDeleteCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendMemoUpdateCommand
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
+import com.thanksletter.modules.lock.DistributedLock
 import com.thanksletter.storage.rdb.core.friend.entity.FriendJpaEntity
 import com.thanksletter.storage.rdb.core.friend.repository.FriendQueryRepository
 import org.springframework.stereotype.Service
@@ -21,6 +22,11 @@ class FriendCommandService(
 ) : FriendCommandUseCase {
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["userSeq", "friendUserSeq"],
+        sorted = true
+    )
     override fun deleteFriend(
         tlUser: ThanksLetterUser,
         command: FriendDeleteCommand
@@ -49,6 +55,11 @@ class FriendCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["userSeq", "friendUserSeq"],
+        sorted = true
+    )
     override fun updateFriendMemo(
         tlUser: ThanksLetterUser,
         command: FriendMemoUpdateCommand
@@ -61,6 +72,11 @@ class FriendCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["userSeq", "friendUserSeq"],
+        sorted = true
+    )
     override fun deleteFriendMemoByFriendUserSeq(
         tlUser: ThanksLetterUser,
         friendUserSeq: Long

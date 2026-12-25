@@ -2,16 +2,15 @@ package com.thanksletter.app.core.rollingpaper.application.service
 
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperCreateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperDeleteCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperJoinCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperLinkStatusUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperRestoreCommand
-import com.thanksletter.app.core.rollingpaper.application.command.RollingPaperUpdateCommand
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperDeletedDto
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperMemberLeftDto
-import com.thanksletter.app.core.rollingpaper.application.validator.RollingPaperValidator
+import com.thanksletter.app.core.rollingpaper.application.dto.command.PersonalRollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperDeletedDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperJoinCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperLinkStatusUpdateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperMemberLeftDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperRestoreCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperUpdateCommand
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_ALREADY_EXISTS
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.PERSONAL_ROLLING_PAPER_UNDELETABLE
 import com.thanksletter.app.core.rollingpaper.exception.RollingPaperCodeAndMessage.ROLLING_PAPER_JOIN_LOCKED
@@ -70,6 +69,10 @@ class RollingPaperCommandService(
     }
 
     @Transactional
+    @DistributedLock(
+        name = "rolling-paper-create",
+        keys = ["userSeq"]
+    )
     override fun createRollingPaper(command: RollingPaperCreateCommand): String {
         if (command.paperType == PERSONAL && rollingPaperQueryRepository.findActivePersonalByUserSeq(userSeq = command.userSeq) != null) {
             throw RollingPaperTypeException.from(codeAndMessage = PERSONAL_ROLLING_PAPER_ALREADY_EXISTS)
@@ -81,12 +84,11 @@ class RollingPaperCommandService(
         )
         val rollingPaper = rollingPaperCommandRepository.save(rollingPaper = newRollingPaper)
         if (rollingPaper.isGroup()) {
-            rollingPaperMemberCommandRepository.save(
-                rollingPaperMember = RollingPaperMemberJpaEntity(
-                    rollingPaperSeq = rollingPaper.seq!!,
-                    userSeq = command.userSeq
-                )
+            val rollingPaperMember = RollingPaperMemberJpaEntity(
+                rollingPaperSeq = rollingPaper.seq!!,
+                userSeq = command.userSeq
             )
+            rollingPaperMemberCommandRepository.save(rollingPaperMember = rollingPaperMember)
         }
         return rollingPaper.rollingPaperId
     }
@@ -134,8 +136,8 @@ class RollingPaperCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-write",
-        keys = ["#rollingPaperId"],
+        name = "rolling-paper",
+        keys = ["rollingPaperId"],
         waitTime = 3
     )
     override fun reissueRollingPaperShareToken(
@@ -158,8 +160,8 @@ class RollingPaperCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-write",
-        keys = ["#command.rollingPaperId"],
+        name = "rolling-paper",
+        keys = ["rollingPaperId"],
         waitTime = 3
     )
     override fun deleteRollingPaper(
@@ -187,8 +189,8 @@ class RollingPaperCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-write",
-        keys = ["#command.rollingPaperId"],
+        name = "rolling-paper",
+        keys = ["rollingPaperId"],
         waitTime = 3
     )
     override fun restoreRollingPaper(
@@ -215,22 +217,13 @@ class RollingPaperCommandService(
 
     @Transactional(noRollbackFor = [RollingPaperPasswordMismatchException::class])
     @DistributedLock(
-        name = "rolling-paper-join",
-        keys = ["#tlUser.userSeq + ':' + #rollingPaperId"]
-    )
-    @DistributedLock(
-        name = "rolling-paper-invitation-answer",
-        keys = ["#invitationSeq"]
-    )
-    @DistributedLock(
-        name = "rolling-paper-member-write",
-        keys = ["#rollingPaperId + ':' + #tlUser.userSeq"],
+        name = "rolling-paper-member",
+        keys = ["rollingPaperId", "userSeq"],
         waitTime = 3
     )
     override fun joinRollingPaperByShareToken(
         tlUser: ThanksLetterUser,
         rollingPaperId: String,
-        invitationSeq: Long?,
         command: RollingPaperJoinCommand
     ): String {
         val rollingPaper = rollingPaperQueryService.findRollingPaperEntityByShareToken(shareToken = command.shareToken)
@@ -269,12 +262,11 @@ class RollingPaperCommandService(
                 userSeq = tlUser.userSeq
             )
         } else {
-            rollingPaperMemberCommandRepository.save(
-                rollingPaperMember = RollingPaperMemberJpaEntity(
-                    rollingPaperSeq = rollingPaperSeq,
-                    userSeq = tlUser.userSeq
-                )
+            val rollingPaperMember = RollingPaperMemberJpaEntity(
+                rollingPaperSeq = rollingPaperSeq,
+                userSeq = tlUser.userSeq
             )
+            rollingPaperMemberCommandRepository.save(rollingPaperMember = rollingPaperMember)
         }
         val invitation = rollingPaperInvitationQueryRepository.findByRollingPaperSeqAndInviteeUserSeq(
             rollingPaperSeq = rollingPaperSeq,
@@ -288,8 +280,8 @@ class RollingPaperCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-member-write",
-        keys = ["#rollingPaperId + ':' + #tlUser.userSeq"],
+        name = "rolling-paper-member",
+        keys = ["rollingPaperId", "userSeq"],
         waitTime = 3
     )
     override fun leaveRollingPaper(
@@ -311,18 +303,17 @@ class RollingPaperCommandService(
             detailMessage = "롤링 페이퍼를 나갈 권한이 없습니다."
         )
         member.leave()
-        eventPublisher.publishEvent(
-            RollingPaperMemberLeftDto(
-                rollingPaperId = rollingPaper.rollingPaperId,
-                userSeq = tlUser.userSeq
-            )
+        val memberLeft = RollingPaperMemberLeftDto(
+            rollingPaperId = rollingPaper.rollingPaperId,
+            userSeq = tlUser.userSeq
         )
+        eventPublisher.publishEvent(memberLeft)
     }
 
     @Transactional
     @DistributedLock(
-        name = "rolling-paper-member-write",
-        keys = ["#rollingPaperId + ':' + #memberUserSeq"],
+        name = "rolling-paper-member",
+        keys = ["rollingPaperId", "memberUserSeq"],
         waitTime = 3
     )
     override fun removeRollingPaperMember(
@@ -355,12 +346,11 @@ class RollingPaperCommandService(
         } else {
             member.leave()
         }
-        eventPublisher.publishEvent(
-            RollingPaperMemberLeftDto(
-                rollingPaperId = rollingPaper.rollingPaperId,
-                userSeq = memberUserSeq
-            )
+        val memberLeft = RollingPaperMemberLeftDto(
+            rollingPaperId = rollingPaper.rollingPaperId,
+            userSeq = memberUserSeq
         )
+        eventPublisher.publishEvent(memberLeft)
     }
 
     private fun rejoinLeftMember(

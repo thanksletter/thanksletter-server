@@ -2,10 +2,10 @@ package com.thanksletter.app.core.friend.application.service
 
 import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendRequestQueryUseCase
-import com.thanksletter.app.core.friend.application.command.FriendRequestCreateCommand
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.FRIEND
-import com.thanksletter.app.core.friend.application.dto.FriendRequestResult.REQUESTED
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestCreateCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult.FRIEND
+import com.thanksletter.app.core.friend.application.dto.command.FriendRequestResult.REQUESTED
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.ALREADY_FRIEND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_INVITATION_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_REQUEST_ALREADY_HANDLED
@@ -14,7 +14,7 @@ import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_RE
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.domain.notification.NotificationType.FRIEND_ADDED
 import com.thanksletter.domain.notification.NotificationType.FRIEND_REQUEST_RECEIVED
@@ -45,6 +45,11 @@ class FriendRequestCommandService(
 ) : FriendRequestCommandUseCase {
 
     @Transactional
+    @DistributedLock(
+        name = "friend",
+        keys = ["userSeq", "receiverUserSeq"],
+        sorted = true
+    )
     override fun createFriendRequest(
         tlUser: ThanksLetterUser,
         command: FriendRequestCreateCommand
@@ -111,12 +116,11 @@ class FriendRequestCommandService(
         if (sentRequest != null) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_ALREADY_SENT)
         }
-        friendRequestCommandRepository.save(
-            friendRequest = FriendRequestJpaEntity(
-                requesterUserSeq = requesterUserSeq,
-                receiverUserSeq = receiverUserSeq
-            )
+        val friendRequest = FriendRequestJpaEntity(
+            requesterUserSeq = requesterUserSeq,
+            receiverUserSeq = receiverUserSeq
         )
+        friendRequestCommandRepository.save(friendRequest = friendRequest)
         notifyFriendRequestReceived(
             requesterUserSeq = requesterUserSeq,
             receiverUserSeq = receiverUserSeq
@@ -127,7 +131,8 @@ class FriendRequestCommandService(
     @Transactional
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #inviterUserSeq)"]
+        keys = ["userSeq", "inviterUserSeq"],
+        sorted = true
     )
     override fun createFriendByInvitation(
         tlUser: ThanksLetterUser,
@@ -141,12 +146,13 @@ class FriendRequestCommandService(
             )
         }
         if (userQueryService.findInvitationAutoFriendByUserSeq(userSeq = inviterUserSeq) != true) {
+            val command = FriendRequestCreateCommand(
+                receiverUserSeq = inviterUserSeq,
+                requestedAt = requestedAt
+            )
             return createFriendRequest(
                 tlUser = tlUser,
-                command = FriendRequestCreateCommand(
-                    receiverUserSeq = inviterUserSeq,
-                    requestedAt = requestedAt
-                )
+                command = command
             )
         }
         rejectBlockedTarget(
@@ -174,7 +180,8 @@ class FriendRequestCommandService(
     @Transactional
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #ownerUserSeq)"],
+        keys = ["userSeq", "ownerUserSeq"],
+        sorted = true,
         waitTime = 3
     )
     override fun createFriendByShareLink(
@@ -256,7 +263,8 @@ class FriendRequestCommandService(
     @Transactional
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #requesterUserSeq)"]
+        keys = ["userSeq", "requesterUserSeq"],
+        sorted = true
     )
     override fun acceptFriendRequest(
         tlUser: ThanksLetterUser,
@@ -294,7 +302,8 @@ class FriendRequestCommandService(
     @Transactional
     @DistributedLock(
         name = "friend",
-        keys = ["T(com.thanksletter.app.core.friend.facade.FriendLockKeyGenerator).generate(#tlUser.userSeq, #requesterUserSeq)"]
+        keys = ["userSeq", "requesterUserSeq"],
+        sorted = true
     )
     override fun declineFriendRequest(
         tlUser: ThanksLetterUser,
@@ -330,26 +339,24 @@ class FriendRequestCommandService(
         requesterUserSeq: Long,
         receiverUserSeq: Long
     ) {
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = receiverUserSeq,
-                type = FRIEND_REQUEST_RECEIVED,
-                actorUserSeq = requesterUserSeq
-            )
+        val command = NotificationCreateCommand(
+            userSeq = receiverUserSeq,
+            type = FRIEND_REQUEST_RECEIVED,
+            actorUserSeq = requesterUserSeq
         )
+        notificationCommandService.createNotification(command = command)
     }
 
     private fun notifyFriendAdded(
         actorUserSeq: Long,
         userSeq: Long
     ) {
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = userSeq,
-                type = FRIEND_ADDED,
-                actorUserSeq = actorUserSeq
-            )
+        val command = NotificationCreateCommand(
+            userSeq = userSeq,
+            type = FRIEND_ADDED,
+            actorUserSeq = actorUserSeq
         )
+        notificationCommandService.createNotification(command = command)
     }
 
     private fun rejectBlockedTarget(
@@ -422,12 +429,11 @@ class FriendRequestCommandService(
             target = target
         )
         if (friend == null) {
-            friendCommandRepository.save(
-                friend = FriendJpaEntity(
-                    source = source,
-                    target = target
-                )
+            val newFriend = FriendJpaEntity(
+                source = source,
+                target = target
             )
+            friendCommandRepository.save(friend = newFriend)
             return
         }
         friend.restore()

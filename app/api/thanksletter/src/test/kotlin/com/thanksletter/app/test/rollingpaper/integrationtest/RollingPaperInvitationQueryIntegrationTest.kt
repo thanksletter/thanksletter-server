@@ -1,14 +1,25 @@
 package com.thanksletter.app.test.rollingpaper.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationCommandUseCase
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperInvitationQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperDeleteCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperInvitationCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.persistence.dto.RollingPaperInvitationSummaryDto
-import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.DECLINED
-import com.thanksletter.domain.rollingpaper.RollingPaperInvitationStatus.PENDING
+import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
+import com.thanksletter.app.core.user.application.dto.command.UserBlockCreateCommand
+import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
-import java.time.LocalDateTime
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundColor.CREAM
+import com.thanksletter.storage.rdb.core.rollingpaper.entity.RollingPaperBackgroundPattern.DOTS
+import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -25,18 +36,32 @@ internal class RollingPaperInvitationQueryIntegrationTest : DatabaseTestBase() {
         private const val INVITEE_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
         private const val DECLINED_USER_SEQ = 4L
-        private const val FIRST_ROLLING_PAPER_ID = "rpFir12345"
-        private const val SECOND_ROLLING_PAPER_ID = "rpSec12345"
         private const val INVITER_NICKNAME = "초대한 사람"
         private const val PAGE_LIMIT = 20
-        private val DELETED_AT: LocalDateTime = LocalDateTime.of(2026, 11, 27, 11, 0)
+        private val JOINED_AT: Instant = Instant.parse("2026-11-27T10:00:00Z")
+        private val DELETED_AT: Instant = Instant.parse("2026-11-27T11:00:00Z")
     }
 
     @Autowired
     private lateinit var rollingPaperInvitationQueryService: RollingPaperInvitationQueryUseCase
 
-    private var firstRollingPaperSeq: Long = 0
-    private var secondRollingPaperSeq: Long = 0
+    @Autowired
+    private lateinit var rollingPaperInvitationCommandService: RollingPaperInvitationCommandUseCase
+
+    @Autowired
+    private lateinit var rollingPaperCommandService: RollingPaperCommandUseCase
+
+    @Autowired
+    private lateinit var rollingPaperQueryService: RollingPaperQueryUseCase
+
+    @Autowired
+    private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
+
+    @Autowired
+    private lateinit var userBlockCommandService: UserBlockCommandUseCase
+
+    private lateinit var firstRollingPaperId: String
+    private lateinit var secondRollingPaperId: String
 
     @BeforeEach
     fun setUp() {
@@ -48,31 +73,62 @@ internal class RollingPaperInvitationQueryIntegrationTest : DatabaseTestBase() {
             userSeq = INVITEE_USER_SEQ,
             nickname = "초대받은 사람"
         )
-        firstRollingPaperSeq = insertGroupRollingPaper(rollingPaperId = FIRST_ROLLING_PAPER_ID)
-        secondRollingPaperSeq = insertGroupRollingPaper(rollingPaperId = SECOND_ROLLING_PAPER_ID)
-        insertRollingPaperMember(
-            rollingPaperSeq = firstRollingPaperSeq,
-            userSeq = OTHER_USER_SEQ
+        insertUserSocialAccount(
+            userSeq = OTHER_USER_SEQ,
+            nickname = "다른 사람"
+        )
+        insertUserSocialAccount(
+            userSeq = DECLINED_USER_SEQ,
+            nickname = "거절한 사람"
+        )
+        val rollingPaperCreateCommand = createRollingPaperCreateCommand()
+        firstRollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
+        secondRollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
+        val rollingPaperJoinCommand = RollingPaperJoinCommand(
+            shareToken = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = firstRollingPaperId).shareToken,
+            password = null,
+            joinedAt = JOINED_AT
+        )
+        rollingPaperCommandService.joinRollingPaperByShareToken(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = firstRollingPaperId,
+            command = rollingPaperJoinCommand
+        )
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            targetUserSeq = INVITEE_USER_SEQ
+        )
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            targetUserSeq = DECLINED_USER_SEQ
         )
     }
 
     @Test
     @DisplayName(value = "받은 대기 중인 초대를 최신순으로 함께 쓰기 정보, 초대한 사람, 멤버 수와 함께 조회한다.")
     fun receivedInvitationFindTest() {
-        val firstInvitationSeq = insertInvitation(
-            rollingPaperSeq = firstRollingPaperSeq,
-            status = PENDING.name
+        val firstInvitationCreateCommand = RollingPaperInvitationCreateCommand(
+            rollingPaperId = firstRollingPaperId,
+            inviteeUserSeq = INVITEE_USER_SEQ
         )
-        val secondInvitationSeq = insertInvitation(
-            rollingPaperSeq = secondRollingPaperSeq,
-            status = PENDING.name
+        val firstInvitationSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = firstInvitationCreateCommand
+        )
+        val secondInvitationCreateCommand = RollingPaperInvitationCreateCommand(
+            rollingPaperId = secondRollingPaperId,
+            inviteeUserSeq = INVITEE_USER_SEQ
+        )
+        val secondInvitationSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = secondInvitationCreateCommand
         )
 
         val invitations = findReceivedInvitations()
 
         assertAll(
             { assertEquals(listOf(secondInvitationSeq, firstInvitationSeq), invitations.map { it.invitationSeq }) },
-            { assertEquals(FIRST_ROLLING_PAPER_ID, invitations[1].rollingPaperId) },
+            { assertEquals(firstRollingPaperId, invitations[1].rollingPaperId) },
             { assertEquals(INVITER_USER_SEQ, invitations[1].inviterUserSeq) },
             { assertEquals(INVITER_NICKNAME, invitations[1].inviterNickname) },
             { assertEquals(2L, invitations[1].memberCount) },
@@ -83,26 +139,49 @@ internal class RollingPaperInvitationQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "처리한 초대, 삭제된 함께 쓰기의 초대, 차단한 사람의 초대는 조회하지 않는다.")
     fun hiddenInvitationFindTest() {
-        insertInvitation(
-            rollingPaperSeq = firstRollingPaperSeq,
-            status = DECLINED.name
+        val declinedInvitationCreateCommand = RollingPaperInvitationCreateCommand(
+            rollingPaperId = firstRollingPaperId,
+            inviteeUserSeq = INVITEE_USER_SEQ
         )
-        insertInvitation(
-            rollingPaperSeq = secondRollingPaperSeq,
-            status = PENDING.name
+        val declinedInvitationSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = declinedInvitationCreateCommand
         )
-        updateRollingPaperDeletion(
-            rollingPaperId = SECOND_ROLLING_PAPER_ID,
+        rollingPaperInvitationCommandService.declineRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ),
+            rollingPaperId = firstRollingPaperId,
+            invitationSeq = declinedInvitationSeq
+        )
+        val secondInvitationCreateCommand = RollingPaperInvitationCreateCommand(
+            rollingPaperId = secondRollingPaperId,
+            inviteeUserSeq = INVITEE_USER_SEQ
+        )
+        rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = secondInvitationCreateCommand
+        )
+        val rollingPaperDeleteCommand = RollingPaperDeleteCommand(
+            rollingPaperId = secondRollingPaperId,
             deletedAt = DELETED_AT
         )
-        val blockedRollingPaperSeq = insertGroupRollingPaper(rollingPaperId = "rpBlo12345")
-        insertInvitation(
-            rollingPaperSeq = blockedRollingPaperSeq,
-            status = PENDING.name
+        rollingPaperCommandService.deleteRollingPaper(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = rollingPaperDeleteCommand
         )
-        insertUserBlock(
-            blockerUserSeq = INVITEE_USER_SEQ,
-            blockedUserSeq = INVITER_USER_SEQ
+        val rollingPaperCreateCommand = createRollingPaperCreateCommand()
+        val blockedRollingPaperId = rollingPaperCommandService.createRollingPaper(command = rollingPaperCreateCommand)
+        val blockedInvitationCreateCommand = RollingPaperInvitationCreateCommand(
+            rollingPaperId = blockedRollingPaperId,
+            inviteeUserSeq = INVITEE_USER_SEQ
+        )
+        rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = blockedInvitationCreateCommand
+        )
+        val command = UserBlockCreateCommand(blockedUserSeq = INVITER_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ),
+            command = command
         )
 
         val invitations = findReceivedInvitations()
@@ -113,28 +192,39 @@ internal class RollingPaperInvitationQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "함께 쓰기 멤버는 수락을 기다리는 초대의 초대받은 사람 번호만 조회한다.")
     fun pendingInviteeFindTest() {
-        insertUserSocialAccount(
-            userSeq = OTHER_USER_SEQ,
-            nickname = "다른 사람"
+        val firstInvitationCreateCommand = RollingPaperInvitationCreateCommand(
+            rollingPaperId = firstRollingPaperId,
+            inviteeUserSeq = INVITEE_USER_SEQ
         )
-        insertInvitation(
-            rollingPaperSeq = firstRollingPaperSeq,
-            status = PENDING.name
+        rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = firstInvitationCreateCommand
         )
-        insertRollingPaperInvitation(
-            rollingPaperSeq = firstRollingPaperSeq,
-            inviterUserSeq = INVITER_USER_SEQ,
-            inviteeUserSeq = DECLINED_USER_SEQ,
-            status = DECLINED.name
+        val declinedInvitationCreateCommand = RollingPaperInvitationCreateCommand(
+            rollingPaperId = firstRollingPaperId,
+            inviteeUserSeq = DECLINED_USER_SEQ
         )
-        insertInvitation(
-            rollingPaperSeq = secondRollingPaperSeq,
-            status = PENDING.name
+        val declinedInvitationSeq = rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = declinedInvitationCreateCommand
+        )
+        rollingPaperInvitationCommandService.declineRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = DECLINED_USER_SEQ),
+            rollingPaperId = firstRollingPaperId,
+            invitationSeq = declinedInvitationSeq
+        )
+        val secondInvitationCreateCommand = RollingPaperInvitationCreateCommand(
+            rollingPaperId = secondRollingPaperId,
+            inviteeUserSeq = INVITEE_USER_SEQ
+        )
+        rollingPaperInvitationCommandService.createRollingPaperInvitation(
+            tlUser = createThanksLetterUser(userSeq = INVITER_USER_SEQ),
+            command = secondInvitationCreateCommand
         )
 
         val inviteeUserSeqs = rollingPaperInvitationQueryService.findPendingRollingPaperInviteeUserSeqs(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            rollingPaperId = FIRST_ROLLING_PAPER_ID
+            rollingPaperId = firstRollingPaperId
         )
 
         assertEquals(listOf(INVITEE_USER_SEQ), inviteeUserSeqs)
@@ -146,46 +236,33 @@ internal class RollingPaperInvitationQueryIntegrationTest : DatabaseTestBase() {
         val exception = assertThrows<CommonException> {
             rollingPaperInvitationQueryService.findPendingRollingPaperInviteeUserSeqs(
                 tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ),
-                rollingPaperId = FIRST_ROLLING_PAPER_ID
+                rollingPaperId = firstRollingPaperId
             )
         }
 
         assertEquals(FORBIDDEN, exception.codeAndMessage)
     }
 
-    private fun insertGroupRollingPaper(rollingPaperId: String): Long {
-        val rollingPaperSeq = insertRollingPaper(
-            rollingPaperId = rollingPaperId,
+    private fun createRollingPaperCreateCommand(): RollingPaperCreateCommand {
+        return RollingPaperCreateCommand(
             userSeq = INVITER_USER_SEQ,
-            deleted = false
-        )
-        updateRollingPaperTypeToGroup(rollingPaperId = rollingPaperId)
-        insertRollingPaperMember(
-            rollingPaperSeq = rollingPaperSeq,
-            userSeq = INVITER_USER_SEQ
-        )
-        return rollingPaperSeq
-    }
-
-    private fun insertInvitation(
-        rollingPaperSeq: Long,
-        status: String
-    ): Long {
-        return insertRollingPaperInvitation(
-            rollingPaperSeq = rollingPaperSeq,
-            inviterUserSeq = INVITER_USER_SEQ,
-            inviteeUserSeq = INVITEE_USER_SEQ,
-            status = status
+            paperType = GROUP,
+            title = "생일",
+            description = null,
+            backgroundColor = CREAM,
+            backgroundPattern = DOTS,
+            password = null
         )
     }
 
     private fun findReceivedInvitations(): List<RollingPaperInvitationSummaryDto> {
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         return rollingPaperInvitationQueryService.findReceivedRollingPaperInvitationSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = INVITEE_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
     }
 }

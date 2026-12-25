@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.inquiry.application
 
-import com.thanksletter.app.core.inquiry.application.command.InquiryRegisterCommand
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryRegisterCommand
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 
 interface InquiryCommandUseCase {

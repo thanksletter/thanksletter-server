@@ -1,8 +1,8 @@
 package com.thanksletter.app.core.inquiry.presentation
 
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator
-import com.thanksletter.app.core.inquiry.application.command.InquiryPhotoUploadCommand
-import com.thanksletter.app.core.inquiry.application.command.InquiryRegisterCommand
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUploadCommand
+import com.thanksletter.app.core.inquiry.application.dto.command.InquiryRegisterCommand
 import com.thanksletter.app.core.inquiry.presentation.request.InquiryPhotoUploadsRequest
 import com.thanksletter.app.core.inquiry.presentation.request.InquiryRegisterRequest
 import com.thanksletter.domain.inquiry.InquiryPhotoPolicy

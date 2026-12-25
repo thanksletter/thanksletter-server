@@ -2,7 +2,7 @@ package com.thanksletter.app.core.guestnote.facade
 
 import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNotePasswordFailureCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNotePasswordFailureCommand
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_PASSWORD_MISMATCH
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteOpenDto
@@ -20,7 +20,7 @@ class GuestNotePasswordVerifier(
 
     @DistributedLock(
         name = "guest-note-open",
-        keys = ["#linkToken"],
+        keys = ["linkToken"],
         waitTime = 3
     )
     fun findVerifiedGuestNote(
@@ -55,12 +55,11 @@ class GuestNotePasswordVerifier(
             guestNote.passwordHash
         )
         if (!matched) {
-            guestNoteCommandService.recordGuestNotePasswordFailure(
-                command = GuestNotePasswordFailureCommand(
-                    guestNoteSeq = guestNote.guestNoteSeq,
-                    failedAt = verifiedAt
-                )
+            val command = GuestNotePasswordFailureCommand(
+                guestNoteSeq = guestNote.guestNoteSeq,
+                failedAt = verifiedAt
             )
+            guestNoteCommandService.recordGuestNotePasswordFailure(command = command)
             throw GuestNoteTypeException.from(codeAndMessage = GUEST_NOTE_PASSWORD_MISMATCH)
         }
         if (0 < guestNote.failedAttemptCount) {

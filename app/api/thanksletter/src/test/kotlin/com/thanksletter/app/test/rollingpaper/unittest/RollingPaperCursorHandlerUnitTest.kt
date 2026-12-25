@@ -1,17 +1,17 @@
 package com.thanksletter.app.test.rollingpaper.unittest
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.LOGIN_SESSION_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.USER_SEQ_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEvent
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorHandler
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorSessionRegistry
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEvent
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorHandler
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorHandshakeInterceptor.Companion.ROLLING_PAPER_ID_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorSessionRegistry
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.domain.rollingpaper.RollingPaperCursorEventType
 import com.thanksletter.storage.memory.core.rollingpaper.RollingPaperCursorEventRepository
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -418,7 +418,7 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
                 handler.handleMessage(sender, cursorMessage)
 
                 val event = objectMapper.readValue(publishedEvents.single(), RollingPaperCursorEvent::class.java)
-                event.type shouldBe RollingPaperCursorEventType.MESSAGE
+                event.type shouldBe RollingPaperCursorEventType.CURSOR_MOVED
                 event.connectionId shouldBe "sender"
             }
         }
@@ -436,7 +436,7 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
         context("다른 서버가 발행한 메시지 이벤트를 수신하면") {
             it("이 서버의 연결에 전달한다.") {
                 val event = RollingPaperCursorEvent(
-                    type = RollingPaperCursorEventType.MESSAGE,
+                    type = RollingPaperCursorEventType.CURSOR_MOVED,
                     instanceId = "other-instance",
                     rollingPaperId = rollingPaperId,
                     connectionId = "other-connection",

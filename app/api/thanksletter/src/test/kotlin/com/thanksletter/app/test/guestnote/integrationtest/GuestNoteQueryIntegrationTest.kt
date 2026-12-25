@@ -1,17 +1,22 @@
 package com.thanksletter.app.test.guestnote.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.guestnote.application.GuestNoteCommandUseCase
 import com.thanksletter.app.core.guestnote.application.GuestNoteQueryUseCase
-import com.thanksletter.app.core.guestnote.application.command.GuestNoteSendCommand
-import com.thanksletter.app.core.guestnote.application.dto.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNotePasswordFailureCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendCommand
+import com.thanksletter.app.core.guestnote.application.dto.command.GuestNoteSendResultDto
+import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_LOCKED
 import com.thanksletter.app.core.guestnote.exception.GuestNoteCodeAndMessage.GUEST_NOTE_NOT_FOUND
 import com.thanksletter.app.core.guestnote.exception.GuestNoteTypeException
 import com.thanksletter.app.core.guestnote.facade.GuestNoteFacade
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.dto.command.SocialProfileUpdateCommand
 import com.thanksletter.domain.guestnote.GuestNoteLockPolicy.MAX_FAILED_ATTEMPTS
-import java.sql.Timestamp
+import com.thanksletter.modules.auth.social.SocialAccount
+import com.thanksletter.modules.auth.social.SocialProfile
+import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneOffset.UTC
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -39,17 +44,36 @@ internal class GuestNoteQueryIntegrationTest : DatabaseTestBase() {
     @Autowired
     private lateinit var guestNoteFacade: GuestNoteFacade
 
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
+    private lateinit var guestNoteCommandService: GuestNoteCommandUseCase
+
     @BeforeEach
     fun setUp() {
         insertUserSocialAccount(
             userSeq = SENDER_USER_SEQ,
             nickname = SENDER_NICKNAME
         )
-        jdbcTemplate.update(
-            "UPDATE user_social_account SET profile_image_url = ? WHERE user_seq = ?",
-            SENDER_PROFILE_IMAGE_URL,
-            SENDER_USER_SEQ
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = "subject-$SENDER_USER_SEQ"
         )
+        val socialProfile = SocialProfile(
+            nickname = null,
+            profileImageUrl = SENDER_PROFILE_IMAGE_URL,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
+        val socialProfileUpdateCommand = SocialProfileUpdateCommand(
+            socialAccount = socialAccount,
+            socialProfile = socialProfile
+        )
+        userCommandService.updateSocialProfile(command = socialProfileUpdateCommand)
     }
 
     @Test
@@ -72,29 +96,34 @@ internal class GuestNoteQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "비밀번호를 여러 번 틀려 잠긴 쪽지도 미리보기는 응답한다.")
     fun lockedGuestNotePreviewTest() {
         val sent = sendGuestNote()
-        updateGuestNoteFailedAttemptCount(
+        val command = GuestNotePasswordFailureCommand(
             guestNoteSeq = sent.guestNoteSeq,
-            failedAttemptCount = MAX_FAILED_ATTEMPTS
+            failedAt = SENT_AT.plusSeconds(3_000)
         )
-        jdbcTemplate.update(
-            "UPDATE guest_note SET locked_until = ? WHERE seq = ?",
-            Timestamp.valueOf(LocalDateTime.ofInstant(PREVIEWED_AT.plusSeconds(600), UTC)),
-            sent.guestNoteSeq
-        )
+        repeat(times = MAX_FAILED_ATTEMPTS) { guestNoteCommandService.recordGuestNotePasswordFailure(command = command) }
 
         val preview = guestNoteQueryService.findGuestNotePreviewByLinkToken(
             linkToken = sent.linkToken,
             now = PREVIEWED_AT
         )
 
-        assertEquals(SENDER_NICKNAME, preview.senderNickname)
+        val exception = assertThrows<GuestNoteTypeException> {
+            guestNoteQueryService.findOpenableGuestNoteByLinkToken(
+                linkToken = sent.linkToken,
+                now = PREVIEWED_AT
+            )
+        }
+        assertAll(
+            { assertEquals(GUEST_NOTE_LOCKED, exception.codeAndMessage) },
+            { assertEquals(SENDER_NICKNAME, preview.senderNickname) }
+        )
     }
 
     @Test
     @DisplayName(value = "보낸 사람이 탈퇴한 쪽지의 미리보기를 조회하면 닉네임과 프로필 사진 주소는 null이다.")
     fun withdrawnSenderGuestNotePreviewTest() {
         val sent = sendGuestNote()
-        updateUserDeleted(userSeq = SENDER_USER_SEQ)
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ))
 
         val preview = guestNoteQueryService.findGuestNotePreviewByLinkToken(
             linkToken = sent.linkToken,
@@ -139,7 +168,10 @@ internal class GuestNoteQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "삭제된 쪽지의 미리보기를 조회하면 GuestNoteTypeException이 발생한다.")
     fun deletedGuestNotePreviewRejectionTest() {
         val sent = sendGuestNote()
-        updateGuestNoteDeleted(guestNoteSeq = sent.guestNoteSeq)
+        guestNoteCommandService.deleteSentGuestNote(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            guestNoteSeq = sent.guestNoteSeq
+        )
 
         val exception = assertThrows<GuestNoteTypeException> {
             guestNoteQueryService.findGuestNotePreviewByLinkToken(
@@ -152,15 +184,16 @@ internal class GuestNoteQueryIntegrationTest : DatabaseTestBase() {
     }
 
     private fun sendGuestNote(): GuestNoteSendResultDto {
+        val command = GuestNoteSendCommand(
+            content = "늘 도와줘서 고마워",
+            signature = SENDER_NICKNAME,
+            password = "pass1234",
+            fileIds = emptyList(),
+            sentAt = SENT_AT
+        )
         return guestNoteFacade.sendGuestNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = GuestNoteSendCommand(
-                content = "늘 도와줘서 고마워",
-                signature = SENDER_NICKNAME,
-                password = "pass1234",
-                fileIds = emptyList(),
-                sentAt = SENT_AT
-            )
+            command = command
         )
     }
 }

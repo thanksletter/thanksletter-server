@@ -2,9 +2,8 @@ package com.thanksletter.app.common
 
 import com.ninjasquad.springmockk.MockkBean
 import com.redis.testcontainers.RedisContainer
-import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
-import com.thanksletter.external.oauth.kakao.dto.KakaoUserDto
+import com.thanksletter.external.oauth.kakao.dto.query.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.memory.core.user.LoginSessionKeys.AGREED_TERMS_VERSIONS
@@ -26,7 +25,6 @@ import org.springframework.data.redis.core.RedisCallback
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.jdbc.support.GeneratedKeyHolder
 import org.springframework.security.crypto.keygen.KeyGenerators
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -48,7 +46,6 @@ abstract class DatabaseTestBase {
         const val ALLOWED_ORIGIN = "https://thanksletter.example.com"
         const val SHORT_URL_BASE_URL = "https://tl.example"
         const val SHORT_URL_REDIRECT_BASE_URL = "https://client.example"
-        private const val SHARE_TOKEN_LENGTH = 32
         private const val REDIS_IMAGE = "redis:7.2-bookworm"
         private const val LOCALSTACK_IMAGE = "localstack/localstack:3.8"
         const val FILE_STORAGE_BUCKET = "thanksletter-test"
@@ -187,166 +184,10 @@ abstract class DatabaseTestBase {
         stubKakaoOAuthClient()
     }
 
-    protected fun insertRollingPaper(
-        rollingPaperId: String,
-        userSeq: Long,
-        deleted: Boolean
-    ): Long {
-        jdbcTemplate.update(
-            """
-            INSERT INTO rolling_paper (id, user_seq, paper_type, title, background_color, background_pattern, share_token, link_status, deleted)
-            VALUES (?, ?, 'PERSONAL', '생일', 'CREAM', 'DOTS', ?, 'OPEN', ?)
-            """.trimIndent(),
-            rollingPaperId,
-            userSeq,
-            rollingPaperId.padEnd(
-                length = SHARE_TOKEN_LENGTH,
-                padChar = 'x'
-            ),
-            deleted
-        )
-        return jdbcTemplate.queryForObject(
-            "SELECT seq FROM rolling_paper WHERE id = ?",
-            Long::class.java,
-            rollingPaperId
-        )
-    }
-
-    protected fun insertPostIt(
-        postItId: String,
-        rollingPaperSeq: Long,
-        authorUserSeq: Long?
-    ) {
-        jdbcTemplate.update(
-            """
-            INSERT INTO rolling_paper_post_it (id, rolling_paper_seq, author_user_seq, author_name, content, color_code, display_style, text_size, position_x, position_y, width, height, rotation)
-            VALUES (?, ?, ?, '지민', '고마워', 'YELLOW', 'NOTE', 'M', 100, 100, 220, 140, 0)
-            """.trimIndent(),
-            postItId,
-            rollingPaperSeq,
-            authorUserSeq
-        )
-    }
-
-    protected fun updatePostItDeletion(
-        postItId: String,
-        deletedAt: LocalDateTime
-    ) {
-        jdbcTemplate.update(
-            "UPDATE rolling_paper_post_it SET deleted = TRUE, deleted_at = ? WHERE id = ?",
-            Timestamp.valueOf(deletedAt),
-            postItId
-        )
-    }
-
-    protected fun updatePostItHidden(postItId: String) {
-        jdbcTemplate.update(
-            "UPDATE rolling_paper_post_it SET hidden_at = NOW() WHERE id = ?",
-            postItId
-        )
-    }
-
-    protected fun updateRollingPaperTypeToGroup(rollingPaperId: String) {
-        jdbcTemplate.update(
-            "UPDATE rolling_paper SET paper_type = 'GROUP' WHERE id = ?",
-            rollingPaperId
-        )
-    }
-
-    protected fun updateRollingPaperPasswordHash(
-        rollingPaperId: String,
-        passwordHash: String
-    ) {
-        jdbcTemplate.update(
-            "UPDATE rolling_paper SET password_hash = ? WHERE id = ?",
-            passwordHash,
-            rollingPaperId
-        )
-    }
-
-    protected fun updateRollingPaperLinkClosed(rollingPaperId: String) {
-        jdbcTemplate.update(
-            "UPDATE rolling_paper SET link_status = 'CLOSED' WHERE id = ?",
-            rollingPaperId
-        )
-    }
-
-    protected fun insertRollingPaperMember(
-        rollingPaperSeq: Long,
-        userSeq: Long
-    ) {
-        jdbcTemplate.update(
-            "INSERT INTO rolling_paper_member (rolling_paper_seq, user_seq) VALUES (?, ?)",
-            rollingPaperSeq,
-            userSeq
-        )
-    }
-
-    protected fun updateRollingPaperMemberDeleted(
-        rollingPaperSeq: Long,
-        userSeq: Long
-    ) {
-        jdbcTemplate.update(
-            "UPDATE rolling_paper_member SET deleted = TRUE WHERE rolling_paper_seq = ? AND user_seq = ?",
-            rollingPaperSeq,
-            userSeq
-        )
-    }
-
-    protected fun updateRollingPaperMemberRemovedByOwner(
-        rollingPaperSeq: Long,
-        userSeq: Long
-    ) {
-        jdbcTemplate.update(
-            "UPDATE rolling_paper_member SET deleted = TRUE, removed_by_owner = TRUE WHERE rolling_paper_seq = ? AND user_seq = ?",
-            rollingPaperSeq,
-            userSeq
-        )
-    }
-
-    protected fun findRollingPaperMemberRemovedByOwner(
-        rollingPaperSeq: Long,
-        userSeq: Long
-    ): Boolean {
-        return jdbcTemplate.queryForObject(
-            "SELECT removed_by_owner FROM rolling_paper_member WHERE rolling_paper_seq = ? AND user_seq = ?",
-            Boolean::class.java,
-            rollingPaperSeq,
-            userSeq
-        )!!
-    }
-
     protected fun findRollingPaperPasswordFailureRows(rollingPaperSeq: Long): List<Map<String, Any?>> {
         return jdbcTemplate.queryForList(
             "SELECT * FROM rolling_paper_password_failure WHERE rolling_paper_seq = ? ORDER BY user_seq",
             rollingPaperSeq
-        )
-    }
-
-    protected fun updateRollingPaperDeletion(
-        rollingPaperId: String,
-        deletedAt: LocalDateTime
-    ) {
-        jdbcTemplate.update(
-            "UPDATE rolling_paper SET deleted = TRUE, deleted_at = ? WHERE id = ?",
-            Timestamp.valueOf(deletedAt),
-            rollingPaperId
-        )
-    }
-
-    protected fun findRollingPaperDeleted(rollingPaperId: String): Boolean {
-        return jdbcTemplate.queryForObject(
-            "SELECT deleted FROM rolling_paper WHERE id = ?",
-            Boolean::class.java,
-            rollingPaperId
-        )
-    }
-
-    protected fun findRollingPaperDeletedAt(rollingPaperId: String): LocalDateTime? {
-        return jdbcTemplate.queryForObject(
-            "SELECT deleted_at FROM rolling_paper WHERE id = ?",
-            LocalDateTime::class.java,
-            rollingPaperId
         )
     }
 
@@ -363,13 +204,6 @@ abstract class DatabaseTestBase {
             "INSERT INTO user_social_account (user_seq, provider, provider_subject) VALUES (?, 'kakao', ?)",
             userSeq,
             "subject-$userSeq"
-        )
-    }
-
-    protected fun findPostItRow(postItId: String): Map<String, Any?> {
-        return jdbcTemplate.queryForMap(
-            "SELECT rolling_paper_seq, author_user_seq, author_name, content, color_code, display_style, text_size, position_x, position_y, width, height, rotation FROM rolling_paper_post_it WHERE id = ?",
-            postItId
         )
     }
 
@@ -464,282 +298,10 @@ abstract class DatabaseTestBase {
         return stringRedisTemplate.opsForSet().members(createUserLoginSessionsKey(userSeq = userSeq)) ?: emptySet()
     }
 
-    protected fun findPostItDeleted(postItId: String): Boolean {
-        return jdbcTemplate.queryForObject(
-            "SELECT deleted FROM rolling_paper_post_it WHERE id = ?",
-            Boolean::class.java,
-            postItId
-        )
-    }
-
-    protected fun findPostItDeletedAt(postItId: String): LocalDateTime? {
-        return jdbcTemplate.queryForObject(
-            "SELECT deleted_at FROM rolling_paper_post_it WHERE id = ?",
-            LocalDateTime::class.java,
-            postItId
-        )
-    }
-
-    protected fun findRollingPaperRow(rollingPaperId: String): Map<String, Any?> {
-        return jdbcTemplate.queryForMap(
-            "SELECT seq, user_seq, paper_type, title, description, background_color, background_pattern, share_token, link_status, password_hash FROM rolling_paper WHERE id = ?",
-            rollingPaperId
-        )
-    }
-
-    protected fun findPersonalRollingPaperRows(userSeq: Long): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList(
-            "SELECT title, background_color, background_pattern FROM rolling_paper WHERE user_seq = ? AND paper_type = 'PERSONAL'",
-            userSeq
-        )
-    }
-
-    protected fun countRollingPapersByUserSeq(userSeq: Long): Int {
-        return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM rolling_paper WHERE user_seq = ?",
-            Int::class.java,
-            userSeq
-        )
-    }
-
-    protected fun findMemberUserSeqs(rollingPaperSeq: Long): List<Long> {
-        return jdbcTemplate.queryForList(
-            "SELECT user_seq FROM rolling_paper_member WHERE rolling_paper_seq = ? AND deleted = FALSE",
-            Long::class.java,
-            rollingPaperSeq
-        )
-    }
-
     protected fun findPostItReportRows(postItId: String): List<Map<String, Any?>> {
         return jdbcTemplate.queryForList(
             "SELECT r.reporter_user_seq, r.status, r.reason_code, r.detail FROM rolling_paper_post_it_report r JOIN rolling_paper_post_it p ON p.seq = r.rolling_paper_post_it_seq WHERE p.id = ?",
             postItId
-        )
-    }
-
-    protected fun insertFriends(
-        source: Long,
-        target: Long,
-        deleted: Boolean
-    ) {
-        listOf(source to target, target to source).forEach { (rowSource, rowTarget) ->
-            jdbcTemplate.update(
-                "INSERT INTO friend (source_seq, target_seq, deleted) VALUES (?, ?, ?)",
-                rowSource,
-                rowTarget,
-                deleted
-            )
-        }
-    }
-
-    protected fun updateFriendMemo(
-        source: Long,
-        target: Long,
-        memo: String
-    ) {
-        jdbcTemplate.update(
-            "UPDATE friend SET memo = ? WHERE source_seq = ? AND target_seq = ?",
-            memo,
-            source,
-            target
-        )
-    }
-
-    protected fun findFriendMemo(
-        source: Long,
-        target: Long
-    ): String? {
-        return jdbcTemplate.queryForObject(
-            "SELECT memo FROM friend WHERE source_seq = ? AND target_seq = ?",
-            String::class.java,
-            source,
-            target
-        )
-    }
-
-    protected fun updateUserStatusMessage(
-        userSeq: Long,
-        statusMessage: String
-    ) {
-        jdbcTemplate.update(
-            "UPDATE user SET status_message = ? WHERE seq = ?",
-            statusMessage,
-            userSeq
-        )
-    }
-
-    protected fun updateFriendDeletedAt(deletedAt: LocalDateTime) {
-        jdbcTemplate.update(
-            "UPDATE friend SET deleted = TRUE, deleted_at = ?",
-            Timestamp.valueOf(deletedAt)
-        )
-    }
-
-    protected fun findFriendDeletedAt(): LocalDateTime? {
-        val deletedAts = jdbcTemplate.queryForList(
-            "SELECT deleted_at FROM friend",
-            LocalDateTime::class.java
-        )
-        return deletedAts.firstOrNull()
-    }
-
-    protected fun insertFriendRequest(
-        requesterUserSeq: Long,
-        receiverUserSeq: Long,
-        status: String
-    ) {
-        jdbcTemplate.update(
-            "INSERT INTO friend_request (requester_user_seq, receiver_user_seq, status) VALUES (?, ?, ?)",
-            requesterUserSeq,
-            receiverUserSeq,
-            status
-        )
-    }
-
-    protected fun insertUserBlock(
-        blockerUserSeq: Long,
-        blockedUserSeq: Long
-    ) {
-        jdbcTemplate.update(
-            "INSERT INTO user_block (blocker_user_seq, blocked_user_seq) VALUES (?, ?)",
-            blockerUserSeq,
-            blockedUserSeq
-        )
-    }
-
-    protected fun findFriendRequestSeq(
-        requesterUserSeq: Long,
-        receiverUserSeq: Long
-    ): Long {
-        return jdbcTemplate.queryForObject(
-            "SELECT seq FROM friend_request WHERE requester_user_seq = ? AND receiver_user_seq = ?",
-            Long::class.java,
-            requesterUserSeq,
-            receiverUserSeq
-        )
-    }
-
-    protected fun updateUserDeleted(userSeq: Long) {
-        jdbcTemplate.update(
-            "UPDATE user SET deleted = TRUE WHERE seq = ?",
-            userSeq
-        )
-    }
-
-    protected fun updateUserBlockDeleted() {
-        jdbcTemplate.update("UPDATE user_block SET deleted = TRUE")
-    }
-
-    protected fun findUserBlockRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT blocker_user_seq, blocked_user_seq, deleted FROM user_block")
-    }
-
-    protected fun findUserFriendListPublic(userSeq: Long): Boolean {
-        return jdbcTemplate.queryForObject(
-            "SELECT friend_list_public FROM user WHERE seq = ?",
-            Boolean::class.java,
-            userSeq
-        )
-    }
-
-    protected fun findUserInvitationAutoFriend(userSeq: Long): Boolean {
-        return jdbcTemplate.queryForObject(
-            "SELECT invitation_auto_friend FROM user WHERE seq = ?",
-            Boolean::class.java,
-            userSeq
-        )
-    }
-
-    protected fun findUserPaperWelcomeSeen(userSeq: Long): Boolean {
-        return jdbcTemplate.queryForObject(
-            "SELECT paper_welcome_seen FROM user WHERE seq = ?",
-            Boolean::class.java,
-            userSeq
-        )
-    }
-
-    protected fun findUserPaperCoachSeen(userSeq: Long): Boolean {
-        return jdbcTemplate.queryForObject(
-            "SELECT paper_coach_seen FROM user WHERE seq = ?",
-            Boolean::class.java,
-            userSeq
-        )
-    }
-
-    protected fun findUserPaperShareSeen(userSeq: Long): Boolean {
-        return jdbcTemplate.queryForObject(
-            "SELECT paper_share_seen FROM user WHERE seq = ?",
-            Boolean::class.java,
-            userSeq
-        )
-    }
-
-    protected fun updateUserPaperGuideSeen(userSeq: Long) {
-        jdbcTemplate.update(
-            "UPDATE user SET paper_welcome_seen = TRUE, paper_coach_seen = TRUE, paper_share_seen = TRUE WHERE seq = ?",
-            userSeq
-        )
-    }
-
-    protected fun updateUserInvitationAutoFriendOff(userSeq: Long) {
-        jdbcTemplate.update(
-            "UPDATE user SET invitation_auto_friend = FALSE WHERE seq = ?",
-            userSeq
-        )
-    }
-
-    protected fun updateUserFriendListPrivate(userSeq: Long) {
-        jdbcTemplate.update(
-            "UPDATE user SET friend_list_public = FALSE WHERE seq = ?",
-            userSeq
-        )
-    }
-
-    protected fun updateUserFriendListPublic(userSeq: Long) {
-        jdbcTemplate.update(
-            "UPDATE user SET friend_list_public = TRUE WHERE seq = ?",
-            userSeq
-        )
-    }
-
-    protected fun findFriendInvitationTokens(inviterUserSeq: Long): List<String> {
-        return jdbcTemplate.queryForList(
-            "SELECT token FROM friend_invitation WHERE inviter_user_seq = ?",
-            String::class.java,
-            inviterUserSeq
-        )
-    }
-
-    protected fun findGuestNoteRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT seq, sender_user_seq, content, signature, password_hash, link_token, expires_at FROM guest_note ORDER BY seq")
-    }
-
-    protected fun findGuestNoteLockRow(guestNoteSeq: Long): Map<String, Any?> {
-        return jdbcTemplate.queryForMap(
-            "SELECT failed_attempt_count, locked_until FROM guest_note WHERE seq = ?",
-            guestNoteSeq
-        )
-    }
-
-    protected fun updateGuestNoteFailedAttemptCount(
-        guestNoteSeq: Long,
-        failedAttemptCount: Int
-    ) {
-        jdbcTemplate.update(
-            "UPDATE guest_note SET failed_attempt_count = ? WHERE seq = ?",
-            failedAttemptCount,
-            guestNoteSeq
-        )
-    }
-
-    protected fun updateGuestNoteExpiresAt(
-        guestNoteSeq: Long,
-        expiresAt: LocalDateTime
-    ) {
-        jdbcTemplate.update(
-            "UPDATE guest_note SET expires_at = ? WHERE seq = ?",
-            Timestamp.valueOf(expiresAt),
-            guestNoteSeq
         )
     }
 
@@ -754,13 +316,6 @@ abstract class DatabaseTestBase {
         )
     }
 
-    protected fun updateGuestNoteDeleted(guestNoteSeq: Long) {
-        jdbcTemplate.update(
-            "UPDATE guest_note SET deleted = TRUE WHERE seq = ?",
-            guestNoteSeq
-        )
-    }
-
     protected fun findGuestNoteAcceptRow(guestNoteSeq: Long): Map<String, Any?> {
         return jdbcTemplate.queryForMap(
             "SELECT accepted_user_seq, accepted_note_seq, accepted_at FROM guest_note WHERE seq = ?",
@@ -768,154 +323,8 @@ abstract class DatabaseTestBase {
         )
     }
 
-    protected fun findNoteCreatedAt(noteSeq: Long): LocalDateTime? {
-        return jdbcTemplate.queryForObject(
-            "SELECT created_at FROM note WHERE seq = ?",
-            LocalDateTime::class.java,
-            noteSeq
-        )
-    }
-
-    protected fun findShortUrlRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT code, target_type, target_token FROM short_url")
-    }
-
     protected fun updateShortUrlDeleted() {
         jdbcTemplate.update("UPDATE short_url SET deleted = TRUE")
-    }
-
-    protected fun insertShortUrl(
-        code: String,
-        targetType: String,
-        targetToken: String
-    ) {
-        jdbcTemplate.update(
-            "INSERT INTO short_url (code, target_type, target_token) VALUES (?, ?, ?)",
-            code,
-            targetType,
-            targetToken
-        )
-    }
-
-    protected fun findFriendRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT source_seq, target_seq, deleted FROM friend ORDER BY source_seq")
-    }
-
-    protected fun findFriendRequestStatus(
-        requesterUserSeq: Long,
-        receiverUserSeq: Long
-    ): String? {
-        val statuses = jdbcTemplate.queryForList(
-            "SELECT status FROM friend_request WHERE requester_user_seq = ? AND receiver_user_seq = ?",
-            String::class.java,
-            requesterUserSeq,
-            receiverUserSeq
-        )
-        return statuses.firstOrNull()
-    }
-
-    protected fun insertRollingPaperInvitation(
-        rollingPaperSeq: Long,
-        inviterUserSeq: Long,
-        inviteeUserSeq: Long,
-        status: String
-    ): Long {
-        jdbcTemplate.update(
-            "INSERT INTO rolling_paper_invitation (rolling_paper_seq, inviter_user_seq, invitee_user_seq, status) VALUES (?, ?, ?, ?)",
-            rollingPaperSeq,
-            inviterUserSeq,
-            inviteeUserSeq,
-            status
-        )
-        return findRollingPaperInvitationSeq(
-            rollingPaperSeq = rollingPaperSeq,
-            inviteeUserSeq = inviteeUserSeq
-        )
-    }
-
-    protected fun findRollingPaperInvitationSeq(
-        rollingPaperSeq: Long,
-        inviteeUserSeq: Long
-    ): Long {
-        return jdbcTemplate.queryForObject(
-            "SELECT seq FROM rolling_paper_invitation WHERE rolling_paper_seq = ? AND invitee_user_seq = ?",
-            Long::class.java,
-            rollingPaperSeq,
-            inviteeUserSeq
-        )
-    }
-
-    protected fun findRollingPaperInvitationStatus(
-        rollingPaperSeq: Long,
-        inviteeUserSeq: Long
-    ): String? {
-        val statuses = jdbcTemplate.queryForList(
-            "SELECT status FROM rolling_paper_invitation WHERE rolling_paper_seq = ? AND invitee_user_seq = ?",
-            String::class.java,
-            rollingPaperSeq,
-            inviteeUserSeq
-        )
-        return statuses.firstOrNull()
-    }
-
-    protected fun findRollingPaperInvitationInviterUserSeq(
-        rollingPaperSeq: Long,
-        inviteeUserSeq: Long
-    ): Long? {
-        val inviterUserSeqs = jdbcTemplate.queryForList(
-            "SELECT inviter_user_seq FROM rolling_paper_invitation WHERE rolling_paper_seq = ? AND invitee_user_seq = ?",
-            Long::class.java,
-            rollingPaperSeq,
-            inviteeUserSeq
-        )
-        return inviterUserSeqs.firstOrNull()
-    }
-
-    protected fun countRollingPaperInvitations(rollingPaperSeq: Long): Int {
-        return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM rolling_paper_invitation WHERE rolling_paper_seq = ?",
-            Int::class.java,
-            rollingPaperSeq
-        )
-    }
-
-    protected fun countUsers(): Long? {
-        return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user",
-            Long::class.java
-        )
-    }
-
-    protected fun countUserSocialAccountsByProviderSubject(providerSubject: String): Long? {
-        return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user_social_account WHERE provider = 'kakao' AND provider_subject = ?",
-            Long::class.java,
-            providerSubject
-        )
-    }
-
-    protected fun countUserSocialAccountsByUserSeq(userSeq: Long): Long? {
-        return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user_social_account WHERE user_seq = ?",
-            Long::class.java,
-            userSeq
-        )
-    }
-
-    protected fun findUserSocialAccountDeletedByUserSeq(userSeq: Long): List<Boolean> {
-        return jdbcTemplate.queryForList(
-            "SELECT deleted FROM user_social_account WHERE user_seq = ?",
-            Boolean::class.java,
-            userSeq
-        )
-    }
-
-    protected fun findNotificationMessages(userSeq: Long): List<String> {
-        return jdbcTemplate.queryForList(
-            "SELECT message FROM notification WHERE user_seq = ?",
-            String::class.java,
-            userSeq
-        )
     }
 
     protected fun findUserRow(userSeq: Long): Map<String, Any?> {
@@ -925,37 +334,6 @@ abstract class DatabaseTestBase {
         )
     }
 
-    protected fun countUsersByUserSeq(userSeq: Long): Long? {
-        return jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM user WHERE seq = ?",
-            Long::class.java,
-            userSeq
-        )
-    }
-
-    protected fun insertUserTermsAgreement(
-        userSeq: Long,
-        termsCode: String,
-        termsVersion: String
-    ) {
-        jdbcTemplate.update(
-            "INSERT INTO user_terms_agreement (user_seq, terms_code, terms_version) VALUES (?, ?, ?)",
-            userSeq,
-            termsCode,
-            termsVersion
-        )
-    }
-
-    protected fun insertCurrentTermsAgreements(userSeq: Long) {
-        TermsCode.entries.forEach {
-            insertUserTermsAgreement(
-                userSeq = userSeq,
-                termsCode = it.name,
-                termsVersion = it.version
-            )
-        }
-    }
-
     protected fun deleteUserTermsAgreements(userSeq: Long) {
         jdbcTemplate.update(
             "DELETE FROM user_terms_agreement WHERE user_seq = ?",
@@ -963,123 +341,8 @@ abstract class DatabaseTestBase {
         )
     }
 
-    protected fun findUserTermsAgreementRows(userSeq: Long): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList(
-            "SELECT terms_code, terms_version, created_at FROM user_terms_agreement WHERE user_seq = ? ORDER BY terms_code",
-            userSeq
-        )
-    }
-
-    protected fun findSocialProfileByProviderSubject(providerSubject: String): Map<String, Any?> {
-        return jdbcTemplate.queryForMap(
-            "SELECT profile_image_url, email, gender, age_range, birthday, birthday_type FROM user_social_account WHERE provider_subject = ?",
-            providerSubject
-        )
-    }
-
-    protected fun findNicknameByProviderSubject(providerSubject: String): String {
-        return jdbcTemplate.queryForObject(
-            "SELECT u.nickname FROM user u JOIN user_social_account usa ON usa.user_seq = u.seq WHERE usa.provider_subject = ?",
-            String::class.java,
-            providerSubject
-        )
-    }
-
-    protected fun updateNicknameByProviderSubject(
-        providerSubject: String,
-        nickname: String
-    ) {
-        jdbcTemplate.update(
-            "UPDATE user u JOIN user_social_account usa ON usa.user_seq = u.seq SET u.nickname = ? WHERE usa.provider_subject = ?",
-            nickname,
-            providerSubject
-        )
-    }
-
-    protected fun updateProviderSubject(
-        providerSubject: String,
-        newProviderSubject: String
-    ) {
-        jdbcTemplate.update(
-            "UPDATE user_social_account SET provider_subject = ? WHERE provider_subject = ?",
-            newProviderSubject,
-            providerSubject
-        )
-    }
-
     protected fun createFakeNickname(subject: String): String {
         return "카카오$subject"
-    }
-
-    protected fun findNoteRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT seq, sender_user_seq, recipient_user_seq, content, signature FROM note ORDER BY seq")
-    }
-
-    protected fun insertNote(
-        senderUserSeq: Long,
-        recipientUserSeq: Long,
-        content: String,
-        createdAt: LocalDateTime,
-        readAt: LocalDateTime?
-    ): Long {
-        jdbcTemplate.update(
-            "INSERT INTO note (sender_user_seq, recipient_user_seq, content, signature, created_at, read_at) VALUES (?, ?, ?, '지민', ?, ?)",
-            senderUserSeq,
-            recipientUserSeq,
-            content,
-            Timestamp.valueOf(createdAt),
-            readAt?.let { Timestamp.valueOf(it) }
-        )
-        return jdbcTemplate.queryForObject(
-            "SELECT MAX(seq) FROM note",
-            Long::class.java
-        )!!
-    }
-
-    protected fun findNoteReadAt(noteSeq: Long): LocalDateTime? {
-        return jdbcTemplate.queryForObject(
-            "SELECT read_at FROM note WHERE seq = ?",
-            LocalDateTime::class.java,
-            noteSeq
-        )
-    }
-
-    protected fun findNoteRecipientTrashedAt(noteSeq: Long): LocalDateTime? {
-        return jdbcTemplate.queryForObject(
-            "SELECT recipient_trashed_at FROM note WHERE seq = ?",
-            LocalDateTime::class.java,
-            noteSeq
-        )
-    }
-
-    protected fun updateNoteRecipientTrashedAt(
-        noteSeq: Long,
-        trashedAt: LocalDateTime
-    ) {
-        jdbcTemplate.update(
-            "UPDATE note SET recipient_trashed_at = ? WHERE seq = ?",
-            Timestamp.valueOf(trashedAt),
-            noteSeq
-        )
-    }
-
-    protected fun findNoteSenderTrashedAt(noteSeq: Long): LocalDateTime? {
-        return jdbcTemplate.queryForObject(
-            "SELECT sender_trashed_at FROM note WHERE seq = ?",
-            LocalDateTime::class.java,
-            noteSeq
-        )
-    }
-
-    protected fun updateNoteSenderTrashedAt(
-        noteSeq: Long,
-        trashedAt: LocalDateTime
-    ) {
-        jdbcTemplate.update(
-            "UPDATE note SET sender_trashed_at = ? WHERE seq = ?",
-            Timestamp.valueOf(trashedAt),
-            noteSeq
-        )
     }
 
     protected fun findNoteSenderDeletedAt(noteSeq: Long): LocalDateTime? {
@@ -1106,38 +369,6 @@ abstract class DatabaseTestBase {
         )
     }
 
-    protected fun updateNoteRecipientDeletedAt(
-        noteSeq: Long,
-        deletedAt: LocalDateTime
-    ) {
-        jdbcTemplate.update(
-            "UPDATE note SET recipient_deleted_at = ? WHERE seq = ?",
-            Timestamp.valueOf(deletedAt),
-            noteSeq
-        )
-    }
-
-    protected fun findNoteDraftRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT user_seq, draft_id, recipient_user_seq, content, signature, saved_at FROM note_draft ORDER BY seq")
-    }
-
-    protected fun insertNoteDraft(
-        userSeq: Long,
-        recipientUserSeq: Long?,
-        content: String,
-        savedAt: LocalDateTime,
-        draftId: String = "615d7027-7dc2-49b7-a952-9e341fb39337"
-    ) {
-        jdbcTemplate.update(
-            "INSERT INTO note_draft (user_seq, draft_id, recipient_user_seq, content, signature, saved_at) VALUES (?, ?, ?, ?, '지민', ?)",
-            userSeq,
-            draftId,
-            recipientUserSeq,
-            content,
-            Timestamp.valueOf(savedAt)
-        )
-    }
-
     // TODO: 신고 조회 헬퍼를 QueryDsl로 작성해 보기 (#75 리뷰 학습 포인트)
     protected fun findNoteReportRows(): List<Map<String, Any?>> {
         return jdbcTemplate.queryForList("SELECT note_seq, reporter_user_seq, status, reason_code, detail FROM note_report ORDER BY seq")
@@ -1149,78 +380,6 @@ abstract class DatabaseTestBase {
             LocalDateTime::class.java,
             noteSeq
         )
-    }
-
-    protected fun updateNoteReportedAt(
-        noteSeq: Long,
-        reportedAt: LocalDateTime
-    ) {
-        jdbcTemplate.update(
-            "UPDATE note SET reported_at = ? WHERE seq = ?",
-            Timestamp.valueOf(reportedAt),
-            noteSeq
-        )
-    }
-
-    protected fun findInquiryRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT seq, user_seq, inquiry_type, title, content FROM inquiry ORDER BY seq")
-    }
-
-    protected fun insertInquiry(
-        userSeq: Long,
-        title: String
-    ): Long {
-        val keyHolder = GeneratedKeyHolder()
-        jdbcTemplate.update(
-            { connection ->
-                connection.prepareStatement(
-                    "INSERT INTO inquiry (user_seq, inquiry_type, title, content) VALUES (?, 'USAGE', ?, '문의 내용을 열 글자 넘게 적습니다.')",
-                    arrayOf("seq")
-                ).apply {
-                    setLong(1, userSeq)
-                    setString(2, title)
-                }
-            },
-            keyHolder
-        )
-        return keyHolder.key!!.toLong()
-    }
-
-    protected fun updateInquiryAnswer(
-        inquirySeq: Long,
-        answerContent: String,
-        answeredAt: LocalDateTime
-    ) {
-        jdbcTemplate.update(
-            "UPDATE inquiry SET answer_content = ?, answered_at = ? WHERE seq = ?",
-            answerContent,
-            Timestamp.valueOf(answeredAt),
-            inquirySeq
-        )
-    }
-
-    protected fun findImageRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT image_type, target_seq, sort_order, object_key, file_id, content_type, file_size FROM image ORDER BY image_type, target_seq, sort_order")
-    }
-
-    protected fun findImageUploadRows(): List<Map<String, Any?>> {
-        return jdbcTemplate.queryForList("SELECT user_seq, file_id, object_key, content_type, file_size, attached FROM image_upload ORDER BY seq")
-    }
-
-    protected fun insertImage(
-        imageType: String,
-        targetSeq: Long,
-        fileId: String
-    ) {
-        jdbcTemplate.update(
-            "INSERT INTO image (image_type, target_seq, sort_order, object_key, file_id, content_type, file_size) VALUES (?, ?, 1, ?, ?, 'image/png', 10)",
-            imageType,
-            targetSeq,
-            "notes/$fileId.png",
-            fileId
-        )
-        // 실제 첨부처럼 같은 파일의 업로드 기록을 연결 상태로 바꾼다.
-        jdbcTemplate.update("UPDATE image_upload SET attached = TRUE WHERE file_id = ?", fileId)
     }
 
     protected fun insertImageUpload(

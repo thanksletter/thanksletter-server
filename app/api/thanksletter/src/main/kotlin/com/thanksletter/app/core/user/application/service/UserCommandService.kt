@@ -1,21 +1,21 @@
 package com.thanksletter.app.core.user.application.service
 
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
-import com.thanksletter.app.core.image.application.command.ImageAttachCommand
+import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
-import com.thanksletter.app.core.rollingpaper.application.command.PersonalRollingPaperCreateCommand
+import com.thanksletter.app.core.rollingpaper.application.dto.command.PersonalRollingPaperCreateCommand
 import com.thanksletter.app.core.user.application.RandomNicknameGenerator
 import com.thanksletter.app.core.user.application.UserCommandUseCase
-import com.thanksletter.app.core.user.application.command.ProfileImageUpdateCommand
-import com.thanksletter.app.core.user.application.command.SocialProfileUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserCreateCommand
-import com.thanksletter.app.core.user.application.command.UserFriendListVisibilityUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserInvitationAutoFriendUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserNicknameUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserPaperGuideUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserStatusMessageUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserTermsAgreementCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.ProfileImageUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.SocialProfileUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserFriendListVisibilityUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserInvitationAutoFriendUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserNicknameUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserNotificationUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserPaperGuideUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserStatusMessageUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.ALREADY_AGREED_TERMS_USER
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
@@ -59,7 +59,7 @@ class UserCommandService(
     @Transactional(timeout = USER_CREATE_TIMEOUT_SECONDS)
     @DistributedLock(
         name = "social-account",
-        keys = ["#command.providerCode() + ':' + #command.providerSubject()"],
+        keys = ["providerCode", "providerSubject"],
         waitTime = 3
     )
     override fun createUserIfAbsent(command: UserCreateCommand): Long {
@@ -74,13 +74,14 @@ class UserCommandService(
         if (nickname.isNullOrBlank()) {
             throw UserTypeException.from(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)
         }
+        val shortenedNickname = NicknameShortener.shorten(
+            nickname = nickname,
+            maxLength = NICKNAME_MAX_LENGTH
+        )
         val user = userCommandRepository.save(
             user = command.toUserEntity(
                 uid = generateUniqueUid(createdAt = command.createdAt),
-                nickname = NicknameShortener.shorten(
-                    nickname = nickname,
-                    maxLength = NICKNAME_MAX_LENGTH
-                )
+                nickname = shortenedNickname
             )
         )
         val userSeq = user.seq!!
@@ -99,8 +100,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun replaceRandomNickname(
@@ -111,18 +112,17 @@ class UserCommandService(
         if (!RandomNicknameGenerator.isRandomNickname(nickname = user.nickname)) {
             return
         }
-        user.updateNickname(
-            nickname = NicknameShortener.shorten(
-                nickname = nickname,
-                maxLength = NICKNAME_MAX_LENGTH
-            )
+        val shortenedNickname = NicknameShortener.shorten(
+            nickname = nickname,
+            maxLength = NICKNAME_MAX_LENGTH
         )
+        user.updateNickname(nickname = shortenedNickname)
     }
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateFriendListVisibility(
@@ -136,8 +136,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateInvitationAutoFriend(
@@ -151,8 +151,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateNotification(
@@ -169,8 +169,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updatePaperGuide(
@@ -184,8 +184,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateNickname(
@@ -205,8 +205,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateStatusMessage(
@@ -220,8 +220,8 @@ class UserCommandService(
 
     @Transactional(isolation = READ_COMMITTED)
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun updateProfileImage(
@@ -230,20 +230,21 @@ class UserCommandService(
     ) {
         validateActiveUser(userSeq = tlUser.userSeq)
         deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
+        val imageAttachCommand = ImageAttachCommand(
+            imageType = USER_PROFILE,
+            targetSeq = tlUser.userSeq,
+            fileIds = listOf(command.fileId)
+        )
         imageCommandService.attachImages(
             userSeq = tlUser.userSeq,
-            command = ImageAttachCommand(
-                imageType = USER_PROFILE,
-                targetSeq = tlUser.userSeq,
-                fileIds = listOf(command.fileId)
-            )
+            command = imageAttachCommand
         )
     }
 
     @Transactional(isolation = READ_COMMITTED)
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun deleteProfileImage(tlUser: ThanksLetterUser) {
@@ -254,7 +255,7 @@ class UserCommandService(
     @Transactional
     @DistributedLock(
         name = "rolling-paper-create",
-        keys = ["#tlUser.userSeq"],
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun agreeTerms(
@@ -275,15 +276,14 @@ class UserCommandService(
             agreedVersionsByCode = agreedVersionsByCode
         )
         userTermsAgreementCommandRepository.saveAll(userTermsAgreements = userTermsAgreements)
-        rollingPaperCommandService.createPersonalRollingPaperIfAbsent(
-            command = PersonalRollingPaperCreateCommand(userSeq = tlUser.userSeq)
-        )
+        val personalRollingPaperCreateCommand = PersonalRollingPaperCreateCommand(userSeq = tlUser.userSeq)
+        rollingPaperCommandService.createPersonalRollingPaperIfAbsent(command = personalRollingPaperCreateCommand)
     }
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun cancelSignUp(tlUser: ThanksLetterUser) {
@@ -298,8 +298,8 @@ class UserCommandService(
 
     @Transactional
     @DistributedLock(
-        name = "user-write",
-        keys = ["#tlUser.userSeq"],
+        name = "user",
+        keys = ["userSeq"],
         waitTime = 3
     )
     override fun withdrawUser(tlUser: ThanksLetterUser) {

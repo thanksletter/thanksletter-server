@@ -3,15 +3,18 @@ package com.thanksletter.app.test.notification.integrationtest
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
-import com.thanksletter.app.core.notification.application.command.NotificationCreateCommand
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionEvent
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionEventType
-import com.thanksletter.app.core.notification.presentation.NotificationSessionRegistry
+import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
+import com.thanksletter.app.core.notification.websocket.NotificationConnectionEvent
+import com.thanksletter.app.core.notification.websocket.NotificationSessionRegistry
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
-import com.thanksletter.app.core.user.application.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
+import com.thanksletter.app.core.user.application.dto.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.app.test.rollingpaper.integrationtest.MessageListener
+import com.thanksletter.domain.notification.NotificationConnectionEventType
 import com.thanksletter.domain.notification.NotificationType.NOTE_RECEIVED
+import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import java.net.URI
 import java.net.http.HttpClient
@@ -75,6 +78,9 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
     @Autowired
     private lateinit var redisTemplate: StringRedisTemplate
 
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
     private val httpClient = HttpClient.newHttpClient()
 
     private val webSockets = mutableListOf<WebSocket>()
@@ -84,8 +90,15 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         insertUserSocialAccount(userSeq = SENDER_USER_SEQ, nickname = "지민")
         insertUserSocialAccount(userSeq = RECIPIENT_USER_SEQ, nickname = "민서")
         insertUserSocialAccount(userSeq = OTHER_USER_SEQ, nickname = "서준")
-        insertCurrentTermsAgreements(userSeq = RECIPIENT_USER_SEQ)
-        insertCurrentTermsAgreements(userSeq = OTHER_USER_SEQ)
+        val command = UserTermsAgreementCreateCommand(termsCodes = TermsCode.entries.toSet())
+        userCommandService.agreeTerms(
+            tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
+            command = command
+        )
+        userCommandService.agreeTerms(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            command = command
+        )
     }
 
     @AfterEach
@@ -145,14 +158,13 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         connect(userSeq = RECIPIENT_USER_SEQ, listener = listener)
         val message = "{\"type\":\"NOTIFICATION_CREATED\",\"notification\":{\"notificationSeq\":7}}"
 
-        publishOtherInstanceEvent(
-            event = NotificationConnectionEvent(
-                type = NotificationConnectionEventType.NOTIFICATION,
-                instanceId = OTHER_INSTANCE_ID,
-                userSeq = RECIPIENT_USER_SEQ,
-                message = message
-            )
+        val event = NotificationConnectionEvent(
+            type = NotificationConnectionEventType.NOTIFICATION_CREATED,
+            instanceId = OTHER_INSTANCE_ID,
+            userSeq = RECIPIENT_USER_SEQ,
+            message = message
         )
+        publishOtherInstanceEvent(event = event)
 
         assertEquals(objectMapper.readTree(message), objectMapper.readTree(listener.receive(timeout = RECEIVE_TIMEOUT)))
     }
@@ -260,18 +272,18 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
     }
 
     private fun createNoteReceivedNotification() {
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = RECIPIENT_USER_SEQ,
-                type = NOTE_RECEIVED,
-                actorUserSeq = SENDER_USER_SEQ,
-                targetId = NOTE_SEQ
-            )
+        val command = NotificationCreateCommand(
+            userSeq = RECIPIENT_USER_SEQ,
+            type = NOTE_RECEIVED,
+            actorUserSeq = SENDER_USER_SEQ,
+            targetId = NOTE_SEQ
         )
+        notificationCommandService.createNotification(command = command)
     }
 
     private fun issueToken(userSeq: Long): ThanksLetterToken {
-        return tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
+        val command = TokenIssueCommand(userSeq = userSeq)
+        return tokenCommandService.issueToken(command = command)
     }
 
     private fun connect(

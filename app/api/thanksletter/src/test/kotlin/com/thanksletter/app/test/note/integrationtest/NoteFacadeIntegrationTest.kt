@@ -2,6 +2,8 @@ package com.thanksletter.app.test.note.integrationtest
 
 import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
@@ -9,27 +11,32 @@ import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOA
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
-import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
-import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
-import com.thanksletter.app.core.note.application.command.NoteSendCommand
-import com.thanksletter.app.core.note.application.dto.NotePhotoUploadDto
+import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
+import com.thanksletter.app.core.note.application.dto.command.NoteSendCommand
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
 import com.thanksletter.domain.note.NotePhotoPolicy.MAX_COUNT
 import com.thanksletter.domain.note.NotePhotoPolicy.UPLOAD_LIMIT
 import com.thanksletter.domain.note.NotePhotoPolicy.UPLOAD_URL_EXPIRATION
+import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.storage.rdb.core.image.repository.ImageQueryRepository
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit.SECONDS
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -60,10 +67,22 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
     private lateinit var noteCommandService: NoteCommandUseCase
 
     @Autowired
+    private lateinit var noteQueryService: NoteQueryUseCase
+
+    @Autowired
+    private lateinit var imageCommandService: ImageCommandUseCase
+
+    @Autowired
     private lateinit var imageQueryService: ImageQueryUseCase
 
     @Autowired
+    private lateinit var imageQueryRepository: ImageQueryRepository
+
+    @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
 
     @BeforeEach
     fun setUp() {
@@ -79,10 +98,9 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             userSeq = OTHER_USER_SEQ,
             nickname = "서준"
         )
-        insertFriends(
-            source = SENDER_USER_SEQ,
-            target = RECIPIENT_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            targetUserSeq = RECIPIENT_USER_SEQ
         )
     }
 
@@ -98,12 +116,21 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             .substringAfter("X-Amz-SignedHeaders=")
             .substringBefore("&")
             .split(";")
-        val uploadRows = findImageUploadRows()
+        val savedUploads = imageQueryService.findUploadsToValidate(
+            userSeq = SENDER_USER_SEQ,
+            fileIds = uploads.map { it.fileId },
+            reuseDraftPhotos = false
+        )
+        val savedUploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = Instant.now().plus(Duration.ofDays(1)),
+            size = 10
+        )
+
         assertAll(
-            { assertEquals(2, uploadRows.size) },
-            { assertEquals(uploads.map { it.fileId }, uploadRows.map { it["file_id"] }) },
-            { assertEquals(listOf(SENDER_USER_SEQ, SENDER_USER_SEQ), uploadRows.map { it["user_seq"] }) },
-            { assertEquals(listOf(PHOTO_BYTES.size.toLong(), PHOTO_BYTES.size.toLong()), uploadRows.map { it["file_size"] }) },
+            { assertEquals(2, savedUploadSeqs.size) },
+            { assertEquals(uploads.map { it.fileId }.toSet(), savedUploads.map { it.fileId }.toSet()) },
+            { assertEquals(listOf(PHOTO_BYTES.size.toLong(), PHOTO_BYTES.size.toLong()), savedUploads.map { it.fileSize }) },
             { assertEquals("notes/${uploads[0].fileId}.png", uploads[0].objectKey) },
             { assertEquals(ISSUED_AT.plus(UPLOAD_URL_EXPIRATION), uploads[0].expiresAt) },
             { assertTrue("if-none-match" in signedHeaders) }
@@ -135,9 +162,10 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         )
         val fileIds = listOf(uploads[1].fileId, uploads[0].fileId)
 
+        val command = createSendCommand(fileIds = fileIds)
         val noteSeq = noteFacade.sendNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createSendCommand(fileIds = fileIds)
+            command = command
         )
         val detail = noteFacade.findReceivedNoteDetail(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
@@ -145,11 +173,13 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             now = ISSUED_AT
         )
 
-        val images = findImageRows()
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = NOTE,
+            targetSeq = noteSeq
+        )
+
         assertAll(
-            { assertEquals(listOf(NOTE.name, NOTE.name), images.map { it["image_type"] }) },
-            { assertEquals(listOf(noteSeq, noteSeq), images.map { it["target_seq"] }) },
-            { assertEquals(fileIds, images.map { it["file_id"] }) },
+            { assertEquals(fileIds, images.map { it.fileId }) },
             { assertEquals(fileIds, detail.photos.map { it.fileId }) },
             { assertArrayEquals(PHOTO_BYTES, getPhoto(url = detail.photos[0].url)) }
         )
@@ -164,9 +194,10 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         )
         val fileIds = listOf(uploads[1].fileId, uploads[0].fileId)
 
+        val command = createSendCommand(fileIds = fileIds)
         val noteSeq = noteFacade.sendNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createSendCommand(fileIds = fileIds)
+            command = command
         )
         val detail = noteFacade.findSentNoteDetail(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
@@ -189,16 +220,25 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             count = 1
         )[0]
 
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
         val exception = assertThrows<ImageTypeException> {
             noteFacade.sendNote(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                command = createSendCommand(fileIds = listOf(upload.fileId))
+                command = command
             )
         }
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = cursor
+        )
 
         assertAll(
             { assertEquals(IMAGE_NOT_UPLOADED, exception.codeAndMessage) },
-            { assertTrue(findNoteRows().isEmpty()) }
+            { assertTrue(notes.isEmpty()) }
         )
     }
 
@@ -214,10 +254,11 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             bytes = PHOTO_BYTES.copyOf(newSize = PHOTO_BYTES.size - 1)
         )
 
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
         val exception = assertThrows<ImageTypeException> {
             noteFacade.sendNote(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                command = createSendCommand(fileIds = listOf(upload.fileId))
+                command = command
             )
         }
 
@@ -232,10 +273,11 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             count = 1
         )[0]
 
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
         val exception = assertThrows<ImageTypeException> {
             noteFacade.sendNote(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                command = createSendCommand(fileIds = listOf(upload.fileId))
+                command = command
             )
         }
 
@@ -249,21 +291,30 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             userSeq = SENDER_USER_SEQ,
             count = 1
         )[0]
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
         noteFacade.sendNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createSendCommand(fileIds = listOf(upload.fileId))
+            command = command
         )
 
         val exception = assertThrows<ImageTypeException> {
             noteFacade.sendNote(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                command = createSendCommand(fileIds = listOf(upload.fileId))
+                command = command
             )
         }
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            cursor = cursor
+        )
 
         assertAll(
             { assertEquals(IMAGE_ALREADY_USED, exception.codeAndMessage) },
-            { assertEquals(1, findNoteRows().size) }
+            { assertEquals(1, notes.size) }
         )
     }
 
@@ -275,9 +326,10 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             count = 1
         )[0]
 
+        val command = createDraftSaveCommand(fileIds = listOf(upload.fileId))
         noteFacade.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createDraftSaveCommand(fileIds = listOf(upload.fileId))
+            command = command
         )
         val draft = noteFacade.findNoteDraftByDraftId(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
@@ -285,9 +337,13 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             now = ISSUED_AT
         )
 
-        val images = findImageRows()
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = NOTE_DRAFT,
+            targetSeq = draft.draft.noteDraftSeq
+        )
+
         assertAll(
-            { assertEquals(listOf(NOTE_DRAFT.name), images.map { it["image_type"] }) },
+            { assertEquals(listOf(upload.fileId), images.map { it.fileId }) },
             { assertEquals(listOf(upload.fileId), draft.photos.map { it.fileId }) },
             { assertArrayEquals(PHOTO_BYTES, getPhoto(url = draft.photos[0].url)) }
         )
@@ -300,17 +356,28 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             userSeq = SENDER_USER_SEQ,
             count = 2
         )
+        val firstDraftSaveCommand = createDraftSaveCommand(fileIds = listOf(uploads[0].fileId))
         noteFacade.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createDraftSaveCommand(fileIds = listOf(uploads[0].fileId))
+            command = firstDraftSaveCommand
         )
 
+        val secondDraftSaveCommand = createDraftSaveCommand(fileIds = listOf(uploads[1].fileId))
         noteFacade.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createDraftSaveCommand(fileIds = listOf(uploads[1].fileId))
+            command = secondDraftSaveCommand
+        )
+        val draft = noteQueryService.findNoteDraftByDraftId(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            draftId = DRAFT_ID,
+            now = ISSUED_AT
+        )
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = NOTE_DRAFT,
+            targetSeq = draft.noteDraftSeq
         )
 
-        assertEquals(listOf(uploads[1].fileId), findImageRows().map { it["file_id"] })
+        assertEquals(listOf(uploads[1].fileId), images.map { it.fileId })
     }
 
     @Test
@@ -320,21 +387,40 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             userSeq = SENDER_USER_SEQ,
             count = 1
         )[0]
+        val draftSaveCommand = createDraftSaveCommand(fileIds = listOf(upload.fileId))
         noteFacade.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createDraftSaveCommand(fileIds = listOf(upload.fileId))
+            command = draftSaveCommand
+        )
+        val draft = noteQueryService.findNoteDraftByDraftId(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            draftId = DRAFT_ID,
+            now = ISSUED_AT
         )
 
+        val sendCommand = createSendCommand(fileIds = listOf(upload.fileId))
         val noteSeq = noteFacade.sendNote(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createSendCommand(fileIds = listOf(upload.fileId)).copy(draftId = DRAFT_ID)
+            command = sendCommand.copy(draftId = DRAFT_ID)
         )
 
-        val images = findImageRows()
+        val noteImages = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = NOTE,
+            targetSeq = noteSeq
+        )
+        val draftImages = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = NOTE_DRAFT,
+            targetSeq = draft.noteDraftSeq
+        )
+        val drafts = noteQueryService.findNoteDraftSummaries(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            now = ISSUED_AT
+        )
+
         assertAll(
-            { assertEquals(listOf(NOTE.name), images.map { it["image_type"] }) },
-            { assertEquals(listOf(noteSeq), images.map { it["target_seq"] }) },
-            { assertTrue(findNoteDraftRows().isEmpty()) }
+            { assertEquals(listOf(upload.fileId), noteImages.map { it.fileId }) },
+            { assertTrue(draftImages.isEmpty()) },
+            { assertTrue(drafts.isEmpty()) }
         )
     }
 
@@ -354,7 +440,12 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         val upload = issueAndPutUploads(userSeq = SENDER_USER_SEQ, count = 1).single()
         val sender = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
         val command = createSendCommand(fileIds = listOf(upload.fileId))
-        jdbcTemplate.update("UPDATE image_upload SET deleted = true WHERE file_id = ?", upload.fileId)
+        val uploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = Instant.now().plus(Duration.ofDays(1)),
+            size = 10
+        )
+        imageCommandService.claimUnattachedImageUploads(imageUploadSeqs = uploadSeqs)
 
         val validationFailure = assertThrows<ImageTypeException> {
             noteFacade.sendNote(tlUser = sender, command = command)
@@ -362,11 +453,19 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         val attachmentFailure = assertThrows<ImageTypeException> {
             noteCommandService.sendNote(tlUser = sender, command = command)
         }
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = sender,
+            cursor = cursor
+        )
 
         assertEquals(IMAGE_UPLOAD_NOT_FOUND, validationFailure.codeAndMessage)
         assertEquals(IMAGE_UPLOAD_NOT_FOUND, attachmentFailure.codeAndMessage)
-        assertTrue(findNoteRows().isEmpty())
-        assertTrue(findImageRows().isEmpty())
+        assertTrue(notes.isEmpty())
+        assertFalse(imageQueryRepository.existsByFileIds(fileIds = listOf(upload.fileId)))
     }
 
     @Test
@@ -384,10 +483,15 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         }
 
         val results = ConcurrencyExecutor.run(tasks = tasks)
+        val uploadSeqs = imageQueryService.findUnattachedImageUploadSeqs(
+            afterSeq = 0L,
+            createdBefore = Instant.now().plus(Duration.ofDays(1)),
+            size = UPLOAD_LIMIT + 1
+        )
 
         val failure = results.single { it.isFailure }.exceptionOrNull()
         assertEquals(IMAGE_UPLOAD_LIMIT_EXCEEDED, (failure as ImageTypeException).codeAndMessage)
-        assertEquals(UPLOAD_LIMIT, findImageUploadRows().size)
+        assertEquals(UPLOAD_LIMIT, uploadSeqs.size)
         assertEquals(1, issueUploads(userSeq = OTHER_USER_SEQ, count = 1).size)
     }
 
@@ -396,35 +500,49 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
     fun concurrentPhotoAttachmentTest() {
         val upload = issueAndPutUploads(userSeq = SENDER_USER_SEQ, count = 1).single()
         val barrier = CyclicBarrier(2)
+        val sender = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+        val command = createSendCommand(fileIds = listOf(upload.fileId))
         val tasks = List(2) {
             {
                 transactionTemplate.execute {
                     // 양쪽 모두 첨부 전 스냅샷을 읽은 뒤 경쟁시킨다.
-                    assertTrue(findImageRows().isEmpty())
+                    assertTrue(noteQueryService.findSentNoteSummariesByCursor(tlUser = sender, cursor = cursor).isEmpty())
                     barrier.await(5, SECONDS)
                     noteCommandService.sendNote(
-                        tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                        command = createSendCommand(fileIds = listOf(upload.fileId))
+                        tlUser = sender,
+                        command = command
                     )
                 }
             }
         }
 
         val results = ConcurrencyExecutor.run(tasks = tasks)
+        val notes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = sender,
+            cursor = cursor
+        )
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = NOTE,
+            targetSeq = notes.single().noteSeq
+        )
 
         val failure = results.single { it.isFailure }.exceptionOrNull()
         assertEquals(IMAGE_ALREADY_USED, (failure as ImageTypeException).codeAndMessage)
-        assertEquals(1, findNoteRows().size)
-        assertEquals(listOf(upload.fileId), findImageRows().map { it["file_id"] })
+        assertEquals(listOf(upload.fileId), images.map { it.fileId })
     }
 
     @Test
     @DisplayName(value = "임시 저장은 새 사진만 확인하고 발송은 기존 사진도 다시 확인한다.")
     fun draftPhotoValidationTest() {
         val saved = issueAndPutUploads(userSeq = SENDER_USER_SEQ, count = 1).single()
+        val firstDraftSaveCommand = createDraftSaveCommand(fileIds = listOf(saved.fileId))
         noteFacade.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            command = createDraftSaveCommand(fileIds = listOf(saved.fileId))
+            command = firstDraftSaveCommand
         )
         val pending = issueUploads(userSeq = SENDER_USER_SEQ, count = 1).single()
         val fileIds = listOf(saved.fileId, pending.fileId)
@@ -439,17 +557,27 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             fileIds = fileIds,
             reuseDraftPhotos = false
         )
+        val secondDraftSaveCommand = createDraftSaveCommand(fileIds = fileIds)
         val failure = assertThrows<ImageTypeException> {
             noteFacade.saveNoteDraft(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-                command = createDraftSaveCommand(fileIds = fileIds)
+                command = secondDraftSaveCommand
             )
         }
+        val draft = noteQueryService.findNoteDraftByDraftId(
+            tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+            draftId = DRAFT_ID,
+            now = ISSUED_AT
+        )
+        val images = imageQueryService.findImagesByImageTypeAndTargetSeq(
+            imageType = NOTE_DRAFT,
+            targetSeq = draft.noteDraftSeq
+        )
 
         assertEquals(listOf(pending.fileId), draftUploads.map { it.fileId })
         assertEquals(fileIds.toSet(), sendUploads.map { it.fileId }.toSet())
         assertEquals(IMAGE_NOT_UPLOADED, failure.codeAndMessage)
-        assertEquals(listOf(saved.fileId), findImageRows().map { it["file_id"] })
+        assertEquals(listOf(saved.fileId), images.map { it.fileId })
     }
 
     private fun issueAndPutUploads(

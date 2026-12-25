@@ -1,12 +1,22 @@
 package com.thanksletter.app.test.friend.integrationtest
 
 import com.thanksletter.app.common.DatabaseTestBase
+import com.thanksletter.app.core.friend.application.FriendCommandUseCase
 import com.thanksletter.app.core.friend.application.FriendQueryUseCase
+import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
+import com.thanksletter.app.core.friend.application.dto.command.FriendDeleteCommand
+import com.thanksletter.app.core.friend.application.dto.command.FriendMemoUpdateCommand
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_USER_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
+import com.thanksletter.app.core.user.application.UserBlockCommandUseCase
+import com.thanksletter.app.core.user.application.UserCommandUseCase
+import com.thanksletter.app.core.user.application.dto.command.UserBlockCreateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserFriendListVisibilityUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserStatusMessageUpdateCommand
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
 import com.thanksletter.modules.api.paging.Cursor
+import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -27,10 +37,23 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
         private const val STATUS_MESSAGE = "요즘 감사한 일이 많아요"
         private const val MEMO = "대학 동기"
         private const val RECEIVED_MEMO = "같은 팀 디자이너"
+        private val DELETED_AT: Instant = Instant.parse("2026-11-28T12:00:00Z")
     }
 
     @Autowired
     private lateinit var friendQueryService: FriendQueryUseCase
+
+    @Autowired
+    private lateinit var userBlockCommandService: UserBlockCommandUseCase
+
+    @Autowired
+    private lateinit var userCommandService: UserCommandUseCase
+
+    @Autowired
+    private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
+
+    @Autowired
+    private lateinit var friendCommandService: FriendCommandUseCase
 
     @BeforeEach
     fun setUp() {
@@ -50,23 +73,22 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "친구 목록을 조회하면 최근에 친구가 된 순서로 닉네임을 응답한다.")
     fun friendSummariesTest() {
-        insertFriends(
-            source = USER_SEQ,
-            target = FIRST_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = FIRST_FRIEND_USER_SEQ
         )
-        insertFriends(
-            source = USER_SEQ,
-            target = SECOND_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -78,29 +100,35 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "삭제한 친구와 탈퇴한 친구는 목록에 포함되지 않는다.")
     fun deletedAndWithdrawnFriendExclusionTest() {
-        insertFriends(
-            source = USER_SEQ,
-            target = FIRST_FRIEND_USER_SEQ,
-            deleted = true
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = FIRST_FRIEND_USER_SEQ
         )
-        insertFriends(
-            source = USER_SEQ,
-            target = SECOND_FRIEND_USER_SEQ,
-            deleted = false
+        val command = FriendDeleteCommand(
+            friendUserSeq = FIRST_FRIEND_USER_SEQ,
+            deletedAt = DELETED_AT
         )
-        insertFriends(
-            source = USER_SEQ,
-            target = THIRD_FRIEND_USER_SEQ,
-            deleted = false
+        friendCommandService.deleteFriend(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
         )
-        updateUserDeleted(userSeq = THIRD_FRIEND_USER_SEQ)
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = SECOND_FRIEND_USER_SEQ
+        )
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = THIRD_FRIEND_USER_SEQ
+        )
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = THIRD_FRIEND_USER_SEQ))
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(SECOND_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -110,26 +138,27 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @DisplayName(value = "다음 페이지 정보를 전달하면 그보다 먼저 친구가 된 친구를 조회 개수만큼 조회한다.")
     fun friendSummariesCursorTest() {
         listOf(FIRST_FRIEND_USER_SEQ, SECOND_FRIEND_USER_SEQ, THIRD_FRIEND_USER_SEQ).forEach {
-            insertFriends(
-                source = USER_SEQ,
-                target = it,
-                deleted = false
+            friendRequestCommandService.createFriendDirectly(
+                tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                targetUserSeq = it
             )
         }
+        val firstCursor = Cursor(
+            index = null,
+            limit = 1
+        )
         val firstPage = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 1
-            )
+            cursor = firstCursor
         )
 
+        val cursor = Cursor(
+            index = firstPage.first().friendSeq,
+            limit = 1
+        )
         val secondPage = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = firstPage.first().friendSeq,
-                limit = 1
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -141,18 +170,18 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "다른 사용자의 친구는 내 목록에 포함되지 않는다.")
     fun otherUserFriendExclusionTest() {
-        insertFriends(
-            source = FIRST_FRIEND_USER_SEQ,
-            target = SECOND_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(emptyList<Long>(), friendSummaries.map { it.userSeq })
@@ -161,19 +190,19 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "친구 목록을 공개한 사용자의 친구 목록을 조회할 수 있다.")
     fun publicFriendSummariesTest() {
-        insertFriends(
-            source = FIRST_FRIEND_USER_SEQ,
-            target = SECOND_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             userSeq = FIRST_FRIEND_USER_SEQ,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(SECOND_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -182,12 +211,15 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "친구 목록을 공개하지 않은 사용자의 친구 목록을 조회하면 CommonException이 발생한다.")
     fun privateFriendSummariesTest() {
-        insertFriends(
-            source = FIRST_FRIEND_USER_SEQ,
-            target = SECOND_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
-        updateUserFriendListPrivate(userSeq = FIRST_FRIEND_USER_SEQ)
+        val command = UserFriendListVisibilityUpdateCommand(friendListPublic = false)
+        userCommandService.updateFriendListVisibility(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            command = command
+        )
 
         val exception = assertThrows<CommonException> {
             friendQueryService.findFriendSummariesByUserSeqAndCursor(
@@ -206,20 +238,24 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "비공개여도 내 식별자로 조회하면 내 친구 목록을 응답한다.")
     fun privateMyFriendSummariesByUserSeqTest() {
-        insertFriends(
-            source = USER_SEQ,
-            target = FIRST_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = FIRST_FRIEND_USER_SEQ
         )
-        updateUserFriendListPrivate(userSeq = USER_SEQ)
+        val command = UserFriendListVisibilityUpdateCommand(friendListPublic = false)
+        userCommandService.updateFriendListVisibility(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
+        )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             userSeq = USER_SEQ,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -228,7 +264,7 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "탈퇴한 사용자의 친구 목록을 조회하면 FriendTypeException이 발생한다.")
     fun withdrawnUserFriendSummariesTest() {
-        updateUserDeleted(userSeq = FIRST_FRIEND_USER_SEQ)
+        userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ))
 
         val exception = assertThrows<FriendTypeException> {
             friendQueryService.findFriendSummariesByUserSeqAndCursor(
@@ -247,28 +283,28 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "나를 차단한 사용자의 친구 목록은 공개 설정대로 조회하고 나도 친구로 포함된다.")
     fun blockedByUserFriendSummariesTest() {
-        insertFriends(
-            source = FIRST_FRIEND_USER_SEQ,
-            target = USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            targetUserSeq = USER_SEQ
         )
-        insertFriends(
-            source = FIRST_FRIEND_USER_SEQ,
-            target = SECOND_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
-        insertUserBlock(
-            blockerUserSeq = FIRST_FRIEND_USER_SEQ,
-            blockedUserSeq = USER_SEQ
+        val command = UserBlockCreateCommand(blockedUserSeq = USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             userSeq = FIRST_FRIEND_USER_SEQ,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(SECOND_FRIEND_USER_SEQ, USER_SEQ), friendSummaries.map { it.userSeq })
@@ -277,19 +313,21 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "내가 차단한 사용자의 친구 목록을 조회하면 FriendTypeException이 발생한다.")
     fun blockedUserFriendSummariesTest() {
-        insertUserBlock(
-            blockerUserSeq = USER_SEQ,
-            blockedUserSeq = FIRST_FRIEND_USER_SEQ
+        val command = UserBlockCreateCommand(blockedUserSeq = FIRST_FRIEND_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
         )
 
         val exception = assertThrows<FriendTypeException> {
+            val cursor = Cursor(
+                index = null,
+                limit = PAGE_LIMIT
+            )
             friendQueryService.findFriendSummariesByUserSeqAndCursor(
                 tlUser = createThanksLetterUser(userSeq = USER_SEQ),
                 userSeq = FIRST_FRIEND_USER_SEQ,
-                cursor = Cursor(
-                    index = null,
-                    limit = PAGE_LIMIT
-                )
+                cursor = cursor
             )
         }
 
@@ -299,27 +337,27 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "내가 차단한 친구는 내 친구 목록에 포함되지 않는다.")
     fun blockedFriendExclusionTest() {
-        insertFriends(
-            source = USER_SEQ,
-            target = FIRST_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = FIRST_FRIEND_USER_SEQ
         )
-        insertFriends(
-            source = USER_SEQ,
-            target = SECOND_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
-        insertUserBlock(
-            blockerUserSeq = USER_SEQ,
-            blockedUserSeq = FIRST_FRIEND_USER_SEQ
+        val command = UserBlockCreateCommand(blockedUserSeq = FIRST_FRIEND_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(SECOND_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -328,23 +366,27 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "차단을 해제한 친구는 내 친구 목록에 다시 포함된다.")
     fun unblockedFriendInclusionTest() {
-        insertFriends(
-            source = USER_SEQ,
-            target = FIRST_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = FIRST_FRIEND_USER_SEQ
         )
-        insertUserBlock(
-            blockerUserSeq = USER_SEQ,
+        val command = UserBlockCreateCommand(blockedUserSeq = FIRST_FRIEND_USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = command
+        )
+        userBlockCommandService.unblockUserByBlockedUserSeq(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             blockedUserSeq = FIRST_FRIEND_USER_SEQ
         )
-        updateUserBlockDeleted()
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -353,22 +395,23 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "나를 차단한 친구의 내 친구 목록에서는 그 친구가 그대로 포함된다.")
     fun blockerFriendInclusionTest() {
-        insertFriends(
-            source = USER_SEQ,
-            target = FIRST_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = FIRST_FRIEND_USER_SEQ
         )
-        insertUserBlock(
-            blockerUserSeq = FIRST_FRIEND_USER_SEQ,
-            blockedUserSeq = USER_SEQ
+        val command = UserBlockCreateCommand(blockedUserSeq = USER_SEQ)
+        userBlockCommandService.blockUser(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(FIRST_FRIEND_USER_SEQ), friendSummaries.map { it.userSeq })
@@ -377,37 +420,43 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "내 친구 목록은 친구의 상태 메시지와 내가 작성한 메모를 응답하고 상대가 작성한 메모는 응답하지 않는다.")
     fun friendStatusMessageAndMemoTest() {
-        insertFriends(
-            source = USER_SEQ,
-            target = FIRST_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = FIRST_FRIEND_USER_SEQ
         )
-        insertFriends(
-            source = USER_SEQ,
-            target = SECOND_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
-        updateUserStatusMessage(
-            userSeq = FIRST_FRIEND_USER_SEQ,
-            statusMessage = STATUS_MESSAGE
+        val userStatusMessageUpdateCommand = UserStatusMessageUpdateCommand(statusMessage = STATUS_MESSAGE)
+        userCommandService.updateStatusMessage(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            command = userStatusMessageUpdateCommand
         )
-        updateFriendMemo(
-            source = USER_SEQ,
-            target = FIRST_FRIEND_USER_SEQ,
+        val firstFriendMemoUpdateCommand = FriendMemoUpdateCommand(
+            friendUserSeq = FIRST_FRIEND_USER_SEQ,
             memo = MEMO
         )
-        updateFriendMemo(
-            source = SECOND_FRIEND_USER_SEQ,
-            target = USER_SEQ,
+        friendCommandService.updateFriendMemo(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = firstFriendMemoUpdateCommand
+        )
+        val secondFriendMemoUpdateCommand = FriendMemoUpdateCommand(
+            friendUserSeq = USER_SEQ,
             memo = RECEIVED_MEMO
         )
+        friendCommandService.updateFriendMemo(
+            tlUser = createThanksLetterUser(userSeq = SECOND_FRIEND_USER_SEQ),
+            command = secondFriendMemoUpdateCommand
+        )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -419,28 +468,32 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "내 식별자로 내 친구 목록을 조회해도 상태 메시지와 메모를 응답한다.")
     fun myFriendStatusMessageAndMemoByUserSeqTest() {
-        insertFriends(
-            source = USER_SEQ,
-            target = FIRST_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            targetUserSeq = FIRST_FRIEND_USER_SEQ
         )
-        updateUserStatusMessage(
-            userSeq = FIRST_FRIEND_USER_SEQ,
-            statusMessage = STATUS_MESSAGE
+        val userStatusMessageUpdateCommand = UserStatusMessageUpdateCommand(statusMessage = STATUS_MESSAGE)
+        userCommandService.updateStatusMessage(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            command = userStatusMessageUpdateCommand
         )
-        updateFriendMemo(
-            source = USER_SEQ,
-            target = FIRST_FRIEND_USER_SEQ,
+        val friendMemoUpdateCommand = FriendMemoUpdateCommand(
+            friendUserSeq = FIRST_FRIEND_USER_SEQ,
             memo = MEMO
         )
+        friendCommandService.updateFriendMemo(
+            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+            command = friendMemoUpdateCommand
+        )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             userSeq = USER_SEQ,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -452,38 +505,44 @@ internal class FriendQueryIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "다른 사용자의 친구 목록은 그 사용자가 작성한 메모와 친구의 상태 메시지를 응답하지 않는다.")
     fun otherUserFriendMemoExclusionTest() {
-        insertFriends(
-            source = FIRST_FRIEND_USER_SEQ,
-            target = USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            targetUserSeq = USER_SEQ
         )
-        insertFriends(
-            source = FIRST_FRIEND_USER_SEQ,
-            target = SECOND_FRIEND_USER_SEQ,
-            deleted = false
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            targetUserSeq = SECOND_FRIEND_USER_SEQ
         )
-        updateUserStatusMessage(
-            userSeq = SECOND_FRIEND_USER_SEQ,
-            statusMessage = STATUS_MESSAGE
+        val userStatusMessageUpdateCommand = UserStatusMessageUpdateCommand(statusMessage = STATUS_MESSAGE)
+        userCommandService.updateStatusMessage(
+            tlUser = createThanksLetterUser(userSeq = SECOND_FRIEND_USER_SEQ),
+            command = userStatusMessageUpdateCommand
         )
-        updateFriendMemo(
-            source = FIRST_FRIEND_USER_SEQ,
-            target = USER_SEQ,
+        val firstFriendMemoUpdateCommand = FriendMemoUpdateCommand(
+            friendUserSeq = USER_SEQ,
             memo = MEMO
         )
-        updateFriendMemo(
-            source = FIRST_FRIEND_USER_SEQ,
-            target = SECOND_FRIEND_USER_SEQ,
+        friendCommandService.updateFriendMemo(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            command = firstFriendMemoUpdateCommand
+        )
+        val secondFriendMemoUpdateCommand = FriendMemoUpdateCommand(
+            friendUserSeq = SECOND_FRIEND_USER_SEQ,
             memo = MEMO
+        )
+        friendCommandService.updateFriendMemo(
+            tlUser = createThanksLetterUser(userSeq = FIRST_FRIEND_USER_SEQ),
+            command = secondFriendMemoUpdateCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val friendSummaries = friendQueryService.findFriendSummariesByUserSeqAndCursor(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             userSeq = FIRST_FRIEND_USER_SEQ,
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertAll(

@@ -1,6 +1,6 @@
 package com.thanksletter.app.core.rollingpaper.presentation.response
 
-import com.thanksletter.app.core.rollingpaper.application.dto.RollingPaperShareFriendDto
+import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperShareFriendDto
 
 class RollingPaperShareFriendResponse(
     val friendAdded: Boolean,

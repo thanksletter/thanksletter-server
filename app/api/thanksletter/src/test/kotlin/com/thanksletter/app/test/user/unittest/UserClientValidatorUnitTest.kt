@@ -1,7 +1,7 @@
 package com.thanksletter.app.test.user.unittest
 
-import com.thanksletter.app.core.user.application.command.UserNotificationUpdateCommand
-import com.thanksletter.app.core.user.application.command.UserPaperGuideUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserNotificationUpdateCommand
+import com.thanksletter.app.core.user.application.dto.command.UserPaperGuideUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
@@ -211,12 +211,11 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
     describe(name = "알림 수신 설정 요청 검증") {
         context(name = "설정할 수 있는 알림 종류이면") {
             it(name = "Command를 반환한다.") {
-                val command = validator.validateUserNotificationUpdateRequest(
-                    request = UserNotificationUpdateRequest(
-                        type = "POST_IT_RECEIVED",
-                        enabled = false
-                    )
+                val request = UserNotificationUpdateRequest(
+                    type = "POST_IT_RECEIVED",
+                    enabled = false
                 )
+                val command = validator.validateUserNotificationUpdateRequest(request = request)
 
                 command shouldBe UserNotificationUpdateCommand(
                     type = POST_IT_RECEIVED,
@@ -229,12 +228,11 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             context(name = "알림 종류가 ${type}이면") {
                 it(name = "CommonException이 발생한다.") {
                     val exception = shouldThrow<CommonException> {
-                        validator.validateUserNotificationUpdateRequest(
-                            request = UserNotificationUpdateRequest(
-                                type = type,
-                                enabled = true
-                            )
+                        val request = UserNotificationUpdateRequest(
+                            type = type,
+                            enabled = true
                         )
+                        validator.validateUserNotificationUpdateRequest(request = request)
                     }
 
                     exception.codeAndMessage shouldBe BAD_REQUEST
@@ -245,12 +243,11 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "수신 여부가 없으면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateUserNotificationUpdateRequest(
-                        request = UserNotificationUpdateRequest(
-                            type = "NOTE_RECEIVED",
-                            enabled = null
-                        )
+                    val request = UserNotificationUpdateRequest(
+                        type = "NOTE_RECEIVED",
+                        enabled = null
                     )
+                    validator.validateUserNotificationUpdateRequest(request = request)
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
@@ -291,12 +288,11 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
     describe(name = "프로필 사진 업로드 주소 발급 요청 검증") {
         context(name = "10MB 이하 JPEG 사진이면") {
             it(name = "Command를 반환한다.") {
-                val command = validator.validateProfileImageUploadRequest(
-                    request = ProfileImageUploadRequest(
-                        contentType = "image/jpeg",
-                        fileSize = MAX_FILE_SIZE
-                    )
+                val request = ProfileImageUploadRequest(
+                    contentType = "image/jpeg",
+                    fileSize = MAX_FILE_SIZE
                 )
+                val command = validator.validateProfileImageUploadRequest(request = request)
 
                 command.contentType shouldBe "image/jpeg"
                 command.fileSize shouldBe MAX_FILE_SIZE
@@ -306,12 +302,11 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "허용하지 않는 형식이면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateProfileImageUploadRequest(
-                        request = ProfileImageUploadRequest(
-                            contentType = "image/svg+xml",
-                            fileSize = 10L
-                        )
+                    val request = ProfileImageUploadRequest(
+                        contentType = "image/svg+xml",
+                        fileSize = 10L
                     )
+                    validator.validateProfileImageUploadRequest(request = request)
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST
@@ -321,12 +316,11 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "10MB를 넘으면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
-                    validator.validateProfileImageUploadRequest(
-                        request = ProfileImageUploadRequest(
-                            contentType = "image/png",
-                            fileSize = MAX_FILE_SIZE + 1
-                        )
+                    val request = ProfileImageUploadRequest(
+                        contentType = "image/png",
+                        fileSize = MAX_FILE_SIZE + 1
                     )
+                    validator.validateProfileImageUploadRequest(request = request)
                 }
 
                 exception.codeAndMessage shouldBe BAD_REQUEST

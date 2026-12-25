@@ -1,13 +1,13 @@
 package com.thanksletter.app.core.note.presentation
 
 import com.thanksletter.app.core.image.presentation.PhotoFileIdsValidator
-import com.thanksletter.app.core.note.application.command.NoteDraftSaveCommand
-import com.thanksletter.app.core.note.application.command.NotePermanentDeleteCommand
-import com.thanksletter.app.core.note.application.command.NotePhotoUploadCommand
-import com.thanksletter.app.core.note.application.command.NoteRemoveCommand
-import com.thanksletter.app.core.note.application.command.NoteReportCommand
-import com.thanksletter.app.core.note.application.command.NoteRestoreCommand
-import com.thanksletter.app.core.note.application.command.NoteSendCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePermanentDeleteCommand
+import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteRemoveCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteReportCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteRestoreCommand
+import com.thanksletter.app.core.note.application.dto.command.NoteSendCommand
 import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
 import com.thanksletter.app.core.note.presentation.request.NotePhotoUploadsRequest
 import com.thanksletter.app.core.note.presentation.request.NoteReportRequest
