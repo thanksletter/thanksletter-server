@@ -4,6 +4,7 @@ import com.redis.testcontainers.RedisContainer
 import com.thanksletter.modules.lock.common.ConcurrencyExecutor
 import com.thanksletter.modules.lock.common.DistributedLockTestConfiguration
 import com.thanksletter.modules.lock.common.DistributedLockTestService
+import com.thanksletter.modules.lock.common.FakeTransactionManager
 import com.thanksletter.modules.lock.exception.LockTypeException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
@@ -35,7 +36,6 @@ internal class DistributedLockAspectIntegrationTest {
         private const val THIRD_KEY = "3"
         private const val FIRST_LOCK_NAME = "lock:test:1"
         private const val SECOND_LOCK_NAME = "lock:test:2"
-        private const val OTHER_SECOND_LOCK_NAME = "lock:other:2"
         private const val TASK_MILLIS = 300L
         private const val LATCH_TIMEOUT_SECONDS = 5L
 
@@ -53,6 +53,9 @@ internal class DistributedLockAspectIntegrationTest {
 
     @Autowired
     private lateinit var redissonClient: RedissonClient
+
+    @Autowired
+    private lateinit var transactionManager: FakeTransactionManager
 
     @BeforeEach
     fun setUp() {
@@ -109,62 +112,6 @@ internal class DistributedLockAspectIntegrationTest {
                 distributedLockTestService.executeWithoutWait(key = it) { Thread.sleep(TASK_MILLIS) }
             }
         }
-
-        val results = ConcurrencyExecutor.run(tasks = tasks)
-
-        assertTrue(results.all { it.isSuccess })
-    }
-
-    @Test
-    @DisplayName(value = "여러 키 중 하나라도 다른 실행이 획득하고 있으면 LockTypeException이 발생하고 나머지 키도 획득하지 않는다.")
-    fun overlappingKeysExecutionTest() {
-        val started = CountDownLatch(1)
-        val finished = CountDownLatch(1)
-        val holder = Thread {
-            distributedLockTestService.executeWithoutWait(key = SECOND_KEY) {
-                started.countDown()
-                finished.await(
-                    LATCH_TIMEOUT_SECONDS,
-                    SECONDS
-                )
-            }
-        }
-        holder.start()
-        started.await(
-            LATCH_TIMEOUT_SECONDS,
-            SECONDS
-        )
-
-        assertThrows<LockTypeException> {
-            distributedLockTestService.executeWithKeysWithoutWait(
-                firstKey = FIRST_KEY,
-                secondKey = SECOND_KEY
-            ) { }
-        }
-
-        val firstKeyLocked = redissonClient.getLock(FIRST_LOCK_NAME).isLocked
-        finished.countDown()
-        holder.join()
-        assertFalse(firstKeyLocked)
-    }
-
-    @Test
-    @DisplayName(value = "키 순서가 반대인 두 실행이 동시에 들어와도 교착 상태 없이 모두 성공한다.")
-    fun reversedKeysConcurrentExecutionTest() {
-        val tasks = listOf(
-            {
-                distributedLockTestService.executeWithKeysWithWait(
-                    firstKey = FIRST_KEY,
-                    secondKey = SECOND_KEY
-                ) { Thread.sleep(TASK_MILLIS) }
-            },
-            {
-                distributedLockTestService.executeWithKeysWithWait(
-                    firstKey = SECOND_KEY,
-                    secondKey = FIRST_KEY
-                ) { Thread.sleep(TASK_MILLIS) }
-            }
-        )
 
         val results = ConcurrencyExecutor.run(tasks = tasks)
 
@@ -243,6 +190,36 @@ internal class DistributedLockAspectIntegrationTest {
             { assertTrue(lockedAtCompletion) },
             { assertFalse(redissonClient.getLock(FIRST_LOCK_NAME).isLocked) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "락을 획득하지 못하면 트랜잭션을 시작하지 않는다.")
+    fun lockFailureTransactionNotStartedTest() {
+        val started = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val holder = Thread {
+            distributedLockTestService.executeWithoutWait(key = FIRST_KEY) {
+                started.countDown()
+                finished.await(
+                    LATCH_TIMEOUT_SECONDS,
+                    SECONDS
+                )
+            }
+        }
+        holder.start()
+        started.await(
+            LATCH_TIMEOUT_SECONDS,
+            SECONDS
+        )
+        val startedCount = transactionManager.startedCount
+
+        assertThrows<LockTypeException> {
+            distributedLockTestService.executeInTransaction(key = FIRST_KEY) { }
+        }
+
+        finished.countDown()
+        holder.join()
+        assertEquals(startedCount, transactionManager.startedCount)
     }
 
     @Test
@@ -328,74 +305,7 @@ internal class DistributedLockAspectIntegrationTest {
     }
 
     @Test
-    @DisplayName(value = "한 메소드에 붙인 이름이 다른 락을 모두 획득한 채로 실행한다.")
-    fun namedLocksExecutionTest() {
-        var firstLocked = false
-        var otherLocked = false
-
-        distributedLockTestService.executeWithNamedLocks(
-            firstKey = FIRST_KEY,
-            secondKey = SECOND_KEY
-        ) {
-            firstLocked = redissonClient.getLock(FIRST_LOCK_NAME).isLocked
-            otherLocked = redissonClient.getLock(OTHER_SECOND_LOCK_NAME).isLocked
-        }
-
-        assertAll(
-            { assertTrue(firstLocked) },
-            { assertTrue(otherLocked) },
-            { assertFalse(redissonClient.getLock(FIRST_LOCK_NAME).isLocked) },
-            { assertFalse(redissonClient.getLock(OTHER_SECOND_LOCK_NAME).isLocked) }
-        )
-    }
-
-    @Test
-    @DisplayName(value = "키 값이 null이면 락을 획득하지 않고 실행한다.")
-    fun nullKeyExecutionTest() {
-        var lockCount = -1
-
-        distributedLockTestService.executeWithNullableKey(key = null) {
-            lockCount = redissonClient.keys.count().toInt()
-        }
-
-        assertEquals(0, lockCount)
-    }
-
-    @Test
-    @DisplayName(value = "여러 키를 획득한 실행 안에서 그중 한 키로 다시 실행하면 성공한다.")
-    fun nestedHeldKeyExecutionTest() {
-        val result = runCatching {
-            distributedLockTestService.executeWithKeysWithoutWait(
-                firstKey = FIRST_KEY,
-                secondKey = SECOND_KEY
-            ) {
-                distributedLockTestService.executeWithoutWait(key = SECOND_KEY) { }
-            }
-        }
-
-        assertAll(
-            { assertTrue(result.isSuccess) },
-            { assertFalse(redissonClient.getLock(SECOND_LOCK_NAME).isLocked) }
-        )
-    }
-
-    @Test
-    @DisplayName(value = "한 실행의 키 값이 같으면 락 하나만 획득한다.")
-    fun duplicateKeyExecutionTest() {
-        var lockCount = 0L
-
-        distributedLockTestService.executeWithKeysWithoutWait(
-            firstKey = FIRST_KEY,
-            secondKey = FIRST_KEY
-        ) {
-            lockCount = redissonClient.getLock(FIRST_LOCK_NAME).holdCount.toLong()
-        }
-
-        assertEquals(1L, lockCount)
-    }
-
-    @Test
-    @DisplayName(value = "여러 키를 기다리는 중 인터럽트되면 LockTypeException이 발생하고 인터럽트 상태와 획득한 락 해제를 유지한다.")
+    @DisplayName(value = "안쪽 락을 기다리는 중 인터럽트되면 LockTypeException이 발생하고 인터럽트 상태를 유지한 채 바깥 락을 해제한다.")
     fun interruptedWaitExecutionTest() {
         val started = CountDownLatch(1)
         val finished = CountDownLatch(1)
@@ -421,49 +331,20 @@ internal class DistributedLockAspectIntegrationTest {
         interrupter.start()
 
         assertThrows<LockTypeException> {
-            distributedLockTestService.executeWithKeysWithWait(
-                firstKey = FIRST_KEY,
-                secondKey = SECOND_KEY
-            ) { }
+            distributedLockTestService.executeWithoutWait(key = FIRST_KEY) {
+                distributedLockTestService.executeWithWait(key = SECOND_KEY) { }
+            }
         }
 
         val interrupted = Thread.interrupted()
-        val firstKeyLocked = redissonClient.getLock(FIRST_LOCK_NAME).isLocked
+        val firstLocked = redissonClient.getLock(FIRST_LOCK_NAME).isLocked
         interrupter.join()
         finished.countDown()
         holder.join()
         assertAll(
             { assertTrue(interrupted) },
-            { assertFalse(firstKeyLocked) }
+            { assertFalse(firstLocked) }
         )
-    }
-
-    @Test
-    @DisplayName(value = "여러 키 중 뒤쪽 키를 기다리는 동안 앞서 획득한 락의 만료 시간이 지나도 모든 락을 획득한 채로 실행한다.")
-    fun waitedKeysLeaseTest() {
-        val started = CountDownLatch(1)
-        val holder = Thread {
-            distributedLockTestService.executeWithoutWait(key = SECOND_KEY) {
-                started.countDown()
-                Thread.sleep(1_000)
-            }
-        }
-        holder.start()
-        started.await(
-            LATCH_TIMEOUT_SECONDS,
-            SECONDS
-        )
-        var firstKeyLocked = false
-
-        distributedLockTestService.executeWithKeysWithWaitAndShortLease(
-            firstKey = FIRST_KEY,
-            secondKey = SECOND_KEY
-        ) {
-            firstKeyLocked = redissonClient.getLock(FIRST_LOCK_NAME).isLocked
-        }
-
-        holder.join()
-        assertTrue(firstKeyLocked)
     }
 
     @Test

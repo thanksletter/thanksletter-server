@@ -6,11 +6,14 @@ import com.thanksletter.app.core.friend.application.command.FriendDeleteCommand
 import com.thanksletter.app.core.friend.application.command.FriendMemoUpdateCommand
 import com.thanksletter.app.core.friend.exception.FriendCodeAndMessage.FRIEND_NOT_FOUND
 import com.thanksletter.app.core.friend.exception.FriendTypeException
+import com.thanksletter.app.core.friend.facade.FriendFacade
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.lock.exception.LockTypeException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
+import java.util.concurrent.CompletableFuture
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
 
 @DisplayName(value = "[IntegrationTest] 친구 삭제, 친구 메모 통합 테스트")
@@ -28,11 +32,18 @@ internal class FriendCommandIntegrationTest : DatabaseTestBase() {
         private const val USER_SEQ = 1L
         private const val FRIEND_USER_SEQ = 2L
         private const val MEMO = "대학 동기"
+        private const val FRIEND_LOCK_KEY = "lock:friend:$USER_SEQ:$FRIEND_USER_SEQ"
         private val DELETED_AT: Instant = Instant.parse("2026-11-28T12:00:00.123456Z")
     }
 
     @Autowired
     private lateinit var friendCommandService: FriendCommandUseCase
+
+    @Autowired
+    private lateinit var friendFacade: FriendFacade
+
+    @Autowired
+    private lateinit var redissonClient: RedissonClient
 
     @BeforeEach
     fun setUp() {
@@ -248,6 +259,47 @@ internal class FriendCommandIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(FRIEND_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "두 사용자의 친구 관계를 변경하는 동안에는 어느 쪽이 메모 저장이나 친구 삭제를 요청해도 LockTypeException이 발생한다.")
+    fun friendLockTest() {
+        insertFriends(
+            source = USER_SEQ,
+            target = FRIEND_USER_SEQ,
+            deleted = false
+        )
+        val lock = redissonClient.getLock(FRIEND_LOCK_KEY)
+        lock.lock()
+
+        val results = try {
+            CompletableFuture.supplyAsync {
+                listOf(
+                    runCatching {
+                        friendFacade.updateFriendMemo(
+                            tlUser = createThanksLetterUser(userSeq = USER_SEQ),
+                            command = FriendMemoUpdateCommand(
+                                friendUserSeq = FRIEND_USER_SEQ,
+                                memo = MEMO
+                            )
+                        )
+                    },
+                    runCatching {
+                        friendFacade.deleteFriend(
+                            tlUser = createThanksLetterUser(userSeq = FRIEND_USER_SEQ),
+                            command = FriendDeleteCommand(
+                                friendUserSeq = USER_SEQ,
+                                deletedAt = DELETED_AT
+                            )
+                        )
+                    }
+                )
+            }.get()
+        } finally {
+            lock.unlock()
+        }
+
+        assertTrue(results.all { it.exceptionOrNull() is LockTypeException })
     }
 
     @Test

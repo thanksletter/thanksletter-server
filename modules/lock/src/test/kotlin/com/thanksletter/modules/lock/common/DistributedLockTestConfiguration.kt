@@ -9,7 +9,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.EnableAspectJAutoProxy
 import org.springframework.context.annotation.Import
-import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.EnableTransactionManagement
 
 @Configuration
@@ -32,7 +31,7 @@ class DistributedLockTestConfiguration {
     }
 
     @Bean
-    fun transactionManager(): PlatformTransactionManager {
+    fun transactionManager(): FakeTransactionManager {
         return FakeTransactionManager()
     }
 }
