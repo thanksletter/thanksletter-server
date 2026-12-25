@@ -239,17 +239,16 @@ class GuestNoteCommandService(
         command: GuestNoteSendCommand
     ): GuestNoteJpaEntity {
         val expiresAt = GuestNoteLinkPolicy.calculateExpiresAt(now = command.sentAt).truncatedTo(SECONDS)
-        return guestNoteCommandRepository.save(
-            guestNote = GuestNoteJpaEntity(
-                senderUserSeq = senderUserSeq,
-                draftId = command.draftId,
-                content = command.content,
-                signature = command.signature,
-                passwordHash = command.password?.let { passwordEncoder.encode(it) },
-                linkToken = generateLinkToken(),
-                expiresAt = LocalDateTime.ofInstant(expiresAt, UTC)
-            )
+        val guestNote = GuestNoteJpaEntity(
+            senderUserSeq = senderUserSeq,
+            draftId = command.draftId,
+            content = command.content,
+            signature = command.signature,
+            passwordHash = command.password?.let { passwordEncoder.encode(it) },
+            linkToken = generateLinkToken(),
+            expiresAt = LocalDateTime.ofInstant(expiresAt, UTC)
         )
+        return guestNoteCommandRepository.save(guestNote = guestNote)
     }
 
     private fun changeGuestNote(

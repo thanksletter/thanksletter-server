@@ -48,12 +48,13 @@ class NoteFacade(
         )
         val uploads = commands.map {
             val fileId = FileIdGenerator.generate(createdAt = issuedAt)
+            val objectKey = NotePhotoPolicy.createObjectKey(
+                fileId = fileId,
+                contentType = it.contentType
+            )
             ImageUploadDto(
                 fileId = fileId,
-                objectKey = NotePhotoPolicy.createObjectKey(
-                    fileId = fileId,
-                    contentType = it.contentType
-                ),
+                objectKey = objectKey,
                 contentType = it.contentType,
                 fileSize = it.fileSize
             )

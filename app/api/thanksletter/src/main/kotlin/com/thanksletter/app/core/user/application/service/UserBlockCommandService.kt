@@ -77,11 +77,10 @@ class UserBlockCommandService(
             userBlock.restore()
             return
         }
-        userBlockCommandRepository.save(
-            userBlock = UserBlockJpaEntity(
-                blockerUserSeq = blockerUserSeq,
-                blockedUserSeq = blockedUserSeq
-            )
+        val newUserBlock = UserBlockJpaEntity(
+            blockerUserSeq = blockerUserSeq,
+            blockedUserSeq = blockedUserSeq
         )
+        userBlockCommandRepository.save(userBlock = newUserBlock)
     }
 }

@@ -73,15 +73,14 @@ class NoteCommandService(
         val recipientUserSeq = command.recipientUserSeq
         command.draftId?.let { validateUnsentDraft(userSeq = senderUserSeq, draftId = it) }
         validateRecipient(senderUserSeq = senderUserSeq, recipientUserSeq = recipientUserSeq)
-        val note = noteCommandRepository.save(
-            note = NoteJpaEntity(
-                senderUserSeq = senderUserSeq,
-                recipientUserSeq = recipientUserSeq,
-                content = command.content,
-                draftId = command.draftId,
-                signature = command.signature
-            )
+        val newNote = NoteJpaEntity(
+            senderUserSeq = senderUserSeq,
+            recipientUserSeq = recipientUserSeq,
+            content = command.content,
+            draftId = command.draftId,
+            signature = command.signature
         )
+        val note = noteCommandRepository.save(note = newNote)
         val noteSeq = note.seq!!
         // 같은 작성 건의 임시 저장 사진을 먼저 떼어 내야 발송한 쪽지에 다시 연결할 수 있다.
         command.draftId?.let {
@@ -116,14 +115,13 @@ class NoteCommandService(
 
     @Transactional
     override fun createNoteByGuestNote(command: NoteGuestNoteCreateCommand): Long {
-        val note = noteCommandRepository.save(
-            note = NoteJpaEntity(
-                senderUserSeq = command.senderUserSeq,
-                recipientUserSeq = command.recipientUserSeq,
-                content = command.content,
-                signature = command.signature
-            )
+        val newNote = NoteJpaEntity(
+            senderUserSeq = command.senderUserSeq,
+            recipientUserSeq = command.recipientUserSeq,
+            content = command.content,
+            signature = command.signature
         )
+        val note = noteCommandRepository.save(note = newNote)
         val noteSeq = note.seq!!
         noteCommandRepository.changeCreatedAtByNoteSeq(
             noteSeq = noteSeq,
@@ -460,13 +458,12 @@ class NoteCommandService(
         if (reported == 0L) {
             throw NoteTypeException.from(codeAndMessage = NOTE_NOT_FOUND)
         }
-        noteReportCommandRepository.save(
-            noteReport = NoteReportJpaEntity(
-                noteSeq = command.noteSeq,
-                reporterUserSeq = tlUser.userSeq,
-                reasonCode = command.reasonCode,
-                detail = command.detail
-            )
+        val noteReport = NoteReportJpaEntity(
+            noteSeq = command.noteSeq,
+            reporterUserSeq = tlUser.userSeq,
+            reasonCode = command.reasonCode,
+            detail = command.detail
         )
+        noteReportCommandRepository.save(noteReport = noteReport)
     }
 }

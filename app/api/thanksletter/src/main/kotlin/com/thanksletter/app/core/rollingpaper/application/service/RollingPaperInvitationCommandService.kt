@@ -172,12 +172,11 @@ class RollingPaperInvitationCommandService(
             )
             return
         }
-        rollingPaperMemberCommandRepository.save(
-            rollingPaperMember = RollingPaperMemberJpaEntity(
-                rollingPaperSeq = invitation.rollingPaperSeq,
-                userSeq = tlUser.userSeq
-            )
+        val rollingPaperMember = RollingPaperMemberJpaEntity(
+            rollingPaperSeq = invitation.rollingPaperSeq,
+            userSeq = tlUser.userSeq
         )
+        rollingPaperMemberCommandRepository.save(rollingPaperMember = rollingPaperMember)
     }
 
     @Transactional

@@ -98,11 +98,10 @@ class TokenCommandService(
             userSeq = userSeq,
             sessionId = sessionId
         )
-        eventPublisher.publishEvent(
-            LoginSessionDeletedDto(
-                userSeq = userSeq,
-                sessionId = sessionId
-            )
+        val loginSessionDeleted = LoginSessionDeletedDto(
+            userSeq = userSeq,
+            sessionId = sessionId
         )
+        eventPublisher.publishEvent(loginSessionDeleted)
     }
 }

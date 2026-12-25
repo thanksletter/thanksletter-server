@@ -49,21 +49,19 @@ class NotificationCommandService(
             actorNickname = command.actorName ?: userQueryService.findNicknameByUserSeq(userSeq = command.actorUserSeq),
             targetTitle = command.targetTitle
         )
-        val notification = notificationCommandRepository.save(
-            notification = NotificationJpaEntity(
-                userSeq = command.userSeq,
-                notificationType = command.type,
-                actorUserSeq = command.actorUserSeq,
-                message = message,
-                targetId = command.targetId
-            )
+        val newNotification = NotificationJpaEntity(
+            userSeq = command.userSeq,
+            notificationType = command.type,
+            actorUserSeq = command.actorUserSeq,
+            message = message,
+            targetId = command.targetId
         )
-        eventPublisher.publishEvent(
-            NotificationCreatedDto(
-                userSeq = command.userSeq,
-                notification = NotificationDto.from(notification = notification)
-            )
+        val notification = notificationCommandRepository.save(notification = newNotification)
+        val notificationCreated = NotificationCreatedDto(
+            userSeq = command.userSeq,
+            notification = NotificationDto.from(notification = notification)
         )
+        eventPublisher.publishEvent(notificationCreated)
     }
 
     @Transactional

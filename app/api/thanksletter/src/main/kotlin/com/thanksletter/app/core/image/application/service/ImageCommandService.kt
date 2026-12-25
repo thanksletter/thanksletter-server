@@ -32,15 +32,14 @@ class ImageCommandService(
         commands: List<ImageUploadCreateCommand>
     ) {
         commands.forEach {
-            imageUploadCommandRepository.save(
-                imageUpload = ImageUploadJpaEntity(
-                    userSeq = userSeq,
-                    fileId = it.fileId,
-                    objectKey = it.objectKey,
-                    contentType = it.contentType,
-                    fileSize = it.fileSize
-                )
+            val imageUpload = ImageUploadJpaEntity(
+                userSeq = userSeq,
+                fileId = it.fileId,
+                objectKey = it.objectKey,
+                contentType = it.contentType,
+                fileSize = it.fileSize
             )
+            imageUploadCommandRepository.save(imageUpload = imageUpload)
         }
     }
 
@@ -70,17 +69,16 @@ class ImageCommandService(
         val uploadsByFileId = uploads.associateBy { it.fileId }
         fileIds.forEachIndexed { index, fileId ->
             val upload = uploadsByFileId.getValue(fileId)
-            imageCommandRepository.save(
-                image = ImageJpaEntity(
-                    imageType = command.imageType,
-                    targetSeq = command.targetSeq,
-                    sortOrder = index + 1,
-                    objectKey = upload.objectKey,
-                    fileId = upload.fileId,
-                    contentType = upload.contentType,
-                    fileSize = upload.fileSize
-                )
+            val image = ImageJpaEntity(
+                imageType = command.imageType,
+                targetSeq = command.targetSeq,
+                sortOrder = index + 1,
+                objectKey = upload.objectKey,
+                fileId = upload.fileId,
+                contentType = upload.contentType,
+                fileSize = upload.fileSize
             )
+            imageCommandRepository.save(image = image)
         }
     }
 

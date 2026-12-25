@@ -32,20 +32,22 @@ class KakaoOAuthManager(
                 cause = ex
             )
         }
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = kakaoUser.id
+        )
+        val socialProfile = SocialProfile(
+            nickname = kakaoUser.nickname,
+            profileImageUrl = kakaoUser.profileImageUrl,
+            email = kakaoUser.email,
+            gender = kakaoUser.gender,
+            ageRange = kakaoUser.ageRange,
+            birthday = kakaoUser.birthday,
+            birthdayType = kakaoUser.birthdayType
+        )
         return SocialUserDto(
-            socialAccount = SocialAccount(
-                provider = KAKAO,
-                subject = kakaoUser.id
-            ),
-            socialProfile = SocialProfile(
-                nickname = kakaoUser.nickname,
-                profileImageUrl = kakaoUser.profileImageUrl,
-                email = kakaoUser.email,
-                gender = kakaoUser.gender,
-                ageRange = kakaoUser.ageRange,
-                birthday = kakaoUser.birthday,
-                birthdayType = kakaoUser.birthdayType
-            )
+            socialAccount = socialAccount,
+            socialProfile = socialProfile
         )
     }
 
