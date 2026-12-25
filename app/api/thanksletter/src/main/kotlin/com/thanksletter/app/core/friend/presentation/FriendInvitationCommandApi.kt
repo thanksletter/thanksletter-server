@@ -37,12 +37,13 @@ class FriendInvitationCommandApi(
         @PathVariable token: String
     ): ApiResponse<FriendRequestCreateResponse> {
         validator.validateFriendInvitationToken(token = token)
+        val command = FriendInvitationAcceptCommand(
+            token = token,
+            requestedAt = Instant.now()
+        )
         val result = friendFacade.acceptFriendInvitation(
             tlUser = thanksLetterUser,
-            command = FriendInvitationAcceptCommand(
-                token = token,
-                requestedAt = Instant.now()
-            )
+            command = command
         )
         val payload = FriendRequestCreateResponse.from(result = result)
         return ApiResponse.of(

@@ -94,13 +94,14 @@ class GuestNoteCommandService(
                 draftId = it
             )
         }
+        val imageAttachCommand = ImageAttachCommand(
+            imageType = GUEST_NOTE,
+            targetSeq = guestNoteSeq,
+            fileIds = command.fileIds
+        )
         imageCommandService.attachImages(
             userSeq = senderUserSeq,
-            command = ImageAttachCommand(
-                imageType = GUEST_NOTE,
-                targetSeq = guestNoteSeq,
-                fileIds = command.fileIds
-            )
+            command = imageAttachCommand
         )
         return GuestNoteSendResultDto(
             guestNoteSeq = guestNoteSeq,
@@ -153,15 +154,14 @@ class GuestNoteCommandService(
             tlUser = tlUser,
             targetUserSeq = guestNote.senderUserSeq
         )
-        val noteSeq = noteCommandService.createNoteByGuestNote(
-            command = NoteGuestNoteCreateCommand(
-                senderUserSeq = guestNote.senderUserSeq,
-                recipientUserSeq = recipientUserSeq,
-                content = claimedGuestNote.content,
-                signature = claimedGuestNote.signature,
-                sentAt = guestNote.sentAt.toInstant(UTC)
-            )
+        val noteGuestNoteCreateCommand = NoteGuestNoteCreateCommand(
+            senderUserSeq = guestNote.senderUserSeq,
+            recipientUserSeq = recipientUserSeq,
+            content = claimedGuestNote.content,
+            signature = claimedGuestNote.signature,
+            sentAt = guestNote.sentAt.toInstant(UTC)
         )
+        val noteSeq = noteCommandService.createNoteByGuestNote(command = noteGuestNoteCreateCommand)
         guestNoteCommandRepository.markAcceptedNoteByGuestNoteSeqAndAcceptedUserSeq(
             guestNoteSeq = guestNoteSeq,
             acceptedUserSeq = recipientUserSeq,

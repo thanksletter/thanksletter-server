@@ -360,16 +360,15 @@ class RollingPaperPostItCommandService(
         if (rollingPaper.isOwnedBy(userSeq = tlUser.userSeq)) {
             return
         }
-        notificationCommandService.createNotification(
-            command = NotificationCreateCommand(
-                userSeq = rollingPaper.userSeq,
-                type = POST_IT_RECEIVED,
-                actorUserSeq = tlUser.userSeq,
-                actorName = authorName,
-                targetId = rollingPaper.rollingPaperId,
-                targetTitle = rollingPaper.title
-            )
+        val command = NotificationCreateCommand(
+            userSeq = rollingPaper.userSeq,
+            type = POST_IT_RECEIVED,
+            actorUserSeq = tlUser.userSeq,
+            actorName = authorName,
+            targetId = rollingPaper.rollingPaperId,
+            targetTitle = rollingPaper.title
         )
+        notificationCommandService.createNotification(command = command)
     }
 
     private fun generateAlphanumeric(length: Int): String {

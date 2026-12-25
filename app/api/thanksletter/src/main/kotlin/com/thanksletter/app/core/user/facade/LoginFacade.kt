@@ -54,12 +54,11 @@ class LoginFacade(
         val socialUser = kakaoOAuthManager.findSocialUserByCode(code = command.code)
         val activeUserSeq = userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialUser.socialAccount)
         if (activeUserSeq != null) {
-            userCommandService.updateSocialProfile(
-                command = SocialProfileUpdateCommand(
-                    socialAccount = socialUser.socialAccount,
-                    socialProfile = socialUser.socialProfile
-                )
+            val socialProfileUpdateCommand = SocialProfileUpdateCommand(
+                socialAccount = socialUser.socialAccount,
+                socialProfile = socialUser.socialProfile
             )
+            userCommandService.updateSocialProfile(command = socialProfileUpdateCommand)
             replaceRandomNickname(
                 userSeq = activeUserSeq,
                 nickname = socialUser.socialProfile.nickname
@@ -69,7 +68,8 @@ class LoginFacade(
             socialUser = socialUser,
             createdAt = command.requestedAt
         )
-        val token = tokenCommandService.issueToken(command = TokenIssueCommand(userSeq = userSeq))
+        val tokenIssueCommand = TokenIssueCommand(userSeq = userSeq)
+        val token = tokenCommandService.issueToken(command = tokenIssueCommand)
         val termsAgreed = userQueryService.existsAllCurrentTermsAgreementByUserSeq(userSeq = userSeq)
         return LoginResultDto(
             token = token,
@@ -100,13 +100,12 @@ class LoginFacade(
     ): Long {
         val socialAccount = socialUser.socialAccount
         return retryOnUidConflict {
-            userCommandService.createUserIfAbsent(
-                command = UserCreateCommand(
-                    socialAccount = socialAccount,
-                    socialProfile = socialUser.socialProfile,
-                    createdAt = createdAt
-                )
+            val command = UserCreateCommand(
+                socialAccount = socialAccount,
+                socialProfile = socialUser.socialProfile,
+                createdAt = createdAt
             )
+            userCommandService.createUserIfAbsent(command = command)
         }
     }
 

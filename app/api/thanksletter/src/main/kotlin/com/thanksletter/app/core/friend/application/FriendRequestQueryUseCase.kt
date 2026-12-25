@@ -8,6 +8,11 @@ import com.thanksletter.storage.rdb.core.friend.entity.FriendRequestJpaEntity
 interface FriendRequestQueryUseCase {
     fun findFriendRequestEntityByFriendRequestSeq(friendRequestSeq: Long): FriendRequestJpaEntity
 
+    fun findFriendRequestByRequesterUserSeqAndReceiverUserSeq(
+        requesterUserSeq: Long,
+        receiverUserSeq: Long
+    ): FriendRequestJpaEntity?
+
     fun findReceivedFriendRequestSummariesByCursor(
         tlUser: ThanksLetterUser,
         cursor: Cursor

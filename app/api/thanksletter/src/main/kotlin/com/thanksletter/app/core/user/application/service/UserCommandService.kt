@@ -230,13 +230,14 @@ class UserCommandService(
     ) {
         validateActiveUser(userSeq = tlUser.userSeq)
         deleteProfileImageByUserSeq(userSeq = tlUser.userSeq)
+        val imageAttachCommand = ImageAttachCommand(
+            imageType = USER_PROFILE,
+            targetSeq = tlUser.userSeq,
+            fileIds = listOf(command.fileId)
+        )
         imageCommandService.attachImages(
             userSeq = tlUser.userSeq,
-            command = ImageAttachCommand(
-                imageType = USER_PROFILE,
-                targetSeq = tlUser.userSeq,
-                fileIds = listOf(command.fileId)
-            )
+            command = imageAttachCommand
         )
     }
 
@@ -275,9 +276,8 @@ class UserCommandService(
             agreedVersionsByCode = agreedVersionsByCode
         )
         userTermsAgreementCommandRepository.saveAll(userTermsAgreements = userTermsAgreements)
-        rollingPaperCommandService.createPersonalRollingPaperIfAbsent(
-            command = PersonalRollingPaperCreateCommand(userSeq = tlUser.userSeq)
-        )
+        val personalRollingPaperCreateCommand = PersonalRollingPaperCreateCommand(userSeq = tlUser.userSeq)
+        rollingPaperCommandService.createPersonalRollingPaperIfAbsent(command = personalRollingPaperCreateCommand)
     }
 
     @Transactional

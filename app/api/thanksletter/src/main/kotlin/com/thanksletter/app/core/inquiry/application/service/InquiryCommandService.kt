@@ -37,13 +37,14 @@ class InquiryCommandService(
             )
         )
         val inquirySeq = inquiry.seq!!
+        val imageAttachCommand = ImageAttachCommand(
+            imageType = INQUIRY,
+            targetSeq = inquirySeq,
+            fileIds = command.fileIds
+        )
         imageCommandService.attachImages(
             userSeq = tlUser.userSeq,
-            command = ImageAttachCommand(
-                imageType = INQUIRY,
-                targetSeq = inquirySeq,
-                fileIds = command.fileIds
-            )
+            command = imageAttachCommand
         )
         return inquirySeq
     }

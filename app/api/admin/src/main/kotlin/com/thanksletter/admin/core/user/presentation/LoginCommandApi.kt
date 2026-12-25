@@ -58,14 +58,13 @@ class LoginCommandApi(
             code = code,
             state = state
         )
-        val token = userFacade.login(
-            command = LoginCommand(
-                code = code,
-                state = state,
-                stateCookie = stateCookie,
-                requestedAt = Instant.now()
-            )
+        val command = LoginCommand(
+            code = code,
+            state = state,
+            stateCookie = stateCookie,
+            requestedAt = Instant.now()
         )
+        val token = userFacade.login(command = command)
         response.addHeader(
             SET_COOKIE,
             createLoginStateCookie(

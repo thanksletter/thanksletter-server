@@ -78,14 +78,15 @@ class GuestNoteFacade(
             password = command.password,
             verifiedAt = command.acceptedAt
         )
+        val guestNoteTransferCommand = GuestNoteTransferCommand(
+            guestNoteSeq = guestNote.guestNoteSeq,
+            senderUserSeq = guestNote.senderUserSeq,
+            verifiedPasswordHash = guestNote.passwordHash,
+            acceptedAt = command.acceptedAt
+        )
         return guestNoteCommandService.transferGuestNote(
             tlUser = tlUser,
-            command = GuestNoteTransferCommand(
-                guestNoteSeq = guestNote.guestNoteSeq,
-                senderUserSeq = guestNote.senderUserSeq,
-                verifiedPasswordHash = guestNote.passwordHash,
-                acceptedAt = command.acceptedAt
-            )
+            command = guestNoteTransferCommand
         )
     }
 
