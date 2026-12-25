@@ -29,11 +29,12 @@ class TokenQueryService(
             userSeq = accessTokenClaims.userSeq,
             sessionId = accessTokenClaims.sessionId
         ) ?: throw UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
+        val tlUser = ThanksLetterUser.of(
+            userSeq = accessTokenClaims.userSeq,
+            sessionId = accessTokenClaims.sessionId
+        )
         return LoginSessionDto(
-            tlUser = ThanksLetterUser.of(
-                userSeq = accessTokenClaims.userSeq,
-                sessionId = accessTokenClaims.sessionId
-            ),
+            tlUser = tlUser,
             agreedTermsVersions = loginSession.agreedTermsVersions
         )
     }

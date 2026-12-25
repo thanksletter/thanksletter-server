@@ -110,12 +110,13 @@ internal class RollingPaperFacadeIntegrationTest : DatabaseTestBase() {
             rollingPaperFacade.createRollingPaper(command = command)
         }
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val rollingPapers = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
         assertEquals(3, rollingPapers.size)
     }
@@ -150,12 +151,13 @@ internal class RollingPaperFacadeIntegrationTest : DatabaseTestBase() {
             rollingPaperFacade.createRollingPaper(command = command)
         }
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val rollingPapers = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
         assertAll(
             { assertEquals(PERSONAL_ROLLING_PAPER_ALREADY_EXISTS, exception.codeAndMessage) },
@@ -261,12 +263,13 @@ internal class RollingPaperFacadeIntegrationTest : DatabaseTestBase() {
 
         val friendAddedNotifications = listOf(OWNER_USER_SEQ, VISITOR_USER_SEQ)
             .flatMap {
+                val cursor = Cursor(
+                    index = null,
+                    limit = PAGE_LIMIT
+                )
                 notificationQueryService.findNotificationsByCursor(
                     tlUser = createThanksLetterUser(userSeq = it),
-                    cursor = Cursor(
-                        index = null,
-                        limit = PAGE_LIMIT
-                    )
+                    cursor = cursor
                 )
             }
             .filter { it.type == FRIEND_ADDED }

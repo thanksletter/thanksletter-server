@@ -1,13 +1,12 @@
-package com.thanksletter.app.core.rollingpaper.presentation
+package com.thanksletter.app.core.rollingpaper.websocket
 
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.LOGIN_SESSION_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ROLLING_PAPER_CURSOR_PATH
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.USER_SEQ_ATTRIBUTE
-import com.thanksletter.app.core.user.facade.LoginUserFacade
-import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorAttributes.ROLLING_PAPER_CURSOR_PATH
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
 import com.thanksletter.modules.api.exception.BusinessException
+import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.server.ServerHttpRequest
 import org.springframework.http.server.ServerHttpResponse
@@ -16,11 +15,9 @@ import org.springframework.stereotype.Component
 import org.springframework.web.socket.WebSocketHandler
 import org.springframework.web.socket.server.HandshakeInterceptor
 import org.springframework.web.util.UriTemplate
-import org.springframework.web.util.WebUtils
 
 @Component
 class RollingPaperCursorHandshakeInterceptor(
-    private val loginUserFacade: LoginUserFacade,
     private val rollingPaperQueryUseCase: RollingPaperQueryUseCase
 ) : HandshakeInterceptor {
 
@@ -35,18 +32,18 @@ class RollingPaperCursorHandshakeInterceptor(
         attributes: MutableMap<String, Any>
     ): Boolean {
         val servletRequest = (request as ServletServerHttpRequest).servletRequest
-        val accessToken = WebUtils.getCookie(servletRequest, ACCESS_TOKEN_COOKIE_NAME)?.value
         val rollingPaperId = ROLLING_PAPER_CURSOR_PATH_TEMPLATE.match(servletRequest.requestURI)
             .getValue(ROLLING_PAPER_ID_ATTRIBUTE)
+        val tlUser = ThanksLetterUser.of(
+            userSeq = attributes.getValue(USER_SEQ_ATTRIBUTE) as Long,
+            sessionId = attributes.getValue(LOGIN_SESSION_ID_ATTRIBUTE) as String
+        )
         try {
-            val tlUser = loginUserFacade.findTermsAgreedUserByAccessToken(accessToken = accessToken)
             rollingPaperQueryUseCase.validateRollingPaperCursorParticipant(
                 rollingPaperId = rollingPaperId,
                 tlUser = tlUser
             )
             attributes[ROLLING_PAPER_ID_ATTRIBUTE] = rollingPaperId
-            attributes[USER_SEQ_ATTRIBUTE] = tlUser.userSeq
-            attributes[LOGIN_SESSION_ID_ATTRIBUTE] = tlUser.sessionId
             return true
         } catch (exception: BusinessException) {
             response.setStatusCode(HttpStatusCode.valueOf(exception.codeAndMessage.code))

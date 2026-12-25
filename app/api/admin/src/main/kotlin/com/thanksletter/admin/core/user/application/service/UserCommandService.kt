@@ -43,13 +43,14 @@ class UserCommandService(
         if (nickname.isNullOrBlank()) {
             throw UserTypeException.from(codeAndMessage = SOCIAL_NICKNAME_REQUIRED)
         }
+        val shortenedNickname = NicknameShortener.shorten(
+            nickname = nickname,
+            maxLength = NICKNAME_MAX_LENGTH
+        )
         val user = userCommandRepository.save(
             user = command.toUserEntity(
                 uid = generateUniqueUid(createdAt = command.createdAt),
-                nickname = NicknameShortener.shorten(
-                    nickname = nickname,
-                    maxLength = NICKNAME_MAX_LENGTH
-                )
+                nickname = shortenedNickname
             )
         )
         val userSeq = user.seq!!

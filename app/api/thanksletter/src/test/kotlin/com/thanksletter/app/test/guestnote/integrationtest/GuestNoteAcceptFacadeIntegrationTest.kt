@@ -256,12 +256,13 @@ internal class GuestNoteAcceptFacadeIntegrationTest : DatabaseTestBase() {
 
         val result = accept(linkToken = sent.linkToken)
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
         assertAll(
             { assertEquals(listOf(result.noteSeq), notes.map { it.noteSeq }) },

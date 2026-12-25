@@ -315,12 +315,11 @@ class RollingPaperPostItCommandService(
             userSeq = tlUser.userSeq
         )
         if (member == null) {
-            rollingPaperMemberCommandRepository.save(
-                rollingPaperMember = RollingPaperMemberJpaEntity(
-                    rollingPaperSeq = rollingPaper.seq!!,
-                    userSeq = tlUser.userSeq
-                )
+            val rollingPaperMember = RollingPaperMemberJpaEntity(
+                rollingPaperSeq = rollingPaper.seq!!,
+                userSeq = tlUser.userSeq
             )
+            rollingPaperMemberCommandRepository.save(rollingPaperMember = rollingPaperMember)
             return
         }
         if (member.deleted) {

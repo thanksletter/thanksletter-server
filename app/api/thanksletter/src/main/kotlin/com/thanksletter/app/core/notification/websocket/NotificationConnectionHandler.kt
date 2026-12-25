@@ -1,17 +1,17 @@
-package com.thanksletter.app.core.notification.presentation
+package com.thanksletter.app.core.notification.websocket
 
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.websocket.WebSocketConnectionHandler
 import com.thanksletter.app.common.websocket.WebSocketExecutors
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.notification.application.dto.query.NotificationDto
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionAttributes.USER_SEQ_ATTRIBUTE
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionEventType.CLOSE_LOGIN_SESSION
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionEventType.CLOSE_USER
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionEventType.NOTIFICATION
 import com.thanksletter.app.core.notification.presentation.response.NotificationMessageResponse
 import com.thanksletter.app.core.notification.presentation.response.NotificationResponse
+import com.thanksletter.app.core.notification.websocket.NotificationConnectionEventType.CLOSE_LOGIN_SESSION
+import com.thanksletter.app.core.notification.websocket.NotificationConnectionEventType.CLOSE_USER
+import com.thanksletter.app.core.notification.websocket.NotificationConnectionEventType.NOTIFICATION
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.log
 import com.thanksletter.storage.memory.core.notification.NotificationEventRepository
@@ -46,16 +46,17 @@ class NotificationConnectionHandler(
     }
 
     override fun afterConnectionEstablished(session: WebSocketSession) {
+        val connection = NotificationConnection(
+            session = session,
+            userSeq = session.attributes.getValue(USER_SEQ_ATTRIBUTE) as Long,
+            loginSessionId = session.attributes.getValue(LOGIN_SESSION_ID_ATTRIBUTE) as String,
+            sendExecutor = sendExecutor,
+            onSendFailure = { closeUnreliableConnection(connection = it) },
+            connectedAt = System.currentTimeMillis()
+        )
         openConnection(
             session = session,
-            connection = NotificationConnection(
-                session = session,
-                userSeq = session.attributes.getValue(USER_SEQ_ATTRIBUTE) as Long,
-                loginSessionId = session.attributes.getValue(LOGIN_SESSION_ID_ATTRIBUTE) as String,
-                sendExecutor = sendExecutor,
-                onSendFailure = { closeUnreliableConnection(connection = it) },
-                connectedAt = System.currentTimeMillis()
-            )
+            connection = connection
         )
     }
 
@@ -90,14 +91,13 @@ class NotificationConnectionHandler(
             userSeq = userSeq,
             message = message
         )
-        publishEvent(
-            event = NotificationConnectionEvent(
-                type = NOTIFICATION,
-                instanceId = instanceId,
-                userSeq = userSeq,
-                message = message
-            )
+        val event = NotificationConnectionEvent(
+            type = NOTIFICATION,
+            instanceId = instanceId,
+            userSeq = userSeq,
+            message = message
         )
+        publishEvent(event = event)
     }
 
     fun closeLoginSessionConnections(
@@ -108,25 +108,23 @@ class NotificationConnectionHandler(
             userSeq = userSeq,
             loginSessionId = loginSessionId
         )
-        publishEvent(
-            event = NotificationConnectionEvent(
-                type = CLOSE_LOGIN_SESSION,
-                instanceId = instanceId,
-                userSeq = userSeq,
-                loginSessionId = loginSessionId
-            )
+        val event = NotificationConnectionEvent(
+            type = CLOSE_LOGIN_SESSION,
+            instanceId = instanceId,
+            userSeq = userSeq,
+            loginSessionId = loginSessionId
         )
+        publishEvent(event = event)
     }
 
     fun closeUserConnections(userSeq: Long) {
         closeConnections(connections = sessionRegistry.findConnections(userSeq = userSeq))
-        publishEvent(
-            event = NotificationConnectionEvent(
-                type = CLOSE_USER,
-                instanceId = instanceId,
-                userSeq = userSeq
-            )
+        val event = NotificationConnectionEvent(
+            type = CLOSE_USER,
+            instanceId = instanceId,
+            userSeq = userSeq
         )
+        publishEvent(event = event)
     }
 
     override fun findConnection(session: WebSocketSession): NotificationConnection? {

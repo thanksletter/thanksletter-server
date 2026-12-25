@@ -28,14 +28,13 @@ class InquiryCommandService(
         tlUser: ThanksLetterUser,
         command: InquiryRegisterCommand
     ): Long {
-        val inquiry = inquiryCommandRepository.save(
-            inquiry = InquiryJpaEntity(
-                userSeq = tlUser.userSeq,
-                inquiryType = command.type,
-                title = command.title,
-                content = command.content
-            )
+        val newInquiry = InquiryJpaEntity(
+            userSeq = tlUser.userSeq,
+            inquiryType = command.type,
+            title = command.title,
+            content = command.content
         )
+        val inquiry = inquiryCommandRepository.save(inquiry = newInquiry)
         val inquirySeq = inquiry.seq!!
         val imageAttachCommand = ImageAttachCommand(
             imageType = INQUIRY,

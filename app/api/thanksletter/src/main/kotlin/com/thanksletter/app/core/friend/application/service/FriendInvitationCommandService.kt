@@ -32,12 +32,11 @@ class FriendInvitationCommandService(
         if (friendInvitation != null) {
             return friendInvitation.token
         }
-        val newFriendInvitation = friendInvitationCommandRepository.save(
-            friendInvitation = FriendInvitationJpaEntity(
-                inviterUserSeq = tlUser.userSeq,
-                token = generateToken()
-            )
+        val issuedFriendInvitation = FriendInvitationJpaEntity(
+            inviterUserSeq = tlUser.userSeq,
+            token = generateToken()
         )
+        val newFriendInvitation = friendInvitationCommandRepository.save(friendInvitation = issuedFriendInvitation)
         return newFriendInvitation.token
     }
 

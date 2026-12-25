@@ -2144,12 +2144,13 @@ internal class NoteCommandIntegrationTest : DatabaseTestBase() {
             noteReportCommandRepository.save(noteReport = dismissedNoteReport)
         }
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val trash = noteQueryService.findTrashNoteSummariesByCursor(
             tlUser = recipient,
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            ),
+            cursor = cursor,
             now = DELETED_AT
         )
         noteCommandService.emptyTrash(

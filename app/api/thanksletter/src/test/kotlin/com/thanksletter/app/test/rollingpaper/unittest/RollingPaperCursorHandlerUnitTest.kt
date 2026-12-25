@@ -1,14 +1,14 @@
 package com.thanksletter.app.test.rollingpaper.unittest
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.LOGIN_SESSION_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.USER_SEQ_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEvent
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorHandler
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorSessionRegistry
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEvent
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorHandler
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorSessionRegistry
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException

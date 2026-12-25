@@ -45,12 +45,13 @@ class UserProfileImageFacade(
             count = UPLOAD_COUNT
         )
         val fileId = FileIdGenerator.generate(createdAt = issuedAt)
+        val objectKey = ProfileImagePolicy.createObjectKey(
+            fileId = fileId,
+            contentType = command.contentType
+        )
         val upload = ImageUploadDto(
             fileId = fileId,
-            objectKey = ProfileImagePolicy.createObjectKey(
-                fileId = fileId,
-                contentType = command.contentType
-            ),
+            objectKey = objectKey,
             contentType = command.contentType,
             fileSize = command.fileSize
         )

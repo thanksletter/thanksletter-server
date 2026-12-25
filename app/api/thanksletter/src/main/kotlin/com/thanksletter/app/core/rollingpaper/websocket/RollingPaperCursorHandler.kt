@@ -1,19 +1,19 @@
-package com.thanksletter.app.core.rollingpaper.presentation
+package com.thanksletter.app.core.rollingpaper.websocket
 
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.thanksletter.app.common.websocket.WebSocketConnectionHandler
 import com.thanksletter.app.common.websocket.WebSocketExecutors
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.LOGIN_SESSION_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorAttributes.USER_SEQ_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType.CLOSE_LOGIN_SESSION
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType.CLOSE_MEMBER
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType.CLOSE_ROLLING_PAPER
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType.CLOSE_USER
-import com.thanksletter.app.core.rollingpaper.presentation.RollingPaperCursorEventType.MESSAGE
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperCursorMessageResponse
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_LOGIN_SESSION
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_MEMBER
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_ROLLING_PAPER
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_USER
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.MESSAGE
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.log
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -50,17 +50,18 @@ class RollingPaperCursorHandler(
     }
 
     override fun afterConnectionEstablished(session: WebSocketSession) {
+        val connection = RollingPaperCursorConnection(
+            session = session,
+            rollingPaperId = session.attributes.getValue(ROLLING_PAPER_ID_ATTRIBUTE) as String,
+            userSeq = session.attributes.getValue(USER_SEQ_ATTRIBUTE) as Long,
+            loginSessionId = session.attributes.getValue(LOGIN_SESSION_ID_ATTRIBUTE) as String,
+            sendExecutor = sendExecutor,
+            onSendFailure = { closeUnreliableConnection(connection = it) },
+            connectedAt = System.currentTimeMillis()
+        )
         openConnection(
             session = session,
-            connection = RollingPaperCursorConnection(
-                session = session,
-                rollingPaperId = session.attributes.getValue(ROLLING_PAPER_ID_ATTRIBUTE) as String,
-                userSeq = session.attributes.getValue(USER_SEQ_ATTRIBUTE) as Long,
-                loginSessionId = session.attributes.getValue(LOGIN_SESSION_ID_ATTRIBUTE) as String,
-                sendExecutor = sendExecutor,
-                onSendFailure = { closeUnreliableConnection(connection = it) },
-                connectedAt = System.currentTimeMillis()
-            )
+            connection = connection
         )
     }
 
@@ -95,15 +96,14 @@ class RollingPaperCursorHandler(
             senderConnectionId = connection.id,
             message = responseMessage
         )
-        publishEvent(
-            event = RollingPaperCursorEvent(
-                type = MESSAGE,
-                instanceId = instanceId,
-                rollingPaperId = connection.rollingPaperId,
-                connectionId = connection.id,
-                message = responseMessage
-            )
+        val event = RollingPaperCursorEvent(
+            type = MESSAGE,
+            instanceId = instanceId,
+            rollingPaperId = connection.rollingPaperId,
+            connectionId = connection.id,
+            message = responseMessage
         )
+        publishEvent(event = event)
     }
 
     fun closeUserSessions(
@@ -114,25 +114,23 @@ class RollingPaperCursorHandler(
             rollingPaperId = rollingPaperId,
             userSeq = userSeq
         )
-        publishEvent(
-            event = RollingPaperCursorEvent(
-                type = CLOSE_MEMBER,
-                instanceId = instanceId,
-                rollingPaperId = rollingPaperId,
-                userSeq = userSeq
-            )
+        val event = RollingPaperCursorEvent(
+            type = CLOSE_MEMBER,
+            instanceId = instanceId,
+            rollingPaperId = rollingPaperId,
+            userSeq = userSeq
         )
+        publishEvent(event = event)
     }
 
     fun closeRollingPaperSessions(rollingPaperId: String) {
         closeConnections(connections = sessionRegistry.findConnections(rollingPaperId = rollingPaperId))
-        publishEvent(
-            event = RollingPaperCursorEvent(
-                type = CLOSE_ROLLING_PAPER,
-                instanceId = instanceId,
-                rollingPaperId = rollingPaperId
-            )
+        val event = RollingPaperCursorEvent(
+            type = CLOSE_ROLLING_PAPER,
+            instanceId = instanceId,
+            rollingPaperId = rollingPaperId
         )
+        publishEvent(event = event)
     }
 
     fun closeLoginSessionSessions(
@@ -143,25 +141,23 @@ class RollingPaperCursorHandler(
             userSeq = userSeq,
             loginSessionId = loginSessionId
         )
-        publishEvent(
-            event = RollingPaperCursorEvent(
-                type = CLOSE_LOGIN_SESSION,
-                instanceId = instanceId,
-                userSeq = userSeq,
-                loginSessionId = loginSessionId
-            )
+        val event = RollingPaperCursorEvent(
+            type = CLOSE_LOGIN_SESSION,
+            instanceId = instanceId,
+            userSeq = userSeq,
+            loginSessionId = loginSessionId
         )
+        publishEvent(event = event)
     }
 
     fun closeAllUserSessions(userSeq: Long) {
         closeConnections(connections = sessionRegistry.findAllConnections().filter { it.userSeq == userSeq })
-        publishEvent(
-            event = RollingPaperCursorEvent(
-                type = CLOSE_USER,
-                instanceId = instanceId,
-                userSeq = userSeq
-            )
+        val event = RollingPaperCursorEvent(
+            type = CLOSE_USER,
+            instanceId = instanceId,
+            userSeq = userSeq
         )
+        publishEvent(event = event)
     }
 
     private fun receiveEvent(event: String) {
@@ -268,12 +264,13 @@ class RollingPaperCursorHandler(
             userSeq = connection.userSeq,
             sessionId = connection.loginSessionId
         )
+        val tlUser = ThanksLetterUser.of(
+            userSeq = connection.userSeq,
+            sessionId = connection.loginSessionId
+        )
         rollingPaperQueryUseCase.validateRollingPaperCursorParticipant(
             rollingPaperId = connection.rollingPaperId,
-            tlUser = ThanksLetterUser.of(
-                userSeq = connection.userSeq,
-                sessionId = connection.loginSessionId
-            )
+            tlUser = tlUser
         )
     }
 }

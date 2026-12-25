@@ -1,4 +1,4 @@
-package com.thanksletter.app.core.notification.presentation
+package com.thanksletter.app.core.notification.websocket
 
 data class NotificationConnectionEvent(
     val type: NotificationConnectionEventType,

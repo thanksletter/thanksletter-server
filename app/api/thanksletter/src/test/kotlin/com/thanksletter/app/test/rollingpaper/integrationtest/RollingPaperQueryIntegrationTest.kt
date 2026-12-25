@@ -257,12 +257,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             rollingPaperId = rollingPaperId,
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
         )
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -293,12 +294,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             rollingPaperId = rollingPaperId,
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ)
         )
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -1137,12 +1139,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             command = secondGroupJoinCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(rollingPaperId, secondGroupRollingPaperId, firstGroupRollingPaperId), rollingPaperSummaries.map { it.rollingPaperId })
@@ -1176,12 +1179,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             command = secondGroupJoinCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 1
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 1
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(rollingPaperId, secondGroupRollingPaperId), rollingPaperSummaries.map { it.rollingPaperId })
@@ -1216,12 +1220,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
         val secondGroupRollingPaperSeq = rollingPaperQueryService.findRollingPaperEntityByRollingPaperId(rollingPaperId = secondGroupRollingPaperId).seq!!
 
+        val cursor = Cursor(
+            index = secondGroupRollingPaperSeq,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = secondGroupRollingPaperSeq,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(firstGroupRollingPaperId), rollingPaperSummaries.map { it.rollingPaperId })
@@ -1267,12 +1272,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             command = rollingPaperDeleteCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(rollingPaperId), rollingPaperSummaries.map { it.rollingPaperId })
@@ -1428,12 +1434,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             command = firstGroupJoinCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(rollingPaperId, firstGroupRollingPaperId, friendRollingPaperId), rollingPaperSummaries.map { it.rollingPaperId })
@@ -1462,12 +1469,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             rollingPaperId = friendRollingPaperId
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(rollingPaperId), rollingPaperSummaries.map { it.rollingPaperId })
@@ -1500,12 +1508,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             command = postItDeleteCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(rollingPaperId), rollingPaperSummaries.map { it.rollingPaperId })
@@ -1559,19 +1568,21 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             command = secondGroupJoinCommand
         )
 
+        val firstCursor = Cursor(
+            index = null,
+            limit = 2
+        )
         val firstPage = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 2
-            )
+            cursor = firstCursor
+        )
+        val cursor = Cursor(
+            index = firstPage.last().rollingPaperSeq,
+            limit = 2
         )
         val secondPage = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = firstPage.last().rollingPaperSeq,
-                limit = 2
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -1614,12 +1625,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             rollingPaperId = groupRollingPaperId
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(rollingPaperId), rollingPaperSummaries.map { it.rollingPaperId })
@@ -1697,12 +1709,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
             rollingPaperPostItCommandRepository.save(postIt = hiddenPostIt)
         }
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -1729,12 +1742,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
         )
         userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ))
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals("", rollingPaperSummaries.last().ownerNickname)
@@ -1767,12 +1781,13 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
                 tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
             )
         }
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertAll(

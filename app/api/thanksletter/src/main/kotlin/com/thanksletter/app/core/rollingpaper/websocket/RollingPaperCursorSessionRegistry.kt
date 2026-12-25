@@ -1,4 +1,4 @@
-package com.thanksletter.app.core.rollingpaper.presentation
+package com.thanksletter.app.core.rollingpaper.websocket
 
 import java.util.concurrent.ConcurrentHashMap
 import org.springframework.stereotype.Component

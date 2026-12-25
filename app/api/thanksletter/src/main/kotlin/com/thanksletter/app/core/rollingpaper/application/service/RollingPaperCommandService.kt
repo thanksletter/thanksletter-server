@@ -80,12 +80,11 @@ class RollingPaperCommandService(
         )
         val rollingPaper = rollingPaperCommandRepository.save(rollingPaper = newRollingPaper)
         if (rollingPaper.isGroup()) {
-            rollingPaperMemberCommandRepository.save(
-                rollingPaperMember = RollingPaperMemberJpaEntity(
-                    rollingPaperSeq = rollingPaper.seq!!,
-                    userSeq = command.userSeq
-                )
+            val rollingPaperMember = RollingPaperMemberJpaEntity(
+                rollingPaperSeq = rollingPaper.seq!!,
+                userSeq = command.userSeq
             )
+            rollingPaperMemberCommandRepository.save(rollingPaperMember = rollingPaperMember)
         }
         return rollingPaper.rollingPaperId
     }
@@ -259,12 +258,11 @@ class RollingPaperCommandService(
                 userSeq = tlUser.userSeq
             )
         } else {
-            rollingPaperMemberCommandRepository.save(
-                rollingPaperMember = RollingPaperMemberJpaEntity(
-                    rollingPaperSeq = rollingPaperSeq,
-                    userSeq = tlUser.userSeq
-                )
+            val rollingPaperMember = RollingPaperMemberJpaEntity(
+                rollingPaperSeq = rollingPaperSeq,
+                userSeq = tlUser.userSeq
             )
+            rollingPaperMemberCommandRepository.save(rollingPaperMember = rollingPaperMember)
         }
         val invitation = rollingPaperInvitationQueryRepository.findByRollingPaperSeqAndInviteeUserSeq(
             rollingPaperSeq = rollingPaperSeq,
@@ -301,12 +299,11 @@ class RollingPaperCommandService(
             detailMessage = "롤링 페이퍼를 나갈 권한이 없습니다."
         )
         member.leave()
-        eventPublisher.publishEvent(
-            RollingPaperMemberLeftDto(
-                rollingPaperId = rollingPaper.rollingPaperId,
-                userSeq = tlUser.userSeq
-            )
+        val memberLeft = RollingPaperMemberLeftDto(
+            rollingPaperId = rollingPaper.rollingPaperId,
+            userSeq = tlUser.userSeq
         )
+        eventPublisher.publishEvent(memberLeft)
     }
 
     @Transactional
@@ -345,12 +342,11 @@ class RollingPaperCommandService(
         } else {
             member.leave()
         }
-        eventPublisher.publishEvent(
-            RollingPaperMemberLeftDto(
-                rollingPaperId = rollingPaper.rollingPaperId,
-                userSeq = memberUserSeq
-            )
+        val memberLeft = RollingPaperMemberLeftDto(
+            rollingPaperId = rollingPaper.rollingPaperId,
+            userSeq = memberUserSeq
         )
+        eventPublisher.publishEvent(memberLeft)
     }
 
     private fun rejoinLeftMember(

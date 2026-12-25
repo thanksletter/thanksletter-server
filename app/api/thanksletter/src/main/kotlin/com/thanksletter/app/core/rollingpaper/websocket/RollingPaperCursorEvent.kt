@@ -1,4 +1,4 @@
-package com.thanksletter.app.core.rollingpaper.presentation
+package com.thanksletter.app.core.rollingpaper.websocket
 
 data class RollingPaperCursorEvent(
     val type: RollingPaperCursorEventType,

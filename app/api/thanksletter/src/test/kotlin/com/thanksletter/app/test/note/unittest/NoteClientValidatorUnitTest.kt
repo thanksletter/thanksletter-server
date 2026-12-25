@@ -436,14 +436,15 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         it(name = "작성 중인 쪽지 식별자가 없거나 잘못되면 저장할 수 없다.") {
             listOf(null, "invalid").forEach { invalid ->
                 val exception = shouldThrow<CommonException> {
+                    val request = NoteDraftSaveRequest(
+                        draftId = invalid,
+                        recipientUserSeq = null,
+                        content = null,
+                        signature = null,
+                        fileIds = null
+                    )
                     validator.validateNoteDraftSaveRequest(
-                        request = NoteDraftSaveRequest(
-                            draftId = invalid,
-                            recipientUserSeq = null,
-                            content = null,
-                            signature = null,
-                            fileIds = null
-                        ),
+                        request = request,
                         savedAt = savedAt
                     )
                 }
@@ -453,14 +454,15 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
 
         context(name = "받는 사람, 본문, 서명이 모두 없으면") {
             it(name = "빈 본문과 서명 없이 Command를 반환한다.") {
+                val request = NoteDraftSaveRequest(
+                    draftId = draftId,
+                    recipientUserSeq = null,
+                    content = null,
+                    signature = null,
+                    fileIds = null
+                )
                 val command = validator.validateNoteDraftSaveRequest(
-                    request = NoteDraftSaveRequest(
-                        draftId = draftId,
-                        recipientUserSeq = null,
-                        content = null,
-                        signature = null,
-                        fileIds = null
-                    ),
+                    request = request,
                     savedAt = savedAt
                 )
 
@@ -472,14 +474,15 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
 
         context(name = "서명이 공백뿐이면") {
             it(name = "서명 없이 Command를 반환한다.") {
+                val request = NoteDraftSaveRequest(
+                    draftId = draftId,
+                    recipientUserSeq = 2L,
+                    content = "고마워",
+                    signature = "   ",
+                    fileIds = null
+                )
                 val command = validator.validateNoteDraftSaveRequest(
-                    request = NoteDraftSaveRequest(
-                        draftId = draftId,
-                        recipientUserSeq = 2L,
-                        content = "고마워",
-                        signature = "   ",
-                        fileIds = null
-                    ),
+                    request = request,
                     savedAt = savedAt
                 )
 
@@ -490,14 +493,15 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "받을 사용자 식별자가 0이면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
+                    val request = NoteDraftSaveRequest(
+                        draftId = draftId,
+                        recipientUserSeq = 0L,
+                        content = "고마워",
+                        signature = null,
+                        fileIds = null
+                    )
                     validator.validateNoteDraftSaveRequest(
-                        request = NoteDraftSaveRequest(
-                            draftId = draftId,
-                            recipientUserSeq = 0L,
-                            content = "고마워",
-                            signature = null,
-                            fileIds = null
-                        ),
+                        request = request,
                         savedAt = savedAt
                     )
                 }
@@ -509,14 +513,15 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "본문이 1,001자이면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
+                    val request = NoteDraftSaveRequest(
+                        draftId = draftId,
+                        recipientUserSeq = null,
+                        content = "가".repeat(n = CONTENT_MAX_LENGTH + 1),
+                        signature = null,
+                        fileIds = null
+                    )
                     validator.validateNoteDraftSaveRequest(
-                        request = NoteDraftSaveRequest(
-                            draftId = draftId,
-                            recipientUserSeq = null,
-                            content = "가".repeat(n = CONTENT_MAX_LENGTH + 1),
-                            signature = null,
-                            fileIds = null
-                        ),
+                        request = request,
                         savedAt = savedAt
                     )
                 }
@@ -529,14 +534,15 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "서명이 11자이면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
+                    val request = NoteDraftSaveRequest(
+                        draftId = draftId,
+                        recipientUserSeq = null,
+                        content = "고마워",
+                        signature = "나".repeat(n = SIGNATURE_MAX_LENGTH + 1),
+                        fileIds = null
+                    )
                     validator.validateNoteDraftSaveRequest(
-                        request = NoteDraftSaveRequest(
-                            draftId = draftId,
-                            recipientUserSeq = null,
-                            content = "고마워",
-                            signature = "나".repeat(n = SIGNATURE_MAX_LENGTH + 1),
-                            fileIds = null
-                        ),
+                        request = request,
                         savedAt = savedAt
                     )
                 }
@@ -552,12 +558,13 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
 
         context(name = "스팸 사유에 신고 내용이 없으면") {
             it(name = "신고 내용 없이 Command를 반환한다.") {
+                val request = NoteReportRequest(
+                    reasonCode = SPAM,
+                    detail = null
+                )
                 val command = validator.validateNoteReportRequest(
                     noteSeq = 1L,
-                    request = NoteReportRequest(
-                        reasonCode = SPAM,
-                        detail = null
-                    ),
+                    request = request,
                     reportedAt = reportedAt
                 )
 
@@ -570,12 +577,13 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "신고 내용과 함께 Command를 반환한다.") {
                 val detail = "가".repeat(n = DETAIL_MAX_LENGTH)
 
+                val request = NoteReportRequest(
+                    reasonCode = ETC,
+                    detail = detail
+                )
                 val command = validator.validateNoteReportRequest(
                     noteSeq = 1L,
-                    request = NoteReportRequest(
-                        reasonCode = ETC,
-                        detail = detail
-                    ),
+                    request = request,
                     reportedAt = reportedAt
                 )
 
@@ -586,12 +594,13 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "신고 사유가 없으면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
+                    val request = NoteReportRequest(
+                        reasonCode = null,
+                        detail = null
+                    )
                     validator.validateNoteReportRequest(
                         noteSeq = 1L,
-                        request = NoteReportRequest(
-                            reasonCode = null,
-                            detail = null
-                        ),
+                        request = request,
                         reportedAt = reportedAt
                     )
                 }
@@ -603,12 +612,13 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "기타 사유에 신고 내용이 공백뿐이면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
+                    val request = NoteReportRequest(
+                        reasonCode = ETC,
+                        detail = "   "
+                    )
                     validator.validateNoteReportRequest(
                         noteSeq = 1L,
-                        request = NoteReportRequest(
-                            reasonCode = ETC,
-                            detail = "   "
-                        ),
+                        request = request,
                         reportedAt = reportedAt
                     )
                 }
@@ -620,12 +630,13 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "신고 내용이 501자이면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
+                    val request = NoteReportRequest(
+                        reasonCode = SPAM,
+                        detail = "가".repeat(n = DETAIL_MAX_LENGTH + 1)
+                    )
                     validator.validateNoteReportRequest(
                         noteSeq = 1L,
-                        request = NoteReportRequest(
-                            reasonCode = SPAM,
-                            detail = "가".repeat(n = DETAIL_MAX_LENGTH + 1)
-                        ),
+                        request = request,
                         reportedAt = reportedAt
                     )
                 }
@@ -637,12 +648,13 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
         context(name = "쪽지 식별자가 0이면") {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
+                    val request = NoteReportRequest(
+                        reasonCode = SPAM,
+                        detail = null
+                    )
                     validator.validateNoteReportRequest(
                         noteSeq = 0L,
-                        request = NoteReportRequest(
-                            reasonCode = SPAM,
-                            detail = null
-                        ),
+                        request = request,
                         reportedAt = reportedAt
                     )
                 }
@@ -665,16 +677,15 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
 
         context(name = "10MB WebP 사진 3장이면") {
             it(name = "사진마다 Command를 반환한다.") {
-                val commands = validator.validateNotePhotoUploadsRequest(
-                    request = NotePhotoUploadsRequest(
-                        photos = (1..3).map {
-                            createPhoto(
-                                contentType = "image/webp",
-                                fileSize = MAX_FILE_SIZE
-                            )
-                        }
-                    )
+                val request = NotePhotoUploadsRequest(
+                    photos = (1..3).map {
+                        createPhoto(
+                            contentType = "image/webp",
+                            fileSize = MAX_FILE_SIZE
+                        )
+                    }
                 )
+                val commands = validator.validateNotePhotoUploadsRequest(request = request)
 
                 commands.size shouldBe 3
             }

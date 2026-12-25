@@ -59,12 +59,13 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
             )
         }
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val userBlocks = userBlockQueryService.findUserBlockSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -94,12 +95,13 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
         }
         userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = THIRD_BLOCKED_USER_SEQ))
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val userBlocks = userBlockQueryService.findUserBlockSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(SECOND_BLOCKED_USER_SEQ), userBlocks.map { it.userSeq })
@@ -115,20 +117,22 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
                 command = command
             )
         }
+        val firstCursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val firstPage = userBlockQueryService.findUserBlockSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = firstCursor
         )
 
+        val cursor = Cursor(
+            index = firstPage.last().userBlockSeq,
+            limit = PAGE_LIMIT
+        )
         val secondPage = userBlockQueryService.findUserBlockSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
-            cursor = Cursor(
-                index = firstPage.last().userBlockSeq,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -146,12 +150,13 @@ internal class UserBlockQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = PAGE_LIMIT
+        )
         val userBlocks = userBlockQueryService.findUserBlockSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = BLOCKER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = PAGE_LIMIT
-            )
+            cursor = cursor
         )
 
         assertEquals(emptyList<Long>(), userBlocks.map { it.userSeq })

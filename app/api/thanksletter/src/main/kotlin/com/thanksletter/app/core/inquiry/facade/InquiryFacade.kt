@@ -43,12 +43,13 @@ class InquiryFacade(
         )
         val uploads = commands.map {
             val fileId = FileIdGenerator.generate(createdAt = issuedAt)
+            val objectKey = InquiryPhotoPolicy.createObjectKey(
+                fileId = fileId,
+                contentType = it.contentType
+            )
             ImageUploadDto(
                 fileId = fileId,
-                objectKey = InquiryPhotoPolicy.createObjectKey(
-                    fileId = fileId,
-                    contentType = it.contentType
-                ),
+                objectKey = objectKey,
                 contentType = it.contentType,
                 fileSize = it.fileSize
             )

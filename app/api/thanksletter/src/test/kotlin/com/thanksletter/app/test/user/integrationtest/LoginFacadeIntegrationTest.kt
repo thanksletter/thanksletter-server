@@ -382,20 +382,22 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "임의 닉네임을 사용하는 사용자가 다시 로그인하면 카카오 닉네임으로 변경한다.")
     fun reloginRandomNicknameReplacingTest() {
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = SUBJECT
+        )
+        val socialProfile = SocialProfile(
+            nickname = RANDOM_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
         val userCreateCommand = UserCreateCommand(
-            socialAccount = SocialAccount(
-                provider = KAKAO,
-                subject = SUBJECT
-            ),
-            socialProfile = SocialProfile(
-                nickname = RANDOM_NICKNAME,
-                profileImageUrl = null,
-                email = null,
-                gender = null,
-                ageRange = null,
-                birthday = null,
-                birthdayType = null
-            ),
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
             createdAt = REQUESTED_AT
         )
         userCommandService.createUserIfAbsent(command = userCreateCommand)
@@ -412,20 +414,22 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "닉네임 변경 락을 얻지 못해도 로그인하고 임의 닉네임을 유지한다.")
     fun reloginWhileNicknameLockedTest() {
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = SUBJECT
+        )
+        val socialProfile = SocialProfile(
+            nickname = RANDOM_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
         val userCreateCommand = UserCreateCommand(
-            socialAccount = SocialAccount(
-                provider = KAKAO,
-                subject = SUBJECT
-            ),
-            socialProfile = SocialProfile(
-                nickname = RANDOM_NICKNAME,
-                profileImageUrl = null,
-                email = null,
-                gender = null,
-                ageRange = null,
-                birthday = null,
-                birthdayType = null
-            ),
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
             createdAt = REQUESTED_AT
         )
         val userSeq = userCommandService.createUserIfAbsent(command = userCreateCommand)
@@ -458,20 +462,22 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "임의 닉네임을 사용하는 사용자가 카카오 닉네임 없이 다시 로그인하면 임의 닉네임을 유지한다.")
     fun reloginWithoutNicknameRandomNicknameKeepingTest() {
+        val socialAccount = SocialAccount(
+            provider = KAKAO,
+            subject = NO_NICKNAME_SUBJECT
+        )
+        val socialProfile = SocialProfile(
+            nickname = RANDOM_NICKNAME,
+            profileImageUrl = null,
+            email = null,
+            gender = null,
+            ageRange = null,
+            birthday = null,
+            birthdayType = null
+        )
         val userCreateCommand = UserCreateCommand(
-            socialAccount = SocialAccount(
-                provider = KAKAO,
-                subject = NO_NICKNAME_SUBJECT
-            ),
-            socialProfile = SocialProfile(
-                nickname = RANDOM_NICKNAME,
-                profileImageUrl = null,
-                email = null,
-                gender = null,
-                ageRange = null,
-                birthday = null,
-                birthdayType = null
-            ),
+            socialAccount = socialAccount,
+            socialProfile = socialProfile,
             createdAt = REQUESTED_AT
         )
         userCommandService.createUserIfAbsent(command = userCreateCommand)

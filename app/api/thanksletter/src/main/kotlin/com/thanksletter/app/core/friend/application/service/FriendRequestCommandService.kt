@@ -111,12 +111,11 @@ class FriendRequestCommandService(
         if (sentRequest != null) {
             throw FriendTypeException.from(codeAndMessage = FRIEND_REQUEST_ALREADY_SENT)
         }
-        friendRequestCommandRepository.save(
-            friendRequest = FriendRequestJpaEntity(
-                requesterUserSeq = requesterUserSeq,
-                receiverUserSeq = receiverUserSeq
-            )
+        val friendRequest = FriendRequestJpaEntity(
+            requesterUserSeq = requesterUserSeq,
+            receiverUserSeq = receiverUserSeq
         )
+        friendRequestCommandRepository.save(friendRequest = friendRequest)
         notifyFriendRequestReceived(
             requesterUserSeq = requesterUserSeq,
             receiverUserSeq = receiverUserSeq
@@ -425,12 +424,11 @@ class FriendRequestCommandService(
             target = target
         )
         if (friend == null) {
-            friendCommandRepository.save(
-                friend = FriendJpaEntity(
-                    source = source,
-                    target = target
-                )
+            val newFriend = FriendJpaEntity(
+                source = source,
+                target = target
             )
+            friendCommandRepository.save(friend = newFriend)
             return
         }
         friend.restore()

@@ -141,12 +141,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
         val secondNoteSeq = noteCommandService.createNoteByGuestNote(command = secondNoteCreateCommand)
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -257,12 +258,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             command = imageAttachCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(mapOf(photoNoteSeq to true), notes.filter { it.hasPhoto }.associate { it.noteSeq to it.hasPhoto })
@@ -283,12 +285,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteCommandService.createNoteByGuestNote(command = noteCreateCommand)
         }
 
+        val cursor = Cursor(
+            index = noteSeqs[2],
+            limit = 1
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = noteSeqs[2],
-                limit = 1
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(noteSeqs[1]), notes.map { it.noteSeq })
@@ -307,12 +310,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         noteCommandService.createNoteByGuestNote(command = noteCreateCommand)
         userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ))
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -349,12 +353,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             command = trashedNoteRemoveCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
@@ -467,12 +472,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
         val unreadNoteSeq = noteCommandService.createNoteByGuestNote(command = unreadNoteCreateCommand)
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findSentNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -504,12 +510,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             command = noteRemoveCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findSentNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
@@ -528,12 +535,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         noteCommandService.createNoteByGuestNote(command = noteCreateCommand)
         userCommandService.withdrawUser(tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ))
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findSentNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertAll(
@@ -559,12 +567,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findSentNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(emptyList<Long>(), notes.map { it.noteSeq })
@@ -591,12 +600,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             blockedUserSeq = RECIPIENT_USER_SEQ
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findSentNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
@@ -619,12 +629,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findSentNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
@@ -691,12 +702,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             command = otherTrashedNoteRemoveCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 1
+        )
         val notes = noteQueryService.findTrashNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 1
-            ),
+            cursor = cursor,
             now = NOW
         )
 
@@ -758,12 +770,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findTrashNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            ),
+            cursor = cursor,
             now = NOW
         )
 
@@ -811,12 +824,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             command = trashNoteRemoveCommand
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findTrashNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            ),
+            cursor = cursor,
             now = NOW
         )
 
@@ -896,12 +910,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
         )
         noteCommandService.createNoteByGuestNote(command = noteCreateCommand)
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals("😀".repeat(n = CONTENT_HEAD_MAX_LENGTH), notes[0].contentHead)
@@ -1346,12 +1361,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(otherNoteSeq), notes.map { it.noteSeq })
@@ -1378,12 +1394,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             blockedUserSeq = SENDER_USER_SEQ
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
@@ -1406,12 +1423,13 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             command = command
         )
 
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
         val notes = noteQueryService.findReceivedNoteSummariesByCursor(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
-            cursor = Cursor(
-                index = null,
-                limit = 20
-            )
+            cursor = cursor
         )
 
         assertEquals(listOf(noteSeq), notes.map { it.noteSeq })
