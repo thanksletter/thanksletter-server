@@ -2,7 +2,7 @@ package com.thanksletter.external.oauth.kakao
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.thanksletter.external.oauth.kakao.dto.KakaoUserDto
+import com.thanksletter.external.oauth.kakao.dto.query.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import java.io.IOException
 import java.io.InputStream

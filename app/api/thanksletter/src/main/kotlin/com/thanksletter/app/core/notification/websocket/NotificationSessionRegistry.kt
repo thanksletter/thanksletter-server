@@ -1,4 +1,4 @@
-package com.thanksletter.app.core.notification.presentation
+package com.thanksletter.app.core.notification.websocket
 
 import java.util.concurrent.ConcurrentHashMap
 import org.springframework.stereotype.Component

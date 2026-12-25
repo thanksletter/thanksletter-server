@@ -1,4 +1,4 @@
-package com.thanksletter.app.core.rollingpaper.presentation
+package com.thanksletter.app.core.rollingpaper.websocket
 
 import com.thanksletter.app.common.websocket.WebSocketConnection
 import java.util.concurrent.Executor

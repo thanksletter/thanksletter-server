@@ -1,4 +1,4 @@
-package com.thanksletter.external.oauth.kakao.dto
+package com.thanksletter.external.oauth.kakao.dto.query
 
 data class KakaoUserDto(
     val id: String,

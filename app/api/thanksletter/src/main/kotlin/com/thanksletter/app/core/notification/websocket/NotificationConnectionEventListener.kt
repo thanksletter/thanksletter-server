@@ -1,4 +1,4 @@
-package com.thanksletter.app.core.notification.presentation
+package com.thanksletter.app.core.notification.websocket
 
 import com.thanksletter.app.core.notification.application.dto.command.NotificationCreatedDto
 import com.thanksletter.app.core.user.application.dto.command.LoginSessionDeletedDto

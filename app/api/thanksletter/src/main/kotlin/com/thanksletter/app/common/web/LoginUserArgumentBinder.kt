@@ -1,4 +1,4 @@
-package com.thanksletter.app.core.common.web
+package com.thanksletter.app.common.web
 
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.facade.LoginUserFacade

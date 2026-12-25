@@ -1,7 +1,7 @@
-package com.thanksletter.app.core.notification.presentation
+package com.thanksletter.app.common.websocket
 
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
-import com.thanksletter.app.core.notification.presentation.NotificationConnectionAttributes.USER_SEQ_ATTRIBUTE
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
+import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.user.facade.LoginUserFacade
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.modules.api.exception.BusinessException
@@ -15,7 +15,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor
 import org.springframework.web.util.WebUtils
 
 @Component
-class NotificationHandshakeInterceptor(
+class LoginHandshakeInterceptor(
     private val loginUserFacade: LoginUserFacade
 ) : HandshakeInterceptor {
 

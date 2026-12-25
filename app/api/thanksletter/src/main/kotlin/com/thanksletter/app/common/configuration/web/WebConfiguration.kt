@@ -1,6 +1,6 @@
-package com.thanksletter.app.core.common.auth.config
+package com.thanksletter.app.common.configuration.web
 
-import com.thanksletter.app.core.common.web.LoginUserArgumentBinder
+import com.thanksletter.app.common.web.LoginUserArgumentBinder
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.core.user.facade.LoginUserFacade
 import com.thanksletter.modules.api.paging.CursorPagingArgumentBinder
@@ -15,12 +15,11 @@ class WebConfiguration(
 ) : WebMvcConfigurer {
 
     override fun addArgumentResolvers(argumentBinders: MutableList<HandlerMethodArgumentResolver>) {
-        argumentBinders.add(
-            LoginUserArgumentBinder(
-                tokenQueryUseCase = tokenQueryUseCase,
-                loginUserFacade = loginUserFacade
-            )
+        val loginUserArgumentBinder = LoginUserArgumentBinder(
+            tokenQueryUseCase = tokenQueryUseCase,
+            loginUserFacade = loginUserFacade
         )
+        argumentBinders.add(loginUserArgumentBinder)
         argumentBinders.add(CursorPagingArgumentBinder())
     }
 }
