@@ -482,7 +482,7 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
     }
 
     describe(name = "포스트잇 수정 요청 검증") {
-        val updateRequest = RollingPaperPostItUpdateRequest(
+        val postItUpdateRequest = RollingPaperPostItUpdateRequest(
             content = "내년에도 잘 부탁해",
             colorCode = PINK,
             displayStyle = NOTE,
@@ -495,7 +495,7 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "Command를 반환한다.") {
                 val command = validator.validateRollingPaperPostItUpdateRequest(
                     postItId = "aB3xK9pQ2m",
-                    request = updateRequest.copy(content = "가".repeat(n = 300))
+                    request = postItUpdateRequest.copy(content = "가".repeat(n = 300))
                 )
 
                 command.shouldNotBeNull()
@@ -507,7 +507,7 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                 val exception = shouldThrow<CommonException> {
                     validator.validateRollingPaperPostItUpdateRequest(
                         postItId = "aB3xK9pQ2m",
-                        request = updateRequest.copy(content = " ")
+                        request = postItUpdateRequest.copy(content = " ")
                     )
                 }
 
@@ -520,7 +520,7 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                 val exception = shouldThrow<CommonException> {
                     validator.validateRollingPaperPostItUpdateRequest(
                         postItId = "aB3xK9pQ2",
-                        request = updateRequest
+                        request = postItUpdateRequest
                     )
                 }
 
@@ -533,7 +533,7 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                 val exception = shouldThrow<CommonException> {
                     validator.validateRollingPaperPostItUpdateRequest(
                         postItId = "aB3xK9pQ2m",
-                        request = updateRequest.copy(content = "가".repeat(n = 301))
+                        request = postItUpdateRequest.copy(content = "가".repeat(n = 301))
                     )
                 }
 
@@ -546,7 +546,7 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                 val exception = shouldThrow<CommonException> {
                     validator.validateRollingPaperPostItUpdateRequest(
                         postItId = "aB3xK9pQ2m",
-                        request = updateRequest.copy(width = 0)
+                        request = postItUpdateRequest.copy(width = 0)
                     )
                 }
 
@@ -559,7 +559,7 @@ class RollingPaperClientValidatorUnitTest : DescribeSpec(body = {
                 val exception = shouldThrow<CommonException> {
                     validator.validateRollingPaperPostItUpdateRequest(
                         postItId = "aB3xK9pQ2m",
-                        request = updateRequest.copy(height = 0)
+                        request = postItUpdateRequest.copy(height = 0)
                     )
                 }
 

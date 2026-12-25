@@ -31,7 +31,7 @@ import java.time.Instant
 
 class NoteClientValidatorUnitTest : DescribeSpec(body = {
     val validator = NoteClientValidator()
-    val FILE_ID = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
+    val fileId = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
 
     fun createSendRequest(
         recipientUserSeq: Long? = 2L,
@@ -85,9 +85,9 @@ class NoteClientValidatorUnitTest : DescribeSpec(body = {
 
         context(name = "같은 사진 fileId가 두 번 들어 있으면") {
             it(name = "하나로 합친 fileId 목록으로 Command를 반환한다.") {
-                val command = validator.validateNoteSendRequest(request = createSendRequest(fileIds = listOf(FILE_ID, FILE_ID)))
+                val command = validator.validateNoteSendRequest(request = createSendRequest(fileIds = listOf(fileId, fileId)))
 
-                command.fileIds shouldBe listOf(FILE_ID)
+                command.fileIds shouldBe listOf(fileId)
             }
         }
 
