@@ -8,12 +8,12 @@ import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.LOGIN_SE
 import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperCursorMessageResponse
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_LOGIN_SESSION
 import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_MEMBER
 import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_ROLLING_PAPER
 import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_USER
 import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.MESSAGE
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorHandshakeInterceptor.Companion.ROLLING_PAPER_ID_ATTRIBUTE
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.log
 import com.thanksletter.modules.auth.user.ThanksLetterUser
