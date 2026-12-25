@@ -1662,6 +1662,52 @@ internal class RollingPaperQueryIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "주인과 친구를 삭제한 사이면 포스트잇을 쓴 사용자의 상세와 목록 조회에서 나에게 받기를 제외한다.")
+    fun deletedFriendAuthorRollingPaperTest() {
+        val postItCreateCommand = createSharedPostItCreateCommand(
+            shareToken = shareToken,
+            anonymous = false
+        )
+        rollingPaperPostItCommandService.createSharedRollingPaperPostIt(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            rollingPaperId = rollingPaperId,
+            command = postItCreateCommand
+        )
+        friendRequestCommandService.createFriendDirectly(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            targetUserSeq = OTHER_USER_SEQ
+        )
+        val command = FriendDeleteCommand(
+            friendUserSeq = OTHER_USER_SEQ,
+            deletedAt = REQUESTED_AT
+        )
+        friendCommandService.deleteFriend(
+            tlUser = createThanksLetterUser(userSeq = OWNER_USER_SEQ),
+            command = command
+        )
+
+        val exception = assertThrows<CommonException> {
+            rollingPaperQueryService.findRollingPaperDetailByRollingPaperIdAndUser(
+                rollingPaperId = rollingPaperId,
+                tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+            )
+        }
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+        val rollingPaperSummaries = rollingPaperQueryService.findRollingPaperSummariesByCursor(
+            tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
+            cursor = cursor
+        )
+
+        assertAll(
+            { assertEquals(FORBIDDEN, exception.codeAndMessage) },
+            { assertTrue(rollingPaperSummaries.isEmpty()) }
+        )
+    }
+
+    @Test
     @DisplayName(value = "목록을 조회하면 롤링 페이퍼마다 주인 여부, 주인 닉네임, 삭제되거나 숨김 처리되지 않은 포스트잇을 작성 순서대로 응답한다.")
     fun rollingPaperSummariesPostItsTest() {
         val groupRollingPaperCreateCommand = createRollingPaperCreateCommand(

@@ -65,13 +65,13 @@ class RollingPaperPostItJpaEntityUnitTest : DescribeSpec(body = {
 
     describe(name = "포스트잇 도메인 객체 변환") {
         context(name = "삭제한 포스트잇이면") {
-            it(name = "삭제 여부와 삭제 시각을 그대로 전달한다.") {
+            it(name = "삭제 여부, 삭제 시각, 삭제한 사용자를 그대로 전달한다.") {
                 val postIt = createPostIt(
                     seq = 100L,
                     hiddenAt = null
                 )
-                postIt.updateDeletedStatus(
-                    deleted = true,
+                postIt.delete(
+                    deleterUserSeq = 2L,
                     deletedAt = deletedAt
                 )
 
@@ -81,6 +81,7 @@ class RollingPaperPostItJpaEntityUnitTest : DescribeSpec(body = {
                     converted.seq shouldBe 100L
                     converted.deleted shouldBe true
                     converted.deletedAt shouldBe deletedAt
+                    converted.deleterUserSeq shouldBe 2L
                 }
             }
         }

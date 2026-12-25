@@ -59,7 +59,7 @@ object RollingPaperPostItCommandSnippet {
     private const val DELETE_SUMMARY = "포스트잇 삭제 API"
     private const val DELETE_DESCRIPTION = "작성자나 롤링 페이퍼 주인이 포스트잇을 삭제합니다."
     private const val RESTORE_SUMMARY = "포스트잇 복구 API"
-    private const val RESTORE_DESCRIPTION = "삭제한 지 30초 안에 포스트잇을 복구합니다."
+    private const val RESTORE_DESCRIPTION = "삭제한 지 30초 안에 포스트잇을 복구합니다. 포스트잇을 삭제한 사용자만 복구할 수 있습니다."
     private val POST_IT_ID_PATH_PARAMETER: ParameterDescriptor = parameterWithName("postItId").description("포스트잇 아이디")
 
     fun createPostItCreateHandler(identifier: String): RestDocumentationResultHandler {
