@@ -1,9 +1,7 @@
 package com.thanksletter.app.common.configuration.web
 
 import com.thanksletter.app.common.websocket.LoginHandshakeInterceptor
-import com.thanksletter.app.core.notification.websocket.NotificationConnectionAttributes.NOTIFICATION_CONNECTION_PATH
 import com.thanksletter.app.core.notification.websocket.NotificationConnectionHandler
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorAttributes.ROLLING_PAPER_CURSOR_PATH
 import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorHandler
 import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorHandshakeInterceptor
 import org.springframework.beans.factory.annotation.Value
@@ -23,13 +21,13 @@ class WebSocketConfiguration(
 ) : WebSocketConfigurer {
 
     override fun registerWebSocketHandlers(registry: WebSocketHandlerRegistry) {
-        registry.addHandler(rollingPaperCursorHandler, ROLLING_PAPER_CURSOR_PATH)
+        registry.addHandler(rollingPaperCursorHandler, "/api/rolling-papers/{rollingPaperId}/cursors")
             .addInterceptors(
                 loginHandshakeInterceptor,
                 rollingPaperCursorHandshakeInterceptor
             )
             .setAllowedOrigins(*allowedOrigins)
-        registry.addHandler(notificationConnectionHandler, NOTIFICATION_CONNECTION_PATH)
+        registry.addHandler(notificationConnectionHandler, "/api/notifications/connections")
             .addInterceptors(loginHandshakeInterceptor)
             .setAllowedOrigins(*allowedOrigins)
     }

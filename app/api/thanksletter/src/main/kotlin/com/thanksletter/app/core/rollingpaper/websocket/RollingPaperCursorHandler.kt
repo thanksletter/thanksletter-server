@@ -8,14 +8,14 @@ import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.LOGIN_SE
 import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.app.core.rollingpaper.presentation.response.RollingPaperCursorMessageResponse
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_LOGIN_SESSION
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_MEMBER
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_ROLLING_PAPER
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.CLOSE_USER
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType.MESSAGE
+import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorHandshakeInterceptor.Companion.ROLLING_PAPER_ID_ATTRIBUTE
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.log
+import com.thanksletter.domain.rollingpaper.RollingPaperCursorEventType.CURSOR_MOVED
+import com.thanksletter.domain.rollingpaper.RollingPaperCursorEventType.LOGGED_OUT
+import com.thanksletter.domain.rollingpaper.RollingPaperCursorEventType.MEMBER_LEFT
+import com.thanksletter.domain.rollingpaper.RollingPaperCursorEventType.ROLLING_PAPER_DELETED
+import com.thanksletter.domain.rollingpaper.RollingPaperCursorEventType.USER_LEFT
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.storage.memory.core.rollingpaper.RollingPaperCursorEventRepository
 import jakarta.annotation.PostConstruct
@@ -97,7 +97,7 @@ class RollingPaperCursorHandler(
             message = responseMessage
         )
         val event = RollingPaperCursorEvent(
-            type = MESSAGE,
+            type = CURSOR_MOVED,
             instanceId = instanceId,
             rollingPaperId = connection.rollingPaperId,
             connectionId = connection.id,
@@ -115,7 +115,7 @@ class RollingPaperCursorHandler(
             userSeq = userSeq
         )
         val event = RollingPaperCursorEvent(
-            type = CLOSE_MEMBER,
+            type = MEMBER_LEFT,
             instanceId = instanceId,
             rollingPaperId = rollingPaperId,
             userSeq = userSeq
@@ -126,7 +126,7 @@ class RollingPaperCursorHandler(
     fun closeRollingPaperSessions(rollingPaperId: String) {
         closeConnections(connections = sessionRegistry.findConnections(rollingPaperId = rollingPaperId))
         val event = RollingPaperCursorEvent(
-            type = CLOSE_ROLLING_PAPER,
+            type = ROLLING_PAPER_DELETED,
             instanceId = instanceId,
             rollingPaperId = rollingPaperId
         )
@@ -142,7 +142,7 @@ class RollingPaperCursorHandler(
             loginSessionId = loginSessionId
         )
         val event = RollingPaperCursorEvent(
-            type = CLOSE_LOGIN_SESSION,
+            type = LOGGED_OUT,
             instanceId = instanceId,
             userSeq = userSeq,
             loginSessionId = loginSessionId
@@ -153,7 +153,7 @@ class RollingPaperCursorHandler(
     fun closeAllUserSessions(userSeq: Long) {
         closeConnections(connections = sessionRegistry.findAllConnections().filter { it.userSeq == userSeq })
         val event = RollingPaperCursorEvent(
-            type = CLOSE_USER,
+            type = USER_LEFT,
             instanceId = instanceId,
             userSeq = userSeq
         )
@@ -174,23 +174,23 @@ class RollingPaperCursorHandler(
 
     private fun applyEvent(event: RollingPaperCursorEvent) {
         when (event.type) {
-            MESSAGE -> deliverMessage(
+            CURSOR_MOVED -> deliverMessage(
                 rollingPaperId = event.rollingPaperId.orEmpty(),
                 senderConnectionId = event.connectionId.orEmpty(),
                 message = event.message.orEmpty()
             )
-            CLOSE_ROLLING_PAPER -> closeConnections(
+            ROLLING_PAPER_DELETED -> closeConnections(
                 connections = sessionRegistry.findConnections(rollingPaperId = event.rollingPaperId.orEmpty())
             )
-            CLOSE_MEMBER -> closeMemberConnections(
+            MEMBER_LEFT -> closeMemberConnections(
                 rollingPaperId = event.rollingPaperId.orEmpty(),
                 userSeq = event.userSeq ?: return
             )
-            CLOSE_LOGIN_SESSION -> closeLoginSessionConnections(
+            LOGGED_OUT -> closeLoginSessionConnections(
                 userSeq = event.userSeq ?: return,
                 loginSessionId = event.loginSessionId.orEmpty()
             )
-            CLOSE_USER -> closeConnections(
+            USER_LEFT -> closeConnections(
                 connections = sessionRegistry.findAllConnections().filter { it.userSeq == event.userSeq }
             )
         }

@@ -9,11 +9,11 @@ import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ
 import com.thanksletter.app.core.notification.application.dto.query.NotificationDto
 import com.thanksletter.app.core.notification.presentation.response.NotificationMessageResponse
 import com.thanksletter.app.core.notification.presentation.response.NotificationResponse
-import com.thanksletter.app.core.notification.websocket.NotificationConnectionEventType.CLOSE_LOGIN_SESSION
-import com.thanksletter.app.core.notification.websocket.NotificationConnectionEventType.CLOSE_USER
-import com.thanksletter.app.core.notification.websocket.NotificationConnectionEventType.NOTIFICATION
 import com.thanksletter.app.core.user.application.TokenQueryUseCase
 import com.thanksletter.app.log
+import com.thanksletter.domain.notification.NotificationConnectionEventType.LOGGED_OUT
+import com.thanksletter.domain.notification.NotificationConnectionEventType.NOTIFICATION_CREATED
+import com.thanksletter.domain.notification.NotificationConnectionEventType.USER_LEFT
 import com.thanksletter.storage.memory.core.notification.NotificationEventRepository
 import jakarta.annotation.PostConstruct
 import java.util.UUID
@@ -92,7 +92,7 @@ class NotificationConnectionHandler(
             message = message
         )
         val event = NotificationConnectionEvent(
-            type = NOTIFICATION,
+            type = NOTIFICATION_CREATED,
             instanceId = instanceId,
             userSeq = userSeq,
             message = message
@@ -109,7 +109,7 @@ class NotificationConnectionHandler(
             loginSessionId = loginSessionId
         )
         val event = NotificationConnectionEvent(
-            type = CLOSE_LOGIN_SESSION,
+            type = LOGGED_OUT,
             instanceId = instanceId,
             userSeq = userSeq,
             loginSessionId = loginSessionId
@@ -120,7 +120,7 @@ class NotificationConnectionHandler(
     fun closeUserConnections(userSeq: Long) {
         closeConnections(connections = sessionRegistry.findConnections(userSeq = userSeq))
         val event = NotificationConnectionEvent(
-            type = CLOSE_USER,
+            type = USER_LEFT,
             instanceId = instanceId,
             userSeq = userSeq
         )
@@ -166,15 +166,15 @@ class NotificationConnectionHandler(
             return
         }
         when (connectionEvent.type) {
-            NOTIFICATION -> deliverMessage(
+            NOTIFICATION_CREATED -> deliverMessage(
                 userSeq = connectionEvent.userSeq,
                 message = connectionEvent.message.orEmpty()
             )
-            CLOSE_LOGIN_SESSION -> closeMatchingConnections(
+            LOGGED_OUT -> closeMatchingConnections(
                 userSeq = connectionEvent.userSeq,
                 loginSessionId = connectionEvent.loginSessionId.orEmpty()
             )
-            CLOSE_USER -> closeConnections(connections = sessionRegistry.findConnections(userSeq = connectionEvent.userSeq))
+            USER_LEFT -> closeConnections(connections = sessionRegistry.findConnections(userSeq = connectionEvent.userSeq))
         }
     }
 

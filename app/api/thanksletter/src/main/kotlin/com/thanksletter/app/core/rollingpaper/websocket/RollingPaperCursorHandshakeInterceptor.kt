@@ -3,8 +3,6 @@ package com.thanksletter.app.core.rollingpaper.websocket
 import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.LOGIN_SESSION_ID_ATTRIBUTE
 import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorAttributes.ROLLING_PAPER_CURSOR_PATH
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorAttributes.ROLLING_PAPER_ID_ATTRIBUTE
 import com.thanksletter.modules.api.exception.BusinessException
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.http.HttpStatusCode
@@ -12,6 +10,7 @@ import org.springframework.http.server.ServerHttpRequest
 import org.springframework.http.server.ServerHttpResponse
 import org.springframework.http.server.ServletServerHttpRequest
 import org.springframework.stereotype.Component
+import org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE
 import org.springframework.web.socket.WebSocketHandler
 import org.springframework.web.socket.server.HandshakeInterceptor
 import org.springframework.web.util.UriTemplate
@@ -22,7 +21,7 @@ class RollingPaperCursorHandshakeInterceptor(
 ) : HandshakeInterceptor {
 
     companion object {
-        private val ROLLING_PAPER_CURSOR_PATH_TEMPLATE = UriTemplate(ROLLING_PAPER_CURSOR_PATH)
+        const val ROLLING_PAPER_ID_ATTRIBUTE = "rollingPaperId"
     }
 
     override fun beforeHandshake(
@@ -32,7 +31,8 @@ class RollingPaperCursorHandshakeInterceptor(
         attributes: MutableMap<String, Any>
     ): Boolean {
         val servletRequest = (request as ServletServerHttpRequest).servletRequest
-        val rollingPaperId = ROLLING_PAPER_CURSOR_PATH_TEMPLATE.match(servletRequest.requestURI)
+        val pathPattern = servletRequest.getAttribute(BEST_MATCHING_PATTERN_ATTRIBUTE) as String
+        val rollingPaperId = UriTemplate(pathPattern).match(servletRequest.requestURI)
             .getValue(ROLLING_PAPER_ID_ATTRIBUTE)
         val tlUser = ThanksLetterUser.of(
             userSeq = attributes.getValue(USER_SEQ_ATTRIBUTE) as Long,

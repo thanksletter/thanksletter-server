@@ -5,7 +5,6 @@ import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
 import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
 import com.thanksletter.app.core.notification.websocket.NotificationConnectionEvent
-import com.thanksletter.app.core.notification.websocket.NotificationConnectionEventType
 import com.thanksletter.app.core.notification.websocket.NotificationSessionRegistry
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
@@ -13,6 +12,7 @@ import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
 import com.thanksletter.app.core.user.application.dto.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.app.test.rollingpaper.integrationtest.MessageListener
+import com.thanksletter.domain.notification.NotificationConnectionEventType
 import com.thanksletter.domain.notification.NotificationType.NOTE_RECEIVED
 import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.auth.token.ThanksLetterToken
@@ -159,7 +159,7 @@ internal class NotificationConnectionHandlerIntegrationTest : DatabaseTestBase()
         val message = "{\"type\":\"NOTIFICATION_CREATED\",\"notification\":{\"notificationSeq\":7}}"
 
         val event = NotificationConnectionEvent(
-            type = NotificationConnectionEventType.NOTIFICATION,
+            type = NotificationConnectionEventType.NOTIFICATION_CREATED,
             instanceId = OTHER_INSTANCE_ID,
             userSeq = RECIPIENT_USER_SEQ,
             message = message
