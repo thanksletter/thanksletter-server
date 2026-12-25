@@ -8,13 +8,13 @@ import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPap
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperDeleteCommand
 import com.thanksletter.app.core.rollingpaper.application.dto.command.RollingPaperJoinCommand
 import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEvent
-import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorEventType
 import com.thanksletter.app.core.rollingpaper.websocket.RollingPaperCursorSessionRegistry
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.application.UserCommandUseCase
 import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
 import com.thanksletter.app.core.user.application.dto.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
+import com.thanksletter.domain.rollingpaper.RollingPaperCursorEventType
 import com.thanksletter.domain.rollingpaper.RollingPaperType.GROUP
 import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.auth.token.ThanksLetterToken
@@ -339,7 +339,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
         val message = "{\"userSeq\":$OWNER_USER_SEQ,\"payload\":$CURSOR_MESSAGE}"
 
         val event = RollingPaperCursorEvent(
-            type = RollingPaperCursorEventType.MESSAGE,
+            type = RollingPaperCursorEventType.CURSOR_MOVED,
             instanceId = OTHER_INSTANCE_ID,
             rollingPaperId = rollingPaperId,
             connectionId = "other-connection",
@@ -360,7 +360,7 @@ internal class RollingPaperCursorHandlerIntegrationTest : DatabaseTestBase() {
         )
 
         val event = RollingPaperCursorEvent(
-            type = RollingPaperCursorEventType.CLOSE_MEMBER,
+            type = RollingPaperCursorEventType.MEMBER_LEFT,
             instanceId = OTHER_INSTANCE_ID,
             rollingPaperId = rollingPaperId,
             userSeq = MEMBER_USER_SEQ
