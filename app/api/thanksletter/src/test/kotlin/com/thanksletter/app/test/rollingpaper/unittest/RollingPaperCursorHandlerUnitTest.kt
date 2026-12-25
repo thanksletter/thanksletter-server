@@ -28,6 +28,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
 import org.springframework.web.socket.CloseStatus
 import org.springframework.web.socket.TextMessage
 import org.springframework.web.socket.WebSocketSession
@@ -127,7 +128,7 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
 
                 handler.afterConnectionEstablished(pending)
 
-                Thread.sleep(sendTimeoutMillis / 10)
+                delay(timeMillis = sendTimeoutMillis / 10)
                 verify(exactly = 0) { pending.sendMessage(any()) }
             }
         }
@@ -397,7 +398,7 @@ class RollingPaperCursorHandlerUnitTest : DescribeSpec(body = {
                 sessionId = "receiver",
                 userSeq = 3L
             )
-            listOf(sender, failedReceiver, receiver).forEach { handler.afterConnectionEstablished(it) }
+            listOf(sender, failedReceiver, receiver).forEach { session -> handler.afterConnectionEstablished(session) }
         }
 
         context("수신자 한 명에게 전송하다 입출력 오류가 발생하면") {

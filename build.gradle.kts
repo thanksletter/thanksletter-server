@@ -1,3 +1,6 @@
+import io.gitlab.arturbosch.detekt.Detekt
+import io.gitlab.arturbosch.detekt.extensions.DetektExtension
+import io.gitlab.arturbosch.detekt.getSupportedKotlinVersion
 import io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension
 import org.jetbrains.kotlin.allopen.gradle.AllOpenExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
@@ -17,6 +20,7 @@ plugins {
     id("org.springframework.boot") apply false
     id("org.jlleitschuh.gradle.ktlint") apply false
     id("com.google.cloud.tools.jib") apply false
+    id("io.gitlab.arturbosch.detekt") apply false
     id("org.jetbrains.kotlinx.kover") apply false
 }
 
@@ -42,6 +46,7 @@ configure(subprojects.filter { it.childProjects.isEmpty() }) {
     apply(plugin = "org.jetbrains.kotlin.plugin.noarg")
     apply(plugin = "io.spring.dependency-management")
     apply(plugin = "org.jetbrains.kotlinx.kover")
+    apply(plugin = "io.gitlab.arturbosch.detekt")
 
     configure<JavaPluginExtension> {
         toolchain {
@@ -104,6 +109,23 @@ configure(subprojects.filter { it.childProjects.isEmpty() }) {
 
     configure<KaptExtension> {
         correctErrorTypes = true
+    }
+
+    configure<DetektExtension> {
+        buildUponDefaultConfig = true
+        config.setFrom(rootProject.file("config/detekt.yml"))
+    }
+
+    configurations.matching { it.name == "detekt" }.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.jetbrains.kotlin") {
+                useVersion(getSupportedKotlinVersion())
+            }
+        }
+    }
+
+    tasks.withType<Detekt> {
+        exclude { it.file.path.contains("/build/") }
     }
 
     tasks.withType<Test> {
