@@ -16,6 +16,7 @@ import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveComma
 import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadCommand
 import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
 import com.thanksletter.app.core.note.application.dto.command.NoteSendCommand
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_SENT
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_SEND_LIMIT_EXCEEDED
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.facade.NoteFacade
@@ -25,6 +26,7 @@ import com.thanksletter.domain.note.NotePhotoPolicy.MAX_COUNT
 import com.thanksletter.domain.note.NotePhotoPolicy.UPLOAD_LIMIT
 import com.thanksletter.domain.note.NotePhotoPolicy.UPLOAD_URL_EXPIRATION
 import com.thanksletter.modules.api.paging.Cursor
+import com.thanksletter.modules.lock.exception.LockTypeException
 import com.thanksletter.storage.rdb.core.image.repository.ImageQueryRepository
 import java.net.URI
 import java.net.http.HttpClient
@@ -33,6 +35,7 @@ import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit.SECONDS
 import org.junit.jupiter.api.Assertions.assertAll
@@ -62,6 +65,7 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         private const val DRAFT_ID = "615d7027-7dc2-49b7-a952-9e341fb39337"
         private const val CONTENT_TYPE = "image/png"
         private const val OK_STATUS_CODE = 200
+        private const val LATCH_TIMEOUT_SECONDS = 10L
         private val PHOTO_BYTES = "thanks-letter-photo".toByteArray()
         private val ISSUED_AT: Instant = Instant.parse("2026-12-06T12:00:00Z")
         private val httpClient: HttpClient = HttpClient.newHttpClient()
@@ -672,6 +676,100 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(NOTE_SEND_LIMIT_EXCEEDED, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "횟수 제한과 락에서 Redis 오류가 발생해도 한도와 관계없이 쪽지를 발송한다.")
+    fun redisFailureNoteSendTest() {
+        makeRedisStateUnavailable()
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val command = createSendCommand(fileIds = emptyList())
+
+        val noteSeqs = List(size = NOTE_LIMIT_PER_MINUTE + 1) {
+            noteFacade.sendNote(
+                tlUser = user,
+                command = command
+            )
+        }
+
+        assertAll(
+            { assertEquals(noteSeqs.size, noteSeqs.distinct().size) },
+            { assertEquals(noteSeqs.size, countNotes()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "Redis 오류가 발생한 동안 같은 임시 저장 쪽지를 동시에 발송하면 1건만 저장한다.")
+    fun redisFailureConcurrentDraftSendTest() {
+        makeRedisStateUnavailable()
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val command = createSendCommand(fileIds = emptyList()).copy(draftId = DRAFT_ID)
+        val tasks = List(size = 5) {
+            {
+                noteFacade.sendNote(
+                    tlUser = user,
+                    command = command
+                )
+            }
+        }
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+
+        val rejectedCount = results.count {
+            val exception = it.exceptionOrNull()
+            exception is LockTypeException
+                    || (exception as? NoteTypeException)?.codeAndMessage == NOTE_ALREADY_SENT
+        }
+        assertAll(
+            { assertEquals(1, results.count { it.isSuccess }) },
+            { assertEquals(results.size - 1, rejectedCount) },
+            { assertEquals(1, countNotes()) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "Redis 오류가 발생한 동안 같은 사용자의 다른 요청이 처리 중이면 LockTypeException이 발생한다.")
+    fun redisFailureUserRowLockContentionTest() {
+        makeRedisStateUnavailable()
+        val command = createSendCommand(fileIds = emptyList())
+        val locked = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val holder = Thread {
+            transactionTemplate.executeWithoutResult {
+                jdbcTemplate.queryForList("SELECT seq FROM user WHERE seq = ? FOR UPDATE", SENDER_USER_SEQ)
+                locked.countDown()
+                finished.await(
+                    LATCH_TIMEOUT_SECONDS,
+                    SECONDS
+                )
+            }
+        }
+        holder.start()
+        locked.await(
+            LATCH_TIMEOUT_SECONDS,
+            SECONDS
+        )
+
+        assertThrows<LockTypeException> {
+            noteFacade.sendNote(
+                tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
+                command = command
+            )
+        }
+
+        finished.countDown()
+        holder.join()
+        assertEquals(0, countNotes())
+    }
+
+    private fun makeRedisStateUnavailable() {
+        listOf("request-quota:note-send:$SENDER_USER_SEQ", "lock:user:$SENDER_USER_SEQ").forEach {
+            stringRedisTemplate.opsForValue().set(it, "unavailable")
+        }
+    }
+
+    private fun countNotes(): Int {
+        return jdbcTemplate.queryForList("SELECT seq FROM note").size
     }
 
     private fun issueAndPutUploads(

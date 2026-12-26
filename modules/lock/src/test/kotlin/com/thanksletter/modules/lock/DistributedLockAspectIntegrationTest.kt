@@ -5,6 +5,7 @@ import com.thanksletter.modules.lock.common.ConcurrencyExecutor
 import com.thanksletter.modules.lock.common.DistributedLockTestConfiguration
 import com.thanksletter.modules.lock.common.DistributedLockTestService
 import com.thanksletter.modules.lock.common.FakeTransactionManager
+import com.thanksletter.modules.lock.common.LockFallbackRecorder
 import com.thanksletter.modules.lock.exception.LockTypeException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.redisson.api.RedissonClient
+import org.redisson.client.RedisException
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
@@ -52,6 +54,9 @@ internal class DistributedLockAspectIntegrationTest {
     private lateinit var distributedLockTestService: DistributedLockTestService
 
     @Autowired
+    private lateinit var lockFallbackRecorder: LockFallbackRecorder
+
+    @Autowired
     private lateinit var redissonClient: RedissonClient
 
     @Autowired
@@ -60,6 +65,7 @@ internal class DistributedLockAspectIntegrationTest {
     @BeforeEach
     fun setUp() {
         redissonClient.keys.flushall()
+        lockFallbackRecorder.executedKeyValues.clear()
     }
 
     @Test
@@ -358,5 +364,60 @@ internal class DistributedLockAspectIntegrationTest {
         }
 
         assertTrue(lockedAfterInnerExecution)
+    }
+
+    @Test
+    @DisplayName(value = "락을 확인하는 중 Redis 오류가 발생하면 지정한 대체 처리로 한 번만 실행한다.")
+    fun redisFailureFallbackExecutionTest() {
+        makeLockUnavailable()
+        var executedCount = 0
+
+        val result = distributedLockTestService.executeWithFallback(key = FIRST_KEY) {
+            distributedLockTestService.executeWithFallback(key = FIRST_KEY) { ++executedCount }
+        }
+
+        assertAll(
+            { assertEquals(1, result) },
+            { assertEquals(1, executedCount) },
+            { assertEquals(listOf(listOf(FIRST_KEY)), lockFallbackRecorder.executedKeyValues) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "대체 처리를 지정하지 않으면 Redis 오류가 그대로 발생한다.")
+    fun redisFailureWithoutFallbackTest() {
+        makeLockUnavailable()
+
+        assertThrows<RedisException> {
+            distributedLockTestService.executeWithoutWait(key = FIRST_KEY) { }
+        }
+    }
+
+    @Test
+    @DisplayName(value = "다른 실행이 락을 획득하고 있으면 대체 처리를 실행하지 않고 LockTypeException이 발생한다.")
+    fun lockContentionWithoutFallbackTest() {
+        val holder = Thread { redissonClient.getLock(FIRST_LOCK_NAME).lock() }
+        holder.start()
+        holder.join()
+
+        assertThrows<LockTypeException> {
+            distributedLockTestService.executeWithFallback(key = FIRST_KEY) { }
+        }
+
+        assertTrue(lockFallbackRecorder.executedKeyValues.isEmpty())
+    }
+
+    @Test
+    @DisplayName(value = "작업에서 발생한 Redis 오류는 대체 처리를 실행하지 않고 그대로 발생한다.")
+    fun taskRedisFailureTest() {
+        assertThrows<RedisException> {
+            distributedLockTestService.executeWithFallback(key = FIRST_KEY) { throw RedisException("작업 실패") }
+        }
+
+        assertTrue(lockFallbackRecorder.executedKeyValues.isEmpty())
+    }
+
+    private fun makeLockUnavailable() {
+        redissonClient.getBucket<String>(FIRST_LOCK_NAME).set("unavailable")
     }
 }

@@ -434,6 +434,33 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
         assertEquals(INQUIRY_REGISTER_LIMIT_EXCEEDED, exception.codeAndMessage)
     }
 
+    @Test
+    @DisplayName(value = "횟수 제한과 락에서 Redis 오류가 발생해도 한도와 관계없이 문의를 등록한다.")
+    fun redisFailureInquiryRegisterTest() {
+        insertUserSocialAccount(
+            userSeq = USER_SEQ,
+            nickname = "지민"
+        )
+        listOf("request-quota:inquiry-register:$USER_SEQ", "lock:user:$USER_SEQ").forEach {
+            stringRedisTemplate.opsForValue().set(it, "unavailable")
+        }
+        val user = createThanksLetterUser(userSeq = USER_SEQ)
+        val command = createRegisterCommand(fileIds = emptyList())
+
+        repeat(INQUIRY_LIMIT_PER_MINUTE + 1) {
+            inquiryFacade.registerInquiry(
+                tlUser = user,
+                command = command
+            )
+        }
+
+        val inquiries = inquiryQueryService.findInquirySummariesByCursor(
+            tlUser = user,
+            cursor = FIRST_PAGE
+        )
+        assertEquals(INQUIRY_LIMIT_PER_MINUTE + 1, inquiries.size)
+    }
+
     private fun issueAndPutUploads(
         userSeq: Long,
         count: Int
