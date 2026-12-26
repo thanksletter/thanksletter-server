@@ -19,6 +19,7 @@ import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.persistence.NoteSummaryQueryRepository
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
 import com.thanksletter.app.core.notification.application.dto.command.NotificationCreateCommand
+import com.thanksletter.app.core.user.application.service.UserRowLockFallback
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
 import com.thanksletter.domain.note.NoteDraftPolicy
@@ -63,7 +64,8 @@ class NoteCommandService(
     @DistributedLock(
         name = "user",
         keys = ["userSeq"],
-        waitTime = 3
+        waitTime = 3,
+        fallback = UserRowLockFallback::class
     )
     override fun sendNote(
         tlUser: ThanksLetterUser,

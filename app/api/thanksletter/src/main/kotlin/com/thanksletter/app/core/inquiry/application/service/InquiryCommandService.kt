@@ -4,6 +4,7 @@ import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
 import com.thanksletter.app.core.inquiry.application.InquiryCommandUseCase
 import com.thanksletter.app.core.inquiry.application.dto.command.InquiryRegisterCommand
+import com.thanksletter.app.core.user.application.service.UserRowLockFallback
 import com.thanksletter.domain.image.ImageType.INQUIRY
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import com.thanksletter.modules.lock.DistributedLock
@@ -22,7 +23,8 @@ class InquiryCommandService(
     @DistributedLock(
         name = "user",
         keys = ["userSeq"],
-        waitTime = 3
+        waitTime = 3,
+        fallback = UserRowLockFallback::class
     )
     override fun registerInquiry(
         tlUser: ThanksLetterUser,

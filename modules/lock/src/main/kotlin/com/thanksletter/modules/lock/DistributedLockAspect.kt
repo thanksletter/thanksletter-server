@@ -8,6 +8,8 @@ import org.aspectj.lang.annotation.Aspect
 import org.aspectj.lang.reflect.MethodSignature
 import org.redisson.api.RLock
 import org.redisson.api.RedissonClient
+import org.redisson.client.RedisException
+import org.springframework.beans.factory.BeanFactory
 import org.springframework.core.DefaultParameterNameDiscoverer
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
@@ -17,7 +19,8 @@ import org.springframework.stereotype.Component
 @Component
 @Order(value = Ordered.HIGHEST_PRECEDENCE)
 class DistributedLockAspect(
-    private val redissonClient: RedissonClient
+    private val redissonClient: RedissonClient,
+    private val beanFactory: BeanFactory
 ) {
 
     companion object {
@@ -38,20 +41,63 @@ class DistributedLockAspect(
             return joinPoint.proceed()
         }
         val lock = redissonClient.getLock(lockKey)
+        var releaseRequired = true
         try {
-            acquire(
+            releaseRequired = acquireOrUseFallback(
                 lock = lock,
                 distributedLock = distributedLock
             )
             heldLockKeys.add(element = lockKey)
-            return joinPoint.proceed()
+            if (releaseRequired) {
+                return joinPoint.proceed()
+            }
+            return executeFallback(
+                joinPoint = joinPoint,
+                distributedLock = distributedLock
+            )
         } finally {
             heldLockKeys.remove(element = lockKey)
             if (heldLockKeys.isEmpty()) {
                 HELD_LOCK_KEYS.remove()
             }
-            release(lock = lock)
+            if (releaseRequired) {
+                release(lock = lock)
+            }
         }
+    }
+
+    private fun acquireOrUseFallback(
+        lock: RLock,
+        distributedLock: DistributedLock
+    ): Boolean {
+        try {
+            acquire(
+                lock = lock,
+                distributedLock = distributedLock
+            )
+            return true
+        } catch (ex: RedisException) {
+            if (distributedLock.fallback == LockFallback::class) {
+                throw ex
+            }
+            log.warn(
+                "중복 요청 방지 상태를 확인하지 못했습니다. 원인: {}",
+                summarize(exception = ex)
+            )
+            return false
+        }
+    }
+
+    private fun executeFallback(
+        joinPoint: ProceedingJoinPoint,
+        distributedLock: DistributedLock
+    ): Any? {
+        val keyValues = LockKeyGenerator.findKeyValues(
+            distributedLock = distributedLock,
+            arguments = findArguments(joinPoint = joinPoint)
+        )
+        val lockFallback = beanFactory.getBean(distributedLock.fallback.java)
+        return lockFallback.execute(keyValues = keyValues) { joinPoint.proceed() }
     }
 
     private fun findArguments(joinPoint: ProceedingJoinPoint): Map<String, Any?> {

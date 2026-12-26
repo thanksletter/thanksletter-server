@@ -1,15 +1,15 @@
 package com.thanksletter.app.core.note.application.service
 
+import com.thanksletter.app.common.quota.RequestQuotaChecker
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_SEND_LIMIT_EXCEEDED
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.domain.note.NoteSendPolicy.SEND_LIMIT
 import com.thanksletter.domain.note.NoteSendPolicy.SEND_LIMIT_PERIOD
-import com.thanksletter.storage.memory.core.quota.RequestQuotaRepository
 import org.springframework.stereotype.Component
 
 @Component
 class NoteSendLimiter(
-    private val requestQuotaRepository: RequestQuotaRepository
+    private val requestQuotaChecker: RequestQuotaChecker
 ) {
 
     companion object {
@@ -17,7 +17,7 @@ class NoteSendLimiter(
     }
 
     fun checkAndConsume(userSeq: Long) {
-        val allowed = requestQuotaRepository.tryConsume(
+        val allowed = requestQuotaChecker.consumeOrAllowOnFailure(
             name = QUOTA_NAME,
             userSeq = userSeq,
             limit = SEND_LIMIT,
