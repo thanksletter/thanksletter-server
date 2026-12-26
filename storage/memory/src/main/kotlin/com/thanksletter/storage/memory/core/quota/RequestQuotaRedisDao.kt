@@ -1,4 +1,4 @@
-package com.thanksletter.storage.memory.core.image
+package com.thanksletter.storage.memory.core.quota
 
 import java.time.Duration
 import org.springframework.data.redis.core.StringRedisTemplate
@@ -6,9 +6,9 @@ import org.springframework.data.redis.core.script.DefaultRedisScript
 import org.springframework.stereotype.Repository
 
 @Repository
-internal class ImageUploadQuotaRedisDao(
+internal class RequestQuotaRedisDao(
     private val stringRedisTemplate: StringRedisTemplate
-) : ImageUploadQuotaRepository {
+) : RequestQuotaRepository {
 
     companion object {
         private val CONSUME_SCRIPT = DefaultRedisScript(
@@ -28,6 +28,7 @@ internal class ImageUploadQuotaRedisDao(
     }
 
     override fun tryConsume(
+        name: String,
         userSeq: Long,
         count: Int,
         limit: Int,
@@ -35,7 +36,7 @@ internal class ImageUploadQuotaRedisDao(
     ): Boolean {
         return stringRedisTemplate.execute(
             CONSUME_SCRIPT,
-            listOf("image-upload:quota:$userSeq"),
+            listOf("$name:quota:$userSeq"),
             count.toString(),
             limit.toString(),
             period.toMillis().toString()

@@ -1,6 +1,7 @@
 package com.thanksletter.app.core.inquiry.exception
 
 import com.thanksletter.app.core.inquiry.exception.InquiryCodeAndMessage.INQUIRY_NOT_FOUND
+import com.thanksletter.app.core.inquiry.exception.InquiryCodeAndMessage.INQUIRY_REGISTER_LIMIT_EXCEEDED
 import com.thanksletter.modules.api.exception.BusinessException
 
 sealed class InquiryTypeException(
@@ -29,6 +30,10 @@ sealed class InquiryTypeException(
         ): InquiryTypeException {
             return when (codeAndMessage) {
                 INQUIRY_NOT_FOUND -> InquiryNotFoundException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                INQUIRY_REGISTER_LIMIT_EXCEEDED -> InquiryRegisterLimitExceededException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

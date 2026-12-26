@@ -1,9 +1,10 @@
-package com.thanksletter.storage.memory.core.image
+package com.thanksletter.storage.memory.core.quota
 
 import java.time.Duration
 
-interface ImageUploadQuotaRepository {
+interface RequestQuotaRepository {
     fun tryConsume(
+        name: String,
         userSeq: Long,
         count: Int,
         limit: Int,
