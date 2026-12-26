@@ -5,6 +5,7 @@ import com.thanksletter.admin.core.user.exception.UserCodeAndMessage
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
 import com.thanksletter.admin.core.user.exception.UserTypeException
+import com.thanksletter.admin.log
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.auth.social.SocialAccount
@@ -70,6 +71,11 @@ class KakaoOAuthManager(
         try {
             return request()
         } catch (ex: KakaoOAuthException) {
+            log.warn(
+                "카카오 요청에 실패했습니다. 상태 코드: {}, 원인: {}",
+                ex.statusCode,
+                ex.message
+            )
             throw UserTypeException.of(
                 codeAndMessage = toUserCodeAndMessage(exception = ex),
                 detailMessage = ex.message,
