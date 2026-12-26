@@ -53,10 +53,10 @@ enum class MaskingField(
     );
 
     companion object {
-        private val fieldsByName = entries.associateBy { it.fieldName }
+        private val fieldsByName = entries.associateBy { it.fieldName.lowercase() }
 
         fun findByFieldName(fieldName: String): MaskingField? {
-            return fieldsByName[fieldName]
+            return fieldsByName[fieldName.lowercase()]
         }
     }
 }

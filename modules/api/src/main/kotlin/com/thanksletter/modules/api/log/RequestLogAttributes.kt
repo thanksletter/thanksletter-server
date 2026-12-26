@@ -34,6 +34,10 @@ object RequestLogAttributes {
         name: String,
         value: Any
     ) {
-        RequestContextHolder.getRequestAttributes()?.setAttribute(name, value, SCOPE_REQUEST)
+        RequestContextHolder.getRequestAttributes()?.setAttribute(
+            name,
+            value,
+            SCOPE_REQUEST
+        )
     }
 }
