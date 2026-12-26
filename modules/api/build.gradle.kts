@@ -4,7 +4,10 @@ dependencies {
     api(project(":support"))
 
     api("org.springframework:spring-webmvc")
+    api("org.springframework.retry:spring-retry")
     api("org.slf4j:slf4j-api")
+
+    implementation("org.springframework.boot:spring-boot-starter-aop")
 
     compileOnly("com.fasterxml.jackson.core:jackson-databind")
     compileOnly("jakarta.servlet:jakarta.servlet-api")

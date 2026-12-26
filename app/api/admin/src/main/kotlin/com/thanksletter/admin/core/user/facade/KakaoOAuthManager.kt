@@ -7,10 +7,11 @@ import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGI
 import com.thanksletter.admin.core.user.exception.UserTypeException
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
-import com.thanksletter.modules.api.retry.RetryExecutor.executeWithRetry
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.social.SocialProfile
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
+import org.springframework.retry.annotation.Backoff
+import org.springframework.retry.annotation.Retryable
 import org.springframework.stereotype.Component
 
 @Component
@@ -18,25 +19,34 @@ class KakaoOAuthManager(
     private val kakaoOAuthClient: KakaoOAuthClient
 ) {
 
+    companion object {
+        private const val MAX_ATTEMPTS = 2
+        private const val MIN_DELAY_MILLIS = 100L
+        private const val MAX_DELAY_MILLIS = 300L
+    }
+
     fun createAuthorizationUrl(state: String): String {
         return kakaoOAuthClient.createAuthorizationUrl(state = state)
     }
 
-    fun findSocialUserByCode(code: String): SocialUserDto {
-        val kakaoUser = try {
-            val accessToken = executeWithRetry(isRetryable = { it is KakaoOAuthException && it.isConnectionFailed() }) {
-                kakaoOAuthClient.findAccessTokenByCode(code = code)
-            }
-            executeWithRetry(isRetryable = { it is KakaoOAuthException && it.isTemporaryFailure() }) {
-                kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken)
-            }
-        } catch (ex: KakaoOAuthException) {
-            throw UserTypeException.of(
-                codeAndMessage = toUserCodeAndMessage(exception = ex),
-                detailMessage = ex.message,
-                cause = ex
-            )
-        }
+    @Retryable(
+        retryFor = [UserTypeException::class],
+        exceptionExpression = "cause.isConnectionFailed()",
+        maxAttempts = MAX_ATTEMPTS,
+        backoff = Backoff(delay = MIN_DELAY_MILLIS, maxDelay = MAX_DELAY_MILLIS)
+    )
+    fun findAccessTokenByCode(code: String): String {
+        return requestKakao { kakaoOAuthClient.findAccessTokenByCode(code = code) }
+    }
+
+    @Retryable(
+        retryFor = [UserTypeException::class],
+        exceptionExpression = "cause.isTemporaryFailure()",
+        maxAttempts = MAX_ATTEMPTS,
+        backoff = Backoff(delay = MIN_DELAY_MILLIS, maxDelay = MAX_DELAY_MILLIS)
+    )
+    fun findSocialUserByAccessToken(accessToken: String): SocialUserDto {
+        val kakaoUser = requestKakao { kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken) }
         val socialAccount = SocialAccount(
             provider = KAKAO,
             subject = kakaoUser.id
@@ -54,6 +64,18 @@ class KakaoOAuthManager(
             socialAccount = socialAccount,
             socialProfile = socialProfile
         )
+    }
+
+    private fun <T> requestKakao(request: () -> T): T {
+        try {
+            return request()
+        } catch (ex: KakaoOAuthException) {
+            throw UserTypeException.of(
+                codeAndMessage = toUserCodeAndMessage(exception = ex),
+                detailMessage = ex.message,
+                cause = ex
+            )
+        }
     }
 
     private fun toUserCodeAndMessage(exception: KakaoOAuthException): UserCodeAndMessage {
