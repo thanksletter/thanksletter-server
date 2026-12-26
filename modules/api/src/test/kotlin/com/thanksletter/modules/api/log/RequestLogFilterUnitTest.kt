@@ -6,6 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.fasterxml.jackson.databind.util.RawValue
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
+import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.INTERNAL_SERVER_ERROR
 import com.thanksletter.modules.api.log
 import com.thanksletter.modules.api.log.RequestLogAttributes.CODE_AND_MESSAGE_ATTRIBUTE
@@ -175,6 +176,19 @@ class RequestLogFilterUnitTest : DescribeSpec(body = {
                 findGroup(field = ERROR) shouldBe mapOf(
                     ERROR_CODE.fieldName to UPGRADE_REQUIRED.name,
                     ERROR_MESSAGE.fieldName to UPGRADE_REQUIRED.reasonPhrase
+                )
+            }
+        }
+
+        context(name = "오류 정보 없이 403 상태로 응답하면") {
+            it(name = "공통 오류 문구를 기록한다.") {
+                response.status = FORBIDDEN.code
+
+                filter.doFilter(request, response) { _, _ -> }
+
+                findGroup(field = ERROR) shouldBe mapOf(
+                    ERROR_CODE.fieldName to FORBIDDEN.name,
+                    ERROR_MESSAGE.fieldName to FORBIDDEN.message
                 )
             }
         }
