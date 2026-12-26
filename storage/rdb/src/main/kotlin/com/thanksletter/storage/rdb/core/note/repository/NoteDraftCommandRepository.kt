@@ -12,11 +12,6 @@ interface NoteDraftCommandRepository {
         savedAt: LocalDateTime
     )
 
-    fun deleteByUserSeqAndDraftId(
-        userSeq: Long,
-        draftId: String
-    ): Long
-
     fun deleteBySeqs(noteDraftSeqs: List<Long>): Long
 
     fun deleteBySeqsAndSavedBefore(
