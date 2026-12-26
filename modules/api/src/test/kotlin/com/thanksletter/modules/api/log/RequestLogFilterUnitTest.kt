@@ -244,7 +244,24 @@ class RequestLogFilterUnitTest : DescribeSpec(body = {
             }
         }
 
-        listOf("/s/Ab12Cd34", "https://user:secret@web.example/s/Ab12Cd34").forEach { referer ->
+        listOf("HTTPS://WEB.EXAMPLE:8443", "http://[2001:db8::1]:8080").forEach { origin ->
+            context(name = "이전 페이지의 사이트 주소에 포트가 존재하면 - $origin") {
+                it(name = "포트를 포함한 사이트 주소를 기록한다.") {
+                    request.addHeader(HttpHeaders.REFERER, "$origin/s/Ab12Cd34")
+
+                    filter.doFilter(request, response) { _, _ -> }
+
+                    findGroup(field = CLIENT)[CLIENT_REFERER.fieldName] shouldBe origin
+                }
+            }
+        }
+
+        listOf(
+            "/s/Ab12Cd34",
+            "https://user:secret@web.example/s/Ab12Cd34",
+            "https://web.example:secret/s/Ab12Cd34",
+            "https://[secret]/s/Ab12Cd34"
+        ).forEach { referer ->
             context(name = "이전 페이지 주소 형식이 올바르지 않으면 - $referer") {
                 it(name = "이전 페이지 주소를 기록하지 않는다.") {
                     request.addHeader(HttpHeaders.REFERER, referer)
