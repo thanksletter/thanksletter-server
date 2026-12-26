@@ -49,7 +49,7 @@ object RequestLogWriter {
     private const val MASK = "***"
     private const val API_PATH_PREFIX = "/api/"
     private val BODY_PARAMETER_CONTENT_TYPES = listOf(APPLICATION_FORM_URLENCODED_VALUE, "multipart/")
-    private val ORIGIN_PATTERN = Regex(pattern = "^https?://[A-Za-z0-9.:\\[\\]_-]+(?=[/?#]|$)")
+    private val ORIGIN_PATTERN = Regex(pattern = "(?i)^https?://([a-z0-9._-]+|\\[[0-9a-f:.]+])(:[0-9]{1,5})?(?=[/?#]|$)")
     private val EMPTY_PATH_SEGMENT = Regex(pattern = "^$")
     private val PLAIN_PATH_SEGMENT = Regex(pattern = "^([a-z._-]*|[0-9]+)$")
 
