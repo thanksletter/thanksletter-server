@@ -18,7 +18,7 @@ internal object LockKeyGenerator {
         return "lock:${distributedLock.name}:$lockKey"
     }
 
-    private fun findKeyValues(
+    fun findKeyValues(
         distributedLock: DistributedLock,
         arguments: Map<String, Any?>
     ): List<Any> {

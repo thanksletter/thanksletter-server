@@ -1,15 +1,15 @@
 package com.thanksletter.app.core.inquiry.application.service
 
+import com.thanksletter.app.common.quota.RequestQuotaChecker
 import com.thanksletter.app.core.inquiry.exception.InquiryCodeAndMessage.INQUIRY_REGISTER_LIMIT_EXCEEDED
 import com.thanksletter.app.core.inquiry.exception.InquiryTypeException
 import com.thanksletter.domain.inquiry.InquiryRegisterPolicy.REGISTER_LIMIT
 import com.thanksletter.domain.inquiry.InquiryRegisterPolicy.REGISTER_LIMIT_PERIOD
-import com.thanksletter.storage.memory.core.quota.RequestQuotaRepository
 import org.springframework.stereotype.Component
 
 @Component
 class InquiryRegisterLimiter(
-    private val requestQuotaRepository: RequestQuotaRepository
+    private val requestQuotaChecker: RequestQuotaChecker
 ) {
 
     companion object {
@@ -17,7 +17,7 @@ class InquiryRegisterLimiter(
     }
 
     fun checkAndConsume(userSeq: Long) {
-        val allowed = requestQuotaRepository.tryConsume(
+        val allowed = requestQuotaChecker.consumeOrAllowOnFailure(
             name = QUOTA_NAME,
             userSeq = userSeq,
             limit = REGISTER_LIMIT,

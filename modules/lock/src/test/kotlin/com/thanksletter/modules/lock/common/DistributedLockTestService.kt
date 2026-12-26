@@ -55,4 +55,16 @@ class DistributedLockTestService {
     ): T {
         return task()
     }
+
+    @DistributedLock(
+        name = "test",
+        keys = ["key"],
+        fallback = LockFallbackRecorder::class
+    )
+    fun <T> executeWithFallback(
+        key: String,
+        task: () -> T
+    ): T {
+        return task()
+    }
 }

@@ -6,4 +6,6 @@ interface UserCommandRepository {
     fun save(user: UserJpaEntity): UserJpaEntity
 
     fun delete(user: UserJpaEntity)
+
+    fun lockWithoutWaitByUserSeq(userSeq: Long)
 }

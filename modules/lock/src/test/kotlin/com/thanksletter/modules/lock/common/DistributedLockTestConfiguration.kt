@@ -17,7 +17,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement
 @Import(
     value = [
         DistributedLockAspect::class,
-        DistributedLockTestService::class
+        DistributedLockTestService::class,
+        LockFallbackRecorder::class
     ]
 )
 class DistributedLockTestConfiguration {
