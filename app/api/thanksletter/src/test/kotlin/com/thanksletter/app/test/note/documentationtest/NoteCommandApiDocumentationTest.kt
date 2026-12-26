@@ -10,6 +10,7 @@ import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_LIMIT_EXCEEDED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_SEND_LIMIT_EXCEEDED
 import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
@@ -166,6 +167,25 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
                 .content(objectMapper.writeValueAsString(SEND_REQUEST))
         )
             .andExpect(status().isConflict)
+            .andDo(createNoteSendHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "쪽지 발송 한도를 초과하면 429를 응답받는다.")
+    fun noteSendLimitDocumentationTest() {
+        every {
+            noteFacade.sendNote(
+                tlUser = any(),
+                command = any()
+            )
+        } throws NoteTypeException.from(codeAndMessage = NOTE_SEND_LIMIT_EXCEEDED)
+
+        mockMvc.perform(
+            post(SEND_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(SEND_REQUEST))
+        )
+            .andExpect(status().isTooManyRequests)
             .andDo(createNoteSendHandler(identifier = IDENTIFIER))
     }
 

@@ -1,5 +1,6 @@
 package com.thanksletter.app.test.inquiry.integrationtest
 
+import com.thanksletter.app.common.ConcurrencyExecutor
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
@@ -11,6 +12,7 @@ import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUpl
 import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUploadDto
 import com.thanksletter.app.core.inquiry.application.dto.command.InquiryRegisterCommand
 import com.thanksletter.app.core.inquiry.exception.InquiryCodeAndMessage.INQUIRY_NOT_FOUND
+import com.thanksletter.app.core.inquiry.exception.InquiryCodeAndMessage.INQUIRY_REGISTER_LIMIT_EXCEEDED
 import com.thanksletter.app.core.inquiry.exception.InquiryTypeException
 import com.thanksletter.app.core.inquiry.facade.InquiryFacade
 import com.thanksletter.domain.image.ImageType.INQUIRY
@@ -37,6 +39,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.transaction.support.TransactionTemplate
 
 @DisplayName(value = "[IntegrationTest] 문의 사진 업로드, 등록, 상세 조회 통합 테스트")
@@ -45,6 +48,8 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
     companion object {
         private const val USER_SEQ = 1L
         private const val OTHER_USER_SEQ = 2L
+        private const val INQUIRY_LIMIT_PER_MINUTE = 3
+        private const val LIMIT_PERIOD_SECONDS = 60L
         private const val UNKNOWN_FILE_ID = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
         private const val CONTENT_TYPE = "image/png"
         private const val TITLE = "사진이 올라가지 않아요"
@@ -76,6 +81,9 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    private lateinit var stringRedisTemplate: StringRedisTemplate
 
     @Test
     @DisplayName(value = "사진 두 장의 업로드 주소를 발급하면 발급 기록을 저장하고 문의 사진 경로와 5분 뒤 만료 시각을 응답한다.")
@@ -343,6 +351,51 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
         }
 
         assertEquals(INQUIRY_NOT_FOUND, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "문의 등록 한도에 1건이 남은 상태에서 두 건을 동시에 등록하면 한 건만 저장하고 다른 사용자는 등록할 수 있다.")
+    fun concurrentInquiryRegisterLimitTest() {
+        val user = createThanksLetterUser(userSeq = USER_SEQ)
+        val otherUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ)
+        val command = createRegisterCommand(fileIds = emptyList())
+        repeat(INQUIRY_LIMIT_PER_MINUTE - 1) {
+            inquiryFacade.registerInquiry(
+                tlUser = user,
+                command = command
+            )
+        }
+        val tasks = List(2) {
+            {
+                inquiryFacade.registerInquiry(
+                    tlUser = user,
+                    command = command
+                )
+            }
+        }
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+        inquiryFacade.registerInquiry(
+            tlUser = otherUser,
+            command = command
+        )
+
+        val failure = results.single { it.isFailure }.exceptionOrNull()
+        val remainingSeconds = stringRedisTemplate.getExpire("inquiry-register:quota:$USER_SEQ")
+        val inquiries = inquiryQueryService.findInquirySummariesByCursor(
+            tlUser = user,
+            cursor = FIRST_PAGE
+        )
+        val otherUserInquiries = inquiryQueryService.findInquirySummariesByCursor(
+            tlUser = otherUser,
+            cursor = FIRST_PAGE
+        )
+        assertAll(
+            { assertEquals(INQUIRY_REGISTER_LIMIT_EXCEEDED, (failure as InquiryTypeException).codeAndMessage) },
+            { assertEquals(INQUIRY_LIMIT_PER_MINUTE, inquiries.size) },
+            { assertEquals(1, otherUserInquiries.size) },
+            { assertTrue(remainingSeconds in 1..LIMIT_PERIOD_SECONDS) }
+        )
     }
 
     private fun issueAndPutUploads(

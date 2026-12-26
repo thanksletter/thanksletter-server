@@ -15,7 +15,7 @@ object NoteCommandSnippet {
 
     private const val TAG = "쪽지"
     private const val SEND_SUMMARY = "쪽지 발송 API"
-    private const val SEND_DESCRIPTION = "친구에게 쪽지를 보냅니다. 친구가 아니면 보낼 수 없고, 차단하면 친구 관계가 삭제되어 보낼 수 없습니다. 사진은 업로드 주소로 업로드를 마친 fileId 를 최대 3개까지 보낸 순서대로 첨부합니다."
+    private const val SEND_DESCRIPTION = "친구에게 쪽지를 보냅니다. 친구가 아니면 보낼 수 없고, 차단하면 친구 관계가 삭제되어 보낼 수 없습니다. 사진은 업로드 주소로 업로드를 마친 fileId 를 최대 3개까지 보낸 순서대로 첨부합니다. 사용자별 첫 요청부터 1분 동안 최대 10건까지 요청할 수 있으며 초과 시 429를 반환합니다. 형식이 올바른 요청은 처리에 실패해도 건수에 포함합니다."
     private const val READ_SUMMARY = "받은 쪽지 읽음 처리 API"
     private const val UNREAD_SUMMARY = "받은 쪽지 안 읽음 처리 API"
     private const val UNREAD_DESCRIPTION = "받은 쪽지를 읽지 않은 상태로 되돌립니다. 이미 읽지 않은 쪽지는 그대로 둡니다. 받은 사람이 아니거나 내가 차단한 사람이 보낸 쪽지이면 쪽지를 찾을 수 없다고 응답합니다."

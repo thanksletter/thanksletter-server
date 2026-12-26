@@ -16,6 +16,8 @@ import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveComma
 import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadCommand
 import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
 import com.thanksletter.app.core.note.application.dto.command.NoteSendCommand
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_SEND_LIMIT_EXCEEDED
+import com.thanksletter.app.core.note.exception.NoteTypeException
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
@@ -43,6 +45,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.transaction.support.TransactionTemplate
 
 @DisplayName(value = "[IntegrationTest] 쪽지 사진 업로드, 첨부, 열람 통합 테스트")
@@ -52,6 +55,8 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         private const val SENDER_USER_SEQ = 1L
         private const val RECIPIENT_USER_SEQ = 2L
         private const val OTHER_USER_SEQ = 3L
+        private const val NOTE_LIMIT_PER_MINUTE = 10
+        private const val LIMIT_PERIOD_SECONDS = 60L
         private const val DRAFT_ID = "615d7027-7dc2-49b7-a952-9e341fb39337"
         private const val CONTENT_TYPE = "image/png"
         private const val OK_STATUS_CODE = 200
@@ -80,6 +85,9 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    private lateinit var stringRedisTemplate: StringRedisTemplate
 
     @Autowired
     private lateinit var friendRequestCommandService: FriendRequestCommandUseCase
@@ -578,6 +586,56 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         assertEquals(fileIds.toSet(), sendUploads.map { it.fileId }.toSet())
         assertEquals(IMAGE_NOT_UPLOADED, failure.codeAndMessage)
         assertEquals(listOf(saved.fileId), images.map { it.fileId })
+    }
+
+    @Test
+    @DisplayName(value = "쪽지 발송 한도에 1건이 남은 상태에서 두 건을 동시에 발송하면 한 건만 저장하고 다른 사용자는 발송할 수 있다.")
+    fun concurrentNoteSendLimitTest() {
+        val sender = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val recipient = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ)
+        val command = createSendCommand(fileIds = emptyList())
+        val replyCommand = command.copy(recipientUserSeq = SENDER_USER_SEQ)
+        val cursor = Cursor(
+            index = null,
+            limit = 20
+        )
+        repeat(NOTE_LIMIT_PER_MINUTE - 1) {
+            noteFacade.sendNote(
+                tlUser = sender,
+                command = command
+            )
+        }
+        val tasks = List(2) {
+            {
+                noteFacade.sendNote(
+                    tlUser = sender,
+                    command = command
+                )
+            }
+        }
+
+        val results = ConcurrencyExecutor.run(tasks = tasks)
+        noteFacade.sendNote(
+            tlUser = recipient,
+            command = replyCommand
+        )
+
+        val failure = results.single { it.isFailure }.exceptionOrNull()
+        val remainingSeconds = stringRedisTemplate.getExpire("note-send:quota:$SENDER_USER_SEQ")
+        val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = sender,
+            cursor = cursor
+        )
+        val replies = noteQueryService.findSentNoteSummariesByCursor(
+            tlUser = recipient,
+            cursor = cursor
+        )
+        assertAll(
+            { assertEquals(NOTE_SEND_LIMIT_EXCEEDED, (failure as NoteTypeException).codeAndMessage) },
+            { assertEquals(NOTE_LIMIT_PER_MINUTE, sentNotes.size) },
+            { assertEquals(1, replies.size) },
+            { assertTrue(remainingSeconds in 1..LIMIT_PERIOD_SECONDS) }
+        )
     }
 
     private fun issueAndPutUploads(
