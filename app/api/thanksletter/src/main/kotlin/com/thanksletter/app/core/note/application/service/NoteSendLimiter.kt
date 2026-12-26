@@ -20,7 +20,6 @@ class NoteSendLimiter(
         val allowed = requestQuotaRepository.tryConsume(
             name = QUOTA_NAME,
             userSeq = userSeq,
-            count = 1,
             limit = SEND_LIMIT,
             period = SEND_LIMIT_PERIOD
         )

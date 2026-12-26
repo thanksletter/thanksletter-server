@@ -20,7 +20,6 @@ class InquiryRegisterLimiter(
         val allowed = requestQuotaRepository.tryConsume(
             name = QUOTA_NAME,
             userSeq = userSeq,
-            count = 1,
             limit = REGISTER_LIMIT,
             period = REGISTER_LIMIT_PERIOD
         )

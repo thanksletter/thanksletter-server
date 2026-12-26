@@ -6,7 +6,6 @@ interface RequestQuotaRepository {
     fun tryConsume(
         name: String,
         userSeq: Long,
-        count: Int,
         limit: Int,
         period: Duration
     ): Boolean
