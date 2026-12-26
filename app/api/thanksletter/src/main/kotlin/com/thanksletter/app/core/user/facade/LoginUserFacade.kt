@@ -6,6 +6,7 @@ import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.FORBIDDEN
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.api.log.RequestLogAttributes.recordUserSeq
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.stereotype.Component
 
@@ -19,6 +20,7 @@ class LoginUserFacade(
     fun findTermsAgreedUserByAccessToken(accessToken: String?): ThanksLetterUser {
         val loginSession = tokenQueryService.findLoginSessionByAccessToken(accessToken = accessToken)
         val tlUser = loginSession.tlUser
+        recordUserSeq(userSeq = tlUser.userSeq)
         if (loginSession.isCurrentTermsAgreed()) {
             return tlUser
         }
