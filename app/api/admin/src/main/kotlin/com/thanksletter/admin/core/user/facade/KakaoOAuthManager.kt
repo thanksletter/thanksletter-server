@@ -7,6 +7,7 @@ import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGI
 import com.thanksletter.admin.core.user.exception.UserTypeException
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
+import com.thanksletter.modules.api.retry.RetryExecutor.executeWithRetry
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.social.SocialProfile
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
@@ -23,8 +24,12 @@ class KakaoOAuthManager(
 
     fun findSocialUserByCode(code: String): SocialUserDto {
         val kakaoUser = try {
-            val accessToken = kakaoOAuthClient.findAccessTokenByCode(code = code)
-            kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken)
+            val accessToken = executeWithRetry(isRetryable = { it is KakaoOAuthException && it.isConnectionFailed() }) {
+                kakaoOAuthClient.findAccessTokenByCode(code = code)
+            }
+            executeWithRetry(isRetryable = { it is KakaoOAuthException && it.isTemporaryFailure() }) {
+                kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken)
+            }
         } catch (ex: KakaoOAuthException) {
             throw UserTypeException.of(
                 codeAndMessage = toUserCodeAndMessage(exception = ex),
