@@ -37,6 +37,7 @@ import io.kotest.matchers.string.shouldNotContain
 import jakarta.servlet.FilterChain
 import org.slf4j.MDC
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus.UPGRADE_REQUIRED
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE
@@ -129,9 +130,10 @@ class RequestLogFilterUnitTest : DescribeSpec(body = {
 
         context(name = "요청 값이 올바르지 않으면") {
             it(name = "오류 코드와 응답 문구를 경고로 기록한다.") {
+                val exception = IllegalArgumentException("secret-token")
                 response.status = BAD_REQUEST.code
                 request.setAttribute(CODE_AND_MESSAGE_ATTRIBUTE, BAD_REQUEST)
-                request.setAttribute(EXCEPTION_ATTRIBUTE, IllegalArgumentException("secret-token"))
+                request.setAttribute(EXCEPTION_ATTRIBUTE, exception)
 
                 filter.doFilter(request, response) { _, _ -> }
 
@@ -147,9 +149,10 @@ class RequestLogFilterUnitTest : DescribeSpec(body = {
 
         context(name = "서버 오류 메시지에 토큰이 존재하면") {
             it(name = "토큰을 제외하고 오류로 기록한다.") {
+                val exception = IllegalStateException("Duplicate entry 'secret-token'")
                 response.status = INTERNAL_SERVER_ERROR.code
                 request.setAttribute(CODE_AND_MESSAGE_ATTRIBUTE, INTERNAL_SERVER_ERROR)
-                request.setAttribute(EXCEPTION_ATTRIBUTE, IllegalStateException("Duplicate entry 'secret-token'"))
+                request.setAttribute(EXCEPTION_ATTRIBUTE, exception)
 
                 filter.doFilter(request, response) { _, _ -> }
 
@@ -160,6 +163,19 @@ class RequestLogFilterUnitTest : DescribeSpec(body = {
                     error.containsKey(ERROR_STACK_TRACE.fieldName) shouldBe true
                     error.toString() shouldNotContain "secret-token"
                 }
+            }
+        }
+
+        context(name = "오류 정보 없이 실패 상태로 응답하면") {
+            it(name = "상태 코드에 해당하는 오류를 기록한다.") {
+                response.status = UPGRADE_REQUIRED.value()
+
+                filter.doFilter(request, response) { _, _ -> }
+
+                findGroup(field = ERROR) shouldBe mapOf(
+                    ERROR_CODE.fieldName to UPGRADE_REQUIRED.name,
+                    ERROR_MESSAGE.fieldName to UPGRADE_REQUIRED.reasonPhrase
+                )
             }
         }
 
@@ -225,6 +241,18 @@ class RequestLogFilterUnitTest : DescribeSpec(body = {
                 filter.doFilter(request, response) { _, _ -> }
 
                 findGroup(field = CLIENT)[CLIENT_REFERER.fieldName] shouldBe "https://web.example"
+            }
+        }
+
+        listOf("/s/Ab12Cd34", "https://user:secret@web.example/s/Ab12Cd34").forEach { referer ->
+            context(name = "이전 페이지 주소 형식이 올바르지 않으면 - $referer") {
+                it(name = "이전 페이지 주소를 기록하지 않는다.") {
+                    request.addHeader(HttpHeaders.REFERER, referer)
+
+                    filter.doFilter(request, response) { _, _ -> }
+
+                    findGroup(field = CLIENT).containsKey(CLIENT_REFERER.fieldName) shouldBe false
+                }
             }
         }
 

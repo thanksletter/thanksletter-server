@@ -10,6 +10,7 @@ import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUN
 import com.thanksletter.app.core.user.exception.UserTypeException
 import com.thanksletter.app.core.user.facade.KakaoOAuthManager
 import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.modules.api.log.RequestLogAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.social.SocialProfile
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
@@ -21,6 +22,9 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import java.time.Instant
+import org.springframework.mock.web.MockHttpServletRequest
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
 
 class LoginFacadeUnitTest : DescribeSpec(body = {
     val userSeq = 1L
@@ -96,6 +100,43 @@ class LoginFacadeUnitTest : DescribeSpec(body = {
                     exception.codeAndMessage shouldBe USER_NOT_FOUND
                     sessionUserSeqs shouldBe emptySet()
                 }
+            }
+        }
+
+        context(name = "사용자를 확인한 뒤 카카오 프로필을 저장하지 못하면") {
+            it(name = "요청 로그에 사용자 번호를 기록한다.") {
+                val kakaoOAuthManager = mockk<KakaoOAuthManager>()
+                val loginStateCommandService = mockk<LoginStateCommandUseCase>()
+                val userQueryService = mockk<UserQueryUseCase>()
+                val userCommandService = mockk<UserCommandUseCase>()
+                every { loginStateCommandService.deleteLoginStateByState(state = state) } returns true
+                every { kakaoOAuthManager.findSocialUserByCode(code = code) } returns socialUser
+                every { userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialAccount) } returns userSeq
+                every { userCommandService.updateSocialProfile(command = any()) } throws IllegalStateException()
+                val loginFacade = LoginFacade(
+                    kakaoOAuthManager = kakaoOAuthManager,
+                    loginStateCommandService = loginStateCommandService,
+                    userQueryService = userQueryService,
+                    userCommandService = userCommandService,
+                    tokenCommandService = mockk()
+                )
+                val command = LoginCommand(
+                    code = code,
+                    state = state,
+                    stateCookie = state,
+                    requestedAt = Instant.parse("2026-12-20T12:00:00Z")
+                )
+                val request = MockHttpServletRequest()
+                val requestAttributes = ServletRequestAttributes(request)
+                RequestContextHolder.setRequestAttributes(requestAttributes)
+
+                try {
+                    shouldThrow<IllegalStateException> { loginFacade.login(command = command) }
+                } finally {
+                    RequestContextHolder.resetRequestAttributes()
+                }
+
+                request.getAttribute(USER_SEQ_ATTRIBUTE) shouldBe userSeq
             }
         }
     }
