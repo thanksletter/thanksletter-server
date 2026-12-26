@@ -139,6 +139,12 @@ class KakaoOAuthClientUnitTest : DescribeSpec(body = {
                 Thread.sleep(2_000)
                 exchange.close()
             },
+            Triple("카카오 내부 오류(-1)를 응답받으면", 400) { exchange ->
+                respond(exchange = exchange, statusCode = 400, body = """{"code":-1}""")
+            },
+            Triple("카카오 내부 시간 초과 오류(-603)를 응답받으면", 400) { exchange ->
+                respond(exchange = exchange, statusCode = 400, body = """{"code":-603}""")
+            },
             Triple("500 오류를 응답받으면", 500) { exchange ->
                 respond(exchange = exchange, statusCode = 500, body = "{}")
             },
@@ -165,8 +171,14 @@ class KakaoOAuthClientUnitTest : DescribeSpec(body = {
 
         listOf(
             Triple("유효하지 않은 인가 코드 오류를 응답받으면", 400, """{"error_code":"KOE320"}"""),
-            Triple("인증 오류를 응답받으면", 401, "{}"),
-            Triple("요청 횟수 초과 오류를 응답받으면", 429, "{}"),
+            Triple("돌아갈 주소 불일치 오류를 응답받으면", 400, """{"error_code":"KOE303"}"""),
+            Triple("토큰 요청 횟수 초과 오류를 응답받으면", 400, """{"error_code":"KOE237"}"""),
+            Triple("요청 값 오류(-2)를 응답받으면", 400, """{"code":-2}"""),
+            Triple("권한 오류(-5)를 응답받으면", 403, """{"code":-5}"""),
+            Triple("카카오 서비스 점검 또는 내부 문제 오류(-7)를 응답받으면", 400, """{"code":-7}"""),
+            Triple("요청 횟수 초과 오류(-10)를 응답받으면", 400, """{"code":-10}"""),
+            Triple("토큰 인증 오류(-401)를 응답받으면", 401, """{"code":-401}"""),
+            Triple("카카오 서비스 점검 오류(-9798)를 응답받으면", 503, """{"code":-9798}"""),
             Triple("응답 형식이 올바르지 않으면", 200, "invalid"),
             Triple("필요한 값이 응답에 없으면", 200, "{}"),
             Triple("응답이 허용 크기를 초과하면", 200, "a".repeat(2_048))
