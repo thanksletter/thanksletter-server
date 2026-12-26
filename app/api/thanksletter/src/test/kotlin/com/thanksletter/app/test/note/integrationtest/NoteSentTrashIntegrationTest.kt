@@ -3,6 +3,7 @@ package com.thanksletter.app.test.note.integrationtest
 import com.thanksletter.app.common.DatabaseTestBase
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.NoteTrashCommandUseCase
 import com.thanksletter.app.core.note.application.dto.command.NoteGuestNoteCreateCommand
 import com.thanksletter.app.core.note.application.dto.command.NotePermanentDeleteCommand
 import com.thanksletter.app.core.note.application.dto.command.NoteRemoveCommand
@@ -38,6 +39,9 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var noteCommandService: NoteCommandUseCase
+
+    @Autowired
+    private lateinit var noteTrashCommandService: NoteTrashCommandUseCase
 
     @Autowired
     private lateinit var noteQueryService: NoteQueryUseCase
@@ -103,7 +107,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(firstSentNoteSeq),
             trashedAt = TRASHED_AT
         )
-        noteCommandService.removeSentNotes(
+        noteTrashCommandService.removeSentNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = firstSentNoteRemoveCommand
         )
@@ -111,7 +115,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(receivedNoteSeq),
             trashedAt = TRASHED_AT
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = receivedNoteRemoveCommand
         )
@@ -119,7 +123,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(secondSentNoteSeq),
             trashedAt = TRASHED_AT
         )
-        noteCommandService.removeSentNotes(
+        noteTrashCommandService.removeSentNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = secondSentNoteRemoveCommand
         )
@@ -145,7 +149,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             restoredAt = NOW
         )
-        noteCommandService.restoreTrashNotes(
+        noteTrashCommandService.restoreTrashNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = command
         )
@@ -164,7 +168,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             trashedAt = TRASHED_AT
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = noteRemoveCommand
         )
@@ -173,7 +177,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             restoredAt = NOW
         )
-        noteCommandService.restoreTrashNotes(
+        noteTrashCommandService.restoreTrashNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = command
         )
@@ -202,7 +206,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             deletedAt = NOW
         )
-        noteCommandService.deleteTrashNotes(
+        noteTrashCommandService.deleteTrashNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = command
         )
@@ -230,7 +234,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
         val trashNoteSeq = insertSentTrashNote()
         val sentNoteSeq = insertSentNote()
 
-        noteCommandService.emptyTrash(
+        noteTrashCommandService.emptyTrash(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             deletedAt = NOW
         )
@@ -251,7 +255,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(expiredNoteSeq),
             trashedAt = STORED_NOW.minusDays(30).toInstant(UTC)
         )
-        noteCommandService.removeSentNotes(
+        noteTrashCommandService.removeSentNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = expiredNoteRemoveCommand
         )
@@ -259,7 +263,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(remainingNoteSeq),
             trashedAt = STORED_NOW.minusDays(30).plusSeconds(1).toInstant(UTC)
         )
-        noteCommandService.removeSentNotes(
+        noteTrashCommandService.removeSentNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = remainingNoteRemoveCommand
         )
@@ -282,7 +286,7 @@ internal class NoteSentTrashIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             trashedAt = TRASHED_AT
         )
-        noteCommandService.removeSentNotes(
+        noteTrashCommandService.removeSentNotes(
             tlUser = createThanksLetterUser(userSeq = userSeq),
             command = command
         )

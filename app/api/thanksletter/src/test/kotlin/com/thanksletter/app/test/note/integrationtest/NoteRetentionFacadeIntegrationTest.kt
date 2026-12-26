@@ -7,7 +7,9 @@ import com.thanksletter.app.core.image.application.dto.command.ImageAttachComman
 import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
 import com.thanksletter.app.core.image.facade.ImageRetentionFacade
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteDraftCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.NoteTrashCommandUseCase
 import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.dto.command.NoteGuestNoteCreateCommand
 import com.thanksletter.app.core.note.application.dto.command.NotePermanentDeleteCommand
@@ -66,6 +68,12 @@ internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var noteCommandService: NoteCommandUseCase
+
+    @Autowired
+    private lateinit var noteDraftCommandService: NoteDraftCommandUseCase
+
+    @Autowired
+    private lateinit var noteTrashCommandService: NoteTrashCommandUseCase
 
     @Autowired
     private lateinit var noteQueryService: NoteQueryUseCase
@@ -171,7 +179,7 @@ internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
             fileIds = listOf(fileId),
             savedAt = NOW_DATE_TIME.minusDays(90).toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = firstDraftSaveCommand
         )
@@ -183,7 +191,7 @@ internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = NOW_DATE_TIME.minusDays(89).toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = secondDraftSaveCommand
         )
@@ -440,7 +448,7 @@ internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(deleted),
             deletedAt = previous.toInstant(UTC)
         )
-        noteCommandService.deleteTrashNotes(
+        noteTrashCommandService.deleteTrashNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = noteDeleteCommand
         )
@@ -482,7 +490,7 @@ internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
             fileIds = listOf(fileId),
             savedAt = NOW.minus(Duration.ofDays(91))
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = firstDraftSaveCommand
         )
@@ -493,7 +501,7 @@ internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
 
         val started = CompletableFuture<Unit>()
         val cleanup = transactionTemplate.execute {
-            noteCommandService.saveNoteDraft(
+            noteDraftCommandService.saveNoteDraft(
                 tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
                 command = secondDraftSaveCommand
             )
@@ -533,7 +541,7 @@ internal class NoteRetentionFacadeIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             trashedAt = trashedAt.toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = noteRemoveCommand
         )

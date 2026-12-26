@@ -6,6 +6,8 @@ import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_U
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_LIMIT_EXCEEDED
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteDraftCommandUseCase
+import com.thanksletter.app.core.note.application.NoteTrashCommandUseCase
 import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadDto
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_REPORTED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_LIMIT_EXCEEDED
@@ -105,6 +107,12 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
 
     @Autowired
     private lateinit var noteCommandService: NoteCommandUseCase
+
+    @Autowired
+    private lateinit var noteDraftCommandService: NoteDraftCommandUseCase
+
+    @Autowired
+    private lateinit var noteTrashCommandService: NoteTrashCommandUseCase
 
     @Autowired
     private lateinit var noteFacade: NoteFacade
@@ -277,7 +285,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "받은 쪽지를 삭제하면 204 응답을 받는다.")
     fun receivedNoteRemoveNoContentDocumentationTest() {
         justRun {
-            noteCommandService.removeReceivedNotes(
+            noteTrashCommandService.removeReceivedNotes(
                 tlUser = any(),
                 command = any()
             )
@@ -296,7 +304,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "보낸 쪽지를 삭제하면 204 응답을 받는다.")
     fun sentNoteRemoveNoContentDocumentationTest() {
         justRun {
-            noteCommandService.removeSentNotes(
+            noteTrashCommandService.removeSentNotes(
                 tlUser = any(),
                 command = any()
             )
@@ -315,7 +323,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "내가 받지 않은 쪽지를 삭제하면 404 응답을 받는다.")
     fun notReceivedNoteRemoveNotFoundDocumentationTest() {
         every {
-            noteCommandService.removeReceivedNotes(
+            noteTrashCommandService.removeReceivedNotes(
                 tlUser = any(),
                 command = any()
             )
@@ -334,7 +342,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "휴지통 쪽지를 복원하면 204 응답을 받는다.")
     fun noteRestoreNoContentDocumentationTest() {
         justRun {
-            noteCommandService.restoreTrashNotes(
+            noteTrashCommandService.restoreTrashNotes(
                 tlUser = any(),
                 command = any()
             )
@@ -353,7 +361,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "내가 받지 않은 쪽지를 복원하면 404 응답을 받는다.")
     fun notReceivedNoteRestoreNotFoundDocumentationTest() {
         every {
-            noteCommandService.restoreTrashNotes(
+            noteTrashCommandService.restoreTrashNotes(
                 tlUser = any(),
                 command = any()
             )
@@ -372,7 +380,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "휴지통 쪽지를 영구 삭제하면 204 응답을 받는다.")
     fun notePermanentDeleteNoContentDocumentationTest() {
         justRun {
-            noteCommandService.deleteTrashNotes(
+            noteTrashCommandService.deleteTrashNotes(
                 tlUser = any(),
                 command = any()
             )
@@ -391,7 +399,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "휴지통에 없는 쪽지를 영구 삭제하면 404 응답을 받는다.")
     fun notTrashedNotePermanentDeleteNotFoundDocumentationTest() {
         every {
-            noteCommandService.deleteTrashNotes(
+            noteTrashCommandService.deleteTrashNotes(
                 tlUser = any(),
                 command = any()
             )
@@ -410,7 +418,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "휴지통을 비우면 204 응답을 받는다.")
     fun emptyTrashNoContentDocumentationTest() {
         justRun {
-            noteCommandService.emptyTrash(
+            noteTrashCommandService.emptyTrash(
                 tlUser = any(),
                 deletedAt = any()
             )
@@ -425,7 +433,7 @@ internal class NoteCommandApiDocumentationTest : DocumentationTestBase() {
     @DisplayName(value = "임시 저장 쪽지를 삭제하면 204 응답을 받는다.")
     fun noteDraftDeleteNoContentDocumentationTest() {
         justRun {
-            noteCommandService.deleteNoteDraft(
+            noteDraftCommandService.deleteNoteDraft(
                 tlUser = any(),
                 draftId = any()
             )
