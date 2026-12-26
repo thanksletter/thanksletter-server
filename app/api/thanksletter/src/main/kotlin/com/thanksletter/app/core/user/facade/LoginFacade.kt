@@ -15,6 +15,7 @@ import com.thanksletter.app.core.user.application.service.LoginStateCommandServi
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.modules.api.log.RequestLogAttributes.recordUserSeq
 import com.thanksletter.modules.lock.exception.LockTypeException
 import java.time.Instant
 import java.util.UUID
@@ -68,6 +69,7 @@ class LoginFacade(
             socialUser = socialUser,
             createdAt = command.requestedAt
         )
+        recordUserSeq(userSeq = userSeq)
         val tokenIssueCommand = TokenIssueCommand(userSeq = userSeq)
         val token = tokenCommandService.issueToken(command = tokenIssueCommand)
         if (!userQueryService.existsActiveUserByUserSeq(userSeq = userSeq)) {

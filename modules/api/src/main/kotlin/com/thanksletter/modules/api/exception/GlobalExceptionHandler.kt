@@ -7,6 +7,7 @@ import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.METHOD_N
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NOT_FOUND
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.UNSUPPORTED_MEDIA_TYPE
 import com.thanksletter.modules.api.log
+import com.thanksletter.modules.api.log.RequestLogAttributes.recordError
 import com.thanksletter.modules.api.response.ErrorResponse
 import com.thanksletter.support.log.ExceptionSummary.summarize
 import org.springframework.http.HttpHeaders
@@ -91,6 +92,10 @@ class GlobalExceptionHandler {
         exception: Exception,
         headers: HttpHeaders = HttpHeaders()
     ): ResponseEntity<ErrorResponse> {
+        recordError(
+            codeAndMessage = codeAndMessage,
+            exception = exception
+        )
         logException(
             codeAndMessage = codeAndMessage,
             exception = exception
