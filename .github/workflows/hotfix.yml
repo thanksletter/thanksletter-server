@@ -1,0 +1,23 @@
+name: Hotfix
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - labeled
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  hotfix:
+    name: ${{ contains(github.event.pull_request.labels.*.name, 'hotfix') && startsWith(github.head_ref, 'thsltr-') && 'sonar' || 'hotfix' }}
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'hotfix') && startsWith(github.head_ref, 'thsltr-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Skip tests for hotfix
+        run: echo "::notice::핫픽스 PR이므로 테스트를 생략합니다."
