@@ -1,0 +1,171 @@
+package com.thanksletter.app.test.user.unittest
+
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
+import com.thanksletter.app.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
+import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.core.user.facade.KakaoOAuthManager
+import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
+import com.thanksletter.external.oauth.kakao.dto.query.KakaoUserDto
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import java.net.ConnectException
+import java.net.http.HttpTimeoutException
+import org.springframework.web.client.ResourceAccessException
+
+class KakaoOAuthManagerUnitTest : DescribeSpec(body = {
+    val code = "login-code"
+    val accessToken = "access-token"
+    val kakaoUser = KakaoUserDto(
+        id = "1001",
+        nickname = null,
+        profileImageUrl = null,
+        email = null,
+        gender = null,
+        ageRange = null,
+        birthday = null,
+        birthdayType = null
+    )
+    val connectionFailure = KakaoOAuthException(
+        message = "connection failure",
+        statusCode = null,
+        errorCode = null,
+        cause = ResourceAccessException("connection failure", ConnectException())
+    )
+    val responseTimeout = KakaoOAuthException(
+        message = "response timeout",
+        statusCode = null,
+        errorCode = null,
+        cause = ResourceAccessException("response timeout", HttpTimeoutException("response timeout"))
+    )
+    val serverError = KakaoOAuthException(
+        message = "server error",
+        statusCode = 503,
+        errorCode = null,
+        cause = null
+    )
+    val invalidCode = KakaoOAuthException(
+        message = "invalid code",
+        statusCode = 400,
+        errorCode = "KOE320",
+        cause = null
+    )
+    val unauthorized = KakaoOAuthException(
+        message = "unauthorized",
+        statusCode = 401,
+        errorCode = null,
+        cause = null
+    )
+    lateinit var kakaoOAuthClient: KakaoOAuthClient
+    lateinit var kakaoOAuthManager: KakaoOAuthManager
+
+    beforeEach {
+        kakaoOAuthClient = mockk<KakaoOAuthClient>()
+        kakaoOAuthManager = KakaoOAuthManager(kakaoOAuthClient = kakaoOAuthClient)
+    }
+
+    describe(name = "카카오 토큰 발급") {
+        context(name = "첫 요청에서 카카오와 연결하지 못하면") {
+            it(name = "한 번 재시도해 사용자를 조회한다.") {
+                every { kakaoOAuthClient.findAccessTokenByCode(code = code) } throws connectionFailure andThen accessToken
+                every { kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken) } returns kakaoUser
+
+                val socialUser = kakaoOAuthManager.findSocialUserByCode(code = code)
+
+                socialUser.socialAccount.subject shouldBe kakaoUser.id
+                verify(exactly = 2) { kakaoOAuthClient.findAccessTokenByCode(code = code) }
+            }
+        }
+
+        context(name = "재시도에서 인가 코드가 유효하지 않으면") {
+            it(name = "INVALID_SOCIAL_LOGIN_CODE 예외가 발생한다.") {
+                every { kakaoOAuthClient.findAccessTokenByCode(code = code) } throws connectionFailure andThenThrows invalidCode
+
+                val exception = shouldThrow<UserTypeException> { kakaoOAuthManager.findSocialUserByCode(code = code) }
+
+                exception.codeAndMessage shouldBe INVALID_SOCIAL_LOGIN_CODE
+            }
+        }
+
+        context(name = "카카오와 계속 연결하지 못하면") {
+            it(name = "두 번만 요청하고 SOCIAL_LOGIN_UNAVAILABLE 예외가 발생한다.") {
+                every { kakaoOAuthClient.findAccessTokenByCode(code = code) } throws connectionFailure
+
+                val exception = shouldThrow<UserTypeException> { kakaoOAuthManager.findSocialUserByCode(code = code) }
+
+                exception.codeAndMessage shouldBe SOCIAL_LOGIN_UNAVAILABLE
+                verify(exactly = 2) { kakaoOAuthClient.findAccessTokenByCode(code = code) }
+            }
+        }
+
+        context(name = "응답 시간을 초과하면") {
+            it(name = "인가 코드를 다시 사용하지 않는다.") {
+                every { kakaoOAuthClient.findAccessTokenByCode(code = code) } throws responseTimeout
+
+                shouldThrow<UserTypeException> { kakaoOAuthManager.findSocialUserByCode(code = code) }
+
+                verify(exactly = 1) { kakaoOAuthClient.findAccessTokenByCode(code = code) }
+            }
+        }
+
+        context(name = "인가 코드가 유효하지 않으면") {
+            it(name = "재시도하지 않고 INVALID_SOCIAL_LOGIN_CODE 예외가 발생한다.") {
+                every { kakaoOAuthClient.findAccessTokenByCode(code = code) } throws invalidCode
+
+                val exception = shouldThrow<UserTypeException> { kakaoOAuthManager.findSocialUserByCode(code = code) }
+
+                exception.codeAndMessage shouldBe INVALID_SOCIAL_LOGIN_CODE
+                verify(exactly = 1) { kakaoOAuthClient.findAccessTokenByCode(code = code) }
+            }
+        }
+    }
+
+    describe(name = "카카오 사용자 정보 조회") {
+        listOf(
+            "연결하지 못하면" to connectionFailure,
+            "응답 시간을 초과하면" to responseTimeout,
+            "서버 오류를 응답받으면" to serverError
+        ).forEach { (condition, failure) ->
+            context(name = "첫 요청에서 $condition") {
+                it(name = "토큰을 다시 발급하지 않고 사용자 정보만 재시도한다.") {
+                    every { kakaoOAuthClient.findAccessTokenByCode(code = code) } returns accessToken
+                    every { kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken) } throws failure andThen kakaoUser
+
+                    val socialUser = kakaoOAuthManager.findSocialUserByCode(code = code)
+
+                    socialUser.socialAccount.subject shouldBe kakaoUser.id
+                    verify(exactly = 1) { kakaoOAuthClient.findAccessTokenByCode(code = code) }
+                    verify(exactly = 2) { kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken) }
+                }
+            }
+        }
+
+        context(name = "서버 오류를 계속 응답받으면") {
+            it(name = "두 번만 요청하고 SOCIAL_LOGIN_UNAVAILABLE 예외가 발생한다.") {
+                every { kakaoOAuthClient.findAccessTokenByCode(code = code) } returns accessToken
+                every { kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken) } throws serverError
+
+                val exception = shouldThrow<UserTypeException> { kakaoOAuthManager.findSocialUserByCode(code = code) }
+
+                exception.codeAndMessage shouldBe SOCIAL_LOGIN_UNAVAILABLE
+                verify(exactly = 1) { kakaoOAuthClient.findAccessTokenByCode(code = code) }
+                verify(exactly = 2) { kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken) }
+            }
+        }
+
+        context(name = "인증 오류를 응답받으면") {
+            it(name = "재시도하지 않는다.") {
+                every { kakaoOAuthClient.findAccessTokenByCode(code = code) } returns accessToken
+                every { kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken) } throws unauthorized
+
+                shouldThrow<UserTypeException> { kakaoOAuthManager.findSocialUserByCode(code = code) }
+
+                verify(exactly = 1) { kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken) }
+            }
+        }
+    }
+})
