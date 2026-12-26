@@ -8,6 +8,8 @@ import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOA
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_UPLOAD_NOT_FOUND
 import com.thanksletter.app.core.image.exception.ImageTypeException
 import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUploadDto
+import com.thanksletter.app.core.inquiry.exception.InquiryCodeAndMessage.INQUIRY_REGISTER_LIMIT_EXCEEDED
+import com.thanksletter.app.core.inquiry.exception.InquiryTypeException
 import com.thanksletter.app.core.inquiry.facade.InquiryFacade
 import com.thanksletter.app.core.inquiry.presentation.request.InquiryPhotoUploadRequest
 import com.thanksletter.app.core.inquiry.presentation.request.InquiryPhotoUploadsRequest
@@ -137,6 +139,25 @@ internal class InquiryCommandApiDocumentationTest : DocumentationTestBase() {
                 .content(objectMapper.writeValueAsString(REGISTER_REQUEST))
         )
             .andExpect(status().isConflict)
+            .andDo(createInquiryRegisterHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "문의 등록 한도를 초과하면 429를 응답받는다.")
+    fun inquiryRegisterLimitDocumentationTest() {
+        every {
+            inquiryFacade.registerInquiry(
+                tlUser = any(),
+                command = any()
+            )
+        } throws InquiryTypeException.from(codeAndMessage = INQUIRY_REGISTER_LIMIT_EXCEEDED)
+
+        mockMvc.perform(
+            post(REGISTER_PATH)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(REGISTER_REQUEST))
+        )
+            .andExpect(status().isTooManyRequests)
             .andDo(createInquiryRegisterHandler(identifier = IDENTIFIER))
     }
 
