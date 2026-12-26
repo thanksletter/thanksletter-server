@@ -8,7 +8,9 @@ import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
 import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteDraftCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.NoteTrashCommandUseCase
 import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.dto.command.NoteGuestNoteCreateCommand
 import com.thanksletter.app.core.note.application.dto.command.NotePermanentDeleteCommand
@@ -61,6 +63,12 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var noteCommandService: NoteCommandUseCase
+
+    @Autowired
+    private lateinit var noteDraftCommandService: NoteDraftCommandUseCase
+
+    @Autowired
+    private lateinit var noteTrashCommandService: NoteTrashCommandUseCase
 
     @Autowired
     private lateinit var noteQueryService: NoteQueryUseCase
@@ -195,7 +203,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(trashedNoteSeq),
             trashedAt = SENT_AT.plusDays(1).toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = trashedNoteRemoveCommand
         )
@@ -348,7 +356,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(trashedNoteSeq),
             trashedAt = SENT_AT.plusDays(1).toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = trashedNoteRemoveCommand
         )
@@ -505,7 +513,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             trashedAt = SENT_AT.plusDays(1).toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = noteRemoveCommand
         )
@@ -681,7 +689,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(olderTrashedNoteSeq),
             trashedAt = trashedAt.toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = olderTrashedNoteRemoveCommand
         )
@@ -689,7 +697,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(trashedNoteSeq),
             trashedAt = trashedAt.toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = trashedNoteRemoveCommand
         )
@@ -697,7 +705,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(otherTrashedNoteSeq),
             trashedAt = trashedAt.toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             command = otherTrashedNoteRemoveCommand
         )
@@ -752,7 +760,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(blockedNoteSeq),
             trashedAt = trashedAt.toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = blockedNoteRemoveCommand
         )
@@ -760,7 +768,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(otherNoteSeq),
             trashedAt = trashedAt.toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = otherNoteRemoveCommand
         )
@@ -812,7 +820,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(expiredNoteSeq),
             trashedAt = now.minusDays(30).toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = expiredNoteRemoveCommand
         )
@@ -820,7 +828,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(trashNoteSeq),
             trashedAt = now.minusDays(29).toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = trashNoteRemoveCommand
         )
@@ -858,7 +866,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             trashedAt = SENT_AT.plusDays(1).toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = noteRemoveCommand
         )
@@ -866,7 +874,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             deletedAt = SENT_AT.plusDays(2).toInstant(UTC)
         )
-        noteCommandService.deleteTrashNotes(
+        noteTrashCommandService.deleteTrashNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = noteDeleteCommand
         )
@@ -939,7 +947,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = firstDraftSaveCommand
         )
@@ -951,7 +959,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = secondDraftSaveCommand
         )
@@ -963,7 +971,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             command = thirdDraftSaveCommand
         )
@@ -999,7 +1007,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = draftSaveCommand
         )
@@ -1047,7 +1055,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = draftSaveCommand
         )
@@ -1087,7 +1095,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = draftSaveCommand
         )
@@ -1133,7 +1141,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             command = draftSaveCommand
         )
@@ -1164,7 +1172,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = firstDraftSaveCommand
         )
@@ -1176,7 +1184,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.plusMinutes(1).toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = secondDraftSaveCommand
         )
@@ -1207,7 +1215,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = firstDraftSaveCommand
         )
@@ -1219,7 +1227,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = secondDraftSaveCommand
         )
@@ -1243,7 +1251,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.plusDays(1).toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = firstDraftSaveCommand
         )
@@ -1255,7 +1263,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = secondDraftSaveCommand
         )
@@ -1267,7 +1275,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.plusDays(1).toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             command = thirdDraftSaveCommand
         )
@@ -1295,7 +1303,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             fileIds = emptyList(),
             savedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = draftSaveCommand
         )
@@ -1804,7 +1812,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(trashedNoteSeq),
             trashedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = noteRemoveCommand
         )
@@ -1843,7 +1851,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             trashedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.removeSentNotes(
+        noteTrashCommandService.removeSentNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = noteRemoveCommand
         )
@@ -1945,7 +1953,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             trashedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = RECIPIENT_USER_SEQ),
             command = noteRemoveCommand
         )
@@ -1985,7 +1993,7 @@ internal class NoteQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(noteSeq),
             trashedAt = SENT_AT.toInstant(UTC)
         )
-        noteCommandService.removeSentNotes(
+        noteTrashCommandService.removeSentNotes(
             tlUser = createThanksLetterUser(userSeq = SENDER_USER_SEQ),
             command = noteRemoveCommand
         )

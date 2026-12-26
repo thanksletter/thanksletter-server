@@ -20,7 +20,7 @@ import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_ALREADY_USED
 import com.thanksletter.app.core.image.exception.ImageCodeAndMessage.IMAGE_NOT_UPLOADED
 import com.thanksletter.app.core.image.exception.ImageTypeException
-import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteDraftCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadCommand
@@ -85,7 +85,7 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
     private lateinit var noteFacade: NoteFacade
 
     @Autowired
-    private lateinit var noteCommandService: NoteCommandUseCase
+    private lateinit var noteDraftCommandService: NoteDraftCommandUseCase
 
     @Autowired
     private lateinit var friendQueryService: FriendQueryUseCase
@@ -222,7 +222,7 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             command = command.copy(draftId = DRAFT_ID)
         )
 
-        noteCommandService.deleteNoteDraft(
+        noteDraftCommandService.deleteNoteDraft(
             tlUser = user,
             draftId = DRAFT_ID
         )
@@ -257,7 +257,7 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             savedAt = SENT_AT,
             draftId = DRAFT_ID
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = createThanksLetterUser(userSeq = OTHER_USER_SEQ),
             command = noteDraftSaveCommand
         )
@@ -560,7 +560,7 @@ internal class GuestNoteFacadeIntegrationTest : DatabaseTestBase() {
             savedAt = SENT_AT,
             draftId = DRAFT_ID
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = user,
             command = noteDraftSaveCommand
         )

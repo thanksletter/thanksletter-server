@@ -5,6 +5,7 @@ import com.thanksletter.app.core.friend.application.FriendRequestCommandUseCase
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteTrashCommandUseCase
 import com.thanksletter.app.core.note.application.dto.command.NoteRemoveCommand
 import com.thanksletter.app.core.note.application.dto.command.NoteSendCommand
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperCommandUseCase
@@ -91,6 +92,9 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
 
     @Autowired
     private lateinit var noteCommandService: NoteCommandUseCase
+
+    @Autowired
+    private lateinit var noteTrashCommandService: NoteTrashCommandUseCase
 
     @Autowired
     private lateinit var rollingPaperCommandService: RollingPaperCommandUseCase
@@ -369,7 +373,7 @@ internal class UserQueryIntegrationTest : DatabaseTestBase() {
             noteSeqs = listOf(trashedNoteSeq),
             trashedAt = CREATED_AT
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = createThanksLetterUser(userSeq = USER_SEQ),
             command = noteRemoveCommand
         )
