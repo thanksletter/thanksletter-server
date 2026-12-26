@@ -51,8 +51,7 @@ class LoginFacade(
         if (!loginStateCommandService.deleteLoginStateByState(state = command.state)) {
             throw UserTypeException.from(codeAndMessage = INVALID_LOGIN_STATE)
         }
-        val kakaoAccessToken = kakaoOAuthManager.findAccessTokenByCode(code = command.code)
-        val socialUser = kakaoOAuthManager.findSocialUserByAccessToken(accessToken = kakaoAccessToken)
+        val socialUser = kakaoOAuthManager.findSocialUserByCode(code = command.code)
         val activeUserSeq = userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialUser.socialAccount)
         if (activeUserSeq != null) {
             val socialProfileUpdateCommand = SocialProfileUpdateCommand(
