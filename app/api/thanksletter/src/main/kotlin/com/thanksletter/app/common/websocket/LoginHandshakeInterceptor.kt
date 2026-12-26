@@ -5,6 +5,7 @@ import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ
 import com.thanksletter.app.core.user.facade.LoginUserFacade
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOKEN_COOKIE_NAME
 import com.thanksletter.modules.api.exception.BusinessException
+import com.thanksletter.modules.api.log.RequestLogAttributes.recordError
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.server.ServerHttpRequest
 import org.springframework.http.server.ServerHttpResponse
@@ -33,6 +34,10 @@ class LoginHandshakeInterceptor(
             attributes[LOGIN_SESSION_ID_ATTRIBUTE] = tlUser.sessionId
             return true
         } catch (exception: BusinessException) {
+            recordError(
+                codeAndMessage = exception.codeAndMessage,
+                exception = exception
+            )
             response.setStatusCode(HttpStatusCode.valueOf(exception.codeAndMessage.code))
             return false
         }

@@ -4,6 +4,7 @@ import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.LOGIN_SE
 import com.thanksletter.app.common.websocket.WebSocketSessionAttributes.USER_SEQ_ATTRIBUTE
 import com.thanksletter.app.core.rollingpaper.application.RollingPaperQueryUseCase
 import com.thanksletter.modules.api.exception.BusinessException
+import com.thanksletter.modules.api.log.RequestLogAttributes.recordError
 import com.thanksletter.modules.auth.user.ThanksLetterUser
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.server.ServerHttpRequest
@@ -46,6 +47,10 @@ class RollingPaperCursorHandshakeInterceptor(
             attributes[ROLLING_PAPER_ID_ATTRIBUTE] = rollingPaperId
             return true
         } catch (exception: BusinessException) {
+            recordError(
+                codeAndMessage = exception.codeAndMessage,
+                exception = exception
+            )
             response.setStatusCode(HttpStatusCode.valueOf(exception.codeAndMessage.code))
             return false
         }

@@ -1,6 +1,62 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
-    <include resource="org/springframework/boot/logging/logback/base.xml"/>
+    <springProfile name="!dev &amp; !prod">
+        <include resource="org/springframework/boot/logging/logback/base.xml"/>
+    </springProfile>
+
+    <springProfile name="dev | prod">
+        <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+        <springProperty name="environment" source="spring.profiles.active"/>
+        <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+                <timeZone>UTC</timeZone>
+                <includeContext>false</includeContext>
+                <customFields>{"environment":"${environment}","version":"${DEPLOY_VERSION:-unknown}"}</customFields>
+                <fieldNames>
+                    <version>[ignore]</version>
+                    <levelValue>[ignore]</levelValue>
+                    <logger>logger</logger>
+                    <thread>thread</thread>
+                    <stackTrace>stackTrace</stackTrace>
+                </fieldNames>
+                <throwableConverter class="net.logstash.logback.stacktrace.ShortenedThrowableConverter">
+                    <maxDepthPerThrowable>20</maxDepthPerThrowable>
+                    <maxLength>5000</maxLength>
+                    <rootCauseFirst>true</rootCauseFirst>
+                </throwableConverter>
+            </encoder>
+        </appender>
+        <appender name="REQUEST_JSON" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+                <providers>
+                    <timestamp>
+                        <timeZone>UTC</timeZone>
+                    </timestamp>
+                    <logLevel/>
+                    <message/>
+                    <keyValuePairs>
+                        <includeKeyName>status</includeKeyName>
+                        <includeKeyName>durationMs</includeKeyName>
+                    </keyValuePairs>
+                    <mdc/>
+                    <pattern>
+                        <pattern>{"environment":"${environment}","version":"${DEPLOY_VERSION:-unknown}"}</pattern>
+                    </pattern>
+                    <keyValuePairs>
+                        <excludeKeyName>status</excludeKeyName>
+                        <excludeKeyName>durationMs</excludeKeyName>
+                    </keyValuePairs>
+                </providers>
+            </encoder>
+        </appender>
+        <logger name="com.thanksletter.modules.api.request" level="INFO" additivity="false">
+            <appender-ref ref="REQUEST_JSON"/>
+        </logger>
+        <root level="INFO">
+            <appender-ref ref="JSON"/>
+        </root>
+    </springProfile>
+
     <logger name="io.lettuce.core.protocol.ConnectionWatchdog" level="OFF"/>
     <logger name="io.lettuce.core.protocol.ReconnectionHandler" level="OFF"/>
 </configuration>
