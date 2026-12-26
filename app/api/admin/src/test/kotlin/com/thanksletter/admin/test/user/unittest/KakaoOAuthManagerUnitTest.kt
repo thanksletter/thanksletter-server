@@ -1,9 +1,14 @@
 package com.thanksletter.admin.test.user.unittest
 
+import ch.qos.logback.classic.Level.WARN
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.INVALID_SOCIAL_LOGIN_CODE
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGIN_UNAVAILABLE
 import com.thanksletter.admin.core.user.exception.UserTypeException
 import com.thanksletter.admin.core.user.facade.KakaoOAuthManager
+import com.thanksletter.admin.log
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.dto.query.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
@@ -66,14 +71,19 @@ class KakaoOAuthManagerUnitTest : DescribeSpec(body = {
         errorCode = null,
         cause = null
     )
+    val retryDelays = mutableListOf<Long>()
+    val logAppender = ListAppender<ILoggingEvent>()
+    val logger = log as Logger
     lateinit var kakaoOAuthClient: KakaoOAuthClient
-    lateinit var retryDelays: MutableList<Long>
     lateinit var applicationContext: AnnotationConfigApplicationContext
     lateinit var kakaoOAuthManager: KakaoOAuthManager
 
     beforeEach {
         kakaoOAuthClient = mockk<KakaoOAuthClient>()
-        retryDelays = mutableListOf()
+        retryDelays.clear()
+        logAppender.list.clear()
+        logAppender.start()
+        logger.addAppender(logAppender)
         applicationContext = AnnotationConfigApplicationContext()
         applicationContext.registerBean(KakaoOAuthClient::class.java, Supplier { kakaoOAuthClient })
         applicationContext.registerBean(Sleeper::class.java, Supplier { Sleeper { delay -> retryDelays.add(delay) } })
@@ -83,6 +93,7 @@ class KakaoOAuthManagerUnitTest : DescribeSpec(body = {
     }
 
     afterEach {
+        logger.detachAppender(logAppender)
         applicationContext.close()
     }
 
@@ -196,6 +207,28 @@ class KakaoOAuthManagerUnitTest : DescribeSpec(body = {
                     retryDelays.size shouldBe 40
                     retryDelays.all { it in 100L..300L } shouldBe true
                     retryDelays.distinct().size shouldNotBe 1
+                }
+            }
+        }
+    }
+
+    describe(name = "카카오 요청 실패 로그") {
+        context(name = "첫 요청에서 카카오 내부 오류를 응답받고 재시도에 성공하면") {
+            it(name = "상태 코드와 카카오 오류 코드를 경고 로그로 한 번 기록한다.") {
+                val internalError = KakaoOAuthException(
+                    message = "카카오 오류 코드: -1",
+                    statusCode = 400,
+                    errorCode = "-1",
+                    cause = null
+                )
+                every { kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken) } throws internalError andThen kakaoUser
+
+                kakaoOAuthManager.findSocialUserByAccessToken(accessToken = accessToken)
+
+                val event = logAppender.list.single()
+                assertSoftly {
+                    event.level shouldBe WARN
+                    event.argumentArray.toList() shouldBe listOf(internalError.statusCode, internalError.message)
                 }
             }
         }
