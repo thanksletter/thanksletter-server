@@ -50,6 +50,8 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
         private const val OTHER_USER_SEQ = 2L
         private const val INQUIRY_LIMIT_PER_MINUTE = 3
         private const val LIMIT_PERIOD_SECONDS = 60L
+        private const val RECENT_SECONDS = 30L
+        private const val EXPIRED_SECONDS = 65L
         private const val UNKNOWN_FILE_ID = "0193a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b"
         private const val CONTENT_TYPE = "image/png"
         private const val TITLE = "사진이 올라가지 않아요"
@@ -381,7 +383,7 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
         )
 
         val failure = results.single { it.isFailure }.exceptionOrNull()
-        val remainingSeconds = stringRedisTemplate.getExpire("inquiry-register:quota:$USER_SEQ")
+        val remainingSeconds = stringRedisTemplate.getExpire("request-quota:inquiry-register:$USER_SEQ")
         val inquiries = inquiryQueryService.findInquirySummariesByCursor(
             tlUser = user,
             cursor = FIRST_PAGE
@@ -396,6 +398,40 @@ internal class InquiryFacadeIntegrationTest : DatabaseTestBase() {
             { assertEquals(1, otherUserInquiries.size) },
             { assertTrue(remainingSeconds in 1..LIMIT_PERIOD_SECONDS) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "한도까지 등록한 문의 중 1건만 1분이 지나면 1건만 더 등록할 수 있다.")
+    fun slidingInquiryRegisterLimitTest() {
+        val user = createThanksLetterUser(userSeq = USER_SEQ)
+        val command = createRegisterCommand(fileIds = emptyList())
+        val now = Instant.now()
+        val quotaKey = "request-quota:inquiry-register:$USER_SEQ"
+        stringRedisTemplate.opsForZSet().add(
+            quotaKey,
+            "expired",
+            now.minusSeconds(EXPIRED_SECONDS).toEpochMilli().toDouble()
+        )
+        repeat(INQUIRY_LIMIT_PER_MINUTE - 1) {
+            stringRedisTemplate.opsForZSet().add(
+                quotaKey,
+                "recent-$it",
+                now.minusSeconds(RECENT_SECONDS).toEpochMilli().toDouble()
+            )
+        }
+
+        inquiryFacade.registerInquiry(
+            tlUser = user,
+            command = command
+        )
+        val exception = assertThrows<InquiryTypeException> {
+            inquiryFacade.registerInquiry(
+                tlUser = user,
+                command = command
+            )
+        }
+
+        assertEquals(INQUIRY_REGISTER_LIMIT_EXCEEDED, exception.codeAndMessage)
     }
 
     private fun issueAndPutUploads(

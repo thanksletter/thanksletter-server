@@ -57,6 +57,8 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         private const val OTHER_USER_SEQ = 3L
         private const val NOTE_LIMIT_PER_MINUTE = 10
         private const val LIMIT_PERIOD_SECONDS = 60L
+        private const val RECENT_SECONDS = 30L
+        private const val EXPIRED_SECONDS = 65L
         private const val DRAFT_ID = "615d7027-7dc2-49b7-a952-9e341fb39337"
         private const val CONTENT_TYPE = "image/png"
         private const val OK_STATUS_CODE = 200
@@ -621,7 +623,7 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
         )
 
         val failure = results.single { it.isFailure }.exceptionOrNull()
-        val remainingSeconds = stringRedisTemplate.getExpire("note-send:quota:$SENDER_USER_SEQ")
+        val remainingSeconds = stringRedisTemplate.getExpire("request-quota:note-send:$SENDER_USER_SEQ")
         val sentNotes = noteQueryService.findSentNoteSummariesByCursor(
             tlUser = sender,
             cursor = cursor
@@ -636,6 +638,40 @@ internal class NoteFacadeIntegrationTest : DatabaseTestBase() {
             { assertEquals(1, replies.size) },
             { assertTrue(remainingSeconds in 1..LIMIT_PERIOD_SECONDS) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "한도까지 발송한 쪽지 중 1건만 1분이 지나면 1건만 더 발송할 수 있다.")
+    fun slidingNoteSendLimitTest() {
+        val user = createThanksLetterUser(userSeq = SENDER_USER_SEQ)
+        val command = createSendCommand(fileIds = emptyList())
+        val now = Instant.now()
+        val quotaKey = "request-quota:note-send:$SENDER_USER_SEQ"
+        stringRedisTemplate.opsForZSet().add(
+            quotaKey,
+            "expired",
+            now.minusSeconds(EXPIRED_SECONDS).toEpochMilli().toDouble()
+        )
+        repeat(NOTE_LIMIT_PER_MINUTE - 1) {
+            stringRedisTemplate.opsForZSet().add(
+                quotaKey,
+                "recent-$it",
+                now.minusSeconds(RECENT_SECONDS).toEpochMilli().toDouble()
+            )
+        }
+
+        noteFacade.sendNote(
+            tlUser = user,
+            command = command
+        )
+        val exception = assertThrows<NoteTypeException> {
+            noteFacade.sendNote(
+                tlUser = user,
+                command = command
+            )
+        }
+
+        assertEquals(NOTE_SEND_LIMIT_EXCEEDED, exception.codeAndMessage)
     }
 
     private fun issueAndPutUploads(
