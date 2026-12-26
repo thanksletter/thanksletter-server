@@ -202,9 +202,10 @@ object RequestLogWriter {
 
     private fun createStatusErrorFields(status: Int): Map<LogField, Any?> {
         val httpStatus = HttpStatus.values().find { it.value() == status && it.isError } ?: return emptyMap()
+        val commonCodeAndMessage = CommonCodeAndMessage.entries.find { it.code == status }
         return mapOf(
             ERROR_CODE to httpStatus.name,
-            ERROR_MESSAGE to httpStatus.reasonPhrase
+            ERROR_MESSAGE to (commonCodeAndMessage?.message ?: httpStatus.reasonPhrase)
         )
     }
 
