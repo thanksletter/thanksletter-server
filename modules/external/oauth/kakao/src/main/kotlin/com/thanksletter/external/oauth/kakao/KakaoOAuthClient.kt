@@ -58,7 +58,8 @@ class KakaoOAuthClient(
         private const val AGE_RANGE = "age_range"
         private const val BIRTHDAY = "birthday"
         private const val BIRTHDAY_TYPE = "birthday_type"
-        private const val ERROR_CODE = "error_code"
+        private const val TOKEN_ERROR_CODE = "error_code"
+        private const val USER_INFO_ERROR_CODE = "code"
         private const val BEARER = "Bearer "
         private const val RESPONSE_BODY_READER_THREAD_NAME = "kakao-response-reader"
     }
@@ -247,12 +248,14 @@ class KakaoOAuthClient(
     }
 
     private fun findErrorCode(bytes: ByteArray): String? {
-        val errorCode = try {
-            objectMapper.readTree(bytes).path(ERROR_CODE).asText()
+        val body = try {
+            objectMapper.readTree(bytes)
         } catch (ex: IOException) {
-            null
+            return null
         }
-        return errorCode?.ifBlank { null }
+        return body.path(TOKEN_ERROR_CODE).asText()
+            .ifBlank { body.path(USER_INFO_ERROR_CODE).asText() }
+            .ifBlank { null }
     }
 
     private fun readBodyWithinTimeout(
