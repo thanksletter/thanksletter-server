@@ -9,9 +9,12 @@ import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_LOGI
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.SOCIAL_NICKNAME_REQUIRED
 import com.thanksletter.admin.core.user.exception.UserCodeAndMessage.WITHDRAWN_USER
 import com.thanksletter.admin.core.user.presentation.LoginCommandApi.Companion.LOGIN_STATE_COOKIE_NAME
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.OK
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
+import io.mockk.every
+import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -24,6 +27,10 @@ import org.springframework.test.web.servlet.get
 
 @DisplayName(value = "[IntegrationTest] 로그인 통합 테스트")
 internal class LoginCommandApiIntegrationTest : DatabaseTestBase() {
+
+    companion object {
+        private const val SERVICE_UNAVAILABLE_STATUS_CODE = 503
+    }
 
     @Test
     @DisplayName(value = "로그인 주소를 요청하면 상태 값이 담긴 카카오 로그인 주소를 응답한다.")
@@ -341,6 +348,32 @@ internal class LoginCommandApiIntegrationTest : DatabaseTestBase() {
             result = result,
             codeAndMessage = SOCIAL_LOGIN_UNAVAILABLE
         )
+    }
+
+    @Test
+    @DisplayName(value = "카카오 사용자 정보 조회가 계속 실패하면 토큰을 다시 발급하지 않고 조회만 한 번 재시도한다.")
+    fun kakaoUserRetryTest() {
+        val temporaryFailure = KakaoOAuthException(
+            message = "가짜 카카오에 일시 장애가 발생했습니다.",
+            statusCode = SERVICE_UNAVAILABLE_STATUS_CODE,
+            errorCode = null,
+            cause = null
+        )
+        every { kakaoOAuthClient.findUserByAccessToken(accessToken = any()) } throws temporaryFailure
+        val authorizationResult = requestAuthorization()
+
+        val result = requestLoginCallback(
+            code = "${VALID_CODE_PREFIX}1001",
+            state = readState(authorizationResult = authorizationResult),
+            stateCookie = readStateCookie(authorizationResult = authorizationResult)
+        )
+
+        assertErrorResponse(
+            result = result,
+            codeAndMessage = SOCIAL_LOGIN_UNAVAILABLE
+        )
+        verify(exactly = 1) { kakaoOAuthClient.findAccessTokenByCode(code = any()) }
+        verify(exactly = 2) { kakaoOAuthClient.findUserByAccessToken(accessToken = any()) }
     }
 
     @Test
