@@ -20,6 +20,7 @@ import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.social.SocialProfile
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
@@ -27,6 +28,8 @@ import com.thanksletter.modules.auth.token.ThanksLetterToken
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserQueryRepository
 import com.thanksletter.storage.rdb.core.user.repository.UserSocialAccountQueryRepository
+import io.mockk.every
+import io.mockk.verify
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
@@ -48,6 +51,7 @@ import org.springframework.web.util.UriComponentsBuilder
 internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
 
     companion object {
+        private const val SERVICE_UNAVAILABLE_STATUS_CODE = 503
         private const val SUBJECT = "1001"
         private const val OTHER_SUBJECT = "1002"
         private const val LONG_NICKNAME_SUBJECT = "1234567890"
@@ -586,6 +590,24 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
             { assertEquals(SOCIAL_LOGIN_UNAVAILABLE, exception.codeAndMessage) },
             { assertFalse(userQueryService.existsActiveUserByUserSeq(userSeq = FIRST_USER_SEQ)) }
         )
+    }
+
+    @Test
+    @DisplayName(value = "카카오 사용자 정보 조회가 계속 실패하면 토큰을 다시 발급하지 않고 조회만 한 번 재시도한다.")
+    fun kakaoUserRetryTest() {
+        val temporaryFailure = KakaoOAuthException(
+            message = "가짜 카카오에 일시 장애가 발생했습니다.",
+            statusCode = SERVICE_UNAVAILABLE_STATUS_CODE,
+            errorCode = null,
+            cause = null
+        )
+        every { kakaoOAuthClient.findUserByAccessToken(accessToken = any()) } throws temporaryFailure
+
+        val exception = assertThrows(UserTypeException::class.java) { login(subject = "1001") }
+
+        assertEquals(SOCIAL_LOGIN_UNAVAILABLE, exception.codeAndMessage)
+        verify(exactly = 1) { kakaoOAuthClient.findAccessTokenByCode(code = any()) }
+        verify(exactly = 2) { kakaoOAuthClient.findUserByAccessToken(accessToken = any()) }
     }
 
     private fun login(subject: String): ThanksLetterToken {

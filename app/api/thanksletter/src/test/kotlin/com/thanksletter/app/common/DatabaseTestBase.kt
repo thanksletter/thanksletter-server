@@ -168,7 +168,7 @@ abstract class DatabaseTestBase {
     }
 
     @MockkBean
-    private lateinit var kakaoOAuthClient: KakaoOAuthClient
+    protected lateinit var kakaoOAuthClient: KakaoOAuthClient
 
     @Autowired
     protected lateinit var jdbcTemplate: JdbcTemplate

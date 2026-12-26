@@ -10,11 +10,13 @@ import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.social.SocialProfile
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
+import com.thanksletter.modules.oauth.kakao.KakaoOAuthRetryClient
 import org.springframework.stereotype.Component
 
 @Component
 class KakaoOAuthManager(
-    private val kakaoOAuthClient: KakaoOAuthClient
+    private val kakaoOAuthClient: KakaoOAuthClient,
+    private val kakaoOAuthRetryClient: KakaoOAuthRetryClient
 ) {
 
     fun createAuthorizationUrl(state: String): String {
@@ -23,8 +25,8 @@ class KakaoOAuthManager(
 
     fun findSocialUserByCode(code: String): SocialUserDto {
         val kakaoUser = try {
-            val accessToken = kakaoOAuthClient.findAccessTokenByCode(code = code)
-            kakaoOAuthClient.findUserByAccessToken(accessToken = accessToken)
+            val accessToken = kakaoOAuthRetryClient.findAccessTokenByCode(code = code)
+            kakaoOAuthRetryClient.findUserByAccessToken(accessToken = accessToken)
         } catch (ex: KakaoOAuthException) {
             throw UserTypeException.of(
                 codeAndMessage = toUserCodeAndMessage(exception = ex),
