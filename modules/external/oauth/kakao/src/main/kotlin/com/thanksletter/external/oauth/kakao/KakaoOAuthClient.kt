@@ -58,7 +58,8 @@ class KakaoOAuthClient(
         private const val AGE_RANGE = "age_range"
         private const val BIRTHDAY = "birthday"
         private const val BIRTHDAY_TYPE = "birthday_type"
-        private const val ERROR_CODE = "error_code"
+        private const val TOKEN_ERROR_CODE = "error_code"
+        private const val USER_INFO_ERROR_CODE = "code"
         private const val BEARER = "Bearer "
         private const val RESPONSE_BODY_READER_THREAD_NAME = "kakao-response-reader"
     }
@@ -129,7 +130,7 @@ class KakaoOAuthClient(
         }
         val accessToken = body.path(ACCESS_TOKEN).asText()
         if (accessToken.isBlank()) {
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = "카카오 응답에 액세스 토큰이 없습니다.",
                 statusCode = null,
                 errorCode = null,
@@ -151,7 +152,7 @@ class KakaoOAuthClient(
         }
         val userId = body.path(ID)
         if (!userId.isIntegralNumber) {
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = "카카오 사용자 고유 번호가 올바르지 않습니다.",
                 statusCode = null,
                 errorCode = null,
@@ -187,14 +188,14 @@ class KakaoOAuthClient(
         val body = try {
             request()
         } catch (ex: RestClientException) {
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = "카카오와 통신하지 못했습니다.",
                 statusCode = null,
                 errorCode = null,
                 cause = ex
             )
         }
-        return body ?: throw KakaoOAuthException(
+        return body ?: throw KakaoOAuthException.of(
             message = "카카오 응답이 비어 있습니다.",
             statusCode = null,
             errorCode = null,
@@ -210,7 +211,7 @@ class KakaoOAuthClient(
         )
         if (maxResponseBytes < bytes.size) {
             body.close()
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = "카카오 응답이 허용 크기를 초과했습니다.",
                 statusCode = null,
                 errorCode = null,
@@ -220,7 +221,7 @@ class KakaoOAuthClient(
         if (!clientResponse.statusCode.is2xxSuccessful) {
             val errorCode = findErrorCode(bytes = bytes)
             val message = if (errorCode == null) "카카오가 오류를 응답했습니다." else "카카오가 오류를 응답했습니다. 카카오 오류 코드: $errorCode"
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = message,
                 statusCode = clientResponse.statusCode.value(),
                 errorCode = errorCode,
@@ -230,7 +231,7 @@ class KakaoOAuthClient(
         try {
             return objectMapper.readTree(bytes)
         } catch (ex: IOException) {
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = "카카오 응답을 해석하지 못했습니다.",
                 statusCode = null,
                 errorCode = null,
@@ -247,12 +248,14 @@ class KakaoOAuthClient(
     }
 
     private fun findErrorCode(bytes: ByteArray): String? {
-        val errorCode = try {
-            objectMapper.readTree(bytes).path(ERROR_CODE).asText()
+        val body = try {
+            objectMapper.readTree(bytes)
         } catch (ex: IOException) {
-            null
+            return null
         }
-        return errorCode?.ifBlank { null }
+        return body.path(TOKEN_ERROR_CODE).asText()
+            .ifBlank { body.path(USER_INFO_ERROR_CODE).asText() }
+            .ifBlank { null }
     }
 
     private fun readBodyWithinTimeout(
@@ -270,7 +273,7 @@ class KakaoOAuthClient(
             )
         } catch (ex: TimeoutException) {
             body.close()
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = "카카오 응답을 제한 시간 안에 수신하지 못했습니다.",
                 statusCode = null,
                 errorCode = null,
@@ -278,7 +281,7 @@ class KakaoOAuthClient(
             )
         } catch (ex: ExecutionException) {
             body.close()
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = "카카오 응답을 읽지 못했습니다.",
                 statusCode = null,
                 errorCode = null,
