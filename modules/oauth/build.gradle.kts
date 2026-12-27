@@ -1,4 +1,5 @@
 dependencies {
+    implementation(project(":modules:external:oauth:google"))
     implementation(project(":modules:external:oauth:kakao"))
 
     implementation("org.slf4j:slf4j-api")
