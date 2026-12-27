@@ -17,6 +17,7 @@ import com.thanksletter.app.core.note.application.dto.query.NotePhotoDto
 import com.thanksletter.app.core.note.application.dto.query.NoteReceivedDetailResultDto
 import com.thanksletter.app.core.note.application.dto.query.NoteSentDetailResultDto
 import com.thanksletter.app.core.note.application.service.NotePhotoUploadLimiter
+import com.thanksletter.app.core.note.application.service.NoteSendLimiter
 import com.thanksletter.domain.image.ImageType
 import com.thanksletter.domain.image.ImageType.NOTE
 import com.thanksletter.domain.image.ImageType.NOTE_DRAFT
@@ -34,6 +35,7 @@ class NoteFacade(
     private val imageCommandService: ImageCommandUseCase,
     private val imageQueryService: ImageQueryUseCase,
     private val notePhotoUploadLimiter: NotePhotoUploadLimiter,
+    private val noteSendLimiter: NoteSendLimiter,
     private val imageFileStorageService: ImageFileStorageUseCase
 ) {
 
@@ -89,6 +91,7 @@ class NoteFacade(
         tlUser: ThanksLetterUser,
         command: NoteSendCommand
     ): Long {
+        noteSendLimiter.checkAndConsume(userSeq = tlUser.userSeq)
         validateUploaded(
             tlUser = tlUser,
             fileIds = command.fileIds
