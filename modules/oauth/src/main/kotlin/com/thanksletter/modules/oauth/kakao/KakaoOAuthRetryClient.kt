@@ -3,6 +3,8 @@ package com.thanksletter.modules.oauth.kakao
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.dto.query.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException.ConnectionFailed
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException.Temporary
 import com.thanksletter.modules.oauth.log
 import org.springframework.retry.annotation.Backoff
 import org.springframework.retry.annotation.Retryable
@@ -20,8 +22,7 @@ class KakaoOAuthRetryClient(
     }
 
     @Retryable(
-        retryFor = [KakaoOAuthException::class],
-        exceptionExpression = "isConnectionFailed()",
+        retryFor = [ConnectionFailed::class],
         maxAttempts = MAX_ATTEMPTS,
         backoff = Backoff(delay = MIN_DELAY_MILLIS, maxDelay = MAX_DELAY_MILLIS)
     )
@@ -30,8 +31,7 @@ class KakaoOAuthRetryClient(
     }
 
     @Retryable(
-        retryFor = [KakaoOAuthException::class],
-        exceptionExpression = "isTemporaryFailure()",
+        retryFor = [Temporary::class],
         maxAttempts = MAX_ATTEMPTS,
         backoff = Backoff(delay = MIN_DELAY_MILLIS, maxDelay = MAX_DELAY_MILLIS)
     )
