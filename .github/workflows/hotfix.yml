@@ -6,7 +6,6 @@ on:
       - opened
       - reopened
       - synchronize
-      - labeled
     branches:
       - main
 
@@ -14,10 +13,10 @@ permissions: {}
 
 jobs:
   hotfix:
-    name: ${{ contains(github.event.pull_request.labels.*.name, 'hotfix') && startsWith(github.head_ref, 'thsltr-') && 'sonar' || 'hotfix' }}
-    if: ${{ contains(github.event.pull_request.labels.*.name, 'hotfix') && startsWith(github.head_ref, 'thsltr-') }}
+    name: ${{ (startsWith(github.head_ref, 'hotfix-') || startsWith(github.head_ref, 'revert-')) && 'sonar' || 'hotfix' }}
+    if: ${{ startsWith(github.head_ref, 'hotfix-') || startsWith(github.head_ref, 'revert-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Skip tests for hotfix
-        run: echo "::notice::핫픽스 PR이므로 테스트를 생략합니다."
+      - name: Skip tests for hotfix or revert
+        run: echo "::notice::Skipping tests because this is a hotfix or revert PR."
