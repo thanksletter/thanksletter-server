@@ -37,31 +37,31 @@ class KakaoOAuthRetryClientUnitTest : DescribeSpec(body = {
         birthday = null,
         birthdayType = null
     )
-    val connectionFailure = KakaoOAuthException(
+    val connectionFailure = KakaoOAuthException.of(
         message = "connection failure",
         statusCode = null,
         errorCode = null,
         cause = ResourceAccessException("connection failure", ConnectException())
     )
-    val responseTimeout = KakaoOAuthException(
+    val responseTimeout = KakaoOAuthException.of(
         message = "response timeout",
         statusCode = null,
         errorCode = null,
         cause = ResourceAccessException("response timeout", HttpTimeoutException("response timeout"))
     )
-    val serverError = KakaoOAuthException(
+    val serverError = KakaoOAuthException.of(
         message = "server error",
         statusCode = 503,
         errorCode = null,
         cause = null
     )
-    val invalidCode = KakaoOAuthException(
+    val invalidCode = KakaoOAuthException.of(
         message = "invalid code",
         statusCode = 400,
         errorCode = "KOE320",
         cause = null
     )
-    val unauthorized = KakaoOAuthException(
+    val unauthorized = KakaoOAuthException.of(
         message = "unauthorized",
         statusCode = 401,
         errorCode = null,
@@ -211,7 +211,7 @@ class KakaoOAuthRetryClientUnitTest : DescribeSpec(body = {
     describe(name = "카카오 요청 실패 로그") {
         context(name = "첫 요청에서 카카오 내부 오류를 응답받고 재시도에 성공하면") {
             it(name = "상태 코드와 카카오 오류 코드를 경고 로그로 한 번 기록한다.") {
-                val internalError = KakaoOAuthException(
+                val internalError = KakaoOAuthException.of(
                     message = "카카오 오류 코드: -1",
                     statusCode = 400,
                     errorCode = "-1",

@@ -315,7 +315,7 @@ abstract class DatabaseTestBase {
 
     private fun toFakeAccessToken(code: String): String {
         if (code == UNAVAILABLE_CODE) {
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = "가짜 카카오가 응답하지 않았습니다.",
                 statusCode = null,
                 errorCode = null,
@@ -323,7 +323,7 @@ abstract class DatabaseTestBase {
             )
         }
         if (code == REDIRECT_URI_MISMATCH_CODE) {
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = "가짜 카카오가 등록되지 않은 돌아갈 주소를 거절했습니다.",
                 statusCode = KAKAO_ERROR_STATUS_CODE,
                 errorCode = REDIRECT_URI_MISMATCH_ERROR_CODE,
@@ -331,7 +331,7 @@ abstract class DatabaseTestBase {
             )
         }
         if (!code.startsWith(VALID_CODE_PREFIX)) {
-            throw KakaoOAuthException(
+            throw KakaoOAuthException.of(
                 message = "가짜 카카오가 인가 코드를 거절했습니다.",
                 statusCode = KAKAO_ERROR_STATUS_CODE,
                 errorCode = INVALID_AUTHORIZATION_CODE_ERROR_CODE,

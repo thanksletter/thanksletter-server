@@ -353,7 +353,7 @@ internal class LoginCommandApiIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "카카오 사용자 정보 조회가 계속 실패하면 토큰을 다시 발급하지 않고 조회만 한 번 재시도한다.")
     fun kakaoUserRetryTest() {
-        val temporaryFailure = KakaoOAuthException(
+        val temporaryFailure = KakaoOAuthException.of(
             message = "가짜 카카오에 일시 장애가 발생했습니다.",
             statusCode = SERVICE_UNAVAILABLE_STATUS_CODE,
             errorCode = null,

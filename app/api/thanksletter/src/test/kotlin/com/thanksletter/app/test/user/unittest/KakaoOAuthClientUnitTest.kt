@@ -5,10 +5,15 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException.ConnectionFailed
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException.RequestFailed
+import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException.Temporary
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.kotest.matchers.types.shouldNotBeInstanceOf
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URI
@@ -97,8 +102,8 @@ class KakaoOAuthClientUnitTest : DescribeSpec(body = {
                 val userFailure = shouldThrow<KakaoOAuthException> { client.findUserByAccessToken(accessToken = "access-token") }
 
                 assertSoftly {
-                    tokenFailure.isConnectionFailed() shouldBe true
-                    userFailure.isTemporaryFailure() shouldBe true
+                    tokenFailure.shouldBeInstanceOf<ConnectionFailed>()
+                    userFailure.shouldBeInstanceOf<Temporary>()
                 }
             }
         }
@@ -106,7 +111,7 @@ class KakaoOAuthClientUnitTest : DescribeSpec(body = {
         context(name = "카카오와 연결하는 시간이 제한 시간을 초과하면") {
             it(name = "토큰 발급과 사용자 정보 조회 모두 재시도 대상으로 분류한다.") {
                 val connectTimeout = HttpConnectTimeoutException("connect timeout")
-                val failure = KakaoOAuthException(
+                val failure = KakaoOAuthException.of(
                     message = "connect timeout",
                     statusCode = null,
                     errorCode = null,
@@ -114,8 +119,8 @@ class KakaoOAuthClientUnitTest : DescribeSpec(body = {
                 )
 
                 assertSoftly {
-                    failure.isConnectionFailed() shouldBe true
-                    failure.isTemporaryFailure() shouldBe true
+                    failure.shouldBeInstanceOf<ConnectionFailed>()
+                    failure.shouldBeInstanceOf<Temporary>()
                 }
             }
         }
@@ -162,8 +167,8 @@ class KakaoOAuthClientUnitTest : DescribeSpec(body = {
                     assertSoftly {
                         tokenFailure.statusCode shouldBe expectedStatusCode
                         userFailure.statusCode shouldBe expectedStatusCode
-                        tokenFailure.isConnectionFailed() shouldBe false
-                        userFailure.isTemporaryFailure() shouldBe true
+                        tokenFailure.shouldNotBeInstanceOf<ConnectionFailed>()
+                        userFailure.shouldBeInstanceOf<Temporary>()
                     }
                 }
             }
@@ -196,8 +201,8 @@ class KakaoOAuthClientUnitTest : DescribeSpec(body = {
                     assertSoftly {
                         tokenFailure.statusCode shouldBe expectedStatusCode
                         userFailure.statusCode shouldBe expectedStatusCode
-                        tokenFailure.isConnectionFailed() shouldBe false
-                        userFailure.isTemporaryFailure() shouldBe false
+                        tokenFailure.shouldNotBeInstanceOf<ConnectionFailed>()
+                        userFailure.shouldBeInstanceOf<RequestFailed>()
                     }
                 }
             }
