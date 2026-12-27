@@ -8,6 +8,7 @@ import com.thanksletter.app.core.user.application.dto.command.LoginCommand
 import com.thanksletter.app.core.user.application.dto.command.SocialUserDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.app.core.user.facade.GoogleOAuthManager
 import com.thanksletter.app.core.user.facade.KakaoOAuthManager
 import com.thanksletter.app.core.user.facade.LoginFacade
 import com.thanksletter.modules.auth.social.SocialAccount
@@ -75,6 +76,7 @@ class LoginFacadeUnitTest : DescribeSpec(body = {
                     Unit
                 }
                 val loginFacade = LoginFacade(
+                    googleOAuthManager = mockk<GoogleOAuthManager>(),
                     kakaoOAuthManager = kakaoOAuthManager,
                     loginStateCommandService = loginStateCommandService,
                     userQueryService = userQueryService,
@@ -83,6 +85,7 @@ class LoginFacadeUnitTest : DescribeSpec(body = {
                 )
 
                 val command = LoginCommand(
+                    provider = KAKAO,
                     code = code,
                     state = state,
                     stateCookie = state,

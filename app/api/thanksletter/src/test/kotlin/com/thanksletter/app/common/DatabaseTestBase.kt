@@ -2,6 +2,9 @@ package com.thanksletter.app.common
 
 import com.ninjasquad.springmockk.MockkBean
 import com.redis.testcontainers.RedisContainer
+import com.thanksletter.external.oauth.google.GoogleOAuthClient
+import com.thanksletter.external.oauth.google.dto.query.GoogleUserDto
+import com.thanksletter.external.oauth.google.exception.GoogleOAuthException
 import com.thanksletter.external.oauth.kakao.KakaoOAuthClient
 import com.thanksletter.external.oauth.kakao.dto.query.KakaoUserDto
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
@@ -57,9 +60,10 @@ abstract class DatabaseTestBase {
         const val FAKE_AGE_RANGE = "20~29"
         const val FAKE_BIRTHDAY = "0101"
         const val FAKE_BIRTHDAY_TYPE = "SOLAR"
-        private const val KAKAO_ERROR_STATUS_CODE = 400
+        private const val SOCIAL_ERROR_STATUS_CODE = 400
         private const val INVALID_AUTHORIZATION_CODE_ERROR_CODE = "KOE320"
         private const val REDIRECT_URI_MISMATCH_ERROR_CODE = "KOE303"
+        private const val GOOGLE_INVALID_AUTHORIZATION_CODE_ERROR_CODE = "invalid_grant"
         private const val FAKE_ACCESS_TOKEN_PREFIX = "access-token:"
         private const val FAKE_AUTHORIZATION_URL = "https://login.example.com/authorize"
         private const val SECRET_BYTES = 32
@@ -121,6 +125,12 @@ abstract class DatabaseTestBase {
             registry.add("jwt.salt") { jwtSalt }
             registry.add("jwt.access-expired-time") { ACCESS_EXPIRED_TIME }
             registry.add("jwt.refresh-expired-time") { REFRESH_EXPIRED_TIME }
+            registry.add("oauth.google.client-id") { UUID.randomUUID().toString() }
+            registry.add("oauth.google.client-secret") { UUID.randomUUID().toString() }
+            registry.add("oauth.google.redirect-uri") { FAKE_AUTHORIZATION_URL }
+            registry.add("oauth.google.connect-timeout") { "1s" }
+            registry.add("oauth.google.read-timeout") { "1s" }
+            registry.add("oauth.google.max-response-size") { "64KB" }
             registry.add("oauth.kakao.client-id") { UUID.randomUUID().toString() }
             registry.add("oauth.kakao.client-secret") { UUID.randomUUID().toString() }
             registry.add("oauth.kakao.redirect-uri") { FAKE_AUTHORIZATION_URL }
@@ -168,6 +178,9 @@ abstract class DatabaseTestBase {
     }
 
     @MockkBean
+    protected lateinit var googleOAuthClient: GoogleOAuthClient
+
+    @MockkBean
     protected lateinit var kakaoOAuthClient: KakaoOAuthClient
 
     @Autowired
@@ -181,6 +194,7 @@ abstract class DatabaseTestBase {
         createTablesOnce()
         truncateTables()
         flushRedis()
+        stubGoogleOAuthClient()
         stubKakaoOAuthClient()
     }
 
@@ -434,6 +448,41 @@ abstract class DatabaseTestBase {
         )
     }
 
+    private fun stubGoogleOAuthClient() {
+        every { googleOAuthClient.createAuthorizationUrl(state = any()) } answers { "$FAKE_AUTHORIZATION_URL?state=${firstArg<String>()}" }
+        every { googleOAuthClient.findAccessTokenByCode(code = any()) } answers { toFakeGoogleAccessToken(code = firstArg()) }
+        every { googleOAuthClient.findUserByAccessToken(accessToken = any()) } answers { toFakeGoogleUser(accessToken = firstArg()) }
+    }
+
+    private fun toFakeGoogleAccessToken(code: String): String {
+        if (code == UNAVAILABLE_CODE) {
+            throw GoogleOAuthException.of(
+                message = "가짜 구글이 응답하지 않았습니다.",
+                statusCode = null,
+                errorCode = null,
+                cause = null
+            )
+        }
+        if (!code.startsWith(VALID_CODE_PREFIX)) {
+            throw GoogleOAuthException.of(
+                message = "가짜 구글이 인가 코드를 거절했습니다.",
+                statusCode = SOCIAL_ERROR_STATUS_CODE,
+                errorCode = GOOGLE_INVALID_AUTHORIZATION_CODE_ERROR_CODE,
+                cause = null
+            )
+        }
+        return FAKE_ACCESS_TOKEN_PREFIX + code.removePrefix(VALID_CODE_PREFIX)
+    }
+
+    private fun toFakeGoogleUser(accessToken: String): GoogleUserDto {
+        val subject = accessToken.removePrefix(FAKE_ACCESS_TOKEN_PREFIX)
+        return GoogleUserDto(
+            id = subject,
+            nickname = "구글$subject",
+            profileImageUrl = "https://image.example.com/google/$subject.jpg"
+        )
+    }
+
     private fun stubKakaoOAuthClient() {
         every { kakaoOAuthClient.createAuthorizationUrl(state = any()) } answers { "$FAKE_AUTHORIZATION_URL?state=${firstArg<String>()}" }
         every { kakaoOAuthClient.findAccessTokenByCode(code = any()) } answers { toFakeAccessToken(code = firstArg()) }
@@ -452,7 +501,7 @@ abstract class DatabaseTestBase {
         if (code == REDIRECT_URI_MISMATCH_CODE) {
             throw KakaoOAuthException.of(
                 message = "가짜 카카오가 등록되지 않은 돌아갈 주소를 거절했습니다.",
-                statusCode = KAKAO_ERROR_STATUS_CODE,
+                statusCode = SOCIAL_ERROR_STATUS_CODE,
                 errorCode = REDIRECT_URI_MISMATCH_ERROR_CODE,
                 cause = null
             )
@@ -460,7 +509,7 @@ abstract class DatabaseTestBase {
         if (!code.startsWith(VALID_CODE_PREFIX)) {
             throw KakaoOAuthException.of(
                 message = "가짜 카카오가 인가 코드를 거절했습니다.",
-                statusCode = KAKAO_ERROR_STATUS_CODE,
+                statusCode = SOCIAL_ERROR_STATUS_CODE,
                 errorCode = INVALID_AUTHORIZATION_CODE_ERROR_CODE,
                 cause = null
             )

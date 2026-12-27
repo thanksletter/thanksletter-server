@@ -4,7 +4,7 @@ import com.thanksletter.app.core.user.application.dto.command.UserNotificationUp
 import com.thanksletter.app.core.user.application.dto.command.UserPaperGuideUpdateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
-import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.ACCESS_DENIED_ERROR
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
 import com.thanksletter.app.core.user.presentation.UserClientValidator
 import com.thanksletter.app.core.user.presentation.request.ProfileImageUpdateRequest
@@ -25,6 +25,7 @@ import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
@@ -35,10 +36,11 @@ import java.time.Instant
 class UserClientValidatorUnitTest : DescribeSpec(body = {
     val validator = UserClientValidator()
 
-    describe(name = "카카오 로그인 요청 검증") {
+    describe(name = "소셜 로그인 요청 검증") {
         context(name = "인가 코드와 상태 값이 있으면") {
             it(name = "Command를 반환한다.") {
                 val command = validator.validateLoginCallbackRequest(
+                    provider = KAKAO,
                     code = "code",
                     state = "state",
                     stateCookie = "state",
@@ -55,6 +57,7 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateLoginCallbackRequest(
+                        provider = KAKAO,
                         code = " ",
                         state = "state",
                         stateCookie = "state",
@@ -72,6 +75,7 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateLoginCallbackRequest(
+                        provider = KAKAO,
                         code = null,
                         state = "state",
                         stateCookie = "state",
@@ -89,10 +93,11 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "UserTypeException이 발생한다.") {
                 val exception = shouldThrow<UserTypeException> {
                     validator.validateLoginCallbackRequest(
+                        provider = KAKAO,
                         code = null,
                         state = "state",
                         stateCookie = "state",
-                        error = KAKAO_ACCESS_DENIED_ERROR,
+                        error = ACCESS_DENIED_ERROR,
                         errorDescription = KAKAO_UNDER_14_ERROR_DESCRIPTION,
                         requestedAt = Instant.now()
                     )
@@ -106,6 +111,7 @@ class UserClientValidatorUnitTest : DescribeSpec(body = {
             it(name = "CommonException이 발생한다.") {
                 val exception = shouldThrow<CommonException> {
                     validator.validateLoginCallbackRequest(
+                        provider = KAKAO,
                         code = "code",
                         state = "",
                         stateCookie = null,
