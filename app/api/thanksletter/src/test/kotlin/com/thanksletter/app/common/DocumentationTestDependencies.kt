@@ -17,7 +17,9 @@ import com.thanksletter.app.core.inquiry.application.InquiryQueryUseCase
 import com.thanksletter.app.core.inquiry.facade.InquiryFacade
 import com.thanksletter.app.core.inquiry.presentation.InquiryClientValidator
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteDraftCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
+import com.thanksletter.app.core.note.application.NoteTrashCommandUseCase
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.presentation.NoteClientValidator
 import com.thanksletter.app.core.notification.application.NotificationCommandUseCase
@@ -77,8 +79,10 @@ import org.springframework.context.annotation.Import
         LoginFacade::class,
         LoginUserFacade::class,
         NoteCommandUseCase::class,
+        NoteDraftCommandUseCase::class,
         NoteFacade::class,
         NoteQueryUseCase::class,
+        NoteTrashCommandUseCase::class,
         NotificationCommandUseCase::class,
         NotificationQueryUseCase::class,
         RollingPaperCommandUseCase::class,

@@ -7,6 +7,7 @@ import com.thanksletter.app.core.image.application.ImageQueryUseCase
 import com.thanksletter.app.core.image.application.dto.command.ImageUploadCreateCommand
 import com.thanksletter.app.core.image.application.dto.query.ImageUploadDto
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteDraftCommandUseCase
 import com.thanksletter.app.core.note.application.NoteQueryUseCase
 import com.thanksletter.app.core.note.application.dto.command.NoteDraftSaveCommand
 import com.thanksletter.app.core.note.application.dto.command.NotePhotoUploadCommand
@@ -30,6 +31,7 @@ import org.springframework.stereotype.Component
 @Component
 class NoteFacade(
     private val noteCommandService: NoteCommandUseCase,
+    private val noteDraftCommandService: NoteDraftCommandUseCase,
     private val noteQueryService: NoteQueryUseCase,
     private val imageCommandService: ImageCommandUseCase,
     private val imageQueryService: ImageQueryUseCase,
@@ -108,7 +110,7 @@ class NoteFacade(
             fileIds = command.fileIds,
             reuseDraftPhotos = true
         )
-        noteCommandService.saveNoteDraft(
+        noteDraftCommandService.saveNoteDraft(
             tlUser = tlUser,
             command = command
         )

@@ -42,15 +42,6 @@ internal class NoteDraftCommandJpaDao(
             .executeUpdate()
     }
 
-    override fun deleteByUserSeqAndDraftId(
-        userSeq: Long,
-        draftId: String
-    ): Long {
-        return queryFactory.delete(nd)
-            .where(nd.userSeq.eq(userSeq), nd.draftId.eq(draftId))
-            .execute()
-    }
-
     override fun deleteBySeqs(noteDraftSeqs: List<Long>): Long {
         return queryFactory.delete(nd)
             .where(nd.seq.`in`(noteDraftSeqs))

@@ -18,6 +18,7 @@ import com.thanksletter.app.core.guestnote.persistence.dto.GuestNoteTransferDto
 import com.thanksletter.app.core.image.application.ImageCommandUseCase
 import com.thanksletter.app.core.image.application.dto.command.ImageAttachCommand
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteDraftCommandUseCase
 import com.thanksletter.app.core.note.application.dto.command.NoteGuestNoteCreateCommand
 import com.thanksletter.app.core.user.application.UserQueryUseCase
 import com.thanksletter.domain.guestnote.GuestNoteLinkPolicy
@@ -50,6 +51,7 @@ class GuestNoteCommandService(
     private val imageCommandService: ImageCommandUseCase,
     private val friendRequestCommandService: FriendRequestCommandUseCase,
     private val noteCommandService: NoteCommandUseCase,
+    private val noteDraftCommandService: NoteDraftCommandUseCase,
     private val userQueryService: UserQueryUseCase,
     private val passwordEncoder: PasswordEncoder
 ) : GuestNoteCommandUseCase {
@@ -89,7 +91,7 @@ class GuestNoteCommandService(
         }
         val guestNoteSeq = guestNote.seq!!
         command.draftId?.let {
-            noteCommandService.deleteNoteDraft(
+            noteDraftCommandService.deleteNoteDraft(
                 tlUser = tlUser,
                 draftId = it
             )

@@ -1,6 +1,8 @@
 package com.thanksletter.app.core.note.presentation
 
 import com.thanksletter.app.core.note.application.NoteCommandUseCase
+import com.thanksletter.app.core.note.application.NoteDraftCommandUseCase
+import com.thanksletter.app.core.note.application.NoteTrashCommandUseCase
 import com.thanksletter.app.core.note.facade.NoteFacade
 import com.thanksletter.app.core.note.presentation.request.NoteDraftSaveRequest
 import com.thanksletter.app.core.note.presentation.request.NotePhotoUploadsRequest
@@ -27,6 +29,8 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping(path = ["/api/notes"])
 class NoteCommandApi(
     private val noteCommandService: NoteCommandUseCase,
+    private val noteDraftCommandService: NoteDraftCommandUseCase,
+    private val noteTrashCommandService: NoteTrashCommandUseCase,
     private val noteFacade: NoteFacade,
     private val validator: NoteClientValidator
 ) {
@@ -103,7 +107,7 @@ class NoteCommandApi(
             request = request,
             trashedAt = Instant.now()
         )
-        noteCommandService.removeReceivedNotes(
+        noteTrashCommandService.removeReceivedNotes(
             tlUser = thanksLetterUser,
             command = command
         )
@@ -119,7 +123,7 @@ class NoteCommandApi(
             request = request,
             trashedAt = Instant.now()
         )
-        noteCommandService.removeSentNotes(
+        noteTrashCommandService.removeSentNotes(
             tlUser = thanksLetterUser,
             command = command
         )
@@ -135,7 +139,7 @@ class NoteCommandApi(
             request = request,
             restoredAt = Instant.now()
         )
-        noteCommandService.restoreTrashNotes(
+        noteTrashCommandService.restoreTrashNotes(
             tlUser = thanksLetterUser,
             command = command
         )
@@ -151,7 +155,7 @@ class NoteCommandApi(
             request = request,
             deletedAt = Instant.now()
         )
-        noteCommandService.deleteTrashNotes(
+        noteTrashCommandService.deleteTrashNotes(
             tlUser = thanksLetterUser,
             command = command
         )
@@ -160,7 +164,7 @@ class NoteCommandApi(
 
     @DeleteMapping(path = ["/trash/all"])
     fun emptyTrash(@LoginOnly thanksLetterUser: ThanksLetterUser): ApiResponse<Unit> {
-        noteCommandService.emptyTrash(
+        noteTrashCommandService.emptyTrash(
             tlUser = thanksLetterUser,
             deletedAt = Instant.now()
         )
@@ -173,7 +177,7 @@ class NoteCommandApi(
         @PathVariable(name = "draftId") draftId: String
     ): ApiResponse<Unit> {
         val normalizedDraftId = validator.validateNoteDraftId(draftId = draftId)
-        noteCommandService.deleteNoteDraft(
+        noteDraftCommandService.deleteNoteDraft(
             tlUser = thanksLetterUser,
             draftId = normalizedDraftId
         )
