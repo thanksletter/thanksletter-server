@@ -69,6 +69,7 @@ class LoginFacade(
         )
         val activeUserSeq = userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialUser.socialAccount)
         if (activeUserSeq != null) {
+            recordUserSeq(userSeq = activeUserSeq)
             val socialProfileUpdateCommand = SocialProfileUpdateCommand(
                 socialAccount = socialUser.socialAccount,
                 socialProfile = socialUser.socialProfile
@@ -83,7 +84,6 @@ class LoginFacade(
             socialUser = socialUser,
             createdAt = command.requestedAt
         )
-        recordUserSeq(userSeq = userSeq)
         val tokenIssueCommand = TokenIssueCommand(userSeq = userSeq)
         val token = tokenCommandService.issueToken(command = tokenIssueCommand)
         if (!userQueryService.existsActiveUserByUserSeq(userSeq = userSeq)) {
@@ -139,7 +139,7 @@ class LoginFacade(
         createdAt: Instant
     ): Long {
         val socialAccount = socialUser.socialAccount
-        return retryOnUidConflict {
+        val userSeq = retryOnUidConflict {
             val command = UserCreateCommand(
                 socialAccount = socialAccount,
                 socialProfile = socialUser.socialProfile,
@@ -147,6 +147,8 @@ class LoginFacade(
             )
             userCommandService.createUserIfAbsent(command = command)
         }
+        recordUserSeq(userSeq = userSeq)
+        return userSeq
     }
 
     private fun <T> retryOnUidConflict(create: () -> T): T {

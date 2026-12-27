@@ -13,6 +13,14 @@ class LogMaskerUnitTest : DescribeSpec(body = {
             }
         }
 
+        context(name = "비밀번호 이름의 대소문자가 다르면") {
+            it(name = "대소문자를 구분하지 않고 마스킹한다.") {
+                val masked = LogMasker.maskJson(json = """{"Password":"1234","SHARETOKEN":"abc"}""".toByteArray())
+
+                masked shouldBe """{"Password":"***","SHARETOKEN":"***"}"""
+            }
+        }
+
         context(name = "사용자가 작성한 내용이 존재하면") {
             it(name = "글자 수만 기록한다.") {
                 val masked = LogMasker.maskJson(json = """{"content":"고마워요","memo":"친구"}""".toByteArray())
