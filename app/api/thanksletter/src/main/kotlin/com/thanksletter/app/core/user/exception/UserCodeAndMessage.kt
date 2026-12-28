@@ -12,11 +12,11 @@ enum class UserCodeAndMessage(
     ),
     INVALID_SOCIAL_LOGIN_CODE(
         code = 400,
-        message = "카카오 로그인 정보가 올바르지 않습니다. 다시 로그인해 주세요."
+        message = "로그인 정보가 올바르지 않습니다. 다시 로그인해 주세요."
     ),
     SOCIAL_NICKNAME_REQUIRED(
         code = 400,
-        message = "카카오 닉네임 제공에 동의해야 가입할 수 있습니다."
+        message = "닉네임 제공에 동의해야 가입할 수 있습니다."
     ),
     LOGIN_REQUIRED(
         code = 401,
@@ -48,6 +48,6 @@ enum class UserCodeAndMessage(
     ),
     SOCIAL_LOGIN_UNAVAILABLE(
         code = 502,
-        message = "카카오 로그인에 문제가 있습니다. 잠시 후 다시 시도해 주세요."
+        message = "로그인에 문제가 있습니다. 잠시 후 다시 시도해 주세요."
     )
 }

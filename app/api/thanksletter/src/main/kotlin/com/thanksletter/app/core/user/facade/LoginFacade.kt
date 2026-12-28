@@ -15,6 +15,9 @@ import com.thanksletter.app.core.user.application.service.LoginStateCommandServi
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.modules.auth.social.SocialProvider
+import com.thanksletter.modules.auth.social.SocialProvider.GOOGLE
+import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import com.thanksletter.modules.lock.exception.LockTypeException
 import java.time.Instant
 import java.util.UUID
@@ -23,6 +26,7 @@ import org.springframework.stereotype.Component
 
 @Component
 class LoginFacade(
+    private val googleOAuthManager: GoogleOAuthManager,
     private val kakaoOAuthManager: KakaoOAuthManager,
     private val loginStateCommandService: LoginStateCommandUseCase,
     private val userQueryService: UserQueryUseCase,
@@ -34,11 +38,18 @@ class LoginFacade(
         private const val USER_CREATE_MAX_ATTEMPTS = 3
     }
 
-    fun createAuthorization(): AuthorizationDto {
+    fun createAuthorization(
+        provider: SocialProvider,
+        previousState: String?
+    ): AuthorizationDto {
+        loginStateCommandService.deleteLoginStateByState(state = previousState.orEmpty())
         val state = UUID.randomUUID().toString()
         loginStateCommandService.saveLoginState(state = state)
         return AuthorizationDto(
-            authorizationUrl = kakaoOAuthManager.createAuthorizationUrl(state = state),
+            authorizationUrl = createAuthorizationUrl(
+                provider = provider,
+                state = state
+            ),
             state = state,
             stateExpiration = LOGIN_STATE_EXPIRATION
         )
@@ -51,7 +62,10 @@ class LoginFacade(
         if (!loginStateCommandService.deleteLoginStateByState(state = command.state)) {
             throw UserTypeException.from(codeAndMessage = INVALID_LOGIN_STATE)
         }
-        val socialUser = kakaoOAuthManager.findSocialUserByCode(code = command.code)
+        val socialUser = findSocialUserByProviderAndCode(
+            provider = command.provider,
+            code = command.code
+        )
         val activeUserSeq = userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialUser.socialAccount)
         if (activeUserSeq != null) {
             val socialProfileUpdateCommand = SocialProfileUpdateCommand(
@@ -79,6 +93,26 @@ class LoginFacade(
             token = token,
             termsAgreed = termsAgreed
         )
+    }
+
+    private fun createAuthorizationUrl(
+        provider: SocialProvider,
+        state: String
+    ): String {
+        return when (provider) {
+            GOOGLE -> googleOAuthManager.createAuthorizationUrl(state = state)
+            KAKAO -> kakaoOAuthManager.createAuthorizationUrl(state = state)
+        }
+    }
+
+    private fun findSocialUserByProviderAndCode(
+        provider: SocialProvider,
+        code: String
+    ): SocialUserDto {
+        return when (provider) {
+            GOOGLE -> googleOAuthManager.findSocialUserByCode(code = code)
+            KAKAO -> kakaoOAuthManager.findSocialUserByCode(code = code)
+        }
     }
 
     private fun replaceRandomNickname(

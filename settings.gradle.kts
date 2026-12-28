@@ -36,7 +36,7 @@ include(
     "domain",
     "modules:api",
     "modules:auth",
-    "modules:external:oauth:kakao",
+    "modules:external:oauth:client",
     "modules:external:storage:s3",
     "modules:lock",
     "modules:oauth",

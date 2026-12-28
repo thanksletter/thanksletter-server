@@ -20,9 +20,11 @@ import com.thanksletter.app.core.user.facade.UserTermsAgreementFacade
 import com.thanksletter.app.core.user.facade.UserWithdrawalFacade
 import com.thanksletter.domain.user.TermsCode.PRIVACY
 import com.thanksletter.domain.user.TermsCode.SERVICE
+import com.thanksletter.external.oauth.google.exception.GoogleOAuthException
 import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import com.thanksletter.modules.auth.social.SocialAccount
 import com.thanksletter.modules.auth.social.SocialProfile
+import com.thanksletter.modules.auth.social.SocialProvider.GOOGLE
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import com.thanksletter.storage.rdb.core.rollingpaper.repository.RollingPaperQueryRepository
@@ -47,7 +49,7 @@ import org.redisson.api.RedissonClient
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.web.util.UriComponentsBuilder
 
-@DisplayName(value = "[IntegrationTest] 카카오 로그인 통합 테스트")
+@DisplayName(value = "[IntegrationTest] 소셜 로그인 통합 테스트")
 internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
 
     companion object {
@@ -94,7 +96,10 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "로그인 주소를 생성하면 카카오 로그인 주소에 상태 값이 담긴다.")
     fun authorizationUrlStateTest() {
-        val authorization = loginFacade.createAuthorization()
+        val authorization = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        )
 
         val state = UriComponentsBuilder.fromUriString(authorization.authorizationUrl).build().queryParams.getFirst("state")
         assertAll(
@@ -257,12 +262,18 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "같은 카카오 계정으로 동시에 처음 로그인하면 모두 로그인하고 사용자는 하나만 생성한다.")
     fun concurrentFirstLoginSingleUserCreationTest() {
-        val states = List(CONCURRENT_LOGIN_COUNT) { loginFacade.createAuthorization().state }
+        val states = List(CONCURRENT_LOGIN_COUNT) {
+            loginFacade.createAuthorization(
+                provider = KAKAO,
+                previousState = null
+            ).state
+        }
 
         val results = ConcurrencyExecutor.run(
             tasks = states.map { state ->
                 {
                     val command = LoginCommand(
+                        provider = KAKAO,
                         code = "$VALID_CODE_PREFIX$SUBJECT",
                         state = state,
                         stateCookie = state,
@@ -498,9 +509,13 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "상태 값 쿠키 없이 로그인하면 로그인 요청 오류가 발생한다.")
     fun loginWithoutStateCookieRejectionTest() {
-        val state = loginFacade.createAuthorization().state
+        val state = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
 
         val command = LoginCommand(
+            provider = KAKAO,
             code = "$VALID_CODE_PREFIX$SUBJECT",
             state = state,
             stateCookie = null,
@@ -516,10 +531,17 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "다른 브라우저에서 발급한 상태 값으로 로그인하면 로그인 요청 오류가 발생한다.")
     fun otherBrowserStateLoginRejectionTest() {
-        val otherBrowserState = loginFacade.createAuthorization().state
-        val state = loginFacade.createAuthorization().state
+        val otherBrowserState = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
+        val state = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
 
         val command = LoginCommand(
+            provider = KAKAO,
             code = "$VALID_CODE_PREFIX$SUBJECT",
             state = otherBrowserState,
             stateCookie = state,
@@ -533,9 +555,36 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     @Test
+    @DisplayName(value = "로그인을 새로 시작하면 이전에 발급한 상태 값으로 로그인할 수 없다.")
+    fun previousStateLoginRejectionTest() {
+        val previousState = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
+        loginFacade.createAuthorization(
+            provider = GOOGLE,
+            previousState = previousState
+        )
+
+        val command = LoginCommand(
+            provider = KAKAO,
+            code = "$VALID_CODE_PREFIX$SUBJECT",
+            state = previousState,
+            stateCookie = previousState,
+            requestedAt = REQUESTED_AT
+        )
+        val exception = assertThrows(UserTypeException::class.java) {
+            loginFacade.login(command = command)
+        }
+
+        assertEquals(INVALID_LOGIN_STATE, exception.codeAndMessage)
+    }
+
+    @Test
     @DisplayName(value = "발급하지 않은 상태 값으로 로그인하면 로그인 요청 오류가 발생한다.")
     fun unknownStateLoginRejectionTest() {
         val command = LoginCommand(
+            provider = KAKAO,
             code = "$VALID_CODE_PREFIX$SUBJECT",
             state = "unknown-state",
             stateCookie = "unknown-state",
@@ -551,8 +600,12 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "이미 사용한 상태 값으로 다시 로그인하면 로그인 요청 오류가 발생한다.")
     fun usedStateLoginRejectionTest() {
-        val state = loginFacade.createAuthorization().state
+        val state = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
         val command = LoginCommand(
+            provider = KAKAO,
             code = "$VALID_CODE_PREFIX$SUBJECT",
             state = state,
             stateCookie = state,
@@ -610,13 +663,109 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
         verify(exactly = 2) { kakaoOAuthClient.findUserByAccessToken(accessToken = any()) }
     }
 
+    @Test
+    @DisplayName(value = "구글로 처음 로그인하면 사용자와 구글 계정 연결을 생성한다.")
+    fun googleFirstLoginUserCreationTest() {
+        val token = loginWithGoogle(code = "$VALID_CODE_PREFIX$SUBJECT").token
+
+        val loginUser = tokenQueryService.findLoginUserByAccessToken(accessToken = token.accessToken)
+        val user = userQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = GOOGLE.code,
+            providerSubject = SUBJECT
+        )
+        val userSocialAccount = userSocialAccountQueryRepository.findActiveByProviderAndProviderSubject(
+            provider = GOOGLE.code,
+            providerSubject = SUBJECT
+        )
+        assertAll(
+            { assertEquals(loginUser.userSeq, user?.seq) },
+            { assertEquals("구글$SUBJECT", user?.nickname) },
+            { assertEquals("https://image.example.com/google/$SUBJECT.jpg", userSocialAccount?.profileImageUrl) },
+            { assertNull(userSocialAccount?.email) }
+        )
+    }
+
+    @Test
+    @DisplayName(value = "동일한 구글 계정으로 다시 로그인하면 사용자를 새로 생성하지 않는다.")
+    fun googleReloginNoUserCreationTest() {
+        val firstToken = loginWithGoogle(code = "$VALID_CODE_PREFIX$SUBJECT").token
+        val secondToken = loginWithGoogle(code = "$VALID_CODE_PREFIX$SUBJECT").token
+
+        val firstUser = tokenQueryService.findLoginUserByAccessToken(accessToken = firstToken.accessToken)
+        val secondUser = tokenQueryService.findLoginUserByAccessToken(accessToken = secondToken.accessToken)
+        assertEquals(firstUser.userSeq, secondUser.userSeq)
+    }
+
+    @Test
+    @DisplayName(value = "카카오와 구글의 사용자 고유 번호가 동일해도 별도 사용자를 생성한다.")
+    fun kakaoAndGoogleSeparateUserCreationTest() {
+        val kakaoToken = login(subject = SUBJECT)
+        val googleToken = loginWithGoogle(code = "$VALID_CODE_PREFIX$SUBJECT").token
+
+        val kakaoUser = tokenQueryService.findLoginUserByAccessToken(accessToken = kakaoToken.accessToken)
+        val googleUser = tokenQueryService.findLoginUserByAccessToken(accessToken = googleToken.accessToken)
+        assertNotEquals(kakaoUser.userSeq, googleUser.userSeq)
+    }
+
+    @Test
+    @DisplayName(value = "구글이 인가 코드를 거절하면 INVALID_SOCIAL_LOGIN_CODE 예외가 발생한다.")
+    fun googleRejectedCodeLoginFailureTest() {
+        val exception = assertThrows(UserTypeException::class.java) { loginWithGoogle(code = "invalid-code") }
+
+        assertEquals(INVALID_SOCIAL_LOGIN_CODE, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "구글이 응답하지 않으면 SOCIAL_LOGIN_UNAVAILABLE 예외가 발생한다.")
+    fun googleUnavailableLoginFailureTest() {
+        val exception = assertThrows(UserTypeException::class.java) { loginWithGoogle(code = UNAVAILABLE_CODE) }
+
+        assertEquals(SOCIAL_LOGIN_UNAVAILABLE, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "구글 사용자 정보 조회가 일시적으로 실패하면 한 번 재시도한다.")
+    fun googleUserRetryTest() {
+        val temporaryFailure = GoogleOAuthException.of(
+            message = "구글이 오류를 응답했습니다.",
+            statusCode = SERVICE_UNAVAILABLE_STATUS_CODE,
+            errorCode = null,
+            cause = null
+        )
+        every { googleOAuthClient.findUserByAccessToken(accessToken = any()) } throws temporaryFailure
+
+        assertThrows(UserTypeException::class.java) { loginWithGoogle(code = "$VALID_CODE_PREFIX$SUBJECT") }
+
+        verify(exactly = 1) { googleOAuthClient.findAccessTokenByCode(code = any()) }
+        verify(exactly = 2) { googleOAuthClient.findUserByAccessToken(accessToken = any()) }
+    }
+
     private fun login(subject: String): ThanksLetterToken {
         return loginWithCode(code = "$VALID_CODE_PREFIX$subject").token
     }
 
     private fun loginWithCode(code: String): LoginResultDto {
-        val state = loginFacade.createAuthorization().state
+        val state = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
         val command = LoginCommand(
+            provider = KAKAO,
+            code = code,
+            state = state,
+            stateCookie = state,
+            requestedAt = REQUESTED_AT
+        )
+        return loginFacade.login(command = command)
+    }
+
+    private fun loginWithGoogle(code: String): LoginResultDto {
+        val state = loginFacade.createAuthorization(
+            provider = GOOGLE,
+            previousState = null
+        ).state
+        val command = LoginCommand(
+            provider = GOOGLE,
             code = code,
             state = state,
             stateCookie = state,
