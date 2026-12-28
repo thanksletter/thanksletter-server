@@ -39,6 +39,7 @@ include(
     "modules:external:oauth:client",
     "modules:external:storage:s3",
     "modules:lock",
+    "modules:log",
     "modules:oauth",
     "modules:security",
     "storage:memory",
