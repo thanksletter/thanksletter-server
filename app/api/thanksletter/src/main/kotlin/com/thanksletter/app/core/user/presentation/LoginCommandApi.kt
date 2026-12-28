@@ -2,6 +2,7 @@ package com.thanksletter.app.core.user.presentation
 
 import com.thanksletter.app.core.user.application.TokenCommandUseCase
 import com.thanksletter.app.core.user.facade.LoginFacade
+import com.thanksletter.app.core.user.presentation.LoginCookieFactory.LOGIN_STATE_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.REFRESH_TOKEN_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createExpiredAccessTokenCookie
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createExpiredRefreshTokenCookie
@@ -29,17 +30,25 @@ class LoginCommandApi(
 ) {
 
     @GetMapping(path = ["/login"])
-    fun createKakaoAuthorizationUrl(response: HttpServletResponse): ApiResponse<AuthorizationUrlResponse> {
+    fun createKakaoAuthorizationUrl(
+        @CookieValue(name = LOGIN_STATE_COOKIE_NAME, required = false) stateCookie: String?,
+        response: HttpServletResponse
+    ): ApiResponse<AuthorizationUrlResponse> {
         return createAuthorizationUrl(
             provider = KAKAO,
+            stateCookie = stateCookie,
             response = response
         )
     }
 
     @GetMapping(path = ["/login/google"])
-    fun createGoogleAuthorizationUrl(response: HttpServletResponse): ApiResponse<AuthorizationUrlResponse> {
+    fun createGoogleAuthorizationUrl(
+        @CookieValue(name = LOGIN_STATE_COOKIE_NAME, required = false) stateCookie: String?,
+        response: HttpServletResponse
+    ): ApiResponse<AuthorizationUrlResponse> {
         return createAuthorizationUrl(
             provider = GOOGLE,
+            stateCookie = stateCookie,
             response = response
         )
     }
@@ -63,9 +72,13 @@ class LoginCommandApi(
 
     private fun createAuthorizationUrl(
         provider: SocialProvider,
+        stateCookie: String?,
         response: HttpServletResponse
     ): ApiResponse<AuthorizationUrlResponse> {
-        val authorization = loginFacade.createAuthorization(provider = provider)
+        val authorization = loginFacade.createAuthorization(
+            provider = provider,
+            previousState = stateCookie
+        )
         response.addHeader(
             SET_COOKIE,
             createLoginStateCookie(

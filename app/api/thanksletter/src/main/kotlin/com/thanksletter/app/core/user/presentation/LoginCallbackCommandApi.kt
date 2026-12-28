@@ -74,8 +74,14 @@ class LoginCallbackCommandApi(
             "$KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME=$KAKAO_LOGIN_CANCELED_ERROR_DESCRIPTION"
         ]
     )
-    fun cancelKakaoLogin(): ResponseEntity<Unit> {
-        return createLoginCanceledRedirect()
+    fun cancelKakaoLogin(
+        @RequestParam(name = "state", required = false) state: String?,
+        @CookieValue(name = LOGIN_STATE_COOKIE_NAME, required = false) stateCookie: String?
+    ): ResponseEntity<Unit> {
+        return createLoginCanceledRedirect(
+            state = state,
+            stateCookie = stateCookie
+        )
     }
 
     @GetMapping(path = ["/login/google/callback"])
@@ -100,8 +106,14 @@ class LoginCallbackCommandApi(
         path = ["/login/google/callback"],
         params = ["$ERROR_PARAMETER_NAME=$ACCESS_DENIED_ERROR"]
     )
-    fun cancelGoogleLogin(): ResponseEntity<Unit> {
-        return createLoginCanceledRedirect()
+    fun cancelGoogleLogin(
+        @RequestParam(name = "state", required = false) state: String?,
+        @CookieValue(name = LOGIN_STATE_COOKIE_NAME, required = false) stateCookie: String?
+    ): ResponseEntity<Unit> {
+        return createLoginCanceledRedirect(
+            state = state,
+            stateCookie = stateCookie
+        )
     }
 
     @ExceptionHandler(BusinessException::class)
@@ -136,18 +148,23 @@ class LoginCallbackCommandApi(
             .build()
     }
 
-    private fun createLoginCanceledRedirect(): ResponseEntity<Unit> {
+    private fun createLoginCanceledRedirect(
+        state: String?,
+        stateCookie: String?
+    ): ResponseEntity<Unit> {
         val location = UriComponentsBuilder.fromPath(LOGIN_REDIRECT_PATH)
             .queryParam(LOGIN_CANCELED_PARAMETER_NAME, true)
             .build()
             .toUri()
-        return ResponseEntity.status(FOUND)
+        val redirect = ResponseEntity.status(FOUND)
             .location(location)
-            .header(
+        if (state == stateCookie) {
+            redirect.header(
                 SET_COOKIE,
                 createExpiredLoginStateCookie().toString()
             )
-            .build()
+        }
+        return redirect.build()
     }
 
     private fun logLoginFailure(

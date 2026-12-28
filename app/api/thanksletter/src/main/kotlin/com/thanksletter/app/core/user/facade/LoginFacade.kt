@@ -38,7 +38,13 @@ class LoginFacade(
         private const val USER_CREATE_MAX_ATTEMPTS = 3
     }
 
-    fun createAuthorization(provider: SocialProvider): AuthorizationDto {
+    fun createAuthorization(
+        provider: SocialProvider,
+        previousState: String?
+    ): AuthorizationDto {
+        if (previousState != null) {
+            loginStateCommandService.deleteLoginStateByState(state = previousState)
+        }
         val state = UUID.randomUUID().toString()
         loginStateCommandService.saveLoginState(state = state)
         return AuthorizationDto(
