@@ -1,9 +1,7 @@
-package com.thanksletter.external.oauth.kakao
+package com.thanksletter.external.oauth
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.thanksletter.external.oauth.kakao.dto.query.KakaoUserDto
-import com.thanksletter.external.oauth.kakao.exception.KakaoOAuthException
 import java.io.IOException
 import java.io.InputStream
 import java.net.http.HttpClient
@@ -23,7 +21,7 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 import org.springframework.web.util.UriComponentsBuilder
 
-class KakaoOAuthClient(
+abstract class OAuthClient(
     private val clientId: String,
     private val clientSecret: String,
     private val redirectUri: String,
@@ -34,9 +32,6 @@ class KakaoOAuthClient(
 ) {
 
     companion object {
-        private const val AUTHORIZATION_URI = "https://kauth.kakao.com/oauth/authorize"
-        private const val TOKEN_URI = "https://kauth.kakao.com/oauth/token"
-        private const val USER_INFO_URI = "https://kapi.kakao.com/v2/user/me"
         private const val CLIENT_ID = "client_id"
         private const val CLIENT_SECRET = "client_secret"
         private const val REDIRECT_URI = "redirect_uri"
@@ -46,34 +41,36 @@ class KakaoOAuthClient(
         private const val CODE = "code"
         private const val STATE = "state"
         private const val SCOPE = "scope"
-        private const val PROFILE_SCOPES = "profile_nickname,profile_image"
         private const val ACCESS_TOKEN = "access_token"
-        private const val ID = "id"
-        private const val KAKAO_ACCOUNT = "kakao_account"
-        private const val PROFILE = "profile"
-        private const val NICKNAME = "nickname"
-        private const val PROFILE_IMAGE_URL = "profile_image_url"
-        private const val EMAIL = "email"
-        private const val GENDER = "gender"
-        private const val AGE_RANGE = "age_range"
-        private const val BIRTHDAY = "birthday"
-        private const val BIRTHDAY_TYPE = "birthday_type"
-        private const val TOKEN_ERROR_CODE = "error_code"
-        private const val USER_INFO_ERROR_CODE = "code"
         private const val BEARER = "Bearer "
-        private const val RESPONSE_BODY_READER_THREAD_NAME = "kakao-response-reader"
     }
+
+    protected abstract val providerName: String
+
+    protected abstract val authorizationUri: String
+
+    protected abstract val tokenUri: String
+
+    protected abstract val userInfoUri: String
+
+    protected abstract val profileScopes: String
+
+    protected abstract val responseBodyReaderThreadName: String
+
+    protected abstract val connectionFailureMessage: String
+
+    protected abstract val errorResponseMessage: String
 
     private val restClient: RestClient = createRestClient(connectTimeout = connectTimeout)
     private val responseBodyReader: ExecutorService = Executors.newCachedThreadPool { task ->
         Thread(
             task,
-            RESPONSE_BODY_READER_THREAD_NAME
+            responseBodyReaderThreadName
         ).apply { isDaemon = true }
     }
 
     fun createAuthorizationUrl(state: String): String {
-        return UriComponentsBuilder.fromUriString(AUTHORIZATION_URI)
+        return UriComponentsBuilder.fromUriString(authorizationUri)
             .queryParam(
                 CLIENT_ID,
                 clientId
@@ -92,7 +89,7 @@ class KakaoOAuthClient(
             )
             .queryParam(
                 SCOPE,
-                PROFILE_SCOPES
+                profileScopes
             )
             .encode()
             .build()
@@ -123,15 +120,15 @@ class KakaoOAuthClient(
         )
         val body = request {
             restClient.post()
-                .uri(TOKEN_URI)
+                .uri(tokenUri)
                 .contentType(APPLICATION_FORM_URLENCODED)
                 .body(formData)
                 .exchange { _, clientResponse -> readBody(clientResponse = clientResponse) }
         }
-        val accessToken = body.path(ACCESS_TOKEN).asText()
-        if (accessToken.isBlank()) {
-            throw KakaoOAuthException.of(
-                message = "카카오 응답에 액세스 토큰이 없습니다.",
+        val accessToken = findText(node = body.path(ACCESS_TOKEN))
+        if (accessToken.isNullOrBlank()) {
+            throw createException(
+                message = "$providerName 응답에 액세스 토큰이 없습니다.",
                 statusCode = null,
                 errorCode = null,
                 cause = null
@@ -140,37 +137,32 @@ class KakaoOAuthClient(
         return accessToken
     }
 
-    fun findUserByAccessToken(accessToken: String): KakaoUserDto {
-        val body = request {
+    protected fun findUserInfoByAccessToken(accessToken: String): JsonNode {
+        return request {
             restClient.get()
-                .uri(USER_INFO_URI)
+                .uri(userInfoUri)
                 .header(
                     AUTHORIZATION,
                     BEARER + accessToken
                 )
                 .exchange { _, clientResponse -> readBody(clientResponse = clientResponse) }
         }
-        val userId = body.path(ID)
-        if (!userId.isIntegralNumber) {
-            throw KakaoOAuthException.of(
-                message = "카카오 사용자 고유 번호가 올바르지 않습니다.",
-                statusCode = null,
-                errorCode = null,
-                cause = null
-            )
+    }
+
+    protected abstract fun createException(
+        message: String,
+        statusCode: Int?,
+        errorCode: String?,
+        cause: Throwable?
+    ): RuntimeException
+
+    protected abstract fun findErrorCode(body: JsonNode): String?
+
+    protected fun findText(node: JsonNode): String? {
+        if (!node.isTextual) {
+            return null
         }
-        val account = body.path(KAKAO_ACCOUNT)
-        val profile = account.path(PROFILE)
-        return KakaoUserDto(
-            id = userId.asText(),
-            nickname = findText(node = profile.path(NICKNAME)),
-            profileImageUrl = findText(node = profile.path(PROFILE_IMAGE_URL)),
-            email = findText(node = account.path(EMAIL)),
-            gender = findText(node = account.path(GENDER)),
-            ageRange = findText(node = account.path(AGE_RANGE)),
-            birthday = findText(node = account.path(BIRTHDAY)),
-            birthdayType = findText(node = account.path(BIRTHDAY_TYPE))
-        )
+        return node.asText()
     }
 
     private fun createRestClient(connectTimeout: Duration): RestClient {
@@ -188,15 +180,15 @@ class KakaoOAuthClient(
         val body = try {
             request()
         } catch (ex: RestClientException) {
-            throw KakaoOAuthException.of(
-                message = "카카오와 통신하지 못했습니다.",
+            throw createException(
+                message = connectionFailureMessage,
                 statusCode = null,
                 errorCode = null,
                 cause = ex
             )
         }
-        return body ?: throw KakaoOAuthException.of(
-            message = "카카오 응답이 비어 있습니다.",
+        return body ?: throw createException(
+            message = "$providerName 응답이 비어 있습니다.",
             statusCode = null,
             errorCode = null,
             cause = null
@@ -211,51 +203,29 @@ class KakaoOAuthClient(
         )
         if (maxResponseBytes < bytes.size) {
             body.close()
-            throw KakaoOAuthException.of(
-                message = "카카오 응답이 허용 크기를 초과했습니다.",
+            throw createException(
+                message = "$providerName 응답이 허용 크기를 초과했습니다.",
                 statusCode = null,
                 errorCode = null,
                 cause = null
             )
         }
         if (!clientResponse.statusCode.is2xxSuccessful) {
-            val errorCode = findErrorCode(bytes = bytes)
-            val message = if (errorCode == null) "카카오가 오류를 응답했습니다." else "카카오가 오류를 응답했습니다. 카카오 오류 코드: $errorCode"
-            throw KakaoOAuthException.of(
-                message = message,
+            throw createErrorResponseException(
                 statusCode = clientResponse.statusCode.value(),
-                errorCode = errorCode,
-                cause = null
+                bytes = bytes
             )
         }
         try {
             return objectMapper.readTree(bytes)
         } catch (ex: IOException) {
-            throw KakaoOAuthException.of(
-                message = "카카오 응답을 해석하지 못했습니다.",
+            throw createException(
+                message = "$providerName 응답을 해석하지 못했습니다.",
                 statusCode = null,
                 errorCode = null,
                 cause = ex
             )
         }
-    }
-
-    private fun findText(node: JsonNode): String? {
-        if (!node.isTextual) {
-            return null
-        }
-        return node.asText()
-    }
-
-    private fun findErrorCode(bytes: ByteArray): String? {
-        val body = try {
-            objectMapper.readTree(bytes)
-        } catch (ex: IOException) {
-            return null
-        }
-        return body.path(TOKEN_ERROR_CODE).asText()
-            .ifBlank { body.path(USER_INFO_ERROR_CODE).asText() }
-            .ifBlank { null }
     }
 
     private fun readBodyWithinTimeout(
@@ -273,20 +243,47 @@ class KakaoOAuthClient(
             )
         } catch (ex: TimeoutException) {
             body.close()
-            throw KakaoOAuthException.of(
-                message = "카카오 응답을 제한 시간 안에 수신하지 못했습니다.",
+            throw createException(
+                message = "$providerName 응답을 제한 시간 안에 수신하지 못했습니다.",
                 statusCode = null,
                 errorCode = null,
                 cause = ex
             )
         } catch (ex: ExecutionException) {
             body.close()
-            throw KakaoOAuthException.of(
-                message = "카카오 응답을 읽지 못했습니다.",
+            throw createException(
+                message = "$providerName 응답을 읽지 못했습니다.",
                 statusCode = null,
                 errorCode = null,
                 cause = ex
             )
         }
+    }
+
+    private fun createErrorResponseException(
+        statusCode: Int,
+        bytes: ByteArray
+    ): RuntimeException {
+        val errorCode = findErrorCode(bytes = bytes)
+        val message = if (errorCode == null) {
+            errorResponseMessage
+        } else {
+            "$errorResponseMessage $providerName 오류 코드: $errorCode"
+        }
+        return createException(
+            message = message,
+            statusCode = statusCode,
+            errorCode = errorCode,
+            cause = null
+        )
+    }
+
+    private fun findErrorCode(bytes: ByteArray): String? {
+        val body = try {
+            objectMapper.readTree(bytes)
+        } catch (ex: IOException) {
+            return null
+        }
+        return findErrorCode(body = body)
     }
 }

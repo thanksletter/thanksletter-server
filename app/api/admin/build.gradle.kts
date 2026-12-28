@@ -1,7 +1,7 @@
 dependencies {
     implementation(project(":modules:api"))
     implementation(project(":modules:auth"))
-    implementation(project(":modules:external:oauth:kakao"))
+    implementation(project(":modules:external:oauth:client"))
     implementation(project(":modules:lock"))
     implementation(project(":modules:oauth"))
     implementation(project(":modules:security"))
@@ -11,7 +11,7 @@ dependencies {
 
     kover(project(":modules:api"))
     kover(project(":modules:auth"))
-    kover(project(":modules:external:oauth:kakao"))
+    kover(project(":modules:external:oauth:client"))
     kover(project(":modules:lock"))
     kover(project(":modules:oauth"))
     kover(project(":modules:security"))
