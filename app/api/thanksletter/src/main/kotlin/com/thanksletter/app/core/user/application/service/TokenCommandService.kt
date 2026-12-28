@@ -6,6 +6,7 @@ import com.thanksletter.app.core.user.application.dto.command.TokenIssueCommand
 import com.thanksletter.app.core.user.application.dto.command.UserLoginSessionsDeletedDto
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.LOGIN_REQUIRED
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.modules.api.log.RequestLogAttributes.recordUserSeq
 import com.thanksletter.modules.auth.token.ThanksLetterToken
 import com.thanksletter.modules.auth.token.TokenProvider
 import com.thanksletter.modules.auth.user.ThanksLetterUser
@@ -44,6 +45,7 @@ class TokenCommandService(
         }
         val refreshTokenClaims = tokenProvider.findRefreshTokenClaims(refreshToken = refreshToken)
             ?: throw UserTypeException.from(codeAndMessage = LOGIN_REQUIRED)
+        recordUserSeq(userSeq = refreshTokenClaims.userSeq)
         val token = tokenProvider.createToken(accessTokenClaims = refreshTokenClaims)
         val issuedRefreshToken = loginSessionCommandRepository.replaceRefreshToken(
             userSeq = refreshTokenClaims.userSeq,
@@ -68,6 +70,7 @@ class TokenCommandService(
             return
         }
         val refreshTokenClaims = tokenProvider.findRefreshTokenClaims(refreshToken = refreshToken) ?: return
+        recordUserSeq(userSeq = refreshTokenClaims.userSeq)
         deleteLoginSession(
             userSeq = refreshTokenClaims.userSeq,
             sessionId = refreshTokenClaims.sessionId

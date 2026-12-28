@@ -10,6 +10,7 @@ import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createRefr
 import com.thanksletter.app.log
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 import com.thanksletter.modules.api.exception.BusinessException
+import com.thanksletter.modules.api.log.RequestLogAttributes.recordError
 import com.thanksletter.modules.auth.social.SocialProvider.GOOGLE
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import com.thanksletter.modules.lock.exception.LockTypeException
@@ -171,6 +172,10 @@ class LoginCallbackCommandApi(
         codeAndMessage: CodeAndMessage,
         exception: Exception
     ) {
+        recordError(
+            codeAndMessage = codeAndMessage,
+            exception = exception
+        )
         if (MIN_SERVER_ERROR_CODE <= codeAndMessage.code) {
             log.error(
                 "소셜 로그인을 처리하던 중 서버 오류가 발생했습니다. 오류 코드: {}, 원인: {}",
