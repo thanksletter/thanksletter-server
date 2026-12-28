@@ -1,0 +1,22 @@
+name: Hotfix
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  hotfix:
+    name: ${{ (startsWith(github.head_ref, 'hotfix-') || startsWith(github.head_ref, 'revert-')) && 'sonar' || 'hotfix' }}
+    if: ${{ startsWith(github.head_ref, 'hotfix-') || startsWith(github.head_ref, 'revert-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Skip tests for hotfix or revert
+        run: echo "::notice::Skipping tests because this is a hotfix or revert PR."

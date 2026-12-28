@@ -13,6 +13,7 @@ import com.thanksletter.app.core.inquiry.application.dto.command.InquiryPhotoUpl
 import com.thanksletter.app.core.inquiry.application.dto.command.InquiryRegisterCommand
 import com.thanksletter.app.core.inquiry.application.dto.query.InquiryDetailResultDto
 import com.thanksletter.app.core.inquiry.application.dto.query.InquiryPhotoDto
+import com.thanksletter.app.core.inquiry.application.service.InquiryRegisterLimiter
 import com.thanksletter.app.core.note.application.service.NotePhotoUploadLimiter
 import com.thanksletter.domain.image.ImageType.INQUIRY
 import com.thanksletter.domain.inquiry.InquiryPhotoPolicy
@@ -29,7 +30,8 @@ class InquiryFacade(
     private val imageCommandService: ImageCommandUseCase,
     private val imageQueryService: ImageQueryUseCase,
     private val imageFileStorageService: ImageFileStorageUseCase,
-    private val notePhotoUploadLimiter: NotePhotoUploadLimiter
+    private val notePhotoUploadLimiter: NotePhotoUploadLimiter,
+    private val inquiryRegisterLimiter: InquiryRegisterLimiter
 ) {
 
     fun issueInquiryPhotoUploads(
@@ -84,6 +86,7 @@ class InquiryFacade(
         tlUser: ThanksLetterUser,
         command: InquiryRegisterCommand
     ): Long {
+        inquiryRegisterLimiter.checkAndConsume(userSeq = tlUser.userSeq)
         if (command.fileIds.isNotEmpty()) {
             val uploads = imageQueryService.findUploadsToValidate(
                 userSeq = tlUser.userSeq,

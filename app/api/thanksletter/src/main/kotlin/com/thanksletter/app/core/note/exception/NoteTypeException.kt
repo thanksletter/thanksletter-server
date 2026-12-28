@@ -5,6 +5,7 @@ import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_ALREADY_
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_LIMIT_EXCEEDED
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_DRAFT_NOT_FOUND
 import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_NOT_FOUND
+import com.thanksletter.app.core.note.exception.NoteCodeAndMessage.NOTE_SEND_LIMIT_EXCEEDED
 import com.thanksletter.modules.api.exception.BusinessException
 
 sealed class NoteTypeException(
@@ -49,6 +50,10 @@ sealed class NoteTypeException(
                     cause = cause
                 )
                 NOTE_DRAFT_LIMIT_EXCEEDED -> NoteDraftLimitExceededException(
+                    detailMessage = detailMessage,
+                    cause = cause
+                )
+                NOTE_SEND_LIMIT_EXCEEDED -> NoteSendLimitExceededException(
                     detailMessage = detailMessage,
                     cause = cause
                 )

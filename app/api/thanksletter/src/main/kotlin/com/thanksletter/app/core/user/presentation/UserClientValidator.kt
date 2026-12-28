@@ -14,7 +14,7 @@ import com.thanksletter.app.core.user.application.dto.command.UserStatusMessageU
 import com.thanksletter.app.core.user.application.dto.command.UserTermsAgreementCreateCommand
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.UNDER_14_USER
 import com.thanksletter.app.core.user.exception.UserTypeException
-import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_ACCESS_DENIED_ERROR
+import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.ACCESS_DENIED_ERROR
 import com.thanksletter.app.core.user.presentation.LoginCallbackCommandApi.Companion.KAKAO_UNDER_14_ERROR_DESCRIPTION
 import com.thanksletter.app.core.user.presentation.request.ProfileImageUpdateRequest
 import com.thanksletter.app.core.user.presentation.request.ProfileImageUploadRequest
@@ -32,6 +32,7 @@ import com.thanksletter.domain.user.PaperGuide
 import com.thanksletter.domain.user.TermsCode
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.BAD_REQUEST
 import com.thanksletter.modules.api.exception.CommonException
+import com.thanksletter.modules.auth.social.SocialProvider
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity.Companion.NICKNAME_MAX_LENGTH
 import com.thanksletter.storage.rdb.core.user.entity.UserJpaEntity.Companion.STATUS_MESSAGE_MAX_LENGTH
 import java.time.Instant
@@ -41,6 +42,7 @@ import org.springframework.stereotype.Component
 class UserClientValidator {
 
     fun validateLoginCallbackRequest(
+        provider: SocialProvider,
         code: String?,
         state: String?,
         stateCookie: String?,
@@ -48,16 +50,17 @@ class UserClientValidator {
         errorDescription: String?,
         requestedAt: Instant
     ): LoginCommand {
-        if (error == KAKAO_ACCESS_DENIED_ERROR && errorDescription == KAKAO_UNDER_14_ERROR_DESCRIPTION) {
+        if (error == ACCESS_DENIED_ERROR && errorDescription == KAKAO_UNDER_14_ERROR_DESCRIPTION) {
             throw UserTypeException.from(codeAndMessage = UNDER_14_USER)
         }
         if (code.isNullOrBlank() || state.isNullOrBlank()) {
             throw CommonException.of(
                 codeAndMessage = BAD_REQUEST,
-                detailMessage = "카카오 로그인 요청 값이 비어 있습니다."
+                detailMessage = "로그인 요청 값이 비어 있습니다."
             )
         }
         return LoginCommand(
+            provider = provider,
             code = code,
             state = state,
             stateCookie = stateCookie,

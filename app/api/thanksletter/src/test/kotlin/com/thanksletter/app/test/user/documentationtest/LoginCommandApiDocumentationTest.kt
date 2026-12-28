@@ -8,7 +8,10 @@ import com.thanksletter.app.core.user.presentation.LoginCookieFactory.ACCESS_TOK
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.LOGIN_STATE_COOKIE_NAME
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.REFRESH_TOKEN_COOKIE_NAME
 import com.thanksletter.app.test.user.documentationtest.snippet.LoginCommandSnippet.createAuthorizationUrlHandler
+import com.thanksletter.app.test.user.documentationtest.snippet.LoginCommandSnippet.createGoogleAuthorizationUrlHandler
 import com.thanksletter.app.test.user.documentationtest.snippet.LoginCommandSnippet.createLogoutHandler
+import com.thanksletter.modules.auth.social.SocialProvider.GOOGLE
+import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
 import io.mockk.every
 import io.mockk.just
 import io.mockk.runs
@@ -23,16 +26,23 @@ import org.springframework.restdocs.mockmvc.RestDocumentationRequestBuilders.pos
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@DisplayName(value = "[DocumentationTest] 카카오 로그인 주소 발급, 로그아웃 문서화 테스트")
+@DisplayName(value = "[DocumentationTest] 로그인 주소 발급, 로그아웃 문서화 테스트")
 internal class LoginCommandApiDocumentationTest : DocumentationTestBase() {
 
     companion object {
         private const val AUTHORIZATION_URL_PATH = "/api/auth/login"
+        private const val GOOGLE_AUTHORIZATION_URL_PATH = "/api/auth/login/google"
         private const val LOGOUT_PATH = "/api/auth/logout"
+        private const val PREVIOUS_STATE = "2a9d4c7b-8e1f-4b3a-a6c5-9f0e1d2c3b4a"
         private const val STATE = "7f1c2b9e-4d3a-4f6e-9b8a-1c2d3e4f5a6b"
         private const val REFRESH_TOKEN = "refresh-token"
         private val AUTHORIZATION = AuthorizationDto(
             authorizationUrl = "https://kauth.kakao.com/oauth/authorize?response_type=code&client_id=client-id&redirect_uri=https%3A%2F%2Fthanksletter.com%2Fapi%2Fauth%2Flogin%2Fcallback&state=$STATE",
+            state = STATE,
+            stateExpiration = Duration.ofMinutes(5)
+        )
+        private val GOOGLE_AUTHORIZATION = AuthorizationDto(
+            authorizationUrl = "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=client-id&redirect_uri=https%3A%2F%2Fthanksletter.com%2Fapi%2Fauth%2Flogin%2Fgoogle%2Fcallback&scope=openid%20profile&state=$STATE",
             state = STATE,
             stateExpiration = Duration.ofMinutes(5)
         )
@@ -47,13 +57,41 @@ internal class LoginCommandApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "카카오 로그인 주소 발급에 성공하면 200 응답과 상태 값 쿠키를 받는다.")
     fun authorizationUrlOkDocumentationTest() {
-        every { loginFacade.createAuthorization() } returns AUTHORIZATION
+        every {
+            loginFacade.createAuthorization(
+                provider = KAKAO,
+                previousState = PREVIOUS_STATE
+            )
+        } returns AUTHORIZATION
 
-        mockMvc.perform(get(AUTHORIZATION_URL_PATH))
+        mockMvc.perform(
+            get(AUTHORIZATION_URL_PATH)
+                .cookie(Cookie(LOGIN_STATE_COOKIE_NAME, PREVIOUS_STATE))
+        )
             .andExpect(status().isOk)
             .andExpect(cookie().value(LOGIN_STATE_COOKIE_NAME, STATE))
             .andExpect(cookie().httpOnly(LOGIN_STATE_COOKIE_NAME, true))
             .andDo(createAuthorizationUrlHandler(identifier = IDENTIFIER))
+    }
+
+    @Test
+    @DisplayName(value = "구글 로그인 주소 발급에 성공하면 200 응답과 상태 값 쿠키를 받는다.")
+    fun googleAuthorizationUrlOkDocumentationTest() {
+        every {
+            loginFacade.createAuthorization(
+                provider = GOOGLE,
+                previousState = PREVIOUS_STATE
+            )
+        } returns GOOGLE_AUTHORIZATION
+
+        mockMvc.perform(
+            get(GOOGLE_AUTHORIZATION_URL_PATH)
+                .cookie(Cookie(LOGIN_STATE_COOKIE_NAME, PREVIOUS_STATE))
+        )
+            .andExpect(status().isOk)
+            .andExpect(cookie().value(LOGIN_STATE_COOKIE_NAME, STATE))
+            .andExpect(cookie().httpOnly(LOGIN_STATE_COOKIE_NAME, true))
+            .andDo(createGoogleAuthorizationUrlHandler(identifier = IDENTIFIER))
     }
 
     @Test

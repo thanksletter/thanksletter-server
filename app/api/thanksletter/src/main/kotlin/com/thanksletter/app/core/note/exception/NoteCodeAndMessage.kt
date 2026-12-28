@@ -1,5 +1,7 @@
 package com.thanksletter.app.core.note.exception
 
+import com.thanksletter.domain.note.NoteSendPolicy.SEND_LIMIT
+import com.thanksletter.domain.note.NoteSendPolicy.SEND_LIMIT_PERIOD
 import com.thanksletter.modules.api.codeandmessage.CodeAndMessage
 
 enum class NoteCodeAndMessage(
@@ -25,5 +27,9 @@ enum class NoteCodeAndMessage(
     NOTE_DRAFT_LIMIT_EXCEEDED(
         code = 409,
         message = "임시 저장은 20개까지 할 수 있습니다."
+    ),
+    NOTE_SEND_LIMIT_EXCEEDED(
+        code = 429,
+        message = "쪽지는 ${SEND_LIMIT_PERIOD.toMinutes()}분에 ${SEND_LIMIT}건까지 보낼 수 있습니다. 잠시 후 다시 시도해 주세요."
     )
 }
