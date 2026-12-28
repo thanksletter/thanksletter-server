@@ -117,6 +117,7 @@ class LoginFacadeUnitTest : DescribeSpec(body = {
                 every { userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialAccount) } returns userSeq
                 every { userCommandService.updateSocialProfile(command = any()) } throws IllegalStateException()
                 val loginFacade = LoginFacade(
+                    googleOAuthManager = mockk<GoogleOAuthManager>(),
                     kakaoOAuthManager = kakaoOAuthManager,
                     loginStateCommandService = loginStateCommandService,
                     userQueryService = userQueryService,
@@ -124,6 +125,7 @@ class LoginFacadeUnitTest : DescribeSpec(body = {
                     tokenCommandService = mockk()
                 )
                 val command = LoginCommand(
+                    provider = KAKAO,
                     code = code,
                     state = state,
                     stateCookie = state,
