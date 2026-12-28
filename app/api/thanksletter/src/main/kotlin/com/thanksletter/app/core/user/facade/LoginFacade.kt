@@ -42,9 +42,7 @@ class LoginFacade(
         provider: SocialProvider,
         previousState: String?
     ): AuthorizationDto {
-        if (previousState != null) {
-            loginStateCommandService.deleteLoginStateByState(state = previousState)
-        }
+        loginStateCommandService.deleteLoginStateByState(state = previousState.orEmpty())
         val state = UUID.randomUUID().toString()
         loginStateCommandService.saveLoginState(state = state)
         return AuthorizationDto(
