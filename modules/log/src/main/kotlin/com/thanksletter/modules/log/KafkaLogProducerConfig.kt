@@ -12,7 +12,7 @@ internal object KafkaLogProducerConfig {
     private const val BATCH_BYTES = 65_536
     private const val BUFFER_BYTES = 16_777_216L
     private const val REQUEST_TIMEOUT_MS = 10_000
-    private const val DELIVERY_TIMEOUT_MS = 30_000
+    private const val DELIVERY_TIMEOUT_MS = 300_000
     private const val RECONNECT_BACKOFF_MS = 1_000L
     private const val RECONNECT_BACKOFF_MAX_MS = 30_000L
 
