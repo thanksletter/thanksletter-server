@@ -23,6 +23,7 @@ import com.thanksletter.support.log.LogField.ERROR_STACK_TRACE
 import com.thanksletter.support.log.LogField.REQUEST
 import com.thanksletter.support.log.LogField.REQUEST_BODY
 import com.thanksletter.support.log.LogField.REQUEST_ID
+import com.thanksletter.support.log.LogField.REQUEST_PARAMS
 import com.thanksletter.support.log.LogField.REQUEST_URI
 import com.thanksletter.support.log.LogField.STATUS
 import com.thanksletter.support.log.LogField.USER
@@ -224,6 +225,16 @@ class RequestLogFilterUnitTest : DescribeSpec(body = {
                 filter.doFilter(shortUrlRequest, response) { _, _ -> }
 
                 findGroup(field = REQUEST)[REQUEST_URI.fieldName] shouldBe "/***/***"
+            }
+        }
+
+        context(name = "검색어를 입력하여 요청하면") {
+            it(name = "검색어의 글자 수만 기록한다.") {
+                request.setParameter("keyword", "고마워")
+
+                filter.doFilter(request, response) { _, _ -> }
+
+                findGroup(field = REQUEST)[REQUEST_PARAMS.fieldName] shouldBe mapOf("keyword" to "***(3자)")
             }
         }
 

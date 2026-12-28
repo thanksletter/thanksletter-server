@@ -50,6 +50,10 @@ enum class MaskingField(
     MEMO(
         fieldName = "memo",
         maskingType = LENGTH_ONLY
+    ),
+    KEYWORD(
+        fieldName = "keyword",
+        maskingType = LENGTH_ONLY
     );
 
     companion object {
