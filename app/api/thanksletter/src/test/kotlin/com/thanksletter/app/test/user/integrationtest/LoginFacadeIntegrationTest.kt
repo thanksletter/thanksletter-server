@@ -96,7 +96,10 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "로그인 주소를 생성하면 카카오 로그인 주소에 상태 값이 담긴다.")
     fun authorizationUrlStateTest() {
-        val authorization = loginFacade.createAuthorization(provider = KAKAO)
+        val authorization = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        )
 
         val state = UriComponentsBuilder.fromUriString(authorization.authorizationUrl).build().queryParams.getFirst("state")
         assertAll(
@@ -259,7 +262,12 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "같은 카카오 계정으로 동시에 처음 로그인하면 모두 로그인하고 사용자는 하나만 생성한다.")
     fun concurrentFirstLoginSingleUserCreationTest() {
-        val states = List(CONCURRENT_LOGIN_COUNT) { loginFacade.createAuthorization(provider = KAKAO).state }
+        val states = List(CONCURRENT_LOGIN_COUNT) {
+            loginFacade.createAuthorization(
+                provider = KAKAO,
+                previousState = null
+            ).state
+        }
 
         val results = ConcurrencyExecutor.run(
             tasks = states.map { state ->
@@ -501,7 +509,10 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "상태 값 쿠키 없이 로그인하면 로그인 요청 오류가 발생한다.")
     fun loginWithoutStateCookieRejectionTest() {
-        val state = loginFacade.createAuthorization(provider = KAKAO).state
+        val state = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
 
         val command = LoginCommand(
             provider = KAKAO,
@@ -520,14 +531,46 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "다른 브라우저에서 발급한 상태 값으로 로그인하면 로그인 요청 오류가 발생한다.")
     fun otherBrowserStateLoginRejectionTest() {
-        val otherBrowserState = loginFacade.createAuthorization(provider = KAKAO).state
-        val state = loginFacade.createAuthorization(provider = KAKAO).state
+        val otherBrowserState = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
+        val state = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
 
         val command = LoginCommand(
             provider = KAKAO,
             code = "$VALID_CODE_PREFIX$SUBJECT",
             state = otherBrowserState,
             stateCookie = state,
+            requestedAt = REQUESTED_AT
+        )
+        val exception = assertThrows(UserTypeException::class.java) {
+            loginFacade.login(command = command)
+        }
+
+        assertEquals(INVALID_LOGIN_STATE, exception.codeAndMessage)
+    }
+
+    @Test
+    @DisplayName(value = "로그인을 새로 시작하면 이전에 발급한 상태 값으로 로그인할 수 없다.")
+    fun previousStateLoginRejectionTest() {
+        val previousState = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
+        loginFacade.createAuthorization(
+            provider = GOOGLE,
+            previousState = previousState
+        )
+
+        val command = LoginCommand(
+            provider = KAKAO,
+            code = "$VALID_CODE_PREFIX$SUBJECT",
+            state = previousState,
+            stateCookie = previousState,
             requestedAt = REQUESTED_AT
         )
         val exception = assertThrows(UserTypeException::class.java) {
@@ -557,7 +600,10 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     @Test
     @DisplayName(value = "이미 사용한 상태 값으로 다시 로그인하면 로그인 요청 오류가 발생한다.")
     fun usedStateLoginRejectionTest() {
-        val state = loginFacade.createAuthorization(provider = KAKAO).state
+        val state = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
         val command = LoginCommand(
             provider = KAKAO,
             code = "$VALID_CODE_PREFIX$SUBJECT",
@@ -699,7 +745,10 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     private fun loginWithCode(code: String): LoginResultDto {
-        val state = loginFacade.createAuthorization(provider = KAKAO).state
+        val state = loginFacade.createAuthorization(
+            provider = KAKAO,
+            previousState = null
+        ).state
         val command = LoginCommand(
             provider = KAKAO,
             code = code,
@@ -711,7 +760,10 @@ internal class LoginFacadeIntegrationTest : DatabaseTestBase() {
     }
 
     private fun loginWithGoogle(code: String): LoginResultDto {
-        val state = loginFacade.createAuthorization(provider = GOOGLE).state
+        val state = loginFacade.createAuthorization(
+            provider = GOOGLE,
+            previousState = null
+        ).state
         val command = LoginCommand(
             provider = GOOGLE,
             code = code,

@@ -54,6 +54,7 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
         private const val LOGIN_PATH = "/api/auth/login/callback"
         private const val GOOGLE_LOGIN_PATH = "/api/auth/login/google/callback"
         private const val CODE = "kakao-authorization-code"
+        private const val PREVIOUS_STATE = "2a9d4c7b-8e1f-4b3a-a6c5-9f0e1d2c3b4a"
         private const val STATE = "7f1c2b9e-4d3a-4f6e-9b8a-1c2d3e4f5a6b"
         private val TOKEN = ThanksLetterToken(
             accessToken = "access-token",
@@ -206,6 +207,35 @@ internal class LoginCallbackCommandApiDocumentationTest : DocumentationTestBase(
             .andDo(createGoogleLoginCancelHandler(identifier = IDENTIFIER))
 
         verify(exactly = 0) { loginFacade.login(command = any()) }
+    }
+
+    @Test
+    @DisplayName(value = "먼저 시작한 카카오 로그인을 취소해도 마지막에 시작한 로그인의 상태 값 쿠키를 유지한다.")
+    fun previousKakaoLoginCancelStateCookieKeepingTest() {
+        mockMvc.perform(
+            get(LOGIN_PATH)
+                .param(ERROR_PARAMETER_NAME, ACCESS_DENIED_ERROR)
+                .param(KAKAO_ERROR_DESCRIPTION_PARAMETER_NAME, KAKAO_LOGIN_CANCELED_ERROR_DESCRIPTION)
+                .param("state", PREVIOUS_STATE)
+                .cookie(Cookie(LOGIN_STATE_COOKIE_NAME, STATE))
+        )
+            .andExpect(status().isFound)
+            .andExpect(redirectedUrl("$LOGIN_REDIRECT_PATH?$LOGIN_CANCELED_PARAMETER_NAME=true"))
+            .andExpect(cookie().doesNotExist(LOGIN_STATE_COOKIE_NAME))
+    }
+
+    @Test
+    @DisplayName(value = "먼저 시작한 구글 로그인을 취소해도 마지막에 시작한 로그인의 상태 값 쿠키를 유지한다.")
+    fun previousGoogleLoginCancelStateCookieKeepingTest() {
+        mockMvc.perform(
+            get(GOOGLE_LOGIN_PATH)
+                .param(ERROR_PARAMETER_NAME, ACCESS_DENIED_ERROR)
+                .param("state", PREVIOUS_STATE)
+                .cookie(Cookie(LOGIN_STATE_COOKIE_NAME, STATE))
+        )
+            .andExpect(status().isFound)
+            .andExpect(redirectedUrl("$LOGIN_REDIRECT_PATH?$LOGIN_CANCELED_PARAMETER_NAME=true"))
+            .andExpect(cookie().doesNotExist(LOGIN_STATE_COOKIE_NAME))
     }
 
     private fun documentLoginFailure(codeAndMessage: UserCodeAndMessage) {

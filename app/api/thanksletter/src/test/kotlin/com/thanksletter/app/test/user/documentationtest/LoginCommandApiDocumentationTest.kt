@@ -33,6 +33,7 @@ internal class LoginCommandApiDocumentationTest : DocumentationTestBase() {
         private const val AUTHORIZATION_URL_PATH = "/api/auth/login"
         private const val GOOGLE_AUTHORIZATION_URL_PATH = "/api/auth/login/google"
         private const val LOGOUT_PATH = "/api/auth/logout"
+        private const val PREVIOUS_STATE = "2a9d4c7b-8e1f-4b3a-a6c5-9f0e1d2c3b4a"
         private const val STATE = "7f1c2b9e-4d3a-4f6e-9b8a-1c2d3e4f5a6b"
         private const val REFRESH_TOKEN = "refresh-token"
         private val AUTHORIZATION = AuthorizationDto(
@@ -56,9 +57,17 @@ internal class LoginCommandApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "카카오 로그인 주소 발급에 성공하면 200 응답과 상태 값 쿠키를 받는다.")
     fun authorizationUrlOkDocumentationTest() {
-        every { loginFacade.createAuthorization(provider = KAKAO) } returns AUTHORIZATION
+        every {
+            loginFacade.createAuthorization(
+                provider = KAKAO,
+                previousState = PREVIOUS_STATE
+            )
+        } returns AUTHORIZATION
 
-        mockMvc.perform(get(AUTHORIZATION_URL_PATH))
+        mockMvc.perform(
+            get(AUTHORIZATION_URL_PATH)
+                .cookie(Cookie(LOGIN_STATE_COOKIE_NAME, PREVIOUS_STATE))
+        )
             .andExpect(status().isOk)
             .andExpect(cookie().value(LOGIN_STATE_COOKIE_NAME, STATE))
             .andExpect(cookie().httpOnly(LOGIN_STATE_COOKIE_NAME, true))
@@ -68,9 +77,17 @@ internal class LoginCommandApiDocumentationTest : DocumentationTestBase() {
     @Test
     @DisplayName(value = "구글 로그인 주소 발급에 성공하면 200 응답과 상태 값 쿠키를 받는다.")
     fun googleAuthorizationUrlOkDocumentationTest() {
-        every { loginFacade.createAuthorization(provider = GOOGLE) } returns GOOGLE_AUTHORIZATION
+        every {
+            loginFacade.createAuthorization(
+                provider = GOOGLE,
+                previousState = PREVIOUS_STATE
+            )
+        } returns GOOGLE_AUTHORIZATION
 
-        mockMvc.perform(get(GOOGLE_AUTHORIZATION_URL_PATH))
+        mockMvc.perform(
+            get(GOOGLE_AUTHORIZATION_URL_PATH)
+                .cookie(Cookie(LOGIN_STATE_COOKIE_NAME, PREVIOUS_STATE))
+        )
             .andExpect(status().isOk)
             .andExpect(cookie().value(LOGIN_STATE_COOKIE_NAME, STATE))
             .andExpect(cookie().httpOnly(LOGIN_STATE_COOKIE_NAME, true))
