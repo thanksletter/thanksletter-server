@@ -9,6 +9,7 @@ import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createExpi
 import com.thanksletter.app.core.user.presentation.LoginCookieFactory.createRefreshTokenCookie
 import com.thanksletter.app.log
 import com.thanksletter.modules.api.codeandmessage.CommonCodeAndMessage.NO_CONTENT
+import com.thanksletter.modules.api.log.RequestLogAttributes.recordError
 import com.thanksletter.modules.api.response.ApiResponse
 import com.thanksletter.modules.api.response.ErrorResponse
 import jakarta.servlet.http.HttpServletResponse
@@ -46,6 +47,10 @@ class TokenCommandApi(
     @ExceptionHandler(UserTypeException::class)
     fun handleReissueFailure(exception: UserTypeException): ResponseEntity<ErrorResponse> {
         val codeAndMessage = exception.codeAndMessage
+        recordError(
+            codeAndMessage = codeAndMessage,
+            exception = exception
+        )
         log.warn(
             "요청을 처리하지 못했습니다. 오류 코드: {}",
             codeAndMessage.name

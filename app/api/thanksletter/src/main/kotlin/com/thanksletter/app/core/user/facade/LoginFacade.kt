@@ -15,6 +15,7 @@ import com.thanksletter.app.core.user.application.service.LoginStateCommandServi
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.INVALID_LOGIN_STATE
 import com.thanksletter.app.core.user.exception.UserCodeAndMessage.USER_NOT_FOUND
 import com.thanksletter.app.core.user.exception.UserTypeException
+import com.thanksletter.modules.api.log.RequestLogAttributes.recordUserSeq
 import com.thanksletter.modules.auth.social.SocialProvider
 import com.thanksletter.modules.auth.social.SocialProvider.GOOGLE
 import com.thanksletter.modules.auth.social.SocialProvider.KAKAO
@@ -68,6 +69,7 @@ class LoginFacade(
         )
         val activeUserSeq = userQueryService.findActiveUserSeqBySocialAccount(socialAccount = socialUser.socialAccount)
         if (activeUserSeq != null) {
+            recordUserSeq(userSeq = activeUserSeq)
             val socialProfileUpdateCommand = SocialProfileUpdateCommand(
                 socialAccount = socialUser.socialAccount,
                 socialProfile = socialUser.socialProfile
@@ -137,7 +139,7 @@ class LoginFacade(
         createdAt: Instant
     ): Long {
         val socialAccount = socialUser.socialAccount
-        return retryOnUidConflict {
+        val userSeq = retryOnUidConflict {
             val command = UserCreateCommand(
                 socialAccount = socialAccount,
                 socialProfile = socialUser.socialProfile,
@@ -145,6 +147,8 @@ class LoginFacade(
             )
             userCommandService.createUserIfAbsent(command = command)
         }
+        recordUserSeq(userSeq = userSeq)
+        return userSeq
     }
 
     private fun <T> retryOnUidConflict(create: () -> T): T {

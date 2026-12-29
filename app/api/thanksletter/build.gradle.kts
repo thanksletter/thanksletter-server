@@ -11,6 +11,7 @@ dependencies {
     implementation(project(":modules:external:oauth:client"))
     implementation(project(":modules:external:storage:s3"))
     implementation(project(":modules:lock"))
+    implementation(project(":modules:log"))
     implementation(project(":modules:oauth"))
     implementation(project(":modules:security"))
     implementation(project(":storage:rdb"))
@@ -23,6 +24,7 @@ dependencies {
     kover(project(":modules:external:oauth:client"))
     kover(project(":modules:external:storage:s3"))
     kover(project(":modules:lock"))
+    kover(project(":modules:log"))
     kover(project(":modules:oauth"))
     kover(project(":modules:security"))
     kover(project(":storage:rdb"))
@@ -33,6 +35,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.apache.commons:commons-lang3")
+    implementation("net.logstash.logback:logstash-logback-encoder:${property("logstashLogbackEncoderVersion")}")
 
     testImplementation("org.testcontainers:mysql")
     testImplementation("org.testcontainers:junit-jupiter")
@@ -103,7 +106,11 @@ jib {
         containerizingMode = "packaged"
         // 이미지에 넣은 설정 파일과 같은 프로필로 실행되도록 기본 프로필을 지정한다.
         if (deployProfile != null) {
-            environment = mapOf("SPRING_PROFILES_ACTIVE" to deployProfile)
+            environment = mapOf(
+                "SPRING_PROFILES_ACTIVE" to deployProfile,
+                "SPRING_MAIN_BANNER_MODE" to "off",
+                "DEPLOY_VERSION" to providers.environmentVariable("GITHUB_SHA").getOrElse(project.version.toString()).take(7)
+            )
         }
     }
 }
