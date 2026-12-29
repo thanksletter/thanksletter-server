@@ -49,12 +49,57 @@
                 </providers>
             </encoder>
         </appender>
-        <logger name="com.thanksletter.modules.api.request" level="INFO" additivity="false">
-            <appender-ref ref="REQUEST_JSON"/>
-        </logger>
-        <root level="INFO">
+        <appender name="KAFKA" class="com.thanksletter.modules.log.KafkaLogAppender">
+            <servers>${LOG_KAFKA_SERVERS:-}</servers>
+            <topic>${LOG_KAFKA_TOPIC:-}</topic>
+            <username>${LOG_KAFKA_USERNAME:-}</username>
+            <password>${LOG_KAFKA_PASSWORD:-}</password>
+            <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+                <timeZone>UTC</timeZone>
+                <includeContext>false</includeContext>
+                <customFields>{"environment":"${environment}","version":"${DEPLOY_VERSION:-unknown}"}</customFields>
+                <fieldNames>
+                    <version>[ignore]</version>
+                    <levelValue>[ignore]</levelValue>
+                    <logger>logger</logger>
+                    <thread>thread</thread>
+                    <stackTrace>stackTrace</stackTrace>
+                </fieldNames>
+                <throwableConverter class="net.logstash.logback.stacktrace.ShortenedThrowableConverter">
+                    <maxDepthPerThrowable>20</maxDepthPerThrowable>
+                    <maxLength>5000</maxLength>
+                    <rootCauseFirst>true</rootCauseFirst>
+                </throwableConverter>
+            </encoder>
+        </appender>
+        <appender name="ASYNC_KAFKA" class="ch.qos.logback.classic.AsyncAppender">
+            <queueSize>8192</queueSize>
+            <neverBlock>true</neverBlock>
+            <maxFlushTime>3000</maxFlushTime>
+            <appender-ref ref="KAFKA"/>
+        </appender>
+        <logger name="org.apache.kafka" level="WARN" additivity="false">
             <appender-ref ref="JSON"/>
-        </root>
+        </logger>
+        <logger name="com.thanksletter.modules.log" level="WARN" additivity="false">
+            <appender-ref ref="JSON"/>
+        </logger>
+        <springProfile name="dev">
+            <logger name="com.thanksletter.modules.api.request" level="INFO" additivity="false">
+                <appender-ref ref="REQUEST_JSON"/>
+            </logger>
+            <root level="INFO">
+                <appender-ref ref="JSON"/>
+            </root>
+        </springProfile>
+        <springProfile name="prod">
+            <logger name="com.thanksletter.modules.api.request" level="INFO" additivity="false">
+                <appender-ref ref="ASYNC_KAFKA"/>
+            </logger>
+            <root level="INFO">
+                <appender-ref ref="ASYNC_KAFKA"/>
+            </root>
+        </springProfile>
     </springProfile>
 
     <logger name="io.lettuce.core.protocol.ConnectionWatchdog" level="OFF"/>
