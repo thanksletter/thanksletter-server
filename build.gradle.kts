@@ -58,6 +58,7 @@ configure(subprojects.filter { it.childProjects.isEmpty() }) {
         imports {
             mavenBom("org.springframework.boot:spring-boot-dependencies:${property("springBootVersion")}") {
                 bomProperty("kafka.version", property("kafkaVersion").toString())
+                bomProperty("micrometer.version", property("micrometerVersion").toString())
                 bomProperty("testcontainers.version", property("testcontainersVersion").toString())
             }
         }
